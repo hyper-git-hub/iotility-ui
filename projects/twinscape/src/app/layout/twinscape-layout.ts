@@ -1,7 +1,9 @@
 import { Component, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
 import { TwinscapeHeader } from './header/twinscape-header';
-import { Sidebar } from './sidebar/sidebar';
+import { VerticalSidebar } from './vertical-sidebar/vertical-sidebar';
 
 /** Must match the sidebar's own width transition (--sidebar-motion in sidebar.css). */
 const SIDEBAR_MOTION_MS = 260;
@@ -9,16 +11,25 @@ const SIDEBAR_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)';
 
 @Component({
   selector: 'app-twinscape-layout',
-  imports: [RouterOutlet, TwinscapeHeader, Sidebar],
+  imports: [RouterOutlet, TwinscapeHeader, VerticalSidebar],
   templateUrl: './twinscape-layout.html',
   styleUrl: './twinscape-layout.css',
 })
 export class TwinscapeLayout {
   private readonly injector = inject(Injector);
-  private readonly sidebar = viewChild(Sidebar);
+  private readonly router = inject(Router);
+  private readonly workspaceSidebar = viewChild(VerticalSidebar);
   private readonly content = viewChild<ElementRef<HTMLElement>>('content');
   protected readonly sidebarOpen = signal(false);
-  protected readonly sidebarCollapsed = computed(() => this.sidebar()?.collapsed() ?? false);
+  protected readonly sidebarCollapsed = computed(() => this.workspaceSidebar()?.collapsed() ?? false);
+  /** Only a vertical workspace has a rail; the chooser page's navigation is its cards. */
+  protected readonly verticalId = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(() => this.readVerticalId()),
+    ),
+    { initialValue: this.readVerticalId() },
+  );
   private slide?: Animation;
 
   constructor() {
@@ -48,6 +59,11 @@ export class TwinscapeLayout {
   }
   @HostListener('document:keydown.escape') protected escape(): void {
     this.closeSidebar();
+  }
+
+  /** `/twinscape/vertical/buildings` (federated) and `/vertical/buildings` (standalone) both match. */
+  private readVerticalId(): string | null {
+    return /\/vertical\/([^/?]+)/.exec(this.router.url)?.[1] ?? null;
   }
 
   private slideContent(before: number | undefined): void {

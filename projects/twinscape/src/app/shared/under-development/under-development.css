@@ -19,9 +19,3 @@
 .card-note {
   @apply mt-6 border-t border-line pt-5 text-xs text-muted dark:border-dark-line dark:text-brand-300;
 }
-.card-back {
-  @apply mt-5 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-line px-4 text-sm font-medium text-muted transition hover:border-brand-400 hover:text-brand-600 dark:border-dark-line dark:text-brand-300 dark:hover:border-brand-500 dark:hover:text-white;
-}
-.card-back svg {
-  @apply size-4 fill-none stroke-current stroke-2;
-}

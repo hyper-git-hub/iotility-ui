@@ -1,19 +1,22 @@
 <div class="layout-shell">
-  @if (sidebarOpen()) {
-    <button
-      type="button"
-      class="mobile-sidebar-backdrop"
-      animate.leave="backdrop-leave"
-      data-no-press
-      aria-label="Close navigation"
-      (click)="closeSidebar()"
-    ></button>
+  <!-- The chooser page runs without a rail: the vertical cards are its navigation. -->
+  @if (verticalId(); as id) {
+    @if (sidebarOpen()) {
+      <button
+        type="button"
+        class="mobile-sidebar-backdrop"
+        animate.leave="backdrop-leave"
+        data-no-press
+        aria-label="Close navigation"
+        (click)="closeSidebar()"
+      ></button>
+    }
+    <div class="sidebar-region" [class.open]="sidebarOpen()" [class.collapsed]="sidebarCollapsed()" (click)="closeSidebar()">
+      <app-vertical-sidebar [verticalId]="id" />
+    </div>
   }
-  <div class="sidebar-region" [class.open]="sidebarOpen()" [class.collapsed]="sidebarCollapsed()" (click)="closeSidebar()">
-    <app-twinscape-sidebar />
-  </div>
   <div #content class="layout-content flex min-w-0 flex-1 flex-col">
-    <app-twinscape-header (menuToggle)="openSidebar()" />
+    <app-twinscape-header [menuVisible]="!!verticalId()" (menuToggle)="openSidebar()" />
     <main class="min-h-0 flex-1 overflow-y-auto"><router-outlet /></main>
   </div>
 </div>

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { Logo } from '@iotility/shared-ui';
 
 @Component({
@@ -12,5 +12,4 @@ export class UnderDevelopment {
   readonly appName = input.required<string>();
   readonly description = input('');
   readonly logo = input('');
-  readonly back = output<void>();
 }
