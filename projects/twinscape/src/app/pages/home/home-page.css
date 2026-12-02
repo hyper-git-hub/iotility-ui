@@ -1,5 +1,40 @@
 @reference "../../../styles.css";
 
 .home-page {
-  @apply flex min-h-full items-center justify-center bg-canvas p-5 dark:bg-dark-canvas sm:p-8;
+  @apply flex min-h-full flex-col gap-5 bg-canvas p-5 dark:bg-dark-canvas sm:p-8;
+}
+
+.page-head {
+  @apply flex items-center gap-3;
+}
+.page-logo {
+  @apply grid size-11 shrink-0 place-items-center rounded-xl;
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  color: #fff;
+}
+.page-logo svg {
+  @apply size-6;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+.page-identity h1 {
+  @apply text-xl font-bold text-ink dark:text-white;
+}
+.page-identity p {
+  @apply text-sm text-muted dark:text-brand-300;
+}
+
+.page-desc {
+  @apply max-w-3xl -mt-2 text-sm leading-6 text-muted dark:text-brand-300;
+}
+
+.vertical-grid {
+  @apply grid gap-4 lg:grid-cols-3;
+}
+
+.page-foot {
+  @apply border-t border-line pt-4 text-center text-xs text-muted dark:border-dark-line dark:text-brand-300;
 }

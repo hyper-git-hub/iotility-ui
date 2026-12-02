@@ -1,0 +1,99 @@
+@reference "../../../styles.css";
+
+:host {
+  --va-accent: var(--color-brand-500);
+}
+
+.card {
+  @apply flex flex-col gap-4 rounded-2xl border bg-white p-5 dark:bg-dark-surface;
+  border-color: color-mix(in srgb, var(--va-accent) 45%, transparent);
+  box-shadow: var(--shadow-card);
+}
+
+/* Head: icon chip, identity, availability badge. */
+.card-head {
+  @apply flex items-start gap-3;
+}
+.card-icon {
+  @apply grid size-10 shrink-0 place-items-center rounded-xl;
+  background: color-mix(in srgb, var(--va-accent) 18%, transparent);
+  color: var(--va-accent);
+}
+.card-icon svg,
+.card-features svg,
+.card-cta svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+.card-icon svg {
+  @apply size-5;
+}
+.card-identity {
+  @apply min-w-0 flex-1;
+}
+.card-identity h2 {
+  @apply truncate text-[15px] font-semibold text-ink dark:text-white;
+}
+.card-identity p {
+  @apply truncate text-[11px] leading-4 text-muted dark:text-brand-300;
+}
+
+.card-desc {
+  @apply text-sm leading-6 text-muted dark:text-brand-300;
+}
+
+/* Use-case chips. */
+.card-tags {
+  @apply flex flex-wrap gap-1.5;
+}
+.card-tags li {
+  @apply rounded-full border bg-canvas px-2 py-0.5 text-[10px] font-medium text-muted dark:bg-dark-canvas dark:text-brand-300;
+  border-color: color-mix(in srgb, var(--va-accent) 35%, transparent);
+}
+
+/* Capability checklist. */
+.card-features {
+  @apply flex flex-col gap-1.5;
+}
+.card-features li {
+  @apply flex items-start gap-2 text-xs leading-5 text-muted dark:text-brand-300;
+}
+.card-features svg {
+  @apply mt-0.5 size-3.5 shrink-0;
+  color: var(--va-accent);
+}
+
+/* Two headline numbers, pinned with the CTA at the card foot. */
+.card-stats {
+  @apply mt-auto grid grid-cols-2 gap-2;
+}
+.stat {
+  @apply flex flex-col items-center gap-0.5 rounded-xl border border-line bg-canvas px-2 py-2 text-center dark:border-dark-line dark:bg-dark-canvas;
+}
+.stat-value {
+  @apply text-sm font-bold text-ink dark:text-white;
+}
+.stat-label {
+  @apply text-[10px] leading-4 text-muted dark:text-brand-300;
+}
+
+.card-cta {
+  @apply inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white transition;
+  background: var(--va-accent);
+}
+.card-cta svg {
+  @apply size-4;
+}
+.card-cta:disabled {
+  @apply bg-muted/15 text-muted dark:bg-white/10;
+}
+.card-cta:not(:disabled):hover {
+  filter: brightness(0.95);
+}
+.card-cta:focus-visible {
+  @apply outline-2 outline-offset-2;
+  outline-color: var(--va-accent);
+}

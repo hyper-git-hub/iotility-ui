@@ -1,0 +1,17 @@
+<main class="vertical-page">
+  @if (workspace(); as vertical) {
+    <app-under-development
+      [appName]="vertical.name"
+      [description]="vertical.description"
+      [logo]="logo"
+      (back)="back()"
+    />
+  } @else {
+    <app-under-development
+      [appName]="fallbackName()"
+      [description]="unavailable"
+      [logo]="logo"
+      (back)="back()"
+    />
+  }
+</main>
