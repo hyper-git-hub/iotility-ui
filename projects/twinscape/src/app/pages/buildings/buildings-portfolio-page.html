@@ -1,0 +1,65 @@
+<div class="min-h-full bg-canvas dark:bg-dark-canvas">
+  <div class="border-b border-line bg-white px-4 py-6 dark:border-dark-line dark:bg-dark-surface sm:px-8">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="mb-1 flex items-center gap-2 text-xs">
+          <button
+            type="button"
+            class="text-muted transition-colors hover:text-ink dark:hover:text-white"
+            (click)="goHome()"
+          >
+            Twinscape
+          </button>
+          <span class="text-line dark:text-dark-line">/</span>
+          <span class="font-medium text-ink dark:text-white">Buildings</span>
+        </div>
+        <h1 class="text-xl font-semibold text-ink dark:text-white">Buildings Portfolio</h1>
+        <p class="mt-0.5 text-sm text-muted">{{ subtitle() }}</p>
+      </div>
+      <button
+        type="button"
+        class="flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+        (click)="addBuilding()"
+      >
+        <svg class="size-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14M12 5v14" />
+        </svg>
+        Add building
+      </button>
+    </div>
+  </div>
+
+  <div class="border-b border-line bg-white px-4 py-5 dark:border-dark-line dark:bg-dark-surface sm:px-8">
+    <div class="mx-auto grid max-w-6xl grid-cols-2 gap-4 xl:grid-cols-4">
+      @for (stat of stats(); track stat.label) {
+        <app-stat-tile [tile]="stat" />
+      }
+    </div>
+  </div>
+
+  <div class="mx-auto max-w-6xl px-4 py-8 sm:px-8">
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      @for (building of buildings; track building.slug) {
+        <app-building-card [building]="building" (open)="open(building)" />
+      }
+
+      <button
+        type="button"
+        class="group flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-line p-10 transition-all hover:border-purple-400 dark:border-dark-line dark:hover:border-purple-600"
+        (click)="addBuilding()"
+      >
+        <span class="flex size-12 items-center justify-center rounded-xl bg-gray-100 transition-colors group-hover:bg-purple-50 dark:bg-gray-800 dark:group-hover:bg-purple-900/30">
+          <svg class="size-[22px] text-gray-400 transition-colors group-hover:text-purple-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14M12 5v14" />
+          </svg>
+        </span>
+        <span class="text-center">
+          <span class="block text-sm font-medium text-gray-500 transition-colors group-hover:text-purple-600 dark:text-gray-400 dark:group-hover:text-purple-400">
+            Add new building
+          </span>
+          <span class="mt-0.5 block text-xs text-muted">Upload floor plan or create manually</span>
+        </span>
+      </button>
+    </div>
+  </div>
+</div>

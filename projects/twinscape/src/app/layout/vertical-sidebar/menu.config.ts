@@ -46,15 +46,16 @@ const ALARMS_ICON =
   'M18 9a6 6 0 1 0-12 0c0 6-3 7-3 7h18s-3-1-3-7M10.5 20a2 2 0 0 0 3 0';
 const SETTINGS_ICON =
   'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z';
-const BACK_TO_IOTILITY_ICON =
-  'M4 21V6a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15M13 10h5a1 1 0 0 1 1 1v10M2 21h20M7 9h2M7 13h2M7 17h2M16 14h1M16 17h1';
+/** The chooser's card panels — one large, three small: every vertical at a glance. */
+const VERTICALS_ICON =
+  'M4.5 3h4a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 3 10.5v-6A1.5 1.5 0 0 1 4.5 3zM15.5 3h4a1.5 1.5 0 0 1 1.5 1.5v2a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 14 6.5v-2A1.5 1.5 0 0 1 15.5 3zM15.5 12h4a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 14 19.5v-6A1.5 1.5 0 0 1 15.5 12zM4.5 16h4a1.5 1.5 0 0 1 1.5 1.5v2a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 3 19.5v-2A1.5 1.5 0 0 1 4.5 16z';
 const CHEVRON_LEFT_ICON = 'm15 18-6-6 6-6';
 
 export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
   buildings: {
     subtitle: 'Buildings Portfolio',
-    switcherLabel: 'All Buildings',
-    switcherIcon: BACK_TO_IOTILITY_ICON,
+    switcherLabel: 'All Verticals',
+    switcherIcon: VERTICALS_ICON,
     backLabel: 'Back to IoTility',
     backIcon: CHEVRON_LEFT_ICON,
     sections: [
@@ -95,8 +96,8 @@ export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
   },
   assets: {
     subtitle: 'Indoor Asset Tracker',
-    switcherLabel: 'All Buildings',
-    switcherIcon: BACK_TO_IOTILITY_ICON,
+    switcherLabel: 'All Verticals',
+    switcherIcon: VERTICALS_ICON,
     backLabel: 'Back to IoTility',
     backIcon: CHEVRON_LEFT_ICON,
     sections: [
