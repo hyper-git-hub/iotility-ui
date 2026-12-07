@@ -1,8 +1,12 @@
 import { Routes } from '@angular/router';
-import { loadRemoteModule } from '@angular-architects/native-federation-v4';
 import { authGuard, guestGuard } from './shared/guards/auth.guard';
+import { loadFederatedModule } from './shared/federation';
 
 const fleetpointDashboard = 'fleetpoint/dashboard';
+
+/** A remote's exposed routes, retried through federation if the remote was not up at bootstrap. */
+const remoteRoutes = (remoteName: string): Promise<Routes> =>
+  loadFederatedModule<{ routes: Routes }>(remoteName, './Routes').then((module) => module.routes);
 
 /** Shows the onboarding home page only until the user has visited another app. */
 const returningUser = () => localStorage.getItem('firstLoginCompleted') === 'true';
@@ -69,12 +73,12 @@ export const routes: Routes = [
   {
     path: 'fleetpoint',
     canMatch: [authGuard],
-    loadChildren: () => loadRemoteModule('fleetpoint', './Routes').then((module) => module.routes),
+    loadChildren: () => remoteRoutes('fleetpoint'),
   },
   {
     path: 'twinscape',
     canMatch: [authGuard],
-    loadChildren: () => loadRemoteModule('twinscape', './Routes').then((module) => module.routes),
+    loadChildren: () => remoteRoutes('twinscape'),
   },
   { path: 'fleet', redirectTo: fleetpointDashboard },
 

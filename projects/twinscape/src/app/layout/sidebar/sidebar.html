@@ -1,0 +1,71 @@
+<aside class="twinscape-sidebar" [class.collapsed]="collapsed()">
+  <div class="brand">
+    <ui-logo
+      src="assets/twinscape.svg"
+      alt="Twinscape"
+      size="2.25rem"
+      class="brand-mark"
+    />
+    <div class="brand-text">
+      <strong>Twinscape</strong>
+      <small>IoTility</small>
+    </div>
+    <button
+      type="button"
+      class="brand-toggle"
+      (click)="toggleCollapsed()"
+      [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+      [attr.aria-expanded]="!collapsed()"
+      [tooltip]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+      [position]="collapsed() ? 'right' : 'bottom'"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m15 18-6-6 6-6" />
+      </svg>
+    </button>
+  </div>
+
+  <nav
+    sharedTabIndicator
+    tabIndicatorVariant="pill"
+    aria-label="Primary navigation"
+    (pointerover)="highlightNav($event)"
+    (pointerleave)="clearNavHighlight($event)"
+  >
+    <!-- One hover pill glides between items, like the dropdown options. -->
+    <span class="nav-hover" aria-hidden="true"></span>
+    @for (group of menu; track group.title) {
+      <section>
+        <p>{{ group.title }}</p>
+        @for (item of group.items; track item.route) {
+          <a
+            [routerLink]="routeFor(item.route)"
+            routerLinkActive="active"
+            [tooltip]="collapsed() ? item.label : ''"
+            [position]="'right'"
+            [disabled]="!collapsed()"
+          >
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path [attr.d]="item.icon" />
+            </svg>
+            <span class="nav-label">{{ item.label }}</span>
+          </a>
+        }
+      </section>
+    }
+  </nav>
+
+  <div class="sidebar-footer">
+    <button
+      type="button"
+      class="footer-return"
+      (click)="confirmReturnToIotility()"
+      [tooltip]="'Back to IoTility'"
+      [position]="'right'"
+      [disabled]="!collapsed()"
+    >
+      <span class="footer-return-icon" aria-hidden="true">‹</span>
+      <span class="footer-return-label">Back to IoTility</span>
+    </button>
+  </div>
+</aside>

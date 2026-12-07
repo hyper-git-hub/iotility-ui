@@ -1,0 +1,28 @@
+<section class="rounded-2xl border border-line bg-white p-4 dark:border-dark-line dark:bg-dark-surface">
+  <div class="mb-3 flex items-center justify-between">
+    <span class="text-sm font-semibold text-ink dark:text-white">Recent alarms</span>
+    <button
+      type="button"
+      class="flex items-center gap-1 text-xs text-purple-500 transition-colors hover:text-purple-600 dark:text-purple-400"
+      (click)="viewAll.emit()"
+    >
+      View all
+      <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6" />
+      </svg>
+    </button>
+  </div>
+  <div class="space-y-2">
+    @for (alarm of alarms(); track alarm.title) {
+      <div [class]="rowClass(alarm.tone)">
+        <svg [class]="iconClass(alarm.tone)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path [attr.d]="iconPath(alarm.tone)" />
+        </svg>
+        <div class="min-w-0 flex-1">
+          <div [class]="titleClass(alarm.tone)">{{ alarm.title }}</div>
+          <div class="text-xs text-muted">{{ alarm.sub }}</div>
+        </div>
+      </div>
+    }
+  </div>
+</section>

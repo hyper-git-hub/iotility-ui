@@ -1,0 +1,79 @@
+<aside class="vertical-sidebar" [class.collapsed]="collapsed()">
+  <div class="brand">
+    <ui-logo
+      src="assets/twinscape.svg"
+      alt="Twinscape"
+      size="2.25rem"
+      class="brand-mark"
+    />
+    <div class="brand-text">
+      <strong>Twinscape</strong>
+      <small>{{ nav().subtitle }}</small>
+    </div>
+    <button
+      type="button"
+      class="brand-toggle"
+      (click)="toggleCollapsed()"
+      [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+      [attr.aria-expanded]="!collapsed()"
+      [tooltip]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+      [position]="collapsed() ? 'right' : 'bottom'"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m15 18-6-6 6-6" />
+      </svg>
+    </button>
+  </div>
+
+  <nav
+    sharedTabIndicator
+    tabIndicatorVariant="pill"
+    [attr.aria-label]="nav().subtitle + ' navigation'"
+    (pointerover)="highlightNav($event)"
+    (pointerleave)="clearNavHighlight($event)"
+  >
+    <!-- One hover pill glides between rows, like the dropdown options. -->
+    <span class="nav-hover" aria-hidden="true"></span>
+    @for (section of nav().sections; track section.title) {
+      <section>
+        <p>{{ section.title }}</p>
+        @for (item of section.items; track item.label) {
+          <button
+            type="button"
+            class="nav-item"
+            [class.active]="activeItem() === item.label"
+            [attr.aria-current]="activeItem() === item.label ? 'page' : null"
+            [tooltip]="collapsed() ? item.label : ''"
+            [position]="'right'"
+            (click)="selectItem(item)"
+          >
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path [attr.d]="item.icon" />
+            </svg>
+            <span class="nav-label">{{ item.label }}</span>
+            @if (item.badge) {
+              <em>{{ item.badge }}</em>
+            }
+          </button>
+        }
+      </section>
+    }
+  </nav>
+
+  <div class="sidebar-footer">
+    @if (nav().switcherLabel) {
+      <button type="button" class="footer-row" (click)="goHome()" [tooltip]="collapsed() ? (nav().switcherLabel ?? '') : ''" [position]="'right'">
+        <svg class="footer-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path [attr.d]="nav().switcherIcon" />
+        </svg>
+        <span class="footer-label">{{ nav().switcherLabel }}</span>
+      </button>
+    }
+    <button type="button" class="footer-row" (click)="back()" [tooltip]="collapsed() ? nav().backLabel : ''" [position]="'right'">
+      <svg class="footer-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path [attr.d]="nav().backIcon" />
+      </svg>
+      <span class="footer-label">{{ nav().backLabel }}</span>
+    </button>
+  </div>
+</aside>

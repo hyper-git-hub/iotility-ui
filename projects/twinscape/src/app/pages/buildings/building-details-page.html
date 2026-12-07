@@ -1,0 +1,68 @@
+<div class="min-h-full bg-canvas dark:bg-dark-canvas">
+  @if (building(); as building) {
+    <div class="sticky top-0 z-10 border-b border-line bg-white px-4 py-4 dark:border-dark-line dark:bg-dark-surface sm:px-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="mb-0.5 flex flex-wrap items-center gap-2">
+            <h1 class="text-base font-semibold text-ink dark:text-white">{{ building.name }}</h1>
+            <span class="rounded-full bg-cyan-50 px-2 py-0.5 text-xs capitalize text-cyan-700 dark:bg-cyan-900/20 dark:text-cyan-300">{{ building.type }}</span>
+            <span class="rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-600 dark:bg-green-900/20 dark:text-green-400">{{ building.certification }}</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs text-muted">
+            <svg class="size-[11px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
+              <circle cx="12" cy="10" r="3" />
+            </svg>
+            <span>{{ building.address }}</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-700"
+          (click)="openFloorPlan()"
+        >
+          <svg class="size-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
+            <circle cx="12" cy="10" r="3" />
+          </svg>
+          Open floor plan
+        </button>
+      </div>
+    </div>
+
+    <div class="space-y-5 p-4 sm:p-6">
+      <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        @for (metric of building.metrics; track metric.label) {
+          <app-stat-tile [tile]="metric" appearance="stacked" />
+        }
+      </div>
+
+      <app-esg-card [esg]="building.esg" />
+
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <ui-chart-card title="Today's occupancy" [height]="220" skeleton="line">
+          <ui-line-chart [categories]="occupancyCategories()" [series]="occupancySeries()" [legend]="false" />
+        </ui-chart-card>
+        <ui-chart-card title="Energy this week (kWh)" [height]="220">
+          <ui-bar-chart [categories]="energyCategories()" [series]="energySeries()" [legend]="false" />
+        </ui-chart-card>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <app-alarms-card [alarms]="building.alarms" (viewAll)="viewAllAlarms()" />
+        <app-glance-card [rows]="building.glance" (floorPlan)="openFloorPlan()" />
+      </div>
+    </div>
+  } @else {
+    <div class="flex min-h-full flex-col items-center justify-center gap-3 p-8 text-center">
+      <p class="text-sm text-muted">That building is not in this portfolio.</p>
+      <button
+        type="button"
+        class="rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+        (click)="goBack()"
+      >
+        Back to Buildings Portfolio
+      </button>
+    </div>
+  }
+</div>

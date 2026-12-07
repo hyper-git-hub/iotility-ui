@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { Router } from '@angular/router';
 import { DropdownOption, PlatformHeader, secureStorage } from '@iotility/shared-ui';
 
@@ -18,6 +18,9 @@ interface StoredUser {
   styleUrl: './twinscape-header.css',
 })
 export class TwinscapeHeader {
+  /** Opens the sidebar on mobile, mirroring FleetPoint's header; hidden when the page has no rail. */
+  readonly menuVisible = input(false);
+  readonly menuToggle = output<void>();
   protected readonly identity = this.readIdentity();
 
   constructor(private readonly router: Router) {}

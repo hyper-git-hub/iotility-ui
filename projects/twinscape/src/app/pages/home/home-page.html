@@ -1,8 +1,31 @@
 <main class="home-page">
-  <app-under-development
-    [appName]="appName"
-    [description]="description"
-    [logo]="logo"
-    (back)="goBack()"
-  />
+  <header class="page-head">
+    <span class="page-logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" />
+        <path d="M4 7.5 12 12l8-4.5" />
+        <path d="M12 12v9" />
+      </svg>
+    </span>
+    <div class="page-identity">
+      <h1>Twinscape</h1>
+      <p>IoTility Digital Twin Platform</p>
+    </div>
+  </header>
+
+  <p class="page-desc">
+    Choose your digital twin vertical. Start with one, expand to all three as your needs grow.
+    All share the same login and platform.
+  </p>
+
+  <section class="vertical-grid" aria-label="Twinscape verticals">
+    @for (vertical of verticals; track vertical.id) {
+      <app-vertical-card [vertical]="vertical" (open)="openVertical($event)" />
+    }
+  </section>
+
+  <p class="page-foot">
+    All three verticals share the same login, sidebar and data platform — unique to IoTility
+    Twinscape.
+  </p>
 </main>
