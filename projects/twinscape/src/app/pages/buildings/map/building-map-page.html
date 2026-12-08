@@ -1,0 +1,142 @@
+<ts-page-header title="Building Map" subtitle="Pick a floor, read it through a layer, and select a room to see and control what is in it." [showFloor]="true" />
+
+<div class="ts-page map-page" [class.has-room]="!!selected() && wide()">
+  <!-- Elevation rail: floors stacked as the building stands, each showing its live load. -->
+  <nav class="ts-card rail" aria-label="Floors">
+    <header class="rail-head">
+      <p class="ts-eyebrow">{{ store.site().short }}</p>
+      <p class="rail-sub">{{ floors().length }} floors</p>
+    </header>
+    <ol class="rail-list" (keydown)="rail($event)">
+      @for (floor of floors(); track floor.id) {
+        <li>
+          <button
+            type="button"
+            class="rail-floor"
+            [id]="'floor-' + floor.id"
+            [class.active]="floor.id === store.floorId()"
+            [attr.aria-current]="floor.id === store.floorId() ? 'true' : null"
+            [attr.tabindex]="floor.id === store.floorId() ? 0 : -1"
+            (click)="chooseFloor(floor.id)"
+          >
+            <span class="rail-tag">{{ floor.short }}</span>
+            <span class="rail-load" aria-hidden="true"><i [style.transform]="'scaleX(' + floor.share + ')'"></i></span>
+            <span class="rail-count" [title]="floor.people.toLocaleString() + ' people'">{{ compact(floor.people) }}</span>
+            @if (floor.alerts) {
+              <span class="rail-alert" [attr.aria-label]="floor.alerts + ' open alerts'"></span>
+            }
+          </button>
+        </li>
+      }
+    </ol>
+  </nav>
+
+  <section class="ts-card stage">
+    <header class="stage-head">
+      <div class="min-w-0">
+        <h2 class="ts-card-title">{{ store.floor().label }}</h2>
+        <p class="ts-card-sub">
+          {{ count(floorTotals().people, 'person', 'people') }} · {{ floorTotals().lit }} of {{ count(floorTotals().rooms, 'room') }} lit
+          @if (floorTotals().poorAir) {
+            · <span class="text-danger">{{ floorTotals().poorAir }} with poor air</span>
+          }
+        </p>
+      </div>
+      <div class="stage-tools">
+        <ts-segmented label="Map layer" size="sm" [options]="layerOptions" [value]="layer()" (valueChange)="setLayer($event)" />
+        <ts-segmented label="View" size="sm" [options]="viewOptions" [value]="view()" (valueChange)="setView($event)" />
+      </div>
+    </header>
+
+    @if (view() === 'plan') {
+      <div class="stage-plan" animate.enter="view-in">
+        <ts-floor-plan [rooms]="plan()" [layer]="layer()" [selectedId]="selectedId()" [planKey]="store.floorId()" (selected)="select($event)" />
+      </div>
+    } @else {
+      <div class="stage-list @container" animate.enter="view-in">
+        <table class="ts-table">
+          <caption class="sr-only">Rooms on {{ store.floor().label }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Room</th>
+              <th scope="col" class="hidden @md:table-cell">People</th>
+              <th scope="col" class="hidden @2xl:table-cell">Updated</th>
+              <th scope="col" class="hidden @md:table-cell">Lights</th>
+              <th scope="col" class="hidden @xl:table-cell">Temp</th>
+              <th scope="col">CO₂</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (room of listRooms(); track room.id) {
+              <tr [class.selected]="room.id === selectedId()">
+                <th scope="row">
+                  <button type="button" class="row-btn" [attr.aria-pressed]="room.id === selectedId()" (click)="select(room.id)">{{ room.name }}</button>
+                  <span class="row-sub @md:hidden" [class.text-danger]="(room.people ?? 0) > room.capacity">
+                    {{ room.source === 'none' ? 'Not counted' : room.countStatus === 'unavailable' ? 'Count unavailable' : grouped(room.people ?? 0) + ' / ' + grouped(room.capacity) + ' people' }}
+                    @if (lighting(room); as light) { · {{ !light.total ? 'no lights' : light.on ? light.on + '/' + light.total + ' lights on' : 'lights off' }} }
+                  </span>
+                </th>
+                <td class="hidden @md:table-cell">
+                  @if (room.source === 'none') {
+                    <span class="text-muted">Not counted</span>
+                  } @else if (room.countStatus === 'unavailable') {
+                    <span class="ts-chip" data-tone="warning"><i></i>Unavailable</span>
+                  } @else {
+                    <span class="whitespace-nowrap tabular-nums" [class.text-danger]="(room.people ?? 0) > room.capacity">{{ grouped(room.people ?? 0) }} / {{ grouped(room.capacity) }}</span>
+                    @if (room.countStatus === 'stale') { <span class="text-warning"> · late</span> }
+                  }
+                </td>
+                <td class="hidden text-muted @2xl:table-cell">{{ room.source === 'none' ? '—' : ago(room.countUpdatedAt, store.now()) }}</td>
+                <td class="hidden whitespace-nowrap @md:table-cell">
+                  @if (lighting(room); as light) {
+                    @if (!light.total) { <span class="text-muted">—</span> }
+                    @else if (light.on) { <span class="lit"><i></i>{{ light.on }}/{{ light.total }} on</span> }
+                    @else { <span class="text-muted">Off</span> }
+                  }
+                </td>
+                <td class="hidden tabular-nums @xl:table-cell">{{ room.temperature.toFixed(1) }}°C</td>
+                <td><span class="air" [attr.data-air]="airBand(room.co2).tone">{{ room.co2 }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <footer class="legend" aria-label="Legend">
+      @switch (layer()) {
+        @case ('occupancy') {
+          <span><i class="sw sw-ramp"></i>Empty → full</span>
+          <span><i class="sw" style="background: var(--color-danger)"></i>Over capacity</span>
+          <span><i class="sw sw-hatch"></i>Count unavailable</span>
+        }
+        @case ('lighting') {
+          <span><i class="sw sw-light"></i>Lit (brighter = higher level)</span>
+          <span><i class="sw sw-off"></i>Off</span>
+        }
+        @case ('air') {
+          <span><i class="sw" style="background: var(--color-success)"></i>Good · under 800 ppm</span>
+          <span><i class="sw" style="background: var(--color-warning)"></i>Fair · 800–1,100</span>
+          <span><i class="sw" style="background: var(--color-danger)"></i>Poor · over 1,100</span>
+        }
+      }
+      <span class="legend-hint">Hover a room for readings · click, Enter or Space to open it</span>
+    </footer>
+  </section>
+
+  @if (wide()) {
+    @if (selected(); as room) {
+      <aside class="ts-card room-dock" animate.enter="dock-in" animate.leave="dock-out" aria-label="Room details">
+        <app-room-panel [room]="room" (closed)="select(null)" />
+      </aside>
+    }
+  }
+</div>
+
+@if (!wide()) {
+  <ts-drawer [open]="!!selected()" label="Room details" width="26rem" (closed)="select(null)">
+    @if (selected(); as room) {
+      <app-room-panel [room]="room" (closed)="select(null)" />
+    }
+  </ts-drawer>
+}
