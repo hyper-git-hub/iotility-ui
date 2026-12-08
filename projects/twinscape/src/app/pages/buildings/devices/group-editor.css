@@ -1,0 +1,35 @@
+@reference "../../../../styles.css";
+
+.ge-title { @apply mt-1 text-lg font-bold tracking-tight text-ink dark:text-white; }
+.ge-form { @apply flex flex-col gap-5; }
+.ui-control.invalid { border-color: var(--color-danger); }
+.ge-picker { @apply min-w-0; }
+.ge-legend { @apply mb-1.5 flex w-full items-center justify-between text-xs font-medium text-ink dark:text-brand-200; }
+.ge-legend b { @apply font-medium text-danger; }
+.ge-count { @apply font-normal text-muted; font-variant-numeric: tabular-nums; }
+.ge-tools { @apply mb-2 flex flex-wrap items-center gap-2; }
+.ge-search { @apply relative min-w-[12rem] flex-1; }
+.ge-search ts-icon { @apply pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted; }
+.ge-search input { padding-left: 2.1rem; }
+.ge-floor { @apply w-auto min-w-[9rem]; }
+.ge-list {
+  @apply max-h-64 overflow-y-auto rounded-xl border border-line dark:border-dark-line;
+  scrollbar-width: thin;
+}
+.ge-list.invalid { border-color: var(--color-danger); }
+.ge-list li + li { @apply border-t border-line/70 dark:border-dark-line/60; }
+.ge-list label {
+  @apply flex cursor-pointer items-center gap-3 px-3 py-2;
+  transition: background-color 120ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ge-list label:hover { @apply bg-brand-50/60 dark:bg-white/[0.03]; }
+}
+.ge-name { @apply block truncate text-[13px] font-medium text-ink dark:text-white; }
+.ge-sub { @apply block truncate text-[11px] text-muted; }
+.ge-empty { @apply px-3 py-6 text-center text-xs text-muted; }
+.ge-more { @apply flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[11px] text-muted; }
+.ge-approve {
+  @apply flex items-center justify-between gap-4 rounded-xl border border-line bg-canvas/60 p-4 dark:border-dark-line dark:bg-white/[0.02];
+}
+.ge-approve-title { @apply flex items-center gap-2 text-[13px] font-semibold text-ink dark:text-white; }

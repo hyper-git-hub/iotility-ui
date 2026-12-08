@@ -1,0 +1,218 @@
+<ts-page-header title="Devices & Groups" subtitle="Every connected device with its state, latest reading and the controls your role permits.">
+  @if (store.canControl()) {
+    <button header-actions type="button" class="ts-btn ts-btn-primary" (click)="editing.set(null)"><ts-icon name="plus" />New group</button>
+  }
+</ts-page-header>
+
+<div class="ts-page">
+  <section class="summary ts-stagger" aria-label="Device summary">
+    <div style="--i: 0"><span class="ts-eyebrow">Devices</span><strong>{{ grouped(counts().total) }}</strong></div>
+    <div style="--i: 1"><span class="ts-eyebrow">Online</span><strong class="text-success">{{ grouped(counts().online) }}</strong></div>
+    <button type="button" style="--i: 2" class="summary-link" (click)="showOffline()">
+      <span class="ts-eyebrow">Offline</span><strong [class.text-danger]="counts().offline">{{ grouped(counts().offline) }}</strong><ts-icon name="chevron" />
+    </button>
+    <div style="--i: 3"><span class="ts-eyebrow">Lights on</span><strong>{{ grouped(counts().lightsOn) }}<small>/ {{ grouped(counts().lights) }}</small></strong></div>
+    <div class="summary-tabs" style="--i: 4">
+      <ts-segmented label="Show" [options]="tabs()" [value]="tab()" (valueChange)="setTab($event)" />
+    </div>
+  </section>
+
+  @if (tab() === 'devices') {
+    <shared-filter-bar
+      class="filters"
+      ariaLabel="Device filters"
+      searchPlaceholder="Search name, ID or vendor…"
+      searchAriaLabel="Search devices"
+      [search]="search()"
+      [dropdowns]="dropdowns()"
+      clearLabel="Clear"
+      (searchChange)="search.set($event)"
+      (filterChange)="filter($event)"
+      (cleared)="clear()"
+    />
+    <section class="ts-card devices" animate.enter="view-in">
+
+      @if (picked().size) {
+        <div class="bulk" animate.enter="bulk-in" animate.leave="bulk-out" role="region" aria-label="Selection actions">
+          <span><strong>{{ picked().size }}</strong> selected · {{ pickedLights().length }} lights or switches</span>
+          <div class="flex gap-2">
+            <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" [disabled]="!pickedLights().length || !store.canControl()" (click)="bulk(true)"><ts-icon name="power" />Switch on</button>
+            <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" [disabled]="!pickedLights().length || !store.canControl()" (click)="bulk(false)">Switch off</button>
+            <button type="button" class="ts-icon-btn" aria-label="Clear selection" (click)="clearPicked()"><ts-icon name="x" /></button>
+          </div>
+        </div>
+      }
+
+      <div class="table-wrap @container">
+        <table class="ts-table">
+          <caption class="sr-only">Devices</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="w-10">
+                <input type="checkbox" class="ui-checkbox" aria-label="Select controllable devices shown" [checked]="allPicked()" (change)="pickAll()" [disabled]="!store.canControl()" />
+              </th>
+              <th scope="col">Device</th>
+              <th scope="col" class="hidden @4xl:table-cell">Location</th>
+              <th scope="col" class="hidden @lg:table-cell">State</th>
+              <th scope="col" class="hidden @3xl:table-cell">Reading</th>
+              <th scope="col" class="hidden @2xl:table-cell">Last update</th>
+              <th scope="col" class="text-right">Control</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (device of visible(); track device.id) {
+              <tr [class.picked]="picked().has(device.id)" [class.offline]="device.connectivity === 'offline'">
+                <td>
+                  @if (device.control) {
+                    <input type="checkbox" class="ui-checkbox" [attr.aria-label]="'Select ' + device.name" [checked]="picked().has(device.id)" (change)="pick(device.id)" [disabled]="!store.canControl()" />
+                  }
+                </td>
+                <td>
+                  <div class="dev">
+                    <span class="dev-icon" [attr.data-type]="device.type" [class.lit]="device.state.on && (device.type === 'light' || device.type === 'switch')"><ts-icon [name]="typeIcon[device.type]" /></span>
+                    <div class="min-w-0">
+                      <p class="dev-name" [title]="device.name">{{ device.name }}</p>
+                      <p class="dev-sub" [title]="device.id + ' · ' + typeLabel(device.type) + ' · ' + device.vendor">{{ device.id }} · {{ typeLabel(device.type) }}<span class="hidden @5xl:inline"> · {{ device.vendor }}</span></p>
+                      <p class="dev-state @lg:hidden"><ng-container *ngTemplateOutlet="stateTpl; context: { $implicit: device }" /></p>
+                    </div>
+                  </div>
+                </td>
+                <td class="hidden @4xl:table-cell">
+                  @if (device.roomId) {
+                    <a class="loc" [routerLink]="links.to('map')" [queryParams]="{ room: device.roomId }">{{ store.locationLabel(device.floorId, device.roomId) }}</a>
+                  } @else {
+                    <span class="text-muted">{{ store.locationLabel(device.floorId, null) }}</span>
+                  }
+                </td>
+                <td class="hidden whitespace-nowrap @lg:table-cell"><ng-container *ngTemplateOutlet="stateTpl; context: { $implicit: device }" /></td>
+                <td class="hidden tabular-nums @3xl:table-cell">{{ reading(device) }}</td>
+                <td class="hidden text-muted @2xl:table-cell" [tooltip]="device.connectivity === 'offline' ? 'No data since then' : ''">{{ ago(device.updatedAt, store.now()) }}</td>
+                <td>
+                  <div class="ctl">
+                    @switch (device.control) {
+                      @case ('setpoint') {
+                        <div class="stepper" [class.locked]="!store.canControl()">
+                          <button type="button" [attr.aria-label]="'Lower ' + device.name + ' setpoint'" [disabled]="!store.canControl()" (click)="step(device, -0.5)">−</button>
+                          <span>{{ device.state.setpoint?.toFixed(1) }}°</span>
+                          <button type="button" [attr.aria-label]="'Raise ' + device.name + ' setpoint'" [disabled]="!store.canControl()" (click)="step(device, 0.5)">+</button>
+                        </div>
+                      }
+                      @case (null) {
+                        <span class="text-[11px] text-muted">Read-only</span>
+                      }
+                      @default {
+                        <ts-switch size="sm" [checked]="!!device.state.on" [disabled]="!store.canControl()" [label]="device.name" (checkedChange)="toggle(device, $event)" />
+                      }
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7">
+                  <div class="ts-empty">
+                    <svg viewBox="0 0 24 24"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35" /></svg>
+                    <strong>No devices match</strong>
+                    <p>Try another location or type, or clear the filters.</p>
+                    <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm mt-2" (click)="clear()">Clear filters</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="table-foot">
+        <span>Showing {{ visible().length }} of {{ filtered().length }}@if (activeFilters()) { · {{ activeFilters() }} {{ activeFilters() === 1 ? 'filter' : 'filters' }} }</span>
+        @if (visible().length < filtered().length) {
+          <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" (click)="limit.set(limit() + 30)">Show 30 more</button>
+        }
+      </footer>
+    </section>
+  } @else {
+    <section class="groups ts-stagger" animate.enter="view-in" aria-label="Device groups">
+      @for (card of visibleGroups(); track card.group.id; let i = $index) {
+        <article class="ts-card group" [style.--i]="i">
+          <header class="group-head">
+            <div class="min-w-0">
+              <h2 class="group-name" [title]="card.group.name">{{ card.group.name }}</h2>
+              <p class="group-desc" [title]="card.group.description">{{ card.group.description || card.place }}</p>
+            </div>
+            @if (card.group.automationApproved) {
+              <span class="ts-chip" data-tone="success" tooltip="Rules may switch this group"><ts-icon name="shield" />Automation</span>
+            } @else {
+              <span class="ts-chip" tooltip="Not approved for rules"><ts-icon name="lock" />Manual only</span>
+            }
+          </header>
+          <dl class="group-stats">
+            <div><dt>Devices</dt><dd>{{ card.total }}</dd></div>
+            <div><dt>Lights on</dt><dd>{{ card.lightsOn }}<small>/ {{ card.lights }}</small></dd></div>
+            <div><dt>Offline</dt><dd [class.text-danger]="card.offline">{{ card.offline }}</dd></div>
+          </dl>
+          @if (card.lights) {
+            <div class="group-bar" aria-hidden="true"><span [style.transform]="'scaleX(' + card.lightsOn / card.lights + ')'"></span></div>
+          }
+          <footer class="group-foot">
+            @if (card.lights) {
+              <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" [disabled]="!store.canControl()" (click)="groupCommand(card.group, true)"><ts-icon name="power" />All on</button>
+              <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" [disabled]="!store.canControl()" (click)="groupCommand(card.group, false)">All off</button>
+            } @else if (card.thermostats) {
+              <span class="group-note">{{ card.thermostats }} {{ card.thermostats === 1 ? 'thermostat' : 'thermostats' }} · set from the device list</span>
+            } @else {
+              <span class="group-note">No devices yet{{ store.canControl() ? ' · edit to add some' : '' }}</span>
+            }
+            <span class="flex-1"></span>
+            <button type="button" class="ts-icon-btn" aria-label="Show devices" tooltip="Show devices" (click)="showGroupDevices(card.group)"><ts-icon name="list" /></button>
+            @if (store.canControl()) {
+              <button type="button" class="ts-icon-btn" aria-label="Edit group" tooltip="Edit" (click)="editing.set(card.group)"><ts-icon name="edit" /></button>
+            }
+            @if (store.isAdmin()) {
+              @if (confirmDelete() === card.group.id) {
+                <button type="button" class="ts-btn ts-btn-danger ts-btn-sm" animate.enter="outcome-in" (click)="removeGroup(card.group.id)" (blur)="confirmDelete.set(null)">Delete?</button>
+              } @else {
+                <button type="button" class="ts-icon-btn danger" aria-label="Delete group" tooltip="Delete" (click)="confirmDelete.set(card.group.id)"><ts-icon name="trash" /></button>
+              }
+            }
+          </footer>
+        </article>
+      }
+      @if (store.canControl()) {
+        <button type="button" class="group-new" [style.--i]="visibleGroups().length" (click)="editing.set(null)">
+          <span><ts-icon name="plus" /></span>
+          <strong>New group</strong>
+          <small>Name a set of lights, switches or thermostats to control together.</small>
+        </button>
+      } @else if (!groupCards().length) {
+        <div class="ts-card ts-empty col-span-full">
+          <strong>No groups yet</strong>
+          <p>Operators and administrators create groups to control lights and thermostats together.</p>
+        </div>
+      }
+    </section>
+    @if (groupCards().length > visibleGroups().length) {
+      <ts-list-foot class="bare" [shown]="visibleGroups().length" [total]="groupCards().length" [step]="12" (more)="groupLimit.set(groupLimit() + 12)" />
+    }
+  }
+
+  @if (!store.canControl()) {
+    <p class="readonly"><ts-icon name="lock" />Viewing as a viewer: states are live, but commands are disabled.</p>
+  }
+</div>
+
+<app-command-results [runId]="resultsRun()" (closed)="resultsRun.set(null)" (retried)="resultsRun.set($event)" />
+<app-group-editor [group]="editing()" (closed)="editing.set(undefined)" />
+
+<!-- Device state with the latest command outcome: its own column on wide screens, under the name on phones. -->
+<ng-template #stateTpl let-device>
+  @if (device.connectivity === 'offline') {
+    <span class="ts-chip" data-tone="danger"><i></i>Offline</span>
+  } @else {
+    <span class="state" [class.alarm]="device.state.alarm">{{ stateText(device) }}</span>
+  }
+  @if (outcomes().get(device.id); as result) {
+    <span class="outcome" [attr.data-outcome]="result" animate.enter="outcome-in">
+      @if (result === 'pending') { <i class="spin"></i> } @else if (result === 'confirmed') { <ts-icon name="check" /> } @else { <ts-icon name="x" /> }
+      {{ outcomeLabel[result] }}
+    </span>
+  }
+</ng-template>

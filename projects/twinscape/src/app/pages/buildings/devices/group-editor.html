@@ -1,0 +1,77 @@
+<ts-modal [open]="open()" size="lg" labelledBy="group-title" (closed)="closed.emit()">
+  <div modal-header>
+    <p class="ts-eyebrow">{{ editing() ? 'Edit group' : 'New group' }}</p>
+    <h2 id="group-title" class="ge-title">{{ editing() ? name() || 'Untitled group' : 'Create a device group' }}</h2>
+  </div>
+
+  <form class="ge-form" novalidate (submit)="$event.preventDefault(); save()">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <label class="ts-field">
+        <span>Name <b>*</b></span>
+        <input class="ui-control" [class.invalid]="nameError()" [value]="name()" (input)="name.set(value($event))" placeholder="e.g. Level 12 meeting rooms" maxlength="60" [attr.aria-invalid]="!!nameError()" />
+        @if (nameError()) { <small class="ts-error" role="alert">{{ nameError() }}</small> }
+      </label>
+      <label class="ts-field">
+        <span>Description</span>
+        <input class="ui-control" [value]="description()" (input)="description.set(value($event))" placeholder="What the group is for" maxlength="120" />
+      </label>
+    </div>
+
+    <fieldset class="ge-picker">
+      <legend class="ge-legend">
+        <span>Devices <b>*</b></span>
+        <span class="ge-count">{{ chosen().size }} selected</span>
+      </legend>
+      <div class="ge-tools">
+        <div class="ge-search">
+          <ts-icon name="search" />
+          <input class="ui-control" type="search" placeholder="Search name or ID" [value]="query()" (input)="setQuery(value($event))" aria-label="Search devices" />
+        </div>
+        <select class="ui-control ge-floor" [value]="floorFilter()" (change)="setFloor(value($event))" aria-label="Floor">
+          <option value="">All floors</option>
+          @for (floor of store.siteFloors(); track floor.id) {
+            <option [value]="floor.id">{{ floor.label }}</option>
+          }
+        </select>
+        <button type="button" class="ts-btn ts-btn-ghost ts-btn-sm" (click)="toggleAllVisible()">{{ allVisibleChosen() ? 'Clear shown' : 'Select shown' }}</button>
+      </div>
+      <ul class="ge-list" [class.invalid]="devicesError()">
+        @for (device of shownCandidates(); track device.id) {
+          <li>
+            <label>
+              <input type="checkbox" class="ui-checkbox" [checked]="chosen().has(device.id)" (change)="toggle(device.id)" />
+              <span class="min-w-0 flex-1">
+                <span class="ge-name">{{ device.name }}</span>
+                <span class="ge-sub">{{ typeLabel(device.type) }} · {{ store.locationLabel(device.floorId, device.roomId) }}</span>
+              </span>
+              @if (device.connectivity === 'offline') { <span class="ts-chip" data-tone="danger"><i></i>Offline</span> }
+            </label>
+          </li>
+        } @empty {
+          <li class="ge-empty">No controllable devices match.</li>
+        }
+        @if (candidates().length > shownCandidates().length) {
+          <li class="ge-more">
+            <span>Showing {{ shownCandidates().length }} of {{ candidates().length.toLocaleString() }} · search or pick a floor to narrow</span>
+            <button type="button" class="ts-btn ts-btn-ghost ts-btn-sm" (click)="pickLimit.set(pickLimit() + 60)">Show more</button>
+          </li>
+        }
+      </ul>
+      @if (devicesError()) { <small class="ts-error" role="alert">{{ devicesError() }}</small> }
+    </fieldset>
+
+    <div class="ge-approve">
+      <div class="min-w-0">
+        <p class="ge-approve-title"><ts-icon name="shield" />Approved for automation</p>
+        <p class="ts-hint">Rules may only switch groups a site administrator has approved.{{ store.isAdmin() ? '' : ' Only administrators can change this.' }}</p>
+      </div>
+      <ts-switch [checked]="approved()" (checkedChange)="approved.set($event)" [disabled]="!store.isAdmin()" label="Approved for automation" />
+    </div>
+    <button type="submit" hidden></button>
+  </form>
+
+  <div modal-footer class="flex w-full justify-end gap-2">
+    <button type="button" class="ts-btn ts-btn-secondary" (click)="closed.emit()">Cancel</button>
+    <button type="button" class="ts-btn ts-btn-primary" (click)="save()"><ts-icon name="check" />{{ editing() ? 'Save group' : 'Create group' }}</button>
+  </div>
+</ts-modal>
