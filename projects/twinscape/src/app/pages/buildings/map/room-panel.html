@@ -59,6 +59,19 @@
     </section>
   }
 
+  @if (cameras().length) {
+    <section class="rp-section rp-cams">
+      @for (camera of cameras(); track camera.id) {
+        <a class="ts-btn ts-btn-secondary ts-btn-sm" [routerLink]="links.to('cameras')" [queryParams]="{ camera: camera.id }">
+          <ts-icon name="camera" /><span class="truncate">{{ cameras().length > 1 ? camera.name : 'View live camera' }}</span>
+          @if (camera.status === 'offline') {
+            <span class="text-danger">· offline</span>
+          }
+        </a>
+      }
+    </section>
+  }
+
   <!-- Lighting: permitted controls, each reporting whether the device confirmed. -->
   @if (lights().length) {
     <section class="rp-section">

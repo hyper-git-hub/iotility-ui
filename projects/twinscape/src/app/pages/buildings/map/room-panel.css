@@ -141,3 +141,5 @@
 
 /* Inside the mobile sheet the drawer supplies the close button. */
 :host-context(ts-drawer) .rp-close { display: none; }
+.rp-cams { @apply flex-row flex-wrap; }
+.rp-cams a { @apply max-w-full; }

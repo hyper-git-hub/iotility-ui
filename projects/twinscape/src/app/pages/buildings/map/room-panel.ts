@@ -65,6 +65,7 @@ export class RoomPanel {
   });
   protected readonly alerts = computed(() => this.store.openAlerts().filter((alert) => alert.roomId === this.room().id));
   protected readonly override = computed(() => this.store.overrideFor(this.room().id));
+  protected readonly cameras = computed(() => this.store.cameras().filter((camera) => camera.roomId === this.room().id));
   protected readonly rules = computed(() => this.store.rulesForRoom(this.room().id));
   protected readonly ruleNames = computed(() => this.rules().map((rule) => rule.name).join(', '));
 

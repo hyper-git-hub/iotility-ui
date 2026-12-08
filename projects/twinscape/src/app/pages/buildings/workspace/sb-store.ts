@@ -38,6 +38,7 @@ import {
   runsFor,
   usersSeed,
 } from './sb.seed';
+import { Camera, camerasFor } from './sb.cameras';
 /** Everything the store starts from: the demo portfolio until real APIs replace it. */
 interface Dataset {
   sites: BuildingSite[];
@@ -50,6 +51,7 @@ interface Dataset {
   overrides: ManualOverride[];
   audit: AuditEntry[];
   users: PortalUser[];
+  cameras: Camera[];
 }
 
 /** Room lighting summary derived from the room's lights and switches. */
@@ -98,6 +100,7 @@ export class SmartBuildingStore {
   private readonly auditState = signal<readonly AuditEntry[]>(this.seed.audit);
   private readonly usersState = signal<readonly PortalUser[]>(this.seed.users);
   private readonly commandRunsState = signal<readonly CommandRun[]>([]);
+  private readonly camerasState = signal<readonly Camera[]>(this.seed.cameras);
 
   readonly prefs = signal<NotificationPrefs>(DEFAULT_PREFS);
   readonly thresholds = signal<readonly AlertThreshold[]>(DEFAULT_THRESHOLDS);
@@ -153,6 +156,14 @@ export class SmartBuildingStore {
       else map.set(device.roomId, [device]);
     }
     return map;
+  });
+
+  /** The building's cameras; analytics cameras follow their occupancy device's connectivity. */
+  readonly cameras = computed<readonly Camera[]>(() => {
+    const devices = this.deviceById();
+    return this.camerasState()
+      .filter((camera) => camera.buildingSlug === this.buildingSlug())
+      .map((camera) => this.withDevice(camera, devices));
   });
 
   readonly roomById = computed(() => new Map(this.roomsState().map((room) => [room.id, room])));
@@ -519,6 +530,16 @@ export class SmartBuildingStore {
     this.auditState.update((list) => [{ id: `a${Date.now()}${Math.random()}`, at: Date.now(), actor, role, category, action, target, outcome }, ...list].slice(0, 200));
   }
 
+  /** Turns a camera's continuous recording on or off; logged like any other command. */
+  setRecording(cameraId: string, on: boolean): void {
+    const camera = this.camerasState().find((entry) => entry.id === cameraId);
+    if (!camera || camera.kind !== 'security' || camera.recording === on || !this.canControl()) return;
+    this.camerasState.update((list) => list.map((entry) => (entry.id === cameraId ? { ...entry, recording: on } : entry)));
+    this.log('command', on ? 'Started recording' : 'Stopped recording', `${camera.name} (${camera.id})`);
+    if (on) this.toast.success('Recording started', camera.name);
+    else this.toast.warning('Recording stopped', `${camera.name} is live only until recording is turned back on.`);
+  }
+
   // ── Simulation ─────────────────────────────────────────────────────────────────────────────────
   /** People drift a little every few seconds; a few rooms empty out or fill up, which drives the rules. */
   private simulate(): void {
@@ -632,6 +653,13 @@ export class SmartBuildingStore {
     this.roomsState.update((rooms) => rooms.map((room) => (room.id === id ? { ...room, ...patch } : room)));
   }
 
+  private withDevice(camera: Camera, devices: ReadonlyMap<string, Device>): Camera {
+    const device = camera.deviceId ? devices.get(camera.deviceId) : undefined;
+    if (!device) return camera;
+    const status = device.connectivity === 'online' ? 'live' : 'offline';
+    return status === camera.status ? camera : { ...camera, status, lastFrameAt: status === 'live' ? Date.now() : device.updatedAt };
+  }
+
   private patchDevice(id: string, patch: Partial<Device>): void {
     this.devicesState.update((devices) => devices.map((device) => (device.id === id ? { ...device, ...patch } : device)));
   }
@@ -687,5 +715,6 @@ function buildDemo(now: number): Dataset {
     overrides: overridesFor(rooms, now),
     audit: auditSeed(now),
     users: usersSeed(now),
+    cameras: SITES.flatMap((site) => camerasFor(site, floors[site.slug], bySite(rooms, site.slug), bySite(devices, site.slug), now)),
   };
 }

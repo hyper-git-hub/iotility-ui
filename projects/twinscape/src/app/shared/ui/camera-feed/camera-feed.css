@@ -1,0 +1,39 @@
+@reference "../../../../styles.css";
+
+:host {
+  @apply relative block aspect-video w-full overflow-hidden bg-[#0d0f12];
+  container-type: inline-size;
+}
+canvas {
+  @apply absolute inset-0 size-full;
+}
+
+/* On-screen display, burnt in like an NVR's: small, monospaced, legible on any picture. */
+.osd {
+  @apply pointer-events-none absolute top-[3.5cqw] select-none whitespace-nowrap font-mono font-semibold leading-none text-white/90;
+  font-size: clamp(9px, 2.6cqw, 14px);
+  text-shadow: 0 0 2px rgb(0 0 0 / 0.9), 0 1px 1px rgb(0 0 0 / 0.8);
+  font-variant-numeric: tabular-nums;
+}
+.osd-id { left: 3.5cqw; }
+.osd-time { right: 3.5cqw; }
+
+.lost-note {
+  @apply absolute inset-0 flex flex-col items-center justify-center gap-1 px-3 text-center text-white/80;
+}
+.lost-note svg {
+  @apply mb-1 size-[max(18px,7cqw)] max-h-8 max-w-8 text-white/50;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lost-note strong {
+  @apply font-semibold tracking-wide;
+  font-size: clamp(11px, 3.4cqw, 15px);
+}
+.lost-note small {
+  @apply text-white/55;
+  font-size: clamp(10px, 2.8cqw, 13px);
+}

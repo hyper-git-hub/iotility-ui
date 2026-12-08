@@ -41,6 +41,8 @@ const OCCUPANCY_ICON =
   'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M22 19v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8';
 const PORTFOLIO_ICON =
   'M3 21h18M5 21V8l7-5 7 5v13M9 21v-5h6v5M9 11h.01M15 11h.01';
+/** A CCTV camera on its wall bracket. */
+const CAMERA_ICON = 'M3 7.5 15.5 4l1.6 5.6L4.6 13.1zM17.1 9.6l3.4-1v4l-2.6.8M9.5 11.6 11 17H5v4';
 const AUTOMATION_ICON =
   'M12 8V4H8M4 12a8 8 0 0 1 8-8M20 12a8 8 0 0 1-8 8M16 20h-4v-4M9 12h6M12 9v6';
 const DEVICES_ICON =
@@ -70,6 +72,7 @@ export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
           { label: 'Overview', route: '/vertical/buildings/overview', icon: OVERVIEW_ICON },
           { label: 'Building Map', route: '/vertical/buildings/map', icon: FLOOR_PLAN_ICON },
           { label: 'Occupancy', route: '/vertical/buildings/occupancy', icon: OCCUPANCY_ICON },
+          { label: 'Live Cameras', route: '/vertical/buildings/cameras', icon: CAMERA_ICON },
         ],
       },
       {

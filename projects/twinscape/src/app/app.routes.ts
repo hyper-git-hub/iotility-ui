@@ -31,6 +31,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/buildings/map/building-map-page').then((module) => module.BuildingMapPage),
       },
       {
+        path: 'vertical/buildings/cameras',
+        title: 'Twinscape | Live Cameras',
+        loadComponent: () => import('./pages/buildings/cameras/cameras-page').then((module) => module.CamerasPage),
+      },
+      {
         path: 'vertical/buildings/devices',
         title: 'Twinscape | Devices & Groups',
         loadComponent: () => import('./pages/buildings/devices/devices-page').then((module) => module.DevicesPage),
