@@ -1,0 +1,69 @@
+@reference "../../../../styles.css";
+
+.re-title { @apply mt-1 truncate text-lg font-bold tracking-tight text-ink dark:text-white; }
+.re-form { @apply flex flex-col gap-5; }
+.ui-control.invalid { border-color: var(--color-danger); }
+.re-step { @apply flex flex-col gap-3 rounded-2xl border border-line p-4 dark:border-dark-line; }
+.re-step > header { @apply flex flex-wrap items-center gap-2.5; }
+.re-step h3 { @apply text-[13px] font-semibold text-ink dark:text-white; }
+.re-step header small { @apply text-[11px] text-muted; }
+.re-step header ts-segmented { @apply ml-auto; }
+.re-num {
+  @apply grid size-5 place-items-center rounded-full bg-brand-600 text-[10px] font-bold text-white;
+}
+.re-row { @apply flex flex-wrap items-start gap-4; }
+.re-in { animation: re-in 240ms var(--ease-out) both; }
+@keyframes re-in { from { opacity: 0; transform: translateY(-4px); } }
+
+.re-days { @apply flex flex-wrap gap-1; }
+.re-days button {
+  @apply h-9 min-w-[2.75rem] rounded-lg border border-line px-2 text-xs font-medium text-muted dark:border-dark-line;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms var(--ease-out);
+}
+.re-days button:active { transform: scale(0.95); }
+.re-days button.on { @apply border-brand-600 bg-brand-600 text-white; }
+@media (hover: hover) and (pointer: fine) {
+  .re-days button:not(.on):hover { @apply border-brand-300 text-ink dark:text-white; }
+}
+
+.re-delay {
+  @apply flex h-[var(--control-height,2.5rem)] items-center overflow-hidden rounded-[var(--control-radius,0.625rem)] border border-line bg-white dark:border-dark-line dark:bg-dark-surface;
+}
+.re-delay input {
+  @apply h-full min-w-0 flex-1 border-0 bg-transparent px-2 text-center text-sm font-semibold text-ink outline-none dark:text-white;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+}
+.re-delay input::-webkit-inner-spin-button { display: none; }
+.re-delay span { @apply pr-2 text-xs text-muted; }
+.re-delay button {
+  @apply grid h-full w-9 place-items-center text-base text-muted;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+.re-delay button:active { @apply bg-canvas dark:bg-white/5; }
+@media (hover: hover) and (pointer: fine) {
+  .re-delay button:hover { @apply text-brand-700 dark:text-brand-300; }
+}
+
+.re-conditions { @apply flex flex-col gap-1.5; }
+.re-conditions li > label, .re-conditions li.locked {
+  @apply flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2;
+  transition: background-color 120ms ease;
+}
+.re-conditions li.locked { @apply cursor-default bg-canvas dark:bg-white/[0.03]; }
+.re-conditions li.locked ts-icon { @apply mt-0.5 text-sm text-muted; }
+@media (hover: hover) and (pointer: fine) {
+  .re-conditions li > label:hover { @apply bg-canvas dark:bg-white/[0.03]; }
+}
+.re-conditions input { @apply mt-0.5; }
+.re-conditions strong { @apply block text-[13px] font-medium text-ink dark:text-white; }
+.re-conditions small { @apply block text-[11px] text-muted; }
+
+.re-trigger { @apply flex items-center; }
+.re-trigger span { @apply flex-1 truncate text-left; }
+
+.re-summary {
+  @apply flex items-start gap-2 rounded-xl bg-brand-50 px-4 py-3 text-[13px] font-medium text-brand-800 dark:bg-brand-500/10 dark:text-brand-200;
+}
+.re-summary ts-icon { @apply mt-0.5 shrink-0; }
+.re-precedence { @apply -mt-2 px-1 text-[11px] text-muted; }

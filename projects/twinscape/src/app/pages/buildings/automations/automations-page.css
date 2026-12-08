@@ -1,0 +1,67 @@
+@reference "../../../../styles.css";
+
+:host { @apply block; }
+.toolbar { @apply mb-5 flex flex-wrap items-center gap-3; }
+.filter-chip {
+  @apply inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 py-1 pl-3 pr-1 text-xs font-medium text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200;
+}
+.filter-chip button {
+  @apply grid size-6 place-items-center rounded-full;
+  transition: background-color 150ms ease;
+}
+.filter-chip button ts-icon { transition: transform 200ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .filter-chip button:hover { @apply bg-brand-100 dark:bg-white/10; }
+  .filter-chip button:hover ts-icon { transform: rotate(90deg); }
+}
+.chip-in { animation: chip-in 200ms var(--ease-out) both; }
+@keyframes chip-in { from { opacity: 0; transform: scale(0.94); } }
+.view-in { animation: view-in 260ms var(--ease-out) both; }
+@keyframes view-in { from { opacity: 0; transform: translateY(6px); } }
+
+.rules { @apply flex flex-col gap-3; }
+.rule {
+  @apply flex flex-col gap-4 p-5 lg:flex-row lg:items-center;
+  transition: opacity 200ms ease, box-shadow 400ms ease;
+}
+.rule.off .rule-main > div { opacity: 0.6; }
+.rule.flash { box-shadow: 0 0 0 2px var(--color-brand-500), var(--shadow-card); }
+.rule-main { @apply flex min-w-0 flex-1 items-start gap-4; }
+.rule-main ts-switch { @apply mt-0.5; }
+.rule-name { @apply line-clamp-2 text-[15px] font-semibold text-ink dark:text-white; overflow-wrap: anywhere; }
+.rule-flow { @apply mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink/80 dark:text-white/80; }
+.step { @apply inline-flex min-w-0 max-w-full items-center gap-1.5; overflow-wrap: anywhere; }
+.step ts-icon { flex-shrink: 0; }
+.step ts-icon { @apply text-brand-600 dark:text-brand-300; }
+.flow-arrow { @apply text-[11px] text-muted; }
+.rule-conds { @apply mt-2 flex flex-wrap gap-1.5; }
+.rule-conds span { @apply max-w-full rounded-md bg-canvas px-2 py-0.5 text-[11px] text-muted dark:bg-white/5; }
+.rule-warn { @apply mt-2 flex items-center gap-1.5 text-[11px] font-medium text-warning; }
+
+.rule-meta { @apply flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 dark:border-dark-line; }
+.rule-meta dt { @apply text-[11px] text-muted; }
+.rule-meta dd { @apply mt-1 flex items-center gap-2 whitespace-nowrap text-[13px] font-semibold text-ink dark:text-white; font-variant-numeric: tabular-nums; }
+.rule-meta dd small { @apply text-[11px] font-normal text-muted; }
+.rule-meta > div { @apply min-w-[6.5rem]; }
+@media (min-width: 1024px) { .rule-meta { @apply flex-nowrap; } }
+.rule-actions { @apply ml-auto flex min-w-0 justify-end; }
+
+.overrides { @apply flex flex-col px-5; }
+.overrides li { @apply flex flex-wrap items-center gap-4 border-b border-line/70 py-3.5 last:border-b-0 dark:border-dark-line/60; }
+.ov-icon { @apply grid size-9 shrink-0 self-start place-items-center rounded-xl bg-info/10 text-info; }
+.ov-title { @apply text-[13px] font-semibold text-ink dark:text-white; overflow-wrap: anywhere; }
+.ov-sub { @apply text-[11px] text-muted; overflow-wrap: anywhere; }
+.run-rule { @apply min-w-40 max-w-64 font-medium; overflow-wrap: anywhere; }
+.run-stack { @apply mt-0.5 block text-[11px] font-normal text-muted; }
+.run-summary { @apply min-w-56 text-muted; }
+.ov-bar { @apply mt-2 h-1 max-w-xs overflow-hidden rounded-full bg-line dark:bg-dark-line; }
+.ov-bar span { @apply block h-full origin-left rounded-full bg-info; transition: transform 1s linear; }
+/* Text keeps at least 14rem; on narrow cards expiry and action wrap below it, right-aligned. */
+.ov-main { @apply min-w-0; flex: 1 1 14rem; }
+.ov-expiry { @apply ml-auto flex flex-col items-end; }
+.ov-expiry strong { @apply text-sm text-ink dark:text-white; font-variant-numeric: tabular-nums; }
+.ov-expiry small { @apply text-[11px] text-muted; }
+.precedence { @apply flex flex-wrap items-center gap-2 border-t border-line px-5 py-3 text-xs text-ink dark:border-dark-line dark:text-white; }
+.precedence ts-icon { @apply text-muted; }
+.precedence b { @apply mr-1.5 inline-grid size-4 place-items-center rounded-full bg-brand-600 text-[9px] text-white; }
+.precedence em { @apply ml-auto not-italic text-muted; }
