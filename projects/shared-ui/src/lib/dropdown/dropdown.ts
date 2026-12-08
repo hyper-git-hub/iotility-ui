@@ -60,9 +60,31 @@ export class Dropdown implements AfterViewInit {
     trigger?.classList.add('ui-control', 'ui-select');
     if (this.density() === 'compact') trigger?.classList.add('ui-control-sm');
   }
+  /** Opens upward when the panel would be cut off below (by the viewport or a scrolling modal/card). */
+  protected readonly flipped = signal(false);
   protected toggle(): void {
+    if (!this.isOpen()) this.flipped.set(this.placement() === 'bottom' && this.shouldFlip());
     this.isOpen.update((v) => !v);
     if (this.isOpen()) this.localSelected.set([...this.selected()]);
+  }
+  private shouldFlip(): boolean {
+    const host = this.element.nativeElement;
+    const rect = host.getBoundingClientRect();
+    let top = 0;
+    let bottom = globalThis.innerHeight ?? 0;
+    for (let node = host.parentElement; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (/(auto|scroll|hidden|clip)/.test(style.overflowY)) {
+        const box = node.getBoundingClientRect();
+        top = Math.max(top, box.top);
+        bottom = Math.min(bottom, box.bottom);
+      }
+    }
+    // Panel height: list (max-h-60 = 240px, ~44px a row) + padding and gap + the search box.
+    const needed = Math.min(240, this.options().length * 44) + 26 + (this.searchable() ? 46 : 0);
+    const below = bottom - rect.bottom;
+    const above = rect.top - top;
+    return below < needed && above > below;
   }
   protected choose(option: DropdownOption): void {
     if (option.disabled) return;
