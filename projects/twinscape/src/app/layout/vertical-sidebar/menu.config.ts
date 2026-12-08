@@ -2,10 +2,14 @@ import { VerticalId } from '../../shared/verticals/vertical.model';
 
 export interface VerticalNavItem {
   readonly label: string;
-  /** Count pill next to the label (the mock shows "Alarms 4"). */
-  readonly badge?: string;
+  /** Workspace route (absolute, without the /twinscape prefix). */
+  readonly route: string;
+  /** Live count shown beside the label; read from the smart-building store. */
+  readonly badge?: 'alerts';
   /** SVG path data drawn with `currentColor`. */
   readonly icon: string;
+  /** Match the route exactly (the portfolio root would otherwise stay active everywhere). */
+  readonly exact?: boolean;
 }
 
 export interface VerticalNavSection {
@@ -33,15 +37,15 @@ export interface VerticalNav {
 
 const OVERVIEW_ICON = 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z';
 const FLOOR_PLAN_ICON = 'M4 4h16v16H4zM4 10h16M14 10v10';
-const TENANTS_ICON =
+const OCCUPANCY_ICON =
   'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M22 19v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8';
-const DOCUMENTS_ICON =
-  'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6';
+const PORTFOLIO_ICON =
+  'M3 21h18M5 21V8l7-5 7 5v13M9 21v-5h6v5M9 11h.01M15 11h.01';
+const AUTOMATION_ICON =
+  'M12 8V4H8M4 12a8 8 0 0 1 8-8M20 12a8 8 0 0 1-8 8M16 20h-4v-4M9 12h6M12 9v6';
 const DEVICES_ICON =
   'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4';
 const UTILITIES_ICON = 'M13 2 4 14h7l-1 8 9-12h-7z';
-const CAMERAS_ICON =
-  'M4 8h3l2-2h6l2 2h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7';
 const ALARMS_ICON =
   'M18 9a6 6 0 1 0-12 0c0 6-3 7-3 7h18s-3-1-3-7M10.5 20a2 2 0 0 0 3 0';
 const SETTINGS_ICON =
@@ -53,38 +57,36 @@ const CHEVRON_LEFT_ICON = 'm15 18-6-6 6-6';
 
 export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
   buildings: {
-    subtitle: 'Buildings Portfolio',
+    subtitle: 'Smart Buildings',
     switcherLabel: 'All Verticals',
     switcherIcon: VERTICALS_ICON,
     backLabel: 'Back to IoTility',
     backIcon: CHEVRON_LEFT_ICON,
     sections: [
       {
-        title: 'Overview',
+        title: 'Monitor',
         items: [
-          { label: 'Overview', icon: OVERVIEW_ICON },
-          { label: 'Floor Plan', icon: FLOOR_PLAN_ICON },
+          { label: 'Portfolio', route: '/vertical/buildings', icon: PORTFOLIO_ICON, exact: true },
+          { label: 'Overview', route: '/vertical/buildings/overview', icon: OVERVIEW_ICON },
+          { label: 'Building Map', route: '/vertical/buildings/map', icon: FLOOR_PLAN_ICON },
+          { label: 'Occupancy', route: '/vertical/buildings/occupancy', icon: OCCUPANCY_ICON },
         ],
       },
       {
-        title: 'Property',
+        title: 'Operate',
         items: [
-          { label: 'Tenants', icon: TENANTS_ICON },
-          { label: 'Documents', icon: DOCUMENTS_ICON },
+          { label: 'Devices & Groups', route: '/vertical/buildings/devices', icon: DEVICES_ICON },
+          { label: 'Automations', route: '/vertical/buildings/automations', icon: AUTOMATION_ICON },
+          { label: 'Alerts & Events', route: '/vertical/buildings/alerts', icon: ALARMS_ICON, badge: 'alerts' },
         ],
       },
       {
-        title: 'Operations',
-        items: [
-          { label: 'Devices', icon: DEVICES_ICON },
-          { label: 'Utilities', icon: UTILITIES_ICON },
-          { label: 'Cameras', icon: CAMERAS_ICON },
-          { label: 'Alarms', icon: ALARMS_ICON, badge: '4' },
-        ],
+        title: 'Insights',
+        items: [{ label: 'Utilities & Reports', route: '/vertical/buildings/utilities', icon: UTILITIES_ICON }],
       },
       {
         title: 'Admin',
-        items: [{ label: 'Settings', icon: SETTINGS_ICON }],
+        items: [{ label: 'Users & Settings', route: '/vertical/buildings/settings', icon: SETTINGS_ICON }],
       },
     ],
   },
@@ -103,7 +105,7 @@ export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
     sections: [
       {
         title: 'Overview',
-        items: [{ label: 'Indoor Asset Tracking', icon: OVERVIEW_ICON }],
+        items: [{ label: 'Indoor Asset Tracking', route: '/vertical/assets', icon: OVERVIEW_ICON }],
       },
     ],
   },
