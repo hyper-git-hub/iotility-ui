@@ -1,0 +1,147 @@
+@reference "../../../../styles.css";
+
+:host {
+  --modal-max-width: 84rem;
+}
+
+.vw-head h2 { @apply truncate; }
+.vw-head p { @apply truncate; }
+
+.vw { @apply grid grid-cols-1 gap-5 pb-2; }
+@container (min-width: 52rem) {
+  .vw { grid-template-columns: minmax(0, 1fr) 20rem; }
+}
+.vw-main { @apply min-w-0; }
+
+/* Stage: the picture, with its mode badge and the pan pad when zoomed. */
+/* Never taller than most of the screen, so the transport bar stays in view. */
+.vw-stage {
+  @apply relative mx-auto overflow-hidden rounded-xl bg-black;
+  max-width: calc(62vh * 16 / 9);
+  touch-action: none;
+}
+.vw-stage.zoomed { cursor: grab; }
+.vw-stage.zoomed:active { cursor: grabbing; }
+.vw-stage:fullscreen { @apply grid place-items-center rounded-none; }
+.vw-stage:fullscreen ts-camera-feed { max-height: 100vh; width: min(100vw, calc(100vh * 16 / 9)); }
+
+.vw-mode {
+  @apply pointer-events-none absolute bottom-3 left-3 inline-flex h-6 items-center gap-1.5 rounded-md bg-black/60 px-2 text-[11px] font-bold uppercase tracking-[0.08em] text-white;
+  backdrop-filter: blur(4px);
+}
+.vw-mode i { @apply size-1.5 rounded-full bg-emerald-400; }
+.vw-mode.playback { @apply bg-amber-500/85 text-black; }
+.vw-mode.playback i { @apply bg-black; }
+
+.vw-pad {
+  @apply absolute bottom-3 right-3 grid size-[5.5rem] grid-cols-3 grid-rows-3 rounded-full bg-black/55 text-white;
+  backdrop-filter: blur(4px);
+  animation: pad-in 200ms var(--ease-out) both;
+}
+@keyframes pad-in { from { opacity: 0; scale: 0.92; } }
+.vw-pad button {
+  @apply grid place-items-center rounded-full text-sm;
+  transition: background-color 120ms ease;
+}
+.vw-pad .up { grid-area: 1 / 2; }
+.vw-pad .up ts-icon { rotate: -90deg; }
+.vw-pad .left { grid-area: 2 / 1; }
+.vw-pad .left ts-icon { rotate: 180deg; }
+.vw-pad .right { grid-area: 2 / 3; }
+.vw-pad .down { grid-area: 3 / 2; }
+.vw-pad .down ts-icon { rotate: 90deg; }
+@media (hover: hover) and (pointer: fine) {
+  .vw-pad button:hover { @apply bg-white/15; }
+}
+
+/* Transport bar: back to live, the 24-hour timeline with its event ticks, position, tools. */
+.vw-bar { @apply mt-3 flex flex-wrap items-center gap-x-3 gap-y-2; }
+.vw-live {
+  @apply inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-semibold text-ink dark:border-dark-line dark:text-white;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.vw-live i { @apply size-1.5 rounded-full bg-muted; }
+.vw-live.on { @apply border-transparent bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300; }
+.vw-live.on i { @apply bg-emerald-500; }
+.vw-live:disabled { cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .vw-live:not(:disabled):hover { @apply border-brand-300 text-brand-700 dark:text-white; }
+}
+
+.vw-timeline { @apply relative order-last w-full min-w-0 pb-4 pt-1 sm:order-none sm:w-auto sm:flex-1; }
+.vw-timeline.disabled { @apply opacity-50; }
+.vw-ticks { @apply pointer-events-none absolute inset-x-0 top-1 h-6; }
+.vw-ticks i {
+  @apply absolute top-1 h-4 w-px bg-brand-400/60;
+}
+.vw-ticks i[data-kind='line'], .vw-ticks i[data-kind='loiter'] { @apply bg-amber-500/80; }
+.vw-ticks i[data-kind='tamper'], .vw-ticks i[data-kind='offline'] { @apply w-0.5 bg-danger; }
+.vw-timeline input {
+  @apply relative block h-6 w-full cursor-pointer appearance-none bg-transparent;
+}
+.vw-timeline input:disabled { cursor: not-allowed; }
+.vw-timeline input::-webkit-slider-runnable-track {
+  @apply h-1 rounded-full bg-line dark:bg-dark-line;
+}
+.vw-timeline input::-moz-range-track {
+  @apply h-1 rounded-full bg-line dark:bg-dark-line;
+}
+.vw-timeline input::-webkit-slider-thumb {
+  @apply -mt-1.5 size-4 appearance-none rounded-full border-2 border-white bg-brand-600 dark:border-dark-surface;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+.vw-timeline input::-moz-range-thumb {
+  @apply size-3 rounded-full border-2 border-white bg-brand-600;
+}
+.vw-timeline input:focus-visible { @apply outline-none; }
+.vw-timeline input:focus-visible::-webkit-slider-thumb { @apply ring-4 ring-brand-500/25; }
+.vw-hours { @apply pointer-events-none absolute inset-x-0 bottom-0 h-3.5 text-[10px] text-muted tabular-nums; }
+.vw-hours span { @apply absolute -translate-x-1/2; }
+.vw-hours span:first-child { @apply translate-x-0; }
+.vw-hours .now { @apply right-0 translate-x-0; }
+
+.vw-pos { @apply min-w-[7.5rem] shrink-0 text-xs font-medium text-ink tabular-nums dark:text-white; }
+.vw-pos.playback { @apply text-amber-600 dark:text-amber-400; }
+.vw-tools { @apply ml-auto flex shrink-0 items-center gap-0.5; }
+.vw-tools svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.vw-zoom { @apply w-8 text-center text-xs font-semibold text-muted; }
+.vw-divider { @apply mx-1.5 h-5 w-px bg-line dark:bg-dark-line; }
+.vw-note { @apply mt-2 flex items-center gap-2 text-xs text-muted; }
+
+/* Side: facts, recording, the event list (each one jumps playback to its moment). */
+.vw-side { @apply flex min-w-0 flex-col gap-5; }
+.vw-facts { @apply grid gap-2.5 text-[13px]; }
+.vw-facts > div { @apply grid grid-cols-[6.5rem_minmax(0,1fr)] items-baseline gap-3; }
+.vw-facts dt { @apply text-xs text-muted; }
+.vw-facts dd { @apply min-w-0 text-ink dark:text-white; overflow-wrap: anywhere; }
+.vw-facts dd.one-line { @apply truncate; }
+.vw-rec dd { @apply flex items-center justify-between gap-2 overflow-visible; }
+.vw-rec dd span { @apply truncate; }
+
+.vw-events h3 { @apply mb-2 text-xs font-semibold text-ink dark:text-white; }
+.vw-events h3 small { @apply ml-1 font-normal text-muted; }
+.vw-events ol { @apply -mx-2 max-h-64 overflow-y-auto overscroll-contain; }
+.vw-events button {
+  @apply flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] text-ink dark:text-white;
+  transition: background-color 120ms ease;
+}
+.vw-events button:disabled { cursor: default; }
+.vw-events button i { @apply size-1.5 shrink-0 rounded-full bg-brand-400; }
+.vw-events button[data-kind='line'] i, .vw-events button[data-kind='loiter'] i { @apply bg-amber-500; }
+.vw-events button[data-kind='tamper'] i, .vw-events button[data-kind='offline'] i { @apply bg-danger; }
+.vw-events time { @apply shrink-0 text-[11px] text-muted; }
+@media (hover: hover) and (pointer: fine) {
+  .vw-events button:not(:disabled):hover { @apply bg-canvas dark:bg-white/5; }
+}
+.vw-quiet { @apply text-xs text-muted; }
+.vw-links { @apply mt-auto flex flex-wrap gap-2; }
+
+.vw-foot { @apply flex w-full items-center justify-between text-xs text-muted; }
+.vw-foot > span { @apply flex items-center gap-1; }
+.vw-foot kbd {
+  @apply ml-1 hidden rounded border border-line px-1 font-sans text-[10px] leading-4 text-muted dark:border-dark-line sm:inline-block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vw-pad { animation: none; }
+}

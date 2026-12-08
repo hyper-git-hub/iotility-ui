@@ -32,6 +32,9 @@ export interface BuildingEsg {
   readonly energy: string;
   readonly score: string;
   readonly scoreTone: 'amber' | 'emerald';
+  /** ESG score and the certification's target, out of 100. */
+  readonly points: number;
+  readonly goal: number;
   readonly target: string;
   readonly water: string;
 }
@@ -70,6 +73,8 @@ export interface Building {
   readonly floors: number;
   /** Card area label, e.g. `49k m²`. */
   readonly areaLabel: string;
+  /** Gross floor area in m². */
+  readonly area: number;
   readonly occupancy: BuildingOccupancy;
   readonly devicesOnline: number;
   readonly peopleInside: number;
@@ -109,6 +114,7 @@ export const BUILDINGS: readonly Building[] = [
     location: 'Dubai, UAE',
     floors: 35,
     areaLabel: '49k m²',
+    area: 48500,
     occupancy: { percent: 83, occupied: 118, vacant: 24 },
     devicesOnline: 1198,
     peopleInside: 847,
@@ -121,6 +127,8 @@ export const BUILDINGS: readonly Building[] = [
       energy: '185 kWh',
       score: '72/100',
       scoreTone: 'amber',
+      points: 72,
+      goal: 80,
       target: 'LEED Gold target: 80',
       water: '48,200 L',
     },
@@ -196,6 +204,7 @@ export const BUILDINGS: readonly Building[] = [
     location: 'Doha, Qatar',
     floors: 10,
     areaLabel: '18k m²',
+    area: 17600,
     occupancy: { percent: 88, occupied: 42, vacant: 6 },
     devicesOnline: 376,
     peopleInside: 312,
@@ -208,6 +217,8 @@ export const BUILDINGS: readonly Building[] = [
       energy: '165 kWh',
       score: '78/100',
       scoreTone: 'emerald',
+      points: 78,
+      goal: 85,
       target: 'GSAS 4-Star target: 85',
       water: '12,400 L',
     },
@@ -271,42 +282,3 @@ export const BUILDINGS: readonly Building[] = [
     },
   },
 ];
-
-/** Everything the portfolio header and stat row show, summed from the buildings. */
-export interface PortfolioTotals {
-  readonly buildings: number;
-  readonly units: number;
-  readonly occupied: number;
-  readonly occupiedPercent: number;
-  readonly devices: number;
-  readonly alerts: number;
-}
-
-export function portfolioTotals(buildings: readonly Building[]): PortfolioTotals {
-  const units = buildings.reduce((sum, building) => sum + building.occupancy.occupied + building.occupancy.vacant, 0);
-  const occupied = buildings.reduce((sum, building) => sum + building.occupancy.occupied, 0);
-  return {
-    buildings: buildings.length,
-    units,
-    occupied,
-    occupiedPercent: units ? Math.round((occupied / units) * 100) : 0,
-    devices: buildings.reduce((sum, building) => sum + building.devicesOnline, 0),
-    alerts: buildings.reduce((sum, building) => sum + building.alerts, 0),
-  };
-}
-
-/** The four tinted stat cards under the portfolio header. */
-export function portfolioStats(totals: PortfolioTotals): readonly StatTile[] {
-  return [
-    { value: String(totals.buildings), label: 'Total Buildings', sub: 'in portfolio', tone: 'purple', icon: STAT_ICONS.building },
-    {
-      value: `${totals.occupiedPercent}%`,
-      label: 'Units Occupied',
-      sub: `${totals.occupied} of ${totals.units} units`,
-      tone: 'blue',
-      icon: STAT_ICONS.users,
-    },
-    { value: totals.devices.toLocaleString('en-US'), label: 'Devices Online', sub: 'across all buildings', tone: 'emerald', icon: STAT_ICONS.cpu },
-    { value: String(totals.alerts), label: 'Active Alerts', sub: 'Require attention', tone: 'red', icon: STAT_ICONS.alert },
-  ];
-}

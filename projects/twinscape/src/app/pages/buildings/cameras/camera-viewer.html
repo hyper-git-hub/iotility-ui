@@ -1,0 +1,157 @@
+<ts-modal [open]="!!camera()" size="xl" labelledBy="cam-viewer-title" (closed)="closed.emit()">
+  @if (view(); as cam) {
+    <div modal-header class="vw-head">
+      <h2 id="cam-viewer-title">{{ cam.name }}</h2>
+      <p>{{ floorLabel(cam) }} · {{ cam.zone }} · <span class="font-mono">{{ cam.id }}</span></p>
+    </div>
+  }
+
+  @if (view(); as cam) {
+    <div class="@container"><div class="vw">
+      <div class="vw-main">
+        <div
+          #stage
+          class="vw-stage"
+          [class.zoomed]="zoom() > 1"
+          (pointerdown)="grab($event)"
+          (pointermove)="move($event)"
+          (pointerup)="release()"
+          (pointercancel)="release()"
+          (dblclick)="fullscreen()"
+        >
+          <ts-camera-feed
+            #feed
+            [camera]="cam"
+            [timeZone]="timeZone()"
+            [people]="people()"
+            [offset]="offset() * 1000"
+            [zoom]="zoom()"
+            [panX]="panX()"
+            [panY]="panY()"
+            [maxWidth]="1600"
+            [lostNote]="lostNote()"
+          />
+          <span class="vw-mode" [class.playback]="offset() < 0" aria-live="polite">
+            <i></i>{{ offset() < 0 ? 'Playback' : cam.status === 'live' ? 'Live' : 'Offline' }}
+          </span>
+          @if (zoom() > 1) {
+            <div class="vw-pad" role="group" aria-label="Pan">
+              <button type="button" class="up" aria-label="Pan up" (click)="pan(0, -0.25)"><ts-icon name="chevron" /></button>
+              <button type="button" class="left" aria-label="Pan left" (click)="pan(-0.25, 0)"><ts-icon name="chevron" /></button>
+              <button type="button" class="right" aria-label="Pan right" (click)="pan(0.25, 0)"><ts-icon name="chevron" /></button>
+              <button type="button" class="down" aria-label="Pan down" (click)="pan(0, 0.25)"><ts-icon name="chevron" /></button>
+            </div>
+          }
+        </div>
+
+        <div class="vw-bar">
+          <button type="button" class="vw-live" [class.on]="offset() === 0" [disabled]="offset() === 0" (click)="goLive()"><i></i>Live</button>
+          <div class="vw-timeline" [class.disabled]="!canPlayback()">
+            <div class="vw-ticks" aria-hidden="true">
+              @for (tick of ticks(); track $index) {
+                <i [style.left.%]="tick.left" [attr.data-kind]="tick.kind"></i>
+              }
+            </div>
+            <input
+              type="range"
+              min="-86400"
+              max="0"
+              step="5"
+              [value]="offset()"
+              [disabled]="!canPlayback()"
+              aria-label="Playback position, last 24 hours"
+              [attr.aria-valuetext]="position()"
+              (input)="scrub($event)"
+            />
+            <div class="vw-hours" aria-hidden="true">
+              @for (hour of hours(); track hour.left) {
+                <span [style.left.%]="hour.left">{{ hour.label }}</span>
+              }
+              <span class="now">Now</span>
+            </div>
+          </div>
+          <span class="vw-pos" [class.playback]="offset() < 0">{{ position() }}</span>
+          <div class="vw-tools">
+            <button type="button" class="ts-icon-btn" aria-label="Zoom out" [disabled]="zoom() === 1" (click)="zoomBy(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35M8 11h6" /></svg></button>
+            <span class="vw-zoom tabular-nums" [attr.aria-label]="'Zoom ' + zoom() + ' times'">{{ zoom() }}×</span>
+            <button type="button" class="ts-icon-btn" aria-label="Zoom in" [disabled]="zoom() === 4" (click)="zoomBy(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35M11 8v6M8 11h6" /></svg></button>
+            <span class="vw-divider" aria-hidden="true"></span>
+            <button type="button" class="ts-icon-btn" aria-label="Save snapshot" [disabled]="cam.status === 'offline' && offset() === 0" (click)="snapshot()"><ts-icon name="camera" /></button>
+            @if (canFullscreen) {
+              <button type="button" class="ts-icon-btn" aria-label="Full screen" (click)="fullscreen()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg></button>
+            }
+          </div>
+        </div>
+        @if (!canPlayback()) {
+          <p class="vw-note">
+            <ts-icon name="lock" />
+            {{ cam.kind === 'analytics' ? 'Not recorded. This camera only reports people counts, and faces are masked.' : 'Recording is off, so there is nothing to play back.' }}
+          </p>
+        }
+      </div>
+
+      <aside class="vw-side">
+        <dl class="vw-facts">
+          <div><dt>Status</dt><dd>
+            @if (cam.status === 'live') {
+              <span class="ts-chip" data-tone="success"><i></i>Live</span>
+            } @else {
+              <span class="ts-chip" data-tone="danger"><i></i>Offline · {{ ago(cam.lastFrameAt, store.now()) }}</span>
+            }
+          </dd></div>
+          <div><dt>Type</dt><dd>{{ cam.kind === 'analytics' ? 'People counting' : 'Security' }} · {{ sceneLabel[cam.scene] }}</dd></div>
+          <div><dt>Model</dt><dd class="one-line" [title]="cam.model">{{ cam.model }}</dd></div>
+          <div><dt>Stream</dt><dd class="tabular-nums">{{ cam.resolution }} · {{ cam.fps }} fps{{ cam.ptz ? ' · PTZ' : '' }}</dd></div>
+          @if (cam.kind === 'analytics') {
+            <div><dt>Counting now</dt><dd class="tabular-nums">{{ people() }} {{ people() === 1 ? 'person' : 'people' }}</dd></div>
+          } @else {
+            <div class="vw-rec">
+              <dt>Recording</dt>
+              <dd>
+                <span>{{ cam.recording ? 'On · ' + cam.retentionDays + ' days kept' : 'Off' }}</span>
+                <ts-switch size="sm" label="Continuous recording" [checked]="cam.recording" [disabled]="!store.canControl()" (checkedChange)="setRecording($event)" />
+              </dd>
+            </div>
+          }
+          <div><dt>Analytics</dt><dd>{{ cam.features.join(', ') }}</dd></div>
+        </dl>
+
+        <section class="vw-events">
+          <h3>Events <small>last 24 h</small></h3>
+          @if (events().length) {
+            <ol>
+              @for (event of events(); track event.at + event.kind) {
+                <li>
+                  <button type="button" [disabled]="!canPlayback() || event.kind === 'offline'" (click)="jump(event)" [attr.data-kind]="event.kind">
+                    <i></i>
+                    <span class="min-w-0 flex-1 truncate">{{ event.label }}</span>
+                    <time class="tabular-nums">{{ ago(event.at, store.now()) }}</time>
+                  </button>
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="vw-quiet">Nothing detected in the last 24 hours.</p>
+          }
+        </section>
+
+        <div class="vw-links">
+          @if (cam.roomId) {
+            <a class="ts-btn ts-btn-secondary ts-btn-sm" [routerLink]="links.to('map')" [queryParams]="{ room: cam.roomId }"><ts-icon name="map" />Show on map</a>
+          }
+          @if (cam.deviceId) {
+            <a class="ts-btn ts-btn-ghost ts-btn-sm" [routerLink]="links.to('devices')" [queryParams]="{ floor: cam.floorId, type: 'occupancy-camera' }"><ts-icon name="chip" />Device</a>
+          }
+        </div>
+      </aside>
+    </div></div>
+  }
+
+  @if (view(); as cam) {
+    <div modal-footer class="vw-foot">
+      <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" [disabled]="cameras().length < 2" (click)="step(-1)"><ts-icon name="chevron" class="rotate-180" />Previous</button>
+      <span class="tabular-nums">{{ index() >= 0 ? index() + 1 : '–' }} of {{ cameras().length }}<kbd aria-hidden="true">←</kbd><kbd aria-hidden="true">→</kbd></span>
+      <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" [disabled]="cameras().length < 2" (click)="step(1)">Next<ts-icon name="chevron" /></button>
+    </div>
+  }
+</ts-modal>

@@ -1,0 +1,166 @@
+@reference "../../../styles.css";
+
+:host { @apply block min-h-full bg-canvas dark:bg-dark-canvas; }
+
+.pf-wrap { @apply mx-auto w-full max-w-[1920px] px-4 sm:px-6 lg:px-8; }
+
+/* ── Header: title, one line of context, then the portfolio's figures on hairlines ───────────── */
+.pf-head { @apply border-b border-line bg-white pb-6 pt-5 dark:border-dark-line dark:bg-dark-surface; }
+.pf-crumbs { @apply mb-2 flex items-center gap-1 text-[11px] font-medium text-muted; }
+.pf-crumbs button { @apply text-muted transition-colors; }
+.pf-crumbs svg { @apply size-3 opacity-60; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pf-crumbs [aria-current] { @apply text-ink dark:text-white; }
+@media (hover: hover) and (pointer: fine) {
+  .pf-crumbs button:hover { @apply text-brand-600 dark:text-white; }
+}
+.pf-title { @apply flex flex-wrap items-end justify-between gap-x-6 gap-y-3; }
+.pf-title h1 { @apply text-[28px] font-bold leading-none tracking-[-0.02em] text-ink dark:text-white; }
+.pf-title p { @apply mt-2 text-[13px] text-muted; }
+
+.pf-figures {
+  @apply mt-6 grid grid-cols-2 gap-y-5 border-t border-line pt-5 dark:border-dark-line md:grid-cols-3 xl:grid-cols-5;
+}
+.pf-figures > div { @apply min-w-0 pr-4; }
+@media (min-width: 80rem) {
+  .pf-figures > div + div { @apply border-l border-line pl-6 dark:border-dark-line; }
+}
+.pf-figures dt { @apply flex items-center gap-1.5 text-xs text-muted; }
+.pf-figures dd {
+  @apply mt-1.5 text-[26px] font-semibold leading-none tracking-[-0.02em] text-ink dark:text-white;
+  font-variant-numeric: tabular-nums;
+}
+.pf-figures dd small { @apply ml-1 text-sm font-medium tracking-normal text-muted; }
+.pf-figures dd.danger { @apply text-danger; }
+.pf-figures p { @apply mt-1.5 truncate text-xs text-muted; }
+.pf-figures p.warn { @apply text-warning; }
+.pf-figures p.danger { @apply text-danger; }
+
+/* ── Toolbar ───────────────────────────────────────────────────────────────────────────────── */
+.pf-body { @apply pb-12 pt-6; }
+.pf-toolbar { @apply mb-4 flex flex-wrap items-center justify-between gap-3; }
+.pf-toolbar h2 { @apply text-sm font-semibold text-ink dark:text-white; }
+.pf-toolbar h2 span { @apply ml-1 font-normal text-muted tabular-nums; }
+.pf-tools { @apply flex w-full flex-wrap items-center gap-2 sm:w-auto; }
+.pf-search { @apply relative block min-w-0 flex-1 sm:w-56 sm:flex-none; }
+.pf-search ts-icon { @apply pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted; }
+.pf-search input { @apply h-9 w-full pl-9; }
+.pf-sort { @apply block; }
+
+.pf-empty {
+  @apply flex flex-col items-center gap-2 rounded-2xl border border-dashed border-line px-6 py-14 text-center dark:border-dark-line;
+}
+.pf-empty ts-icon { @apply mb-1 text-2xl text-muted; }
+.pf-empty strong { @apply text-sm font-semibold text-ink dark:text-white; overflow-wrap: anywhere; }
+.pf-empty p { @apply mb-2 text-xs text-muted; }
+
+/* ── Sheets: elevation beside the building's facts ───────────────────────────────────────────── */
+.pf-grid { @apply grid grid-cols-1 gap-5; }
+@container (min-width: 92rem) {
+  .pf-grid { @apply grid-cols-2; }
+}
+
+.sheet {
+  @apply grid min-w-0 overflow-hidden rounded-2xl border border-line bg-white dark:border-dark-line dark:bg-dark-surface;
+  grid-template-columns: clamp(5.5rem, 17%, 8.5rem) minmax(0, 1fr);
+  box-shadow: var(--shadow-card);
+  animation: sheet-in 380ms var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 50ms);
+}
+@keyframes sheet-in { from { opacity: 0; transform: translateY(8px); } }
+
+.sheet-elev {
+  @apply m-0 flex min-h-0 flex-col border-r border-line px-2 pb-3 pt-5 dark:border-dark-line;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--color-canvas) 40%, transparent), var(--color-canvas));
+}
+:host-context(.dark) .sheet-elev { background: linear-gradient(to bottom, transparent, rgb(255 255 255 / 0.02)); }
+.sheet-elev ts-elevation { @apply min-h-0 flex-1; }
+
+/* Narrow: the facts run long, so the elevation becomes a short band above them instead of a tall,
+   mostly empty column beside them. */
+@container (max-width: 40rem) {
+  .sheet { grid-template-columns: minmax(0, 1fr); }
+  .sheet-elev { @apply h-52 border-b border-r-0 pt-4; }
+}
+
+.sheet-body { @apply flex min-w-0 flex-col gap-4 p-5; container-type: inline-size; }
+
+.sheet-head { @apply flex items-start justify-between gap-3; }
+.sheet-head h3 { @apply text-[17px] font-semibold leading-snug tracking-[-0.01em] text-ink dark:text-white; overflow-wrap: anywhere; }
+.sheet-head h3 a { @apply rounded-sm; text-decoration: none; }
+.sheet-head h3 a:focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+.sheet-head p { @apply mt-0.5 text-xs text-muted; overflow-wrap: anywhere; }
+@media (hover: hover) and (pointer: fine) {
+  .sheet-head h3 a:hover { @apply underline decoration-line underline-offset-4 dark:decoration-dark-line; }
+}
+
+.sheet-state {
+  @apply inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-2.5 text-xs font-medium text-ink dark:border-dark-line dark:text-white;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.sheet-state i { @apply size-1.5 rounded-full bg-warning; }
+.sheet-state.urgent i { @apply bg-danger; }
+.sheet-state.ok { @apply text-muted; }
+.sheet-state.ok i { @apply bg-success; }
+@media (hover: hover) and (pointer: fine) {
+  button.sheet-state:hover { @apply border-brand-300 bg-brand-50/60 dark:border-brand-700 dark:bg-white/5; }
+}
+
+.sheet-meta { @apply -mt-1 flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted; }
+.sheet-meta span + span::before { content: '·'; @apply mr-2 text-line dark:text-dark-line; }
+
+.sheet-figs { @apply grid grid-cols-2 gap-x-4 gap-y-4 border-y border-line py-4 dark:border-dark-line; }
+@container (min-width: 32rem) {
+  .sheet-figs { @apply grid-cols-4; }
+}
+.sheet-figs dt { @apply text-[11px] text-muted; }
+.sheet-figs dd {
+  @apply mt-1 text-xl font-semibold leading-none tracking-[-0.01em] text-ink dark:text-white;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-figs dd small { @apply ml-0.5 text-xs font-medium tracking-normal text-muted; }
+.sheet-figs p { @apply mt-1 truncate text-[11px] text-muted; }
+.sheet-figs p.warn { @apply text-warning; }
+
+.sheet-esg { @apply grid grid-cols-1 gap-3; }
+@container (min-width: 32rem) {
+  .sheet-esg { grid-template-columns: 1fr 1fr 1.4fr; }
+}
+.sheet-esg > div { @apply flex min-w-0 flex-wrap items-baseline gap-x-1.5; }
+.sheet-esg span:first-child { @apply w-full text-[11px] text-muted; }
+.sheet-esg strong { @apply text-sm font-semibold text-ink tabular-nums dark:text-white; }
+.sheet-esg strong.below { @apply text-warning; }
+.sheet-esg small { @apply text-[11px] text-muted; }
+.sheet-score { @apply items-center; }
+.sheet-meter { @apply relative mx-1 inline-block h-1.5 min-w-12 flex-1 rounded-full bg-line dark:bg-dark-line; }
+.sheet-meter i { @apply absolute inset-y-0 left-0 rounded-full bg-ink/70 dark:bg-white/70; }
+.sheet-meter b { @apply absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-success; }
+.sheet-goal { @apply whitespace-nowrap; }
+
+.sheet-systems { @apply flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs; }
+.sheet-systems .label { @apply w-full text-[11px] text-muted sm:w-auto; }
+.vendor { @apply inline-flex items-center gap-1.5 text-ink dark:text-white; }
+.vendor::before { content: ''; @apply size-1.5 rounded-full bg-success; }
+.vendor[data-state='amber']::before { @apply bg-warning; }
+.vendor[data-state='gray'] { @apply text-muted; }
+.vendor[data-state='gray']::before { @apply bg-transparent ring-1 ring-muted ring-inset; }
+
+.sheet-actions { @apply mt-auto flex flex-wrap items-center gap-2 pt-1; }
+.sheet-actions .ts-btn-primary ts-icon { transition: transform 200ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .sheet-actions .ts-btn-primary:hover ts-icon { transform: translateX(2px); }
+}
+
+/* ── Table view ─────────────────────────────────────────────────────────────────────────────── */
+.pf-table { @apply overflow-hidden; }
+.pf-row { cursor: pointer; }
+.pf-row-name { @apply block font-semibold text-ink dark:text-white; text-decoration: none; }
+.pf-row-sub { @apply block text-[11px] font-normal text-muted; }
+@media (hover: hover) and (pointer: fine) {
+  .pf-row:hover .pf-row-name { @apply text-brand-700 dark:text-brand-300; }
+}
+.pf-bar { @apply mr-2 inline-block h-1.5 w-16 overflow-hidden rounded-full bg-line align-middle dark:bg-dark-line; }
+.pf-bar i { @apply block h-full rounded-full bg-brand-500; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet { animation: none; }
+}

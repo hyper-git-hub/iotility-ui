@@ -1,0 +1,88 @@
+@reference "../../../../styles.css";
+
+:host { @apply block; }
+
+.summary { @apply mb-5 flex flex-wrap items-end gap-x-8 gap-y-4; }
+.summary-tabs { @apply w-full self-center sm:ml-auto sm:w-auto; }
+.summary > div, .summary-link { @apply flex flex-col gap-1.5; }
+.summary strong { @apply text-2xl font-bold leading-none tracking-tight text-ink dark:text-white; font-variant-numeric: tabular-nums; }
+.summary strong small { @apply ml-1 text-sm font-medium text-muted; }
+.summary-link { @apply relative rounded-lg pr-5 text-left; }
+.summary-link ts-icon {
+  @apply absolute bottom-0.5 right-0 text-sm text-muted;
+  transition: transform 200ms var(--ease-out);
+}
+.summary-link.on ts-icon { transform: rotate(90deg); }
+@media (hover: hover) and (pointer: fine) {
+  .summary-link:not(.on):hover ts-icon { transform: translateX(3px); }
+}
+.filters { @apply mb-4 block; }
+
+/* The wall: as many columns as the layout asks for, fewer when the space is narrow. */
+.wall { @apply grid grid-cols-1 gap-3; }
+@container (min-width: 34rem) {
+  .wall { @apply grid-cols-2; }
+}
+@container (min-width: 60rem) {
+  .wall[data-cols='3'] { @apply grid-cols-3; }
+  .wall[data-cols='4'] { @apply grid-cols-3 gap-2.5; }
+}
+@container (min-width: 76rem) {
+  .wall[data-cols='4'] { @apply grid-cols-4; }
+}
+.wall > li { @apply min-w-0; animation: tile-in 320ms var(--ease-out) both; }
+.wall > li:nth-child(n + 2) { animation-delay: 30ms; }
+.wall > li:nth-child(n + 4) { animation-delay: 60ms; }
+.wall > li:nth-child(n + 7) { animation-delay: 90ms; }
+@keyframes tile-in { from { opacity: 0; transform: translateY(6px); } }
+
+.cam {
+  @apply block w-full overflow-hidden rounded-2xl border border-line bg-white text-left dark:border-dark-line dark:bg-dark-surface;
+  box-shadow: var(--shadow-card);
+  transition: border-color 160ms ease, box-shadow 200ms ease, scale 160ms var(--ease-out);
+}
+.cam:focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+.cam:active { scale: 0.99; }
+.cam-frame { @apply relative; }
+.cam-frame ts-camera-feed { @apply rounded-none; }
+
+.cam-flag {
+  @apply pointer-events-none absolute bottom-2 left-2 inline-flex h-5 items-center gap-1.5 rounded-md bg-black/55 px-1.5 text-[10px] font-bold tracking-[0.08em] text-white;
+  backdrop-filter: blur(4px);
+}
+.cam-flag i { @apply size-1.5 rounded-full bg-emerald-400; }
+.cam-flag.rec i { @apply bg-red-500; animation: rec 1.6s steps(1) infinite; }
+@keyframes rec { 50% { opacity: 0.25; } }
+.cam-count {
+  @apply pointer-events-none absolute bottom-2 right-2 inline-flex h-5 items-center gap-1 rounded-md bg-black/55 px-1.5 text-[11px] font-semibold text-white tabular-nums;
+  backdrop-filter: blur(4px);
+}
+.cam-count ts-icon { @apply text-[11px]; }
+.cam-open {
+  @apply pointer-events-none absolute inset-0 m-auto grid size-9 place-items-center rounded-lg bg-black/55 text-white opacity-0;
+  backdrop-filter: blur(4px);
+  transition: opacity 160ms ease;
+}
+.cam-open svg { @apply size-4; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.cam-meta { @apply flex items-center gap-3 px-3.5 py-2.5; }
+.cam-name { @apply block truncate text-[13px] font-semibold text-ink dark:text-white; }
+.cam-sub { @apply block truncate text-[11px] text-muted; }
+.cam-tag {
+  @apply shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[10px] font-bold tracking-[0.06em] text-muted dark:border-dark-line;
+}
+.cam.offline .cam-name { @apply text-muted; }
+
+@media (hover: hover) and (pointer: fine) {
+  .cam:hover { @apply border-brand-300 dark:border-brand-700; }
+  .cam:hover .cam-open { @apply opacity-100; }
+}
+
+.wall-foot { @apply mt-4; }
+.pager { @apply flex items-center gap-1 text-xs text-muted; }
+.pager span { @apply px-1.5; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wall > li { animation: none; }
+  .cam-flag.rec i { animation: none; }
+}

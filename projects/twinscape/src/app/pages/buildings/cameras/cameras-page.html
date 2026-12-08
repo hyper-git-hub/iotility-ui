@@ -1,0 +1,101 @@
+<ts-page-header title="Live Cameras" subtitle="Every camera in the building, live. Open one for playback, zoom and snapshots." />
+
+<div class="ts-page">
+  <section class="summary ts-stagger" aria-label="Camera summary">
+    <div style="--i: 0"><span class="ts-eyebrow">Cameras</span><strong>{{ grouped(counts().total) }}</strong></div>
+    <div style="--i: 1"><span class="ts-eyebrow">Live</span><strong class="text-success">{{ grouped(counts().live) }}</strong></div>
+    <button type="button" style="--i: 2" class="summary-link" [class.on]="status() === 'offline'" [attr.aria-pressed]="status() === 'offline'" (click)="showOffline()">
+      <span class="ts-eyebrow">Offline</span><strong [class.text-danger]="counts().offline">{{ grouped(counts().offline) }}</strong><ts-icon name="chevron" />
+    </button>
+    <div style="--i: 3"><span class="ts-eyebrow">Recording</span><strong>{{ grouped(counts().recording) }}<small>/ {{ grouped(counts().security) }} security</small></strong></div>
+    <div class="summary-tabs" style="--i: 4">
+      <ts-segmented label="Wall layout" size="sm" [options]="wallOptions" [value]="wall()" (valueChange)="setWall($event)" />
+    </div>
+  </section>
+
+  <shared-filter-bar
+    class="filters"
+    ariaLabel="Camera filters"
+    searchPlaceholder="Search camera, ID or zone…"
+    searchAriaLabel="Search cameras"
+    [search]="search()"
+    [dropdowns]="dropdowns()"
+    clearLabel="Clear"
+    (searchChange)="search.set($event)"
+    (filterChange)="filter($event)"
+    (cleared)="clear()"
+  />
+
+  @if (!counts().total) {
+    <section class="ts-card">
+      <div class="ts-empty">
+        <ts-icon name="camera" />
+        <strong>No cameras connected</strong>
+        <p>Cameras appear here once the building's video recorder is integrated.</p>
+      </div>
+    </section>
+  } @else if (!filtered().length) {
+    <section class="ts-card">
+      <div class="ts-empty">
+        <ts-icon name="search" />
+        <strong>No cameras match</strong>
+        <p>Nothing on this wall for the search and filters you set.</p>
+        <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm mt-2" (click)="clear()">Clear filters</button>
+      </div>
+    </section>
+  } @else {
+    <section class="wall-wrap @container" aria-label="Camera wall">
+      <ul class="wall" [attr.data-cols]="wall()">
+        @for (camera of shown(); track camera.id) {
+          <li>
+            <button
+              type="button"
+              class="cam"
+              data-no-press
+              [class.offline]="camera.status === 'offline'"
+              [attr.aria-label]="camera.name + ', ' + floorShort(camera) + (camera.status === 'offline' ? ', no signal' : ', live')"
+              (click)="open(camera.id)"
+            >
+              <div class="cam-frame">
+                <ts-camera-feed [camera]="camera" [timeZone]="store.site().timeZone" [people]="people(camera)" [maxWidth]="tileWidth()" [lostNote]="lostNote(camera)" />
+                @if (camera.status === 'live') {
+                  <span class="cam-flag" [class.rec]="camera.recording">
+                    <i></i>{{ camera.recording ? 'REC' : 'LIVE' }}
+                  </span>
+                  @if (camera.kind === 'analytics') {
+                    <span class="cam-count"><ts-icon name="people" />{{ people(camera) }}</span>
+                  }
+                }
+                <span class="cam-open" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg></span>
+              </div>
+              <div class="cam-meta">
+                <span class="min-w-0 flex-1">
+                  <span class="cam-name" [title]="camera.name">{{ camera.name }}</span>
+                  <span class="cam-sub">{{ floorShort(camera) }} · {{ camera.zone }}</span>
+                </span>
+                @if (camera.status === 'offline') {
+                  <span class="ts-chip" data-tone="danger"><i></i>Offline</span>
+                } @else if (camera.ptz) {
+                  <span class="cam-tag">PTZ</span>
+                }
+              </div>
+            </button>
+          </li>
+        }
+      </ul>
+
+      <footer class="ts-list-foot bare wall-foot">
+        <span class="tabular-nums">{{ range() }}{{ activeFilters() ? ' · filtered' : '' }}</span>
+        @if (pages() > 1) {
+          <div class="pager">
+            <button type="button" class="ts-icon-btn" aria-label="Previous page" [disabled]="page() === 0" (click)="go(-1)"><ts-icon name="chevron" class="rotate-180" /></button>
+            <span class="tabular-nums">Page {{ page() + 1 }} of {{ pages() }}</span>
+            <button type="button" class="ts-icon-btn" aria-label="Next page" [disabled]="page() >= pages() - 1" (click)="go(1)"><ts-icon name="chevron" /></button>
+          </div>
+        }
+      </footer>
+    </section>
+  }
+</div>
+
+<ts-camera-viewer [camera]="openCamera()" [cameras]="viewerList()" (select)="open($event)" (closed)="open(null)" />
