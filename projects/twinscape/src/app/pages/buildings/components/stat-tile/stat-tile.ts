@@ -61,6 +61,7 @@ const TREND_ICONS: Record<'up' | 'down', string> = {
  */
 @Component({
   selector: 'app-stat-tile',
+  host: { class: 'block min-w-0' },
   templateUrl: './stat-tile.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

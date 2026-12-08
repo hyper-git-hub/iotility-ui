@@ -142,7 +142,7 @@ export const BUILDINGS: readonly Building[] = [
         trend: { label: '+12 vs yesterday', direction: 'up', tone: 'danger' },
       },
       {
-        value: '3835 kW',
+        value: '3,835 kW',
         label: 'Power usage',
         sub: '9,240 kWh today',
         tone: 'amber',

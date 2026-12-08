@@ -30,7 +30,7 @@
       </div>
     </div>
 
-    <div class="space-y-5 p-4 sm:p-6">
+    <div class="flex flex-col gap-5 p-4 sm:p-6">
       <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
         @for (metric of building.metrics; track metric.label) {
           <app-stat-tile [tile]="metric" appearance="stacked" />
