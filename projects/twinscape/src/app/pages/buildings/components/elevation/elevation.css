@@ -1,0 +1,57 @@
+@reference "../../../../../styles.css";
+
+:host {
+  @apply flex h-full min-h-0 flex-col;
+}
+svg {
+  @apply block min-h-0 w-full flex-1;
+  overflow: visible;
+}
+
+.el-ground { stroke: var(--color-line); stroke-width: 1; }
+:host-context(.dark) .el-ground { stroke: var(--color-dark-line); }
+.el-roof, .el-mast { fill: var(--color-muted); stroke: var(--color-muted); opacity: 0.45; }
+.el-mast { stroke-width: 1; }
+.el-door { fill: var(--color-muted); opacity: 0.35; }
+
+.el-hit { fill: transparent; }
+.el-band {
+  fill: var(--color-brand-600);
+  transition: fill 120ms ease;
+}
+:host-context(.dark) .el-band { fill: var(--color-brand-400); }
+.el-band.none {
+  fill: var(--color-canvas);
+  stroke: var(--color-line);
+  stroke-width: 0.6;
+  stroke-dasharray: 2 2;
+}
+:host-context(.dark) .el-band.none { fill: transparent; stroke: var(--color-dark-line); }
+.el-floor.alert .el-band { stroke: var(--color-danger); stroke-width: 0.8; }
+.el-floor.hot .el-band { fill: var(--color-brand-800); fill-opacity: 1; }
+:host-context(.dark) .el-floor.hot .el-band { fill: var(--color-brand-200); }
+.el-dot { fill: var(--color-danger); }
+.el-tick {
+  fill: var(--color-muted);
+  font-size: 7.5px;
+  font-weight: 600;
+  text-anchor: end;
+  dominant-baseline: central;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The tower builds up from the ground, a floor at a time. */
+.el-floor {
+  animation: el-rise 420ms var(--ease-out) both;
+  animation-delay: calc(min(var(--i), 36) * 12ms);
+}
+@keyframes el-rise { from { opacity: 0; transform: translateY(3px); } }
+
+.el-caption {
+  @apply mt-2 min-h-[2lh] text-center text-[11px] leading-snug text-muted;
+}
+.el-caption strong { @apply font-semibold text-ink dark:text-white; }
+
+@media (prefers-reduced-motion: reduce) {
+  .el-floor { animation: none; }
+}

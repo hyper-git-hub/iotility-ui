@@ -166,6 +166,54 @@ export class SmartBuildingStore {
       .map((camera) => this.withDevice(camera, devices));
   });
 
+  /**
+   * Every building at once, live: people per floor, open alerts and where they are, device and camera
+   * health. The portfolio reads this, so it never depends on the workspace's selected building.
+   */
+  readonly portfolio = computed(() => {
+    const rooms = this.roomsState();
+    const devices = this.devicesState();
+    const deviceById = this.deviceById();
+    const alerts = this.alertsState().filter((alert) => alert.status !== 'resolved');
+    const cameras = this.camerasState();
+    return this.sites.map((site) => {
+      const byFloor = new Map<string, { people: number; capacity: number }>();
+      for (const room of rooms) {
+        if (room.buildingSlug !== site.slug || room.source === 'none' || room.people === null || room.countStatus === 'unavailable') continue;
+        const entry = byFloor.get(room.floorId) ?? { people: 0, capacity: 0 };
+        entry.people += room.people;
+        entry.capacity += room.capacity;
+        byFloor.set(room.floorId, entry);
+      }
+      const siteAlerts = alerts.filter((alert) => alert.buildingSlug === site.slug);
+      const alertsByFloor = new Map<string, number>();
+      for (const alert of siteAlerts) alertsByFloor.set(alert.floorId, (alertsByFloor.get(alert.floorId) ?? 0) + 1);
+      const siteDevices = devices.filter((device) => device.buildingSlug === site.slug);
+      const siteCameras = cameras.filter((camera) => camera.buildingSlug === site.slug).map((camera) => this.withDevice(camera, deviceById));
+      let people = 0;
+      let capacity = 0;
+      for (const entry of byFloor.values()) {
+        people += entry.people;
+        capacity += entry.capacity;
+      }
+      return {
+        site,
+        floors: (this.floors[site.slug] ?? []).map((floor) => {
+          const entry = byFloor.get(floor.id);
+          return { floor, people: entry?.people ?? 0, share: entry?.capacity ? entry.people / entry.capacity : null, alerts: alertsByFloor.get(floor.id) ?? 0 };
+        }),
+        people,
+        capacity,
+        alerts: siteAlerts.length,
+        urgent: siteAlerts.filter((alert) => alert.severity === 'critical' || alert.severity === 'high').length,
+        devices: siteDevices.length,
+        online: siteDevices.filter((device) => device.connectivity === 'online').length,
+        cameras: siteCameras.length,
+        camerasLive: siteCameras.filter((camera) => camera.status === 'live').length,
+      };
+    });
+  });
+
   readonly roomById = computed(() => new Map(this.roomsState().map((room) => [room.id, room])));
   readonly deviceById = computed(() => new Map(this.devicesState().map((device) => [device.id, device])));
   readonly floorById = computed(() => new Map(Object.values(this.floors).flat().map((floor) => [floor.id, floor])));

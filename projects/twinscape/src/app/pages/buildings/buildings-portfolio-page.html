@@ -1,65 +1,210 @@
-<div class="min-h-full bg-canvas dark:bg-dark-canvas">
-  <div class="border-b border-line bg-white px-4 py-6 dark:border-dark-line dark:bg-dark-surface sm:px-8">
-    <div class="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-3">
-      <div>
-        <div class="mb-1 flex items-center gap-2 text-xs">
-          <button
-            type="button"
-            class="text-muted transition-colors hover:text-ink dark:hover:text-white"
-            (click)="goHome()"
-          >
-            Twinscape
-          </button>
-          <span class="text-line dark:text-dark-line">/</span>
-          <span class="font-medium text-ink dark:text-white">Buildings</span>
-        </div>
-        <h1 class="text-xl font-semibold text-ink dark:text-white">Buildings Portfolio</h1>
-        <p class="mt-0.5 text-sm text-muted">{{ subtitle() }}</p>
+<header class="pf-head">
+  <div class="pf-wrap">
+    <nav class="pf-crumbs" aria-label="Breadcrumb">
+      <button type="button" (click)="goHome()">Twinscape</button>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+      <span aria-current="page">Buildings</span>
+    </nav>
+    <div class="pf-title">
+      <div class="min-w-0">
+        <h1>Portfolio</h1>
+        <p>{{ lede() }}</p>
       </div>
-      <button
-        type="button"
-        class="flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-700"
-        (click)="addBuilding()"
-      >
-        <svg class="size-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M5 12h14M12 5v14" />
-        </svg>
-        Add building
-      </button>
+      <button type="button" class="ts-btn ts-btn-secondary" (click)="addBuilding()"><ts-icon name="plus" />Add building</button>
+    </div>
+
+    <dl class="pf-figures">
+      <div>
+        <dt><i class="live-dot" aria-hidden="true"></i>People inside</dt>
+        <dd>{{ grouped(totals().people) }}</dd>
+        <p>{{ totals().peopleShare }}% of counted capacity</p>
+      </div>
+      <div>
+        <dt>Units occupied</dt>
+        <dd>{{ grouped(totals().occupied) }}<small>/ {{ grouped(totals().units) }}</small></dd>
+        <p>{{ totals().occupiedShare }}% let</p>
+      </div>
+      <div>
+        <dt>Power draw</dt>
+        <dd>{{ grouped(totals().power) }}<small>kW</small></dd>
+        <p>All buildings combined</p>
+      </div>
+      <div>
+        <dt>Devices online</dt>
+        <dd>{{ grouped(totals().online) }}<small>/ {{ grouped(totals().devices) }}</small></dd>
+        <p [class.warn]="totals().offline">{{ totals().offline ? grouped(totals().offline) + ' offline' : 'All reporting' }}</p>
+      </div>
+      <div>
+        <dt>Open alerts</dt>
+        <dd [class.danger]="totals().urgent">{{ grouped(totals().alerts) }}</dd>
+        <p [class.danger]="totals().urgent">{{ totals().urgent ? totals().urgent + ' high or critical' : totals().alerts ? 'None urgent' : 'All clear' }}</p>
+      </div>
+    </dl>
+  </div>
+</header>
+
+<div class="pf-wrap pf-body">
+  <div class="pf-toolbar">
+    <h2>Buildings <span>{{ shown().length }}</span></h2>
+    <div class="pf-tools">
+      <label class="pf-search">
+        <ts-icon name="search" />
+        <input type="search" class="ui-control" placeholder="Find a building" aria-label="Find a building" [value]="search()" (input)="searchFor($event)" />
+      </label>
+      <shared-dropdown class="pf-sort" [options]="sorts" mode="single" align="right" [showOptionIcons]="false" [selected]="[sort()]" (optionSelected)="setSort($event)">
+        <button dropdown-trigger type="button" aria-label="Sort buildings"><span class="text-muted">Sort:</span> {{ sortLabel() }}</button>
+      </shared-dropdown>
+      <ts-segmented label="View" size="sm" [options]="viewOptions" [value]="view()" (valueChange)="setView($event)" />
     </div>
   </div>
 
-  <div class="border-b border-line bg-white px-4 py-5 dark:border-dark-line dark:bg-dark-surface sm:px-8">
-    <div class="mx-auto grid max-w-[1920px] grid-cols-2 gap-4 xl:grid-cols-4">
-      @for (stat of stats(); track stat.label) {
-        <app-stat-tile [tile]="stat" />
-      }
+  @if (!shown().length) {
+    <div class="pf-empty">
+      <ts-icon name="search" />
+      <strong>No building matches “{{ search() }}”</strong>
+      <p>Search covers names, addresses and cities.</p>
+      <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" (click)="search.set('')">Clear search</button>
     </div>
-  </div>
+  } @else if (view() === 'sheets') {
+    <div class="pf-sheets @container">
+      <div class="pf-grid">
+        @for (row of shown(); track row.building.slug) {
+          <article class="sheet" [style.--i]="$index">
+            <figure class="sheet-elev">
+              <ts-elevation [floors]="row.floors" [scaleFloors]="scaleFloors()" [name]="row.building.name" />
+            </figure>
 
-  <div class="mx-auto max-w-[1920px] px-4 py-8 sm:px-8">
-    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2 min-[112rem]:grid-cols-3">
-      @for (building of buildings; track building.slug) {
-        <app-building-card [building]="building" (open)="open(building)" />
-      }
+            <div class="sheet-body">
+              <header class="sheet-head">
+                <div class="min-w-0">
+                  <h3><a [routerLink]="[row.building.slug]">{{ row.building.name }}</a></h3>
+                  <p>{{ row.building.address }}, {{ row.building.location }}</p>
+                </div>
+                @if (row.alerts) {
+                  <button type="button" class="sheet-state" [class.urgent]="row.urgent" (click)="openIn(row.building, 'alerts', { status: 'open' })">
+                    <i></i>{{ row.alerts }} open {{ row.alerts === 1 ? 'alert' : 'alerts' }}
+                  </button>
+                } @else {
+                  <span class="sheet-state ok"><i></i>All clear</span>
+                }
+              </header>
 
-      <button
-        type="button"
-        class="group flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-line p-10 transition-all hover:border-purple-400 dark:border-dark-line dark:hover:border-purple-600"
-        (click)="addBuilding()"
-      >
-        <span class="flex size-12 items-center justify-center rounded-xl bg-gray-100 transition-colors group-hover:bg-purple-50 dark:bg-gray-800 dark:group-hover:bg-purple-900/30">
-          <svg class="size-[22px] text-gray-400 transition-colors group-hover:text-purple-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5 12h14M12 5v14" />
-          </svg>
-        </span>
-        <span class="text-center">
-          <span class="block text-sm font-medium text-gray-500 transition-colors group-hover:text-purple-600 dark:text-gray-400 dark:group-hover:text-purple-400">
-            Add new building
-          </span>
-          <span class="mt-0.5 block text-xs text-muted">Upload floor plan or create manually</span>
-        </span>
-      </button>
+              <p class="sheet-meta">
+                <span>{{ typeLabel(row.building.type) }}</span>
+                <span>{{ row.building.certification }}</span>
+                <span>{{ row.building.floors }} floors</span>
+                <span>{{ grouped(row.building.area) }} m²</span>
+                @if (row.localTime) {
+                  <span class="tabular-nums">{{ row.localTime }}</span>
+                }
+              </p>
+
+              <dl class="sheet-figs">
+                <div>
+                  <dt>People inside</dt>
+                  <dd>{{ grouped(row.people) }}</dd>
+                  <p>{{ row.capacity ? 'of ' + grouped(row.capacity) + ' counted' : 'No live count' }}</p>
+                </div>
+                <div>
+                  <dt>Units occupied</dt>
+                  <dd>{{ row.building.occupancy.percent }}<small>%</small></dd>
+                  <p>{{ row.building.occupancy.occupied }} of {{ row.units }}</p>
+                </div>
+                <div>
+                  <dt>Power now</dt>
+                  <dd>{{ grouped(row.building.powerKw) }}<small>kW</small></dd>
+                  <p>Main meter</p>
+                </div>
+                <div>
+                  <dt>Devices online</dt>
+                  <dd>{{ grouped(row.online) }}</dd>
+                  <p [class.warn]="row.devices - row.online">{{ row.devices - row.online ? grouped(row.devices - row.online) + ' offline' : 'All reporting' }}</p>
+                </div>
+              </dl>
+
+              <div class="sheet-esg">
+                <div>
+                  <span>Carbon</span><strong>{{ row.building.esg.carbon }}</strong><small>CO₂ a day</small>
+                </div>
+                <div>
+                  <span>Energy intensity</span><strong>{{ row.building.esg.energy }}</strong><small>per m² a year</small>
+                </div>
+                <div class="sheet-score">
+                  <span>ESG score</span>
+                  <strong [class.below]="row.building.esg.points < row.building.esg.goal">{{ row.building.esg.points }}</strong><small>/ 100</small>
+                  <span class="sheet-meter" role="meter" aria-label="ESG score" [attr.aria-valuenow]="row.building.esg.points" aria-valuemin="0" aria-valuemax="100">
+                    <i [style.width.%]="esgShare(row.building)"></i>
+                    <b [style.left.%]="row.building.esg.goal" [title]="'Target ' + row.building.esg.goal"></b>
+                  </span>
+                  <small class="sheet-goal">Target {{ row.building.esg.goal }}</small>
+                </div>
+              </div>
+
+              <p class="sheet-systems">
+                <span class="label">Integrations</span>
+                @for (vendor of row.building.vendors; track vendor.name) {
+                  <span class="vendor" [attr.data-state]="vendor.tone" [title]="vendor.name + ': ' + vendorState[vendor.tone]">{{ vendor.name }}<span class="sr-only"> ({{ vendorState[vendor.tone] }})</span></span>
+                }
+              </p>
+
+              <footer class="sheet-actions">
+                <a class="ts-btn ts-btn-primary ts-btn-sm" [routerLink]="[row.building.slug]">Building details<ts-icon name="arrow" /></a>
+                <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" (click)="openIn(row.building, 'overview')"><ts-icon name="grid" />Workspace</button>
+                <button type="button" class="ts-btn ts-btn-ghost ts-btn-sm" (click)="openIn(row.building, 'cameras')">
+                  <ts-icon name="camera" /><span>{{ row.camerasLive }}<span class="text-muted"> / {{ row.cameras }}</span> cameras live</span>
+                </button>
+              </footer>
+            </div>
+          </article>
+        }
+      </div>
     </div>
-  </div>
+  } @else {
+    <section class="ts-card pf-table @container">
+      <div class="overflow-x-auto">
+        <table class="ts-table">
+          <caption class="sr-only">Buildings, sorted by {{ sortLabel() }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Building</th>
+              <th scope="col" class="hidden @3xl:table-cell">Type</th>
+              <th scope="col" class="text-right">People</th>
+              <th scope="col" class="hidden text-right @lg:table-cell">Units occupied</th>
+              <th scope="col" class="hidden text-right @4xl:table-cell">Power</th>
+              <th scope="col" class="hidden text-right @2xl:table-cell">Devices online</th>
+              <th scope="col" class="hidden text-right @4xl:table-cell">ESG</th>
+              <th scope="col" class="text-right">Alerts</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of shown(); track row.building.slug) {
+              <tr class="pf-row" (click)="openDetails(row.building)">
+                <th scope="row">
+                  <a class="pf-row-name" [routerLink]="[row.building.slug]" (click)="$event.stopPropagation()">{{ row.building.name }}</a>
+                  <span class="pf-row-sub">{{ row.building.location }} · {{ row.building.floors }} floors</span>
+                </th>
+                <td class="hidden text-muted @3xl:table-cell">{{ typeLabel(row.building.type) }} · {{ row.building.certification }}</td>
+                <td class="text-right tabular-nums">{{ grouped(row.people) }}</td>
+                <td class="hidden text-right tabular-nums @lg:table-cell">
+                  <span class="pf-bar" aria-hidden="true"><i [style.width.%]="row.building.occupancy.percent"></i></span>{{ row.building.occupancy.percent }}%
+                </td>
+                <td class="hidden text-right tabular-nums @4xl:table-cell">{{ grouped(row.building.powerKw) }} kW</td>
+                <td class="hidden text-right tabular-nums @2xl:table-cell">
+                  {{ grouped(row.online) }}<span class="text-muted"> / {{ grouped(row.devices) }}</span>
+                </td>
+                <td class="hidden text-right tabular-nums @4xl:table-cell" [class.text-warning]="row.building.esg.points < row.building.esg.goal">{{ row.building.esg.points }}</td>
+                <td class="text-right">
+                  @if (row.alerts) {
+                    <span class="ts-chip" [attr.data-tone]="row.urgent ? 'danger' : 'warning'"><i></i>{{ row.alerts }}</span>
+                  } @else {
+                    <span class="text-muted">–</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
 </div>
