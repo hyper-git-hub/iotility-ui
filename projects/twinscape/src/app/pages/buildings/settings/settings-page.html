@@ -1,0 +1,229 @@
+<ts-page-header title="Users & Settings" subtitle="People and what they can do, your own notifications, shared site settings and the audit trail.">
+  @if (store.isAdmin() && tab() === 'users') {
+    <button header-actions type="button" class="ts-btn ts-btn-primary" (click)="inviteOpen.set(true)"><ts-icon name="plus" />Invite user</button>
+  }
+  @if (tab() === 'audit') {
+    <button header-actions type="button" class="ts-btn ts-btn-secondary" (click)="exportAudit()"><ts-icon name="download" />Export CSV</button>
+  }
+</ts-page-header>
+
+<div class="ts-page">
+  <div class="mb-5"><ts-segmented label="Section" [options]="tabs" [value]="tab()" (valueChange)="setTab($event)" /></div>
+
+  @switch (tab()) {
+    @case ('users') {
+      <div class="users-grid" animate.enter="view-in">
+        <section class="ts-card">
+          <header class="ts-card-head">
+            <div>
+              <h2 class="ts-card-title">People with access</h2>
+              <p class="ts-card-sub">{{ store.users().length }} {{ store.users().length === 1 ? 'user' : 'users' }} · {{ store.isAdmin() ? 'change a role or location to update access immediately' : 'only administrators can change access' }}</p>
+            </div>
+            @if (store.users().length > 8) {
+              <label class="user-search">
+                <ts-icon name="search" />
+                <input type="search" placeholder="Find a person" aria-label="Find a person by name or email" [value]="userQuery()" (input)="findUser($any($event.target).value)" />
+              </label>
+            }
+          </header>
+          <div class="overflow-x-auto px-2 pb-2 @container">
+            <table class="ts-table">
+              <thead><tr><th scope="col">User</th><th scope="col" class="hidden @lg:table-cell">Role</th><th scope="col" class="hidden @3xl:table-cell">Locations</th><th scope="col" class="hidden @xl:table-cell">Last active</th><th scope="col"></th></tr></thead>
+              <tbody>
+                @for (user of visibleUsers(); track user.id) {
+                  <tr animate.leave="ts-leave-fade">
+                    <td>
+                      <div class="person">
+                        <span class="avatar" [attr.data-role]="user.role">{{ initials(user.name) }}</span>
+                        <div class="min-w-0">
+                          <p class="person-name"><span>{{ user.name }}</span>@if (user.status === 'invited') { <span class="ts-chip" data-tone="info">Invited</span> }</p>
+                          <p class="person-mail">{{ user.email }}</p>
+                          <div class="person-role @lg:hidden"><ng-container *ngTemplateOutlet="roleTpl; context: { $implicit: user }" /></div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="hidden whitespace-nowrap @lg:table-cell"><ng-container *ngTemplateOutlet="roleTpl; context: { $implicit: user }" /></td>
+                    <td class="hidden @3xl:table-cell">
+                      @if (store.isAdmin()) {
+                        <shared-dropdown mode="multi" [options]="siteOptions()" [selected]="$any(user.locations)" align="left" [showOptionIcons]="false" (selectionChange)="changeLocations(user, $event)">
+                          <button dropdown-trigger type="button" class="pick pick-loc" [title]="locationLabel(user)"><span class="truncate">{{ locationLabel(user) }}</span></button>
+                        </shared-dropdown>
+                      } @else {
+                        <span class="text-muted">{{ locationLabel(user) }}</span>
+                      }
+                    </td>
+                    <td class="hidden text-muted @xl:table-cell">{{ user.lastActive ? ago(user.lastActive, store.now()) : 'Not yet' }}</td>
+                    <td class="text-right">
+                      @if (store.isAdmin()) {
+                        @if (confirmRemove() === user.id) {
+                          <button type="button" class="ts-btn ts-btn-danger ts-btn-sm" (click)="remove(user)" (blur)="confirmRemove.set(null)">Remove?</button>
+                        } @else {
+                          <button type="button" class="ts-icon-btn remove" [attr.aria-label]="'Remove ' + user.name" (click)="confirmRemove.set(user.id)"><ts-icon name="trash" /></button>
+                        }
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="5"><div class="ts-empty"><strong>No one matches “{{ userQuery() }}”</strong><p>Search by name or email address.</p></div></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (filteredUsers().length > visibleUsers().length) {
+            <ts-list-foot [shown]="visibleUsers().length" [total]="filteredUsers().length" [step]="25" (more)="userLimit.set(userLimit() + 25)" />
+          }
+        </section>
+
+        <section class="ts-card">
+          <header class="ts-card-head"><div><h2 class="ts-card-title">What each role can do</h2><p class="ts-card-sub">Within the locations a person is given</p></div></header>
+          <table class="perm">
+            <thead><tr><th scope="col"><span class="sr-only">Permission</span></th><th scope="col">Admin</th><th scope="col">Operator</th><th scope="col">Viewer</th></tr></thead>
+            <tbody>
+              @for (row of permissions; track row.label) {
+                <tr>
+                  <th scope="row">{{ row.label }}</th>
+                  @for (allowed of [row.admin, row.operator, row.viewer]; track $index) {
+                    <td>@if (allowed) { <ts-icon name="check" class="yes" /><span class="sr-only">Yes</span> } @else { <span class="no" aria-hidden="true"></span><span class="sr-only">No</span> }</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+      </div>
+    }
+
+    @case ('notifications') {
+      <section class="ts-card form-card" animate.enter="view-in">
+        <header class="ts-card-head"><div><h2 class="ts-card-title">How you hear about alerts</h2><p class="ts-card-sub">Personal to you, {{ store.userName }}. Shared routing is under Alerts → Thresholds &amp; recipients.</p></div></header>
+        <div class="form-body">
+          <div class="set-row">
+            <div><p class="set-label">Push notifications</p><p class="set-hint">In the IoTility app and browser</p></div>
+            <ts-switch [checked]="prefs().push" (checkedChange)="patchPrefs({ push: $event })" label="Push notifications" />
+          </div>
+          <div class="set-row">
+            <div><p class="set-label">Email</p><p class="set-hint">To the address on your account</p></div>
+            <ts-switch [checked]="prefs().email" (checkedChange)="patchPrefs({ email: $event })" label="Email" />
+          </div>
+          <div class="set-row">
+            <div><p class="set-label">SMS</p><p class="set-hint">For high and critical alerts only, whatever the setting below</p></div>
+            <ts-switch [checked]="prefs().sms" (checkedChange)="patchPrefs({ sms: $event })" label="SMS" />
+          </div>
+          <div class="set-row stack">
+            <div><p class="set-label">Notify me about</p><p class="set-hint">Lower severities stay in the alert list</p></div>
+            <ts-segmented label="Minimum severity" size="sm" [options]="severityOptions" [value]="prefs().minSeverity" (valueChange)="patchPrefs({ minSeverity: $any($event) })" />
+          </div>
+          <div class="set-row stack">
+            <div>
+              <p class="set-label">Quiet hours</p>
+              <p class="set-hint">Hold everything except critical alerts ({{ store.site().zoneLabel }})</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <ts-switch [checked]="prefs().quietHours" (checkedChange)="patchPrefs({ quietHours: $event })" label="Quiet hours" />
+              @if (prefs().quietHours) {
+                <div class="quiet" animate.enter="view-in">
+                  <shared-date-time-picker mode="time" [value]="prefs().quietFrom" ariaLabel="Quiet hours start" (valueChange)="patchPrefs({ quietFrom: $event })" />
+                  <span>to</span>
+                  <shared-date-time-picker mode="time" [value]="prefs().quietTo" ariaLabel="Quiet hours end" (valueChange)="patchPrefs({ quietTo: $event })" />
+                </div>
+              }
+            </div>
+          </div>
+          <div class="set-row stack">
+            <div><p class="set-label">Summary digest</p><p class="set-hint">Resolved alerts and rule activity</p></div>
+            <ts-segmented label="Digest" size="sm" [options]="digestOptions" [value]="prefs().digest" (valueChange)="patchPrefs({ digest: $any($event) })" />
+          </div>
+        </div>
+        <footer class="form-foot">
+          <span class="text-xs text-muted">{{ prefsDirty() ? 'Unsaved changes' : 'Saved' }}</span>
+          <button type="button" class="ts-btn ts-btn-secondary" [disabled]="!prefsDirty()" (click)="prefs.set(store.prefs())">Discard</button>
+          <button type="button" class="ts-btn ts-btn-primary" [disabled]="!prefsDirty()" (click)="savePrefs()"><ts-icon name="check" />Save preferences</button>
+        </footer>
+      </section>
+    }
+
+    @case ('site') {
+      <section class="ts-card form-card" animate.enter="view-in">
+        <header class="ts-card-head"><div><h2 class="ts-card-title">{{ store.site().name }}</h2><p class="ts-card-sub">Shared by everyone working in this building{{ store.isAdmin() ? '' : ' · read only' }}</p></div></header>
+        <fieldset class="form-body" [disabled]="!store.isAdmin()">
+          <div class="set-row">
+            <div><p class="set-label">Data freshness limit</p><p class="set-hint">A count older than this shows as late and pauses occupancy rules</p></div>
+            <div>
+              <div class="num"><input type="number" min="1" max="60" [value]="site().freshnessMin" (input)="patchSite({ freshnessMin: number($event) })" aria-label="Freshness limit in minutes" /><span>min</span></div>
+              @if (siteErrors().freshness) { <small class="ts-error">{{ siteErrors().freshness }}</small> }
+            </div>
+          </div>
+          <div class="set-row">
+            <div><p class="set-label">Default vacancy delay</p><p class="set-hint">Used for new vacancy rules; each rule can change it</p></div>
+            <div>
+              <div class="num"><input type="number" min="30" max="3600" step="15" [value]="site().vacancyDefaultSec" (input)="patchSite({ vacancyDefaultSec: number($event) })" aria-label="Default vacancy delay in seconds" /><span>s</span></div>
+              @if (siteErrors().vacancy) { <small class="ts-error">{{ siteErrors().vacancy }}</small> }
+            </div>
+          </div>
+          <div class="set-row">
+            <div><p class="set-label">Capacity alerts</p><p class="set-hint">Raise an alert when a room's count goes over its capacity</p></div>
+            <ts-switch [checked]="site().capacityAlerts" [disabled]="!store.isAdmin()" (checkedChange)="patchSite({ capacityAlerts: $event })" label="Capacity alerts" />
+          </div>
+          <div class="set-row stack">
+            <div><p class="set-label">Excluded from automation</p><p class="set-hint">Exclusions win over overrides and rules. Selected floors are never switched by a rule.</p></div>
+            <div class="zones">
+              @for (floor of store.siteFloors(); track floor.id) {
+                <button type="button" [class.on]="site().excludedFloors.includes(floor.id)" [attr.aria-pressed]="site().excludedFloors.includes(floor.id)" (click)="toggleZone(floor.id)">{{ floor.short }}</button>
+              }
+            </div>
+          </div>
+        </fieldset>
+        @if (store.isAdmin()) {
+          <footer class="form-foot">
+            <span class="text-xs text-muted">{{ siteDirty() ? 'Unsaved changes' : 'Saved' }}</span>
+            <button type="button" class="ts-btn ts-btn-secondary" [disabled]="!siteDirty()" (click)="site.set(store.siteConfig())">Discard</button>
+            <button type="button" class="ts-btn ts-btn-primary" [disabled]="!siteDirty()" (click)="saveSite()"><ts-icon name="check" />Save settings</button>
+          </footer>
+        }
+      </section>
+    }
+
+    @case ('audit') {
+      <section class="ts-card" animate.enter="view-in">
+        <header class="ts-card-head">
+          <div><h2 class="ts-card-title">Audit log</h2><p class="ts-card-sub">Commands, rule edits, alert actions and permission changes ({{ store.site().zoneLabel }})</p></div>
+          <ts-segmented label="Category" size="sm" [options]="auditOptions" [value]="auditCategory()" (valueChange)="setAuditCategory($any($event))" />
+        </header>
+        <div class="overflow-x-auto px-2 pb-2 @container">
+          <table class="ts-table">
+            <thead><tr><th scope="col" class="hidden @2xl:table-cell">When</th><th scope="col" class="hidden @2xl:table-cell">Who</th><th scope="col">Action</th><th scope="col" class="hidden @3xl:table-cell">Target</th><th scope="col" class="hidden @4xl:table-cell">Outcome</th></tr></thead>
+            <tbody>
+              @for (entry of audit(); track entry.id) {
+                <tr animate.enter="row-in">
+                  <td class="hidden whitespace-nowrap tabular-nums text-muted @2xl:table-cell">{{ entry.when }}</td>
+                  <td class="audit-who hidden @2xl:table-cell"><span class="font-medium">{{ entry.actor }}</span> <small class="text-muted">{{ roleLabel[entry.role] }}</small></td>
+                  <td class="audit-action"><span class="cat-dot" [attr.data-cat]="entry.category"></span>{{ entry.action }}<span class="audit-stack @2xl:hidden">{{ entry.actor }} · <span class="tabular-nums">{{ entry.when }}</span><span class="@3xl:hidden"> · {{ entry.target }}</span></span></td>
+                  <td class="audit-target hidden @3xl:table-cell">{{ entry.target }}</td>
+                  <td class="hidden text-muted @4xl:table-cell">{{ entry.outcome ?? '—' }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5"><div class="ts-empty"><strong>No entries</strong><p>{{ auditCategory() === 'all' ? 'Nothing has been recorded yet.' : 'Nothing recorded in this category yet.' }}</p></div></td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (auditTotal()) {
+          <ts-list-foot [shown]="audit().length" [total]="auditTotal()" [step]="50" (more)="auditLimit.set(auditLimit() + 50)" />
+        }
+      </section>
+    }
+  }
+</div>
+
+<app-invite-user [open]="inviteOpen()" (closed)="inviteOpen.set(false)" />
+
+<!-- Role picker: its own column on wide screens, under the email on phones. -->
+<ng-template #roleTpl let-user>
+  @if (store.isAdmin()) {
+    <shared-dropdown mode="single" [options]="roleOptions" [selected]="[user.role]" align="left" [showOptionIcons]="false" (optionSelected)="changeRole(user, $event)">
+      <button dropdown-trigger type="button" class="pick">{{ roleName(user.role) }}</button>
+    </shared-dropdown>
+  } @else {
+    <span>{{ roleName(user.role) }}</span>
+  }
+</ng-template>
