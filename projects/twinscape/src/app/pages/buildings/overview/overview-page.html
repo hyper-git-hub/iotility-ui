@@ -1,0 +1,120 @@
+<ts-page-header
+  title="Overview"
+  subtitle="Live conditions across the building. Cards open the page behind them, already filtered."
+  [showFloor]="true"
+  [showPeriod]="true"
+>
+  <a header-actions class="ts-btn ts-btn-secondary" [routerLink]="links.to('alerts')"><ts-icon name="bell" />Alerts</a>
+  <a header-actions class="ts-btn ts-btn-primary" [routerLink]="links.to('map')"><ts-icon name="map" />Open Building Map</a>
+</ts-page-header>
+
+<div class="ts-page">
+  <section class="kpis ts-stagger" aria-label="Live summary">
+    <ts-stat-card style="--i: 0" label="People inside" [value]="summary().people" [live]="true" tone="brand"
+      [sub]="summary().unavailableRooms ? count(summary().unavailableRooms, 'room') + ' without a count' : 'of ' + grouped(summary().capacity) + ' capacity'"
+      [link]="links.to('occupancy')"><ts-icon stat-card-icon name="people" /></ts-stat-card>
+    <ts-stat-card style="--i: 1" label="Electricity today" [value]="todayLabels().electricity" suffix="kWh" accent="var(--ts-electricity)" [live]="true"
+      sub="Main meters, since midnight" [link]="links.to('utilities')" [query]="{ utility: 'electricity' }"><ts-icon stat-card-icon name="bolt" /></ts-stat-card>
+    <ts-stat-card style="--i: 2" label="Water today" [value]="todayLabels().water" suffix="m³" accent="var(--ts-water)" [live]="true"
+      sub="Building meter" [link]="links.to('utilities')" [query]="{ utility: 'water' }"><ts-icon stat-card-icon name="drop" /></ts-stat-card>
+    <ts-stat-card style="--i: 3" label="Gas today" [value]="todayLabels().gas" suffix="m³" accent="var(--ts-gas)" [live]="true"
+      sub="Kitchen and plant room" [link]="links.to('utilities')" [query]="{ utility: 'gas' }"><ts-icon stat-card-icon name="flame" /></ts-stat-card>
+    <ts-stat-card style="--i: 4" label="Devices online" [value]="summary().online" [suffix]="'/ ' + grouped(summary().total)" tone="success"
+      [sub]="summary().offline ? grouped(summary().offline) + ' offline' : 'All online'" [link]="links.to('devices')" [query]="{ connectivity: 'offline' }"><ts-icon stat-card-icon name="chip" /></ts-stat-card>
+    <ts-stat-card style="--i: 5" label="Active alerts" [value]="summary().alerts" tone="danger"
+      [sub]="summary().critical ? grouped(summary().critical) + ' critical' : 'None critical'" [link]="links.to('alerts')" [query]="{ status: 'open' }"><ts-icon stat-card-icon name="bell" /></ts-stat-card>
+  </section>
+
+  <section class="grid-main">
+    <article class="ts-card plan-card">
+      <header class="ts-card-head">
+        <div>
+          <h2 class="ts-card-title">{{ store.floor().label }} <span class="muted">· floor plan</span></h2>
+          <p class="ts-card-sub">Select a room to open it on the Building Map</p>
+        </div>
+        <ts-segmented label="Map layer" size="sm" [options]="layerOptions" [value]="layer()" (valueChange)="setLayer($event)" />
+      </header>
+      <div class="plan-wrap">
+        <ts-floor-plan [rooms]="plan()" [layer]="layer()" [planKey]="store.floorId()" (selected)="openRoom($event)" />
+      </div>
+      <footer class="floor-stats">
+        <div><span class="ts-eyebrow">People</span><strong>{{ grouped(floorStats().people) }}</strong></div>
+        <div><span class="ts-eyebrow">Rooms in use</span><strong>{{ floorStats().inUse }}<small>/ {{ floorStats().rooms }}</small></strong></div>
+        <div><span class="ts-eyebrow">Lights on</span><strong>{{ floorStats().lightsOn }}<small>/ {{ floorStats().lights }}</small></strong></div>
+        <div><span class="ts-eyebrow">Avg CO₂</span><strong>{{ floorStats().co2 }}<small>ppm</small></strong></div>
+        @if (floorStats().unavailable) {
+          <p class="unavail"><ts-icon name="wifiOff" />{{ floorStats().unavailable }} {{ floorStats().unavailable === 1 ? 'room has' : 'rooms have' }} no live count</p>
+        }
+      </footer>
+    </article>
+
+    <article class="ts-card alerts-card">
+      <header class="ts-card-head">
+        <div>
+          <h2 class="ts-card-title">Recent alerts</h2>
+          <p class="ts-card-sub">{{ grouped(summary().alerts) }} open across {{ store.site().short }}</p>
+        </div>
+        <a class="ts-btn ts-btn-ghost ts-btn-sm" [routerLink]="links.to('alerts')">View all<ts-icon name="chevron" /></a>
+      </header>
+      <ul class="alert-list">
+        @for (alert of recentAlerts(); track alert.id) {
+          <li>
+            <button type="button" class="alert-row ts-sev" [attr.data-severity]="alert.severity" (click)="openAlert(alert.id)">
+              <span class="sev-rail" aria-hidden="true"></span>
+              <span class="min-w-0 flex-1">
+                <strong>{{ alert.title }}</strong>
+                <small>{{ store.locationLabel(alert.floorId, alert.roomId) }} · {{ ago(alert.createdAt, store.now()) }}</small>
+              </span>
+              <span class="ts-chip" [attr.data-tone]="alert.status === 'active' ? (alert.severity === 'critical' ? 'critical' : alert.severity === 'high' ? 'danger' : 'warning') : 'info'">
+                {{ alert.status === 'active' ? severityLabel[alert.severity] : 'Acknowledged' }}
+              </span>
+            </button>
+          </li>
+        } @empty {
+          <li class="ts-empty"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg><strong>All clear</strong><p>No open alerts in this building.</p></li>
+        }
+      </ul>
+    </article>
+  </section>
+
+  <section class="grid-lower">
+    <ui-chart-card class="trend-card" [title]="'Consumption · ' + trendTotal()" [subtitle]="periodLabel()" [height]="330" [badge]="trendGaps() ? trendGaps() + (trendGaps() === 1 ? ' gap' : ' gaps') + ' in readings' : ''" [skeleton]="useBars() ? 'bar' : 'line'">
+      <ts-segmented chart-actions label="Utility" size="sm" [options]="utilityOptions" [value]="utility()" (valueChange)="setUtility($event)" />
+      @if (useBars()) {
+        <ui-bar-chart [categories]="trendCategories()" [series]="trendSeries()" [legend]="false" />
+      } @else {
+        <ui-line-chart [categories]="trendCategories()" [series]="trendSeries()" [legend]="false" [showPoints]="trendGaps() > 0" />
+      }
+    </ui-chart-card>
+
+    <article class="ts-card runs-card">
+      <header class="ts-card-head">
+        <div>
+          <h2 class="ts-card-title">Automation activity</h2>
+          <p class="ts-card-sub">Latest rule runs</p>
+        </div>
+        <a class="ts-btn ts-btn-ghost ts-btn-sm" [routerLink]="links.to('automations')">Rules<ts-icon name="chevron" /></a>
+      </header>
+      @if (recentRuns().length) {
+      <ol class="runs">
+        @for (run of recentRuns(); track run.id) {
+          <li animate.enter="run-enter">
+            <span class="run-dot" [attr.data-outcome]="run.outcome" aria-hidden="true"></span>
+            <div class="min-w-0">
+              <p><strong>{{ run.rule }}</strong> <span class="ts-chip" [attr.data-tone]="run.outcome === 'success' ? 'success' : run.outcome === 'partial' ? 'warning' : run.outcome === 'failed' ? 'danger' : ''">{{ runLabel[run.outcome] }}</span></p>
+              <small>{{ run.summary }}</small>
+              <time>{{ ago(run.at, store.now()) }}</time>
+            </div>
+          </li>
+        }
+      </ol>
+      } @else {
+        <div class="ts-empty">
+          <svg viewBox="0 0 24 24"><path d="M12 8V4H8M4 12a8 8 0 0 1 8-8M20 12a8 8 0 0 1-8 8M16 20h-4v-4" /></svg>
+          <strong>No rule runs yet</strong>
+          <p>Schedules and occupancy rules report here each time they act.</p>
+        </div>
+      }
+    </article>
+  </section>
+</div>
