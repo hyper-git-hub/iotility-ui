@@ -1,0 +1,93 @@
+@reference "../../../../styles.css";
+
+.drawer-root {
+  @apply fixed inset-0 z-(--z-drawer);
+}
+.drawer-backdrop {
+  @apply absolute inset-0 block size-full cursor-default border-0;
+  background: color-mix(in srgb, var(--color-dark-canvas) 45%, transparent);
+  backdrop-filter: blur(3px);
+}
+.drawer-panel {
+  @apply absolute inset-y-0 right-0 flex w-full flex-col border-l border-line bg-white outline-none dark:border-dark-line dark:bg-dark-surface;
+  max-width: min(var(--drawer-width), 100vw);
+  box-shadow: -24px 0 60px -24px rgb(30 27 75 / 0.35);
+}
+.drawer-header {
+  @apply flex items-start gap-3 border-b border-line px-5 py-4 dark:border-dark-line;
+}
+.drawer-body {
+  @apply min-h-0 flex-1 overflow-y-auto px-5 py-4;
+  overscroll-behavior: contain;
+}
+.drawer-close {
+  @apply -mr-1 grid size-8 shrink-0 place-items-center rounded-lg text-muted;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.drawer-close svg {
+  @apply size-[18px];
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+  transition: rotate 260ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .drawer-close:hover {
+    @apply bg-danger/10 text-danger;
+  }
+  .drawer-close:hover svg {
+    rotate: 90deg;
+  }
+}
+
+/* Enter: backdrop fades, sheet glides in on the drawer curve. Leave: quicker, accelerating out. */
+.drawer-enter {
+  animation: drawer-hold 380ms both;
+}
+.drawer-enter .drawer-backdrop {
+  animation: drawer-fade-in 260ms ease-out both;
+}
+.drawer-enter .drawer-panel {
+  animation: drawer-slide-in 380ms var(--ease-drawer) both;
+}
+.drawer-leave {
+  animation: drawer-hold 220ms both;
+  pointer-events: none;
+}
+.drawer-leave .drawer-backdrop {
+  animation: drawer-fade-out 220ms ease-in both;
+}
+.drawer-leave .drawer-panel {
+  animation: drawer-slide-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+@keyframes drawer-hold {
+  from, to { opacity: 1; }
+}
+@keyframes drawer-fade-in {
+  from { opacity: 0; }
+}
+@keyframes drawer-fade-out {
+  to { opacity: 0; }
+}
+@keyframes drawer-slide-in {
+  from { transform: translateX(100%); }
+}
+@keyframes drawer-slide-out {
+  to { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer-enter .drawer-panel { animation: drawer-fade-in 200ms ease both; }
+  .drawer-leave .drawer-panel { animation: drawer-fade-out 160ms ease both; }
+}
+
+/* Sticky actions under the scrolling body; hidden when nothing is projected. */
+.drawer-footer {
+  @apply shrink-0 border-t border-line bg-white px-5 py-4 dark:border-dark-line dark:bg-dark-surface;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.drawer-footer:empty {
+  @apply hidden;
+}

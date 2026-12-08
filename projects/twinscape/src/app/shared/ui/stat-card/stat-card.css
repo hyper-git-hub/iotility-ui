@@ -1,0 +1,218 @@
+@reference "../../../../styles.css";
+
+:host { @apply block min-w-0; }
+
+/* FleetPoint metric card — the vehicle-detail summary card, shared everywhere. */
+.stat-card {
+  --card-tone: var(--color-brand-500);
+  display: flex;
+  height: 100%;
+  min-width: 0;
+  /* The label sits at the top and the value at the bottom; the height is the gap between them. */
+  min-height: 102px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px;
+  position: relative;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 180ms ease;
+}
+.stat-card.compact {
+  min-height: 94px;
+  padding: 13px;
+}
+:host-context(.dark) .stat-card {
+  border-color: var(--color-dark-line);
+  background: var(--color-dark-surface);
+}
+
+/* Border glow comes from [sharedSpotlightBorder] (shared-ui), coloured by this card's tone. */
+.stat-card {
+  --spotlight-color: var(--card-tone);
+}
+@media (hover: hover) and (pointer: fine) {
+  .stat-card:hover {
+    box-shadow: var(--shadow-card-hover);
+  }
+}
+
+.stat-card[data-tone='info'] { --card-tone: var(--color-info); }
+.stat-card[data-tone='success'] { --card-tone: var(--color-success); }
+.stat-card[data-tone='warning'] { --card-tone: var(--color-warning); }
+.stat-card[data-tone='danger'] { --card-tone: var(--color-danger); }
+.stat-card[data-tone='priority'] { --card-tone: #f97316; }
+.stat-card[data-tone='neutral'] { --card-tone: var(--color-muted); }
+/* Nothing to report: any tone falls back to neutral so colour only appears when it means something. */
+.stat-card[data-zero] { --card-tone: var(--color-muted); }
+
+.stat-card header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 7px;
+}
+.stat-card-label {
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+}
+:host-context(.dark) .stat-card-label { color: var(--color-brand-300); }
+
+.stat-card-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--card-tone);
+  background: color-mix(in srgb, var(--card-tone) 12%, transparent);
+  transition:
+    color 300ms ease,
+    background-color 300ms ease;
+}
+.stat-card:not(.compact) .stat-card-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+}
+.stat-card-icon img { width: 14px; height: 14px; }
+.stat-card:not(.compact) .stat-card-icon img { width: 16px; height: 16px; }
+.stat-card-icon ::ng-deep svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.9;
+}
+.stat-card:not(.compact) .stat-card-icon ::ng-deep svg { width: 16px; height: 16px; }
+
+.stat-card-body {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  margin-top: 14px;
+}
+.stat-card-value {
+  overflow: hidden;
+  color: var(--color-ink);
+  /* The figure is the card's point: it reads first, well above the label and unit. */
+  font-size: 24px;
+  font-weight: 750;
+  /* Proportional digits: a headline figure has no column to align with, and Inter's tabular "1"
+     carries a foot serif that clashes with every other number in the app at this size. */
+  font-variant-numeric: proportional-nums;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stat-card.compact .stat-card-value { font-size: 20px; }
+:host-context(.dark) .stat-card-value { color: #fff; }
+.stat-card[data-tone='danger']:not([data-zero]) .stat-card-value { color: var(--color-danger); }
+.stat-card[data-tone='success']:not([data-zero]) .stat-card-value { color: var(--color-success); }
+.stat-card small {
+  color: var(--color-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+:host-context(.dark) .stat-card small { color: var(--color-brand-300); }
+
+/* Number pop-in: the value blur-rises into place when it first replaces the skeleton. */
+.stat-card-value {
+  transition:
+    opacity 260ms var(--ease-out),
+    transform 260ms var(--ease-out),
+    filter 260ms var(--ease-out);
+}
+@starting-style {
+  .stat-card-value {
+    opacity: 0;
+    transform: translateY(4px);
+    filter: blur(2px);
+  }
+}
+/* Live updates: the number counts to its new value (uiCountUp) while the card glows once in its tone. */
+.stat-card:has(.stat-card-value[data-trend]) {
+  animation: stat-card-flash 1.2s var(--ease-out);
+}
+@keyframes stat-card-flash {
+  0% {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--card-tone) 55%, transparent),
+      0 0 24px -6px color-mix(in srgb, var(--card-tone) 55%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stat-card-value { transition-property: opacity; }
+  .stat-card:has(.stat-card-value[data-trend]) { animation: none; }
+}
+
+/* Projected mask icons (.color-icon) get the same chip-relative size as SVGs/images. */
+.stat-card-icon ::ng-deep .color-icon { width: 14px; height: 14px; }
+.stat-card:not(.compact) .stat-card-icon ::ng-deep .color-icon { width: 16px; height: 16px; }
+
+/* ── Twinscape additions ─────────────────────────────────────────────────────────────────────── */
+.stat-card-sub {
+  @apply mt-1.5 line-clamp-2 text-[11px] text-muted;
+}
+:host-context(.dark) .stat-card-sub { color: var(--color-brand-300); }
+.stat-card.live .stat-card-label::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  vertical-align: 1px;
+  border-radius: 999px;
+  background: var(--color-online);
+  animation: live-dot-pulse 1.8s ease-in-out infinite;
+}
+/* Linked card: the whole card is the link; an arrow slides in on hover. */
+a.stat-card {
+  @apply no-underline outline-none;
+  cursor: pointer;
+}
+a.stat-card:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+.stat-card-go {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 14px;
+  height: 14px;
+  color: var(--card-tone);
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 180ms ease, transform 220ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  a.stat-card:hover .stat-card-go,
+  a.stat-card:focus-visible .stat-card-go {
+    opacity: 1;
+    transform: none;
+  }
+}
+a.stat-card:active { scale: 0.985; }
+a.stat-card { transition: box-shadow 180ms ease, scale 160ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  .stat-card.live .stat-card-label::after { animation: none; }
+}

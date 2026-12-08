@@ -1,0 +1,137 @@
+@reference "../../../../styles.css";
+
+:host { @apply block; }
+.plan {
+  @apply relative w-full;
+}
+.plan-svg {
+  @apply block h-auto w-full select-none;
+  overflow: visible;
+}
+.plan-ground { fill: var(--ts-plan-floor); }
+.plan-dot { fill: var(--ts-plan-wall); opacity: 0.55; }
+.plan-shell {
+  fill: none;
+  stroke: var(--ts-plan-wall);
+  stroke-width: 6;
+}
+.plan-hatch {
+  stroke: var(--color-muted);
+  stroke-width: 2;
+  opacity: 0.28;
+}
+
+.room { outline: none; }
+.room[role='button'] { cursor: pointer; }
+.room-base { fill: var(--ts-plan-floor); }
+.room-fill {
+  transition: fill 420ms var(--ease-out), fill-opacity 420ms var(--ease-out);
+}
+.room-edge {
+  fill: none;
+  stroke: var(--ts-plan-wall);
+  stroke-width: 2.5;
+  transition: stroke 200ms ease, stroke-width 200ms ease;
+}
+.room[data-kind='corridor'] .room-fill { fill-opacity: 0.08 !important; }
+.room[data-kind='core'] .room-base { fill: var(--ts-plan-dim); }
+.door {
+  stroke: var(--ts-plan-floor);
+  stroke-width: 5;
+  stroke-linecap: butt;
+}
+.room-name {
+  fill: var(--color-ink);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  pointer-events: none;
+}
+.room-value {
+  fill: var(--color-muted);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+:host-context(.dark) .room-name { fill: #fff; }
+:host-context(.dark) .room-value { fill: var(--color-brand-200); }
+.compact .room-name { font-size: 15px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .room[role='button']:hover .room-edge {
+    stroke: var(--color-brand-400);
+  }
+}
+.room[role='button']:focus-visible .room-edge {
+  stroke: var(--color-brand-500);
+  stroke-width: 3.5;
+}
+.room.selected .room-edge {
+  stroke: var(--color-brand-600);
+  stroke-width: 4;
+}
+.room.selected {
+  filter: drop-shadow(0 6px 14px rgb(124 58 237 / 0.35));
+}
+:host-context(.dark) .room.selected .room-edge { stroke: var(--color-brand-400); }
+
+/* Lighting layer: fixtures warm up and cast a soft pool of light; unlit rooms read dim. */
+[data-layer='lighting'] .room:not(.lit):not([data-kind='corridor']) .room-base {
+  fill: var(--ts-plan-dim);
+}
+.fixture {
+  fill: var(--ts-plan-wall);
+  stroke: var(--ts-plan-floor);
+  stroke-width: 2;
+  transition: fill 360ms ease;
+}
+.room.lit .fixture {
+  fill: #fbbf24;
+  filter: drop-shadow(0 0 6px rgb(251 191 36 / 0.9));
+}
+.glow {
+  mix-blend-mode: multiply;
+  transition: opacity 520ms var(--ease-out);
+  pointer-events: none;
+}
+:host-context(.dark) .glow { mix-blend-mode: screen; }
+
+/* Alert marker: a ring that pings outward. */
+.ping-dot { fill: var(--color-danger); }
+.ping {
+  fill: var(--color-danger);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: motion-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.room.alert .room-edge { stroke: color-mix(in srgb, var(--color-danger) 70%, transparent); }
+
+/* Floor swap: the new plan settles in from a hair smaller and softer. */
+.plan-in {
+  animation: plan-in 480ms var(--ease-out) both;
+}
+@keyframes plan-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translateY(6px);
+    filter: blur(4px);
+  }
+}
+
+.plan-tip {
+  @apply pointer-events-none absolute z-10 flex min-w-40 flex-col gap-0.5 rounded-xl border border-line bg-white px-3 py-2 text-[11px] text-muted dark:border-dark-line dark:bg-dark-surface;
+  box-shadow: var(--shadow-popover);
+  transform: translate(14px, 14px);
+  animation: tip-in 140ms var(--ease-out) both;
+}
+.plan-tip strong { @apply mb-0.5 text-xs font-semibold text-ink dark:text-white; }
+@keyframes tip-in {
+  from { opacity: 0; transform: translate(14px, 18px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-in { animation: none; }
+  .ping { animation: none; opacity: 0; }
+  .room-fill, .glow { transition: none; }
+}

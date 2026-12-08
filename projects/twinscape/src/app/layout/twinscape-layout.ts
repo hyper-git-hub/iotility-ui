@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { TwinscapeHeader } from './header/twinscape-header';
 import { VerticalSidebar } from './vertical-sidebar/vertical-sidebar';
+import { ToasterOutlet } from '../shared/ui/toast/toaster-outlet';
 
 /** Must match the sidebar's own width transition (--sidebar-motion in sidebar.css). */
 const SIDEBAR_MOTION_MS = 260;
@@ -11,7 +12,7 @@ const SIDEBAR_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)';
 
 @Component({
   selector: 'app-twinscape-layout',
-  imports: [RouterOutlet, TwinscapeHeader, VerticalSidebar],
+  imports: [RouterOutlet, TwinscapeHeader, VerticalSidebar, ToasterOutlet],
   templateUrl: './twinscape-layout.html',
   styleUrl: './twinscape-layout.css',
 })

@@ -1,0 +1,47 @@
+@reference "../../../../styles.css";
+
+:host { @apply inline-flex; }
+.ts-switch {
+  --w: 2.25rem;
+  --h: 1.25rem;
+  @apply relative inline-flex shrink-0 items-center rounded-full border-0 p-0;
+  width: var(--w);
+  height: var(--h);
+  background: var(--color-line);
+  transition: background-color 200ms ease, box-shadow 200ms ease;
+}
+.ts-switch.small {
+  --w: 1.875rem;
+  --h: 1.0625rem;
+}
+:host-context(.dark) .ts-switch { background: var(--color-dark-line); }
+.ts-switch[aria-checked='true'] {
+  background: var(--color-brand-600);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-500) 14%, transparent);
+}
+.ts-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(var(--h) - 4px);
+  height: calc(var(--h) - 4px);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(30 27 75 / 0.25), 0 2px 6px -1px rgb(30 27 75 / 0.2);
+  transition: transform 260ms var(--ease-overshoot), width 160ms var(--ease-out);
+}
+.ts-switch[aria-checked='true'] .ts-switch-thumb {
+  transform: translateX(calc(var(--w) - var(--h)));
+}
+/* Pressing stretches the thumb toward where it is going, like iOS. */
+.ts-switch:not(:disabled):active .ts-switch-thumb {
+  width: calc(var(--h) + 1px);
+}
+.ts-switch[aria-checked='true']:not(:disabled):active .ts-switch-thumb {
+  transform: translateX(calc(var(--w) - var(--h) - 5px));
+}
+.ts-switch:disabled { @apply cursor-not-allowed opacity-45; }
+.ts-switch:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
