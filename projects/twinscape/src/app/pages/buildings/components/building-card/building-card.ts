@@ -15,6 +15,7 @@ const VENDOR_TONES: Record<BuildingVendor['tone'], string> = {
  */
 @Component({
   selector: 'app-building-card',
+  host: { class: 'block min-w-0' },
   imports: [DecimalPipe],
   templateUrl: './building-card.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

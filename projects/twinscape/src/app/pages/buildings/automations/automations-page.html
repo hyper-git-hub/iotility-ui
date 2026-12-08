@@ -1,0 +1,151 @@
+<ts-page-header title="Automations" [subtitle]="'Rules, schedules and manual overrides. Times are building local: ' + store.site().zoneLabel + '.'">
+  @if (store.canControl()) {
+    <button header-actions type="button" class="ts-btn ts-btn-primary" (click)="newRule()"><ts-icon name="plus" />New rule</button>
+  }
+</ts-page-header>
+
+<div class="ts-page">
+  <div class="toolbar">
+    <ts-segmented label="Show" [options]="tabs()" [value]="tab()" (valueChange)="setTab($event)" />
+    @if (roomFilter() && tab() === 'rules') {
+      <span class="filter-chip" animate.enter="chip-in">
+        <ts-icon name="door" />Rules covering {{ roomName() }}
+        <button type="button" aria-label="Show all rules" (click)="clearRoom()"><ts-icon name="x" /></button>
+      </span>
+    }
+  </div>
+
+  @switch (tab()) {
+    @case ('rules') {
+      <section class="rules ts-stagger" animate.enter="view-in" aria-label="Rules">
+        @for (row of visibleRows(); track row.rule.id; let i = $index) {
+          <article class="ts-card rule" [class.off]="!row.rule.enabled" [class.flash]="flash() === row.rule.id" [style.--i]="i">
+            <div class="rule-main">
+              <ts-switch [checked]="row.rule.enabled" [disabled]="!store.canControl()" [label]="(row.rule.enabled ? 'Disable ' : 'Enable ') + row.rule.name" (checkedChange)="toggle(row.rule, $event)" />
+              <div class="min-w-0 flex-1">
+                <h2 class="rule-name" [title]="row.rule.name">{{ row.rule.name }}</h2>
+                <p class="rule-flow">
+                  <span class="step"><ts-icon [name]="row.rule.trigger.kind === 'schedule' ? 'clock' : 'people'" />{{ triggerText(row.rule) }}</span>
+                  <ts-icon name="arrow" class="flow-arrow" />
+                  <span class="step"><ts-icon [name]="row.rule.action.kind === 'setpoint' ? 'thermo' : 'bulb'" />{{ actionText(row.rule) }}</span>
+                  <ts-icon name="arrow" class="flow-arrow" />
+                  <span class="step"><ts-icon name="target" />{{ row.rule.target.label }}</span>
+                </p>
+                @if (row.rule.conditions.length) {
+                  <p class="rule-conds">
+                    @for (condition of row.rule.conditions; track condition) { <span>{{ condition }}</span> }
+                  </p>
+                }
+                @if (row.blocked) {
+                  <p class="rule-warn"><ts-icon name="shield" />Target group isn't approved for automation, so this rule won't switch it.</p>
+                }
+              </div>
+            </div>
+            <dl class="rule-meta">
+              <div><dt>Next run</dt><dd [class.text-muted]="!row.rule.enabled">{{ row.next }}</dd></div>
+              <div>
+                <dt>Last result</dt>
+                <dd>
+                  @if (row.last; as last) {
+                    <span class="ts-chip" [attr.data-tone]="last.outcome === 'success' ? 'success' : last.outcome === 'partial' ? 'warning' : last.outcome === 'failed' ? 'danger' : ''" [tooltip]="last.summary">{{ runLabel[last.outcome] }}</span>
+                    <small>{{ ago(last.at, store.now()) }}</small>
+                  } @else {
+                    <span class="text-muted">Not run yet</span>
+                  }
+                </dd>
+              </div>
+              <div class="rule-actions">
+                @if (confirmDelete() === row.rule.id) {
+                  <button type="button" class="ts-btn ts-btn-danger ts-btn-sm" animate.enter="chip-in" (click)="remove(row.rule.id)" (blur)="confirmDelete.set(null)">Delete rule?</button>
+                } @else {
+                  <shared-dropdown [options]="menu(row.rule)" (optionSelected)="onMenu(row.rule, $event)">
+                    <button dropdown-trigger type="button" class="ts-icon-btn" [attr.aria-label]="'Actions for ' + row.rule.name"><ts-icon name="more" /></button>
+                  </shared-dropdown>
+                }
+              </div>
+            </dl>
+          </article>
+        } @empty {
+          <div class="ts-card ts-empty">
+            <svg viewBox="0 0 24 24"><path d="M12 8V4H8M4 12a8 8 0 0 1 8-8M20 12a8 8 0 0 1-8 8M16 20h-4v-4" /></svg>
+            <strong>{{ roomFilter() ? 'No rules cover this room' : 'No rules yet' }}</strong>
+            <p>{{ roomFilter() ? 'Create one to switch its lights off when it empties.' : 'Rules switch lights and set temperatures on a schedule or when occupancy changes.' }}</p>
+            @if (store.canControl()) { <button type="button" class="ts-btn ts-btn-primary ts-btn-sm mt-2" (click)="newRule()"><ts-icon name="plus" />New rule</button> }
+          </div>
+        }
+        @if (rows().length > visibleRows().length) {
+          <ts-list-foot class="bare" [shown]="visibleRows().length" [total]="rows().length" [step]="20" (more)="ruleLimit.set(ruleLimit() + 20)" />
+        }
+      </section>
+    }
+
+    @case ('overrides') {
+      <section class="ts-card" animate.enter="view-in">
+        <header class="ts-card-head">
+          <div>
+            <h2 class="ts-card-title">Manual overrides</h2>
+            <p class="ts-card-sub">An override holds a room's lights in a state until it expires; rules wait for it.</p>
+          </div>
+          <a class="ts-btn ts-btn-ghost ts-btn-sm" [routerLink]="links.to('map')"><ts-icon name="map" />Set one on the map</a>
+        </header>
+        <ul class="overrides">
+          @for (item of store.overrides().slice(0, overrideLimit()); track item.id) {
+            <li animate.leave="ts-leave-collapse">
+              <span class="ov-icon"><ts-icon name="lock" /></span>
+              <div class="ov-main">
+                <p class="ov-title">{{ item.targetLabel }} · lights {{ item.state }}</p>
+                <p class="ov-sub">Set by {{ item.setBy }} {{ ago(item.setAt, store.now()) }} · {{ overrideRoom(item.roomId) }}</p>
+                <div class="ov-bar"><span [style.transform]="'scaleX(' + overrideProgress(item.setAt, item.expiresAt) + ')'"></span></div>
+              </div>
+              <div class="ov-expiry"><small>Expires</small><strong>{{ until(item.expiresAt, store.now()) }}</strong></div>
+              <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" [disabled]="!store.canControl()" (click)="store.clearOverride(item.id)">End now</button>
+            </li>
+          } @empty {
+            <li class="ts-empty"><svg viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 1 1 8 0v4" /></svg><strong>No active overrides</strong><p>Rules are running everywhere they apply.</p></li>
+          }
+        </ul>
+        @if (store.overrides().length > overrideLimit()) {
+          <ts-list-foot [shown]="overrideLimit()" [total]="store.overrides().length" [step]="20" (more)="overrideLimit.set(overrideLimit() + 20)" />
+        }
+        <footer class="precedence">
+          <span><b>1</b>Exclusions</span><ts-icon name="chevron" /><span><b>2</b>Manual overrides</span><ts-icon name="chevron" /><span><b>3</b>Rules</span>
+          <em>Occupied rooms always keep their lighting.</em>
+        </footer>
+      </section>
+    }
+
+    @case ('history') {
+      <section class="ts-card" animate.enter="view-in">
+        <header class="ts-card-head">
+          <div>
+            <h2 class="ts-card-title">Execution history {{ historyName() ? '· ' + historyName() : '' }}</h2>
+            <p class="ts-card-sub">Every run with what it changed, newest first ({{ store.site().zoneLabel }})</p>
+          </div>
+          @if (historyRule()) { <button type="button" class="ts-btn ts-btn-ghost ts-btn-sm" (click)="historyRule.set(null)">All rules</button> }
+        </header>
+        <div class="overflow-x-auto px-2 pb-2 @container">
+          <table class="ts-table">
+            <thead><tr><th scope="col" class="hidden @xl:table-cell">When</th><th scope="col">Rule</th><th scope="col">Result</th><th scope="col" class="hidden @xl:table-cell">What happened</th></tr></thead>
+            <tbody>
+              @for (run of history(); track run.id) {
+                <tr>
+                  <td class="hidden whitespace-nowrap tabular-nums text-muted @xl:table-cell">{{ run.when }}</td>
+                  <td class="run-rule">{{ run.rule }}<span class="run-stack @xl:hidden"><span class="tabular-nums">{{ run.when }}</span> · {{ run.summary }}</span></td>
+                  <td class="align-top @xl:align-middle"><span class="ts-chip whitespace-nowrap" [attr.data-tone]="run.outcome === 'success' ? 'success' : run.outcome === 'partial' ? 'warning' : run.outcome === 'failed' ? 'danger' : ''">{{ runLabel[run.outcome] }}</span></td>
+                  <td class="run-summary hidden @xl:table-cell">{{ run.summary }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4"><div class="ts-empty"><strong>No runs yet</strong><p>Runs appear here as soon as the rule fires.</p></div></td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (historyTotal()) {
+          <ts-list-foot [shown]="history().length" [total]="historyTotal()" [step]="50" (more)="historyLimit.set(historyLimit() + 50)" />
+        }
+      </section>
+    }
+  }
+</div>
+
+<app-rule-editor [draft]="draft()" (closed)="closeEditor()" (saved)="onSaved($event)" />

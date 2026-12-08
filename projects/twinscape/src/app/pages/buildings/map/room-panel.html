@@ -1,0 +1,204 @@
+<div class="rp" animate.enter="rp-swap">
+  <header class="rp-head">
+    <div class="min-w-0">
+      <p class="ts-eyebrow">{{ kindLabel[room().kind] }} · {{ store.floorLabel(room().floorId) }}</p>
+      <h2>{{ room().name }}</h2>
+    </div>
+    <button type="button" class="ts-icon-btn rp-close" aria-label="Close room" (click)="closed.emit()"><ts-icon name="x" /></button>
+  </header>
+
+  <!-- Occupancy: the latest count, how fresh it is and what it is measured against. -->
+  <section class="rp-count" [class.over]="over()">
+    @if (room().source === 'none') {
+      <p class="rp-none"><ts-icon name="people" />People are not counted in this space.</p>
+    } @else if (room().countStatus === 'unavailable') {
+      <div class="rp-unavailable">
+        <ts-icon name="wifiOff" />
+        <div>
+          <strong>Unavailable</strong>
+          <p>The {{ room().source === 'camera' ? 'camera feed' : 'people counter' }} is not reporting. Occupancy rules are paused here and will never switch lights off while the feed is missing.</p>
+        </div>
+      </div>
+    } @else {
+      <div class="rp-count-top">
+        <div>
+          <span class="rp-big">{{ room().people }}</span>
+          <span class="rp-cap">/ {{ room().capacity }} people</span>
+        </div>
+        <span class="ts-chip" [attr.data-tone]="room().countStatus === 'live' ? 'success' : 'warning'">
+          <i></i>{{ room().countStatus === 'live' ? 'Live' : 'Late' }} · {{ ago(room().countUpdatedAt, store.now()) }}
+        </span>
+      </div>
+      <div class="rp-bar" role="meter" [attr.aria-valuenow]="room().people" aria-valuemin="0" [attr.aria-valuemax]="room().capacity" aria-label="Occupancy">
+        <span [style.transform]="'scaleX(' + share() + ')'"></span>
+      </div>
+      <p class="rp-source">
+        {{ room().source === 'camera' ? 'Camera analytics' : 'People-counting sensor' }}
+        @if (over()) {
+          · <b>Over capacity</b>
+        }
+      </p>
+    }
+  </section>
+
+  <section class="rp-tiles">
+    <div><ts-icon name="thermo" /><span>{{ room().temperature.toFixed(1) }}°C</span><small>Temperature</small></div>
+    <div><ts-icon name="drop" /><span>{{ room().humidity }}%</span><small>Humidity</small></div>
+    <div [attr.data-air]="air().tone"><ts-icon name="wind" /><span>{{ room().co2 }}</span><small>CO₂ ppm · {{ air().label }}</small></div>
+  </section>
+
+  @if (alerts().length) {
+    <section class="rp-section">
+      @for (alert of alerts(); track alert.id) {
+        <a class="rp-alert ts-sev" [attr.data-severity]="alert.severity" [routerLink]="links.to('alerts')" [queryParams]="{ alert: alert.id }">
+          <ts-icon name="bell" />
+          <span class="min-w-0 flex-1"><strong>{{ alert.title }}</strong><small>{{ severityLabel[alert.severity] }} · {{ ago(alert.createdAt, store.now()) }}</small></span>
+          <ts-icon name="chevron" />
+        </a>
+      }
+    </section>
+  }
+
+  <!-- Lighting: permitted controls, each reporting whether the device confirmed. -->
+  @if (lights().length) {
+    <section class="rp-section">
+      <header class="rp-section-head">
+        <h3>Lighting <small>{{ lighting().on }}/{{ lighting().total }} on</small></h3>
+        <div class="flex gap-1">
+          <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" [disabled]="!store.canControl()" (click)="allLights(true)">All on</button>
+          <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" [disabled]="!store.canControl()" (click)="allLights(false)">All off</button>
+        </div>
+      </header>
+      <ul class="rp-devices">
+        @for (device of lights(); track device.id) {
+          <li>
+            <span class="rp-bulb" [class.on]="device.state.on" aria-hidden="true"><ts-icon [name]="device.type === 'switch' ? 'switch' : 'bulb'" /></span>
+            <div class="min-w-0 flex-1">
+              <p class="rp-dev-name">{{ device.name }}</p>
+              <p class="rp-dev-sub">
+                @if (device.connectivity === 'offline') {
+                  <span class="text-danger">Offline · {{ ago(device.updatedAt, store.now()) }}</span>
+                } @else {
+                  {{ reading(device) }}
+                }
+                @if (outcome(device); as result) {
+                  <span class="rp-outcome" [attr.data-outcome]="result" animate.enter="outcome-in">
+                    @if (result === 'pending') { <i class="spin"></i> } @else if (result === 'confirmed') { <ts-icon name="check" /> } @else { <ts-icon name="x" /> }
+                    {{ outcomeLabel[result] }}
+                  </span>
+                }
+              </p>
+              @if (device.control === 'dimmer' && device.state.on) {
+                <input class="rp-dim" type="range" min="10" max="100" step="10" [value]="device.state.level ?? 80" [disabled]="!store.canControl() || device.connectivity === 'offline'" (change)="dim(device, $event)" [attr.aria-label]="device.name + ' brightness'" />
+              }
+            </div>
+            <ts-switch [checked]="!!device.state.on" [disabled]="!store.canControl()" [label]="device.name" (checkedChange)="toggleLight(device, $event)" />
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (thermostat(); as stat) {
+    <section class="rp-section">
+      <header class="rp-section-head"><h3>Thermostat <small>{{ stat.state.temperature?.toFixed(1) }}°C now</small></h3>
+        @if (outcome(stat); as result) {
+          <span class="rp-outcome" [attr.data-outcome]="result">@if (result === 'pending') { <i class="spin"></i> } @else if (result === 'confirmed') { <ts-icon name="check" /> }{{ outcomeLabel[result] }}</span>
+        }
+      </header>
+      <div class="rp-stepper" [class.locked]="!store.canControl()">
+        <button type="button" class="ts-icon-btn" aria-label="Lower setpoint" [disabled]="!store.canControl()" (click)="stepSetpoint(-0.5)"><svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg></button>
+        <output aria-live="polite"><strong>{{ shownSetpoint().toFixed(1) }}</strong>°C setpoint</output>
+        <button type="button" class="ts-icon-btn" aria-label="Raise setpoint" [disabled]="!store.canControl()" (click)="stepSetpoint(0.5)"><ts-icon name="plus" /></button>
+      </div>
+    </section>
+  }
+
+  <!-- Automation: vacancy timer, pauses and manual override precedence. -->
+  @if (room().automation) {
+    <section class="rp-section">
+      <header class="rp-section-head"><h3>Automation</h3>
+        <a class="ts-btn ts-btn-ghost ts-btn-sm" [routerLink]="links.to('automations')" [queryParams]="{ room: room().id, new: '1' }"><ts-icon name="plus" />Automate room</a>
+      </header>
+      @if (override(); as item) {
+        <div class="rp-auto" data-state="override">
+          <ts-icon name="lock" />
+          <div class="min-w-0 flex-1">
+            <strong>Manual override · lights {{ item.state }}</strong>
+            <p>Set by {{ item.setBy }} · ends {{ overrideExpiry() }}. Rules wait until it ends.</p>
+          </div>
+          <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" [disabled]="!store.canControl()" (click)="store.clearOverride(item.id)">End</button>
+        </div>
+      } @else {
+        @switch (vacancy().kind) {
+          @case ('timing') {
+            <div class="rp-auto" data-state="timing">
+              <span class="rp-ring" [style.--p]="$any(vacancy()).progress" aria-hidden="true"></span>
+              <div class="min-w-0 flex-1">
+                <strong>Vacancy timer · {{ $any(vacancy()).remaining }} left</strong>
+                <p>Room confirmed empty. Lights switch off after {{ duration($any(vacancy()).delay) }} of continuous vacancy.</p>
+              </div>
+            </div>
+          }
+          @case ('paused') {
+            <div class="rp-auto" data-state="paused">
+              <ts-icon name="clock" />
+              <div class="min-w-0 flex-1"><strong>Paused · {{ $any(vacancy()).reason }}</strong><p>Occupancy actions resume, with a fresh timer, once the count is live again.</p></div>
+            </div>
+          }
+          @case ('occupied') {
+            <div class="rp-auto" data-state="ok">
+              <ts-icon name="people" />
+              <div class="min-w-0 flex-1"><strong>Occupied · lighting kept</strong><p>Vacancy shut-off after {{ duration($any(vacancy()).delay) }} once the room empties.</p></div>
+            </div>
+          }
+          @case ('idle') {
+            <div class="rp-auto" data-state="ok">
+              <ts-icon name="check" />
+              <div class="min-w-0 flex-1"><strong>Empty · lights already handled</strong><p>Arrival turns the configured lights back on.</p></div>
+            </div>
+          }
+          @case ('excluded') {
+            <div class="rp-auto" data-state="paused">
+              <ts-icon name="shield" />
+              <div class="min-w-0 flex-1"><strong>Floor excluded from automation</strong><p>Site settings keep rules off this floor. Manual control still works.</p></div>
+            </div>
+          }
+          @default {
+            <div class="rp-auto" data-state="none">
+              <ts-icon name="sliders" />
+              <div class="min-w-0 flex-1"><strong>No occupancy rule covers this room</strong><p>Add one to switch lights off when it empties.</p></div>
+            </div>
+          }
+        }
+        @if (store.canControl()) {
+          <shared-dropdown class="rp-override" [options]="overrideOptions" align="left" placement="top" [showOptionIcons]="false" (optionSelected)="chooseOverride($event)">
+            <button dropdown-trigger type="button" class="ts-btn ts-btn-secondary ts-btn-sm w-full"><ts-icon name="lock" />Manual override…</button>
+          </shared-dropdown>
+        }
+      }
+      @if (rules().length) {
+        <p class="rp-rules">Covered by {{ rules().length }} {{ rules().length === 1 ? 'rule' : 'rules' }}: {{ ruleNames() }}</p>
+      }
+    </section>
+  }
+
+  @if (!store.canControl()) {
+    <p class="rp-readonly"><ts-icon name="lock" />You have read access here. Device commands are disabled for viewers.</p>
+  }
+
+  @if (sensors().length) {
+    <section class="rp-section">
+      <header class="rp-section-head"><h3>Sensors</h3></header>
+      <ul class="rp-sensors">
+        @for (device of sensors(); track device.id) {
+          <li>
+            <i class="dot" [class.off]="device.connectivity === 'offline'" [tooltip]="device.connectivity === 'offline' ? 'Offline' : 'Online'"></i>
+            <span class="min-w-0 flex-1 truncate">{{ typeLabel(device.type) }}</span>
+            <span class="text-muted">{{ device.connectivity === 'offline' ? 'Silent ' + ago(device.updatedAt, store.now()) : reading(device) }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</div>

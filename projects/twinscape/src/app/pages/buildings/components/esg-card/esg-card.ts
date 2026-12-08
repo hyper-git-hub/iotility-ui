@@ -4,6 +4,7 @@ import { BuildingEsg } from '../../buildings.data';
 /** The ESG & Sustainability panel: provenance note plus the four live tiles. */
 @Component({
   selector: 'app-esg-card',
+  host: { class: 'block min-w-0' },
   templateUrl: './esg-card.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

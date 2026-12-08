@@ -1,0 +1,133 @@
+<ts-page-header title="Occupancy" subtitle="Live head-counts from people counters and camera analytics, aggregated by floor unless you open a room." [showPeriod]="true" />
+
+<div class="ts-page">
+  <section class="kpis ts-stagger" aria-label="Occupancy now">
+    <ts-stat-card style="--i: 0" label="People inside" [value]="live().people" [live]="true" tone="brand" [sub]="'of ' + grouped(live().capacity) + ' counted capacity'"><ts-icon stat-card-icon name="people" /></ts-stat-card>
+    <ts-stat-card style="--i: 1" label="Utilisation" [value]="pct(live().share)" tone="info" sub="Across rooms reporting a count"><ts-icon stat-card-icon name="target" /></ts-stat-card>
+    <ts-stat-card style="--i: 2" label="Over capacity" [value]="live().over" [tone]="live().over ? 'danger' : 'success'" [sub]="live().over ? 'Rooms above their limit now' : 'All rooms within limits'"><ts-icon stat-card-icon name="bell" /></ts-stat-card>
+    <ts-stat-card style="--i: 3" label="Counts unavailable" [value]="live().unavailable" [tone]="live().unavailable ? 'warning' : 'success'" [sub]="grouped(live().stale) + ' late · ' + count(live().cameras, 'camera') + ', ' + count(live().sensors, 'sensor')"><ts-icon stat-card-icon name="wifiOff" /></ts-stat-card>
+  </section>
+
+  <section class="grid-a">
+    <ui-chart-card class="history" title="People in the building" [subtitle]="periodLong()" [height]="300" [skeleton]="historyBars() ? 'bar' : 'line'">
+      @if (historyBars()) {
+        <ui-bar-chart [categories]="history().labels" [series]="history().series" [legend]="false" [maxVisible]="31" />
+      } @else {
+        <ui-line-chart [categories]="history().labels" [series]="history().series" [legend]="history().series.length > 1" />
+      }
+    </ui-chart-card>
+
+    <article class="ts-card peaks">
+      <header class="ts-card-head">
+        <div>
+          <h2 class="ts-card-title">Peak periods</h2>
+          <p class="ts-card-sub">Typical utilisation, last 4 weeks · busiest {{ peakSlot().day }} {{ peakSlot().hour }}:00</p>
+        </div>
+      </header>
+      <div class="heat" role="img" [attr.aria-label]="'Busiest period is ' + peakSlot().day + ' at ' + peakSlot().hour + ':00'">
+        <span></span>
+        @for (hour of hours; track hour) {
+          <span class="heat-hour">{{ hour % 3 === 1 ? hour : '' }}</span>
+        }
+        @for (row of heat(); track row.day) {
+          <span class="heat-day">{{ row.day }}</span>
+          @for (value of row.cells; track $index) {
+            <i [style.--v]="value" [tooltip]="heatLabel(row.day, hours[$index], value)"></i>
+          }
+        }
+      </div>
+      <p class="heat-legend"><span>Quiet</span><i></i><span>Busy</span></p>
+    </article>
+  </section>
+
+  <section class="grid-b">
+    <article class="ts-card live-card">
+      <header class="ts-card-head">
+        <div>
+          <h2 class="ts-card-title">
+            @if (level() === 'floors') { Live by floor } @else { Live by room · {{ roomFloorLabel() }} }
+          </h2>
+          <p class="ts-card-sub">Most recent count, when it was taken, and capacity</p>
+        </div>
+        <ts-segmented label="Aggregation" size="sm" [options]="levelOptions" [value]="level()" (valueChange)="setLevel($event)" />
+      </header>
+
+      @if (level() === 'floors') {
+        <div class="table-wrap @container" animate.enter="view-in">
+          <table class="ts-table">
+            <thead>
+              <tr><th scope="col">Floor</th><th scope="col">People</th><th scope="col" class="@2xl:w-[38%]">Utilisation</th><th scope="col" class="hidden @xl:table-cell">Updated</th><th scope="col"></th></tr>
+            </thead>
+            <tbody>
+              @for (row of floors().slice(0, floorLimit()); track row.floor.id) {
+                <tr>
+                  <th scope="row"><button type="button" class="row-btn" (click)="openFloor(row.floor.id)">{{ row.floor.label }}</button></th>
+                  <td class="whitespace-nowrap tabular-nums">{{ grouped(row.people) }} <span class="text-muted">/ {{ grouped(row.capacity) }}</span></td>
+                  <td>
+                    <div class="util"><span class="util-bar"><i [class.over]="row.share > 1" [style.transform]="'scaleX(' + Math.min(1, row.share) + ')'"></i></span><span class="util-pct">{{ pct(row.share) }}</span></div>
+                  </td>
+                  <td class="hidden text-muted md:table-cell">{{ row.updated ? ago(row.updated, store.now()) : '—' }}</td>
+                  <td class="chips">
+                    @if (row.over) { <span class="ts-chip" data-tone="danger"><i></i>{{ row.over }} over</span> }
+                    @if (row.missing) { <span class="ts-chip" data-tone="warning" [tooltip]="count(row.missing, 'room') + ' without a live count'"><i></i>{{ row.missing }} unavailable</span> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (floors().length > floorLimit()) {
+          <ts-list-foot [shown]="floorLimit()" [total]="floors().length" [step]="15" (more)="floorLimit.set(floorLimit() + 15)" />
+        }
+      } @else {
+        <div class="table-wrap @container" animate.enter="view-in">
+          <table class="ts-table">
+            <thead>
+              <tr><th scope="col">Room</th><th scope="col">Count</th><th scope="col" class="hidden @xl:table-cell">Source</th><th scope="col">Updated</th><th scope="col"></th></tr>
+            </thead>
+            <tbody>
+              @for (room of rooms(); track room.id) {
+                <tr>
+                  <th scope="row"><a class="row-btn" [routerLink]="links.to('map')" [queryParams]="{ room: room.id }">{{ room.name }}</a></th>
+                  <td>
+                    @if (room.countStatus === 'unavailable') {
+                      <span class="ts-chip" data-tone="warning"><i></i>Unavailable</span>
+                    } @else {
+                      <span class="tabular-nums" [class.text-danger]="(room.people ?? 0) > room.capacity">{{ grouped(room.people ?? 0) }}</span> <span class="text-muted">/ {{ grouped(room.capacity) }}</span>
+                    }
+                  </td>
+                  <td class="hidden text-muted @xl:table-cell"><ts-icon [name]="room.source === 'camera' ? 'camera' : 'sensor'" /> {{ room.source === 'camera' ? 'Camera analytics' : 'Counter' }}</td>
+                  <td [class.text-warning]="room.countStatus === 'stale'" [class.text-muted]="room.countStatus !== 'stale'">{{ ago(room.countUpdatedAt, store.now()) }}{{ room.countStatus === 'stale' ? ' · late' : '' }}</td>
+                  <td class="chips">@if ((room.people ?? 0) > room.capacity) { <span class="ts-chip" data-tone="danger"><i></i>Over capacity</span> }</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </article>
+
+    <article class="ts-card breaches">
+      <header class="ts-card-head">
+        <div>
+          <h2 class="ts-card-title">Capacity breaches</h2>
+          <p class="ts-card-sub">Alerts raised when a count goes over the room's limit</p>
+        </div>
+        <a class="ts-btn ts-btn-ghost ts-btn-sm" [routerLink]="links.to('alerts')">Alerts<ts-icon name="chevron" /></a>
+      </header>
+      <ul class="breach-list">
+        @for (alert of breaches(); track alert.id) {
+          <li animate.enter="view-in">
+            <a [routerLink]="links.to('alerts')" [queryParams]="{ alert: alert.id }" class="breach ts-sev" [attr.data-severity]="alert.severity">
+              <span class="min-w-0 flex-1"><strong [title]="alert.title">{{ alert.title }}</strong><small>{{ store.locationLabel(alert.floorId, alert.roomId) }} · {{ ago(alert.createdAt, store.now()) }}</small></span>
+              <span class="ts-chip" [attr.data-tone]="alert.status === 'resolved' ? 'success' : alert.status === 'acknowledged' ? 'info' : 'warning'">{{ alert.status === 'active' ? 'Open' : alert.status === 'acknowledged' ? 'Acknowledged' : 'Resolved' }}</span>
+            </a>
+          </li>
+        } @empty {
+          <li class="ts-empty"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg><strong>No breaches</strong><p>Every room has stayed within capacity.</p></li>
+        }
+      </ul>
+      <p class="privacy"><ts-icon name="shield" />Counts are anonymous totals. No images or identities are stored.</p>
+    </article>
+  </section>
+</div>

@@ -1,0 +1,50 @@
+import { Component, input, model } from '@angular/core';
+import { TabIndicator } from '@iotility/shared-ui';
+
+export interface SegmentOption<T extends string = string> {
+  readonly id: T;
+  readonly label: string;
+  /** Optional SVG path drawn before the label. */
+  readonly icon?: string;
+}
+
+/**
+ * Segmented control: one surface, a thumb that glides to the chosen option (the shared tab
+ * indicator in its pill form). For small, mutually exclusive views — period, layer, list/plan.
+ */
+@Component({
+  selector: 'ts-segmented',
+  imports: [TabIndicator],
+  template: `
+    <div
+      class="ts-seg"
+      role="radiogroup"
+      [attr.aria-label]="label()"
+      [class.small]="size() === 'sm'"
+      sharedTabIndicator
+      tabIndicatorVariant="pill"
+    >
+      @for (option of options(); track option.id) {
+        <button
+          type="button"
+          role="radio"
+          [class.active]="value() === option.id"
+          [attr.aria-checked]="value() === option.id"
+          (click)="value.set(option.id)"
+        >
+          @if (option.icon) {
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="option.icon" /></svg>
+          }
+          <span>{{ option.label }}</span>
+        </button>
+      }
+    </div>
+  `,
+  styleUrl: './segmented.css',
+})
+export class TsSegmented {
+  readonly options = input.required<readonly SegmentOption[]>();
+  readonly value = model.required<string>();
+  readonly label = input('Options');
+  readonly size = input<'md' | 'sm'>('md');
+}

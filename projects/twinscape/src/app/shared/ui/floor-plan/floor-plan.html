@@ -1,0 +1,77 @@
+<div #box class="plan" [class.compact]="compact()" [attr.data-layer]="layer()" (pointerleave)="hover.set(null)">
+  @for (k of keys(); track k) {
+    <svg class="plan-svg" animate.enter="plan-in" viewBox="0 0 1000 560" role="group" aria-label="Floor plan">
+      <defs>
+        <pattern id="ts-dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" class="plan-dot" /></pattern>
+        <pattern id="ts-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="10" class="plan-hatch" /></pattern>
+        <radialGradient id="ts-glow"><stop offset="0" stop-color="#fde68a" stop-opacity="0.95" /><stop offset="0.45" stop-color="#fbbf24" stop-opacity="0.38" /><stop offset="1" stop-color="#f59e0b" stop-opacity="0" /></radialGradient>
+      </defs>
+      <rect class="plan-ground" x="0" y="0" width="1000" height="560" rx="18" />
+      <rect x="0" y="0" width="1000" height="560" fill="url(#ts-dots)" rx="18" />
+      <rect class="plan-shell" x="14" y="14" width="972" height="532" rx="14" />
+
+      @for (room of rooms(); track room.id) {
+        <g
+          class="room"
+          [attr.data-kind]="room.kind"
+          [class.selected]="selectedId() === room.id"
+          [class.lit]="room.lit"
+          [class.alert]="room.alert"
+          [class.unavailable]="room.unavailable"
+          [attr.tabindex]="interactive() && room.kind !== 'corridor' ? 0 : null"
+          [attr.role]="interactive() && room.kind !== 'corridor' ? 'button' : null"
+          [attr.aria-label]="room.name + ', ' + room.value"
+          [attr.aria-pressed]="interactive() && room.kind !== 'corridor' ? selectedId() === room.id : null"
+          (click)="choose(room)"
+          (keydown)="key($event, room)"
+          (pointermove)="move($event, room)"
+          (pointerleave)="hover.set(null)"
+        >
+          <rect class="room-base" [attr.x]="room.shape.x" [attr.y]="room.shape.y" [attr.width]="room.shape.w" [attr.height]="room.shape.h" rx="8" />
+          <rect
+            class="room-fill"
+            [attr.x]="room.shape.x"
+            [attr.y]="room.shape.y"
+            [attr.width]="room.shape.w"
+            [attr.height]="room.shape.h"
+            rx="8"
+            [style.fill]="room.fill"
+            [style.fill-opacity]="room.unavailable ? 0 : 0.14 + room.intensity * 0.62"
+          />
+          @if (room.unavailable) {
+            <rect class="room-hatch" [attr.x]="room.shape.x" [attr.y]="room.shape.y" [attr.width]="room.shape.w" [attr.height]="room.shape.h" rx="8" fill="url(#ts-hatch)" />
+          }
+          @if (layer() === 'lighting' && room.kind !== 'corridor') {
+            @for (fixture of fixtures(room); track $index) {
+              <circle class="glow" [attr.cx]="fixture.x" [attr.cy]="fixture.y + 30" [attr.r]="glowRadius(room)" fill="url(#ts-glow)" [style.opacity]="room.lit ? room.intensity : 0" />
+              <circle class="fixture" [attr.cx]="fixture.x" [attr.cy]="fixture.y" r="5.5" />
+            }
+          }
+          <rect class="room-edge" [attr.x]="room.shape.x" [attr.y]="room.shape.y" [attr.width]="room.shape.w" [attr.height]="room.shape.h" rx="8" />
+          @if (hasDoor(room)) {
+            <line class="door" [attr.x1]="doorX(room.shape) - 13" [attr.x2]="doorX(room.shape) + 13" [attr.y1]="doorY(room.shape)" [attr.y2]="doorY(room.shape)" />
+          }
+          @if (labelled(room) && room.kind !== 'corridor') {
+            <text class="room-name" [attr.x]="room.shape.x + 14" [attr.y]="room.shape.y + room.shape.h - (compact() ? 18 : 38)">{{ fitName(room) }}</text>
+            @if (!compact()) {
+              <text class="room-value" [attr.x]="room.shape.x + 14" [attr.y]="room.shape.y + room.shape.h - 17">{{ room.value }}</text>
+            }
+          }
+          @if (room.alert) {
+            <circle class="ping" [attr.cx]="room.shape.x + room.shape.w - 18" [attr.cy]="room.shape.y + 18" r="6" />
+            <circle class="ping-dot" [attr.cx]="room.shape.x + room.shape.w - 18" [attr.cy]="room.shape.y + 18" r="5" />
+          }
+        </g>
+      }
+    </svg>
+  }
+
+  @if (hover(); as tip) {
+    <div class="plan-tip" [style.left.px]="tip.x" [style.top.px]="tip.y" role="tooltip">
+      <strong>{{ tip.room.name }}</strong>
+      @for (line of tip.room.tooltip; track $index) {
+        <span>{{ line }}</span>
+      }
+    </div>
+  }
+</div>

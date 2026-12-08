@@ -8,6 +8,8 @@ import { StatTileComponent } from './components/stat-tile/stat-tile';
 import { EsgCard } from './components/esg-card/esg-card';
 import { AlarmsCard } from './components/alarms-card/alarms-card';
 import { GlanceCard } from './components/glance-card/glance-card';
+import { SmartBuildingStore } from './workspace/sb-store';
+import { WorkspaceLinks } from './workspace/sb-links';
 
 /**
  * One building's overview: identity bar, the four metric tiles, ESG, the occupancy and
@@ -23,6 +25,8 @@ import { GlanceCard } from './components/glance-card/glance-card';
 export class BuildingDetailsPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly store = inject(SmartBuildingStore);
+  private readonly links = inject(WorkspaceLinks);
   private readonly slug = toSignal(this.route.paramMap.pipe(map((params) => params.get('slug'))), {
     initialValue: '',
   });
@@ -40,14 +44,21 @@ export class BuildingDetailsPage {
     return building ? [{ name: 'Electricity', data: [...building.energyChart.values], color: '#f59e0b' }] : [];
   });
 
-  /** Floor-plan route lands with the floor-plan screens. */
+  /** Opens this building on the Building Map. */
   protected openFloorPlan(): void {
-    /* no route yet */
+    this.focusBuilding();
+    this.links.go('map');
   }
 
-  /** Alarms screen lands with the operations screens. */
+  /** Opens this building's open alerts. */
   protected viewAllAlarms(): void {
-    /* no route yet */
+    this.focusBuilding();
+    this.links.go('alerts', { status: 'open' });
+  }
+
+  private focusBuilding(): void {
+    const slug = this.slug();
+    if (slug && this.store.sites.some((site) => site.slug === slug)) this.store.setBuilding(slug);
   }
 
   protected goBack(): void {

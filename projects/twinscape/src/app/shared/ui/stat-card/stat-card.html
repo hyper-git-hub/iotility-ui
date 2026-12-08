@@ -1,0 +1,48 @@
+<ng-template #body>
+  <header>
+    <span class="stat-card-label">{{ label() }}</span>
+    <i class="stat-card-icon"><ng-content select="[stat-card-icon]" /></i>
+  </header>
+  <div>
+    <div class="stat-card-body">
+      @if (loading()) {
+        <ui-skeleton class="stat-card-value-skeleton" variant="text" width="4rem" height="1.5rem" radius="0.3rem" />
+      } @else {
+        <strong class="stat-card-value" [uiCountUp]="value()"></strong>
+      }
+      @if (suffix()) {
+        <small>{{ suffix() }}</small>
+      }
+    </div>
+    @if (sub()) {
+      <p class="stat-card-sub">{{ sub() }}</p>
+    }
+  </div>
+</ng-template>
+
+@if (link(); as target) {
+  <a
+    class="stat-card"
+    sharedSpotlightBorder
+    [routerLink]="target"
+    [queryParams]="query()"
+    [class.live]="live()"
+    [attr.data-tone]="tone()"
+    [attr.data-zero]="isZero() || null"
+    [style.--card-tone]="accent() || null"
+  >
+    <ng-container [ngTemplateOutlet]="body" />
+    <svg class="stat-card-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+  </a>
+} @else {
+  <article
+    class="stat-card"
+    sharedSpotlightBorder
+    [class.live]="live()"
+    [attr.data-tone]="tone()"
+    [attr.data-zero]="isZero() || null"
+    [style.--card-tone]="accent() || null"
+  >
+    <ng-container [ngTemplateOutlet]="body" />
+  </article>
+}

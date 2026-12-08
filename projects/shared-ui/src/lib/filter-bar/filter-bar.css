@@ -5,6 +5,8 @@
   @apply block min-w-0;
 }
 .filter-bar {
+  /* minmax(0, 1fr): the track may shrink below the search field's intrinsic width on phones. */
+  grid-template-columns: minmax(0, 1fr);
   @apply grid rounded-2xl border border-line bg-white p-4 dark:border-dark-line dark:bg-dark-surface;
 }
 .filter-search-row {
@@ -15,7 +17,8 @@
 }
 /* Box comes from .ui-control .ui-control-group (controls.css). */
 .row-search {
-  @apply min-w-52 flex-1;
+  /* Shrinks on phones so the Filters toggle stays inside the bar. */
+  @apply min-w-0 flex-1 sm:min-w-52;
 }
 .row-search input:disabled {
   @apply cursor-wait opacity-60;

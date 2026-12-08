@@ -1,0 +1,75 @@
+<header class="ph">
+  <div class="ph-top">
+    <div class="min-w-0">
+      <nav class="ph-crumbs" aria-label="Breadcrumb">
+        <button type="button" (click)="goPortfolio()">Buildings</button>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+        <span class="ph-site" [title]="store.site().name">{{ store.site().short }}</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+        <span aria-current="page">{{ title() }}</span>
+      </nav>
+      <h1>{{ title() }}</h1>
+      @if (subtitle()) {
+        <p class="ph-sub">{{ subtitle() }}</p>
+      }
+    </div>
+    <div class="ph-actions"><ng-content select="[header-actions]" /></div>
+  </div>
+
+  <div class="ph-context">
+    <shared-dropdown
+      class="ph-building"
+      [options]="buildingOptions()"
+      mode="single"
+      align="left"
+      [showOptionIcons]="false"
+      [selected]="[store.buildingSlug()]"
+      (optionSelected)="store.setBuilding($event.id)"
+    >
+      <button dropdown-trigger type="button" aria-label="Building">
+        <svg class="ph-lead" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M14 9h5a1 1 0 0 1 1 1v11M2 21h20M8 8h2M8 12h2M8 16h2M17 13h0M17 17h0" /></svg>
+        <span>{{ store.site().name }}</span>
+      </button>
+    </shared-dropdown>
+    @if (showFloor()) {
+      <shared-dropdown
+        class="ph-floor"
+        [options]="floorOptions()"
+        mode="single"
+        align="left"
+        [searchable]="true"
+        searchPlaceholder="Find a floor"
+        [showOptionIcons]="false"
+        [selected]="[store.floorId()]"
+        (optionSelected)="store.setFloor($event.id)"
+      >
+        <button dropdown-trigger type="button" aria-label="Floor">
+          <svg class="ph-lead" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5zM3 13l9 5 9-5" /></svg>
+          <span>{{ store.floor().label }}</span>
+        </button>
+      </shared-dropdown>
+    }
+    @if (showPeriod()) {
+      <ts-segmented label="Reporting period" size="sm" [options]="periodOptions()" [value]="store.period()" (valueChange)="selectPeriod($event)" />
+    }
+    <ng-content select="[header-context]" />
+
+    <div class="ph-meta">
+      <span class="ph-live"><i class="live-dot"></i>Live · {{ localTime() }} <small>{{ store.site().zoneLabel }}</small></span>
+      <shared-dropdown
+        class="ph-role"
+        [options]="roleOptions"
+        mode="single"
+        align="right"
+        density="compact"
+        [showOptionIcons]="false"
+        [selected]="[store.role()]"
+        (optionSelected)="store.setRole($any($event.id))"
+      >
+        <button dropdown-trigger type="button" aria-label="Demo role">
+          <span><em>Viewing as</em> {{ roleLabel() }}</span>
+        </button>
+      </shared-dropdown>
+    </div>
+  </div>
+</header>

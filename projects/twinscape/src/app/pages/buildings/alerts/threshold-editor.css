@@ -1,0 +1,32 @@
+@reference "../../../../styles.css";
+
+.te-title { @apply mt-1 text-lg font-bold tracking-tight text-ink dark:text-white; }
+.te-readonly { @apply mb-3 flex items-center gap-2 rounded-xl bg-canvas px-3 py-2.5 text-xs text-muted dark:bg-white/5; }
+.te-list { @apply flex flex-col divide-y divide-line rounded-2xl border border-line dark:divide-dark-line dark:border-dark-line; }
+.te-list li { @apply px-4 py-3; }
+.te-row { @apply flex flex-wrap items-center gap-3; }
+.te-label { @apply text-[13px] font-semibold text-ink dark:text-white; }
+.te-sub { @apply truncate text-[11px] capitalize text-muted; }
+.te-value {
+  @apply flex h-9 w-32 items-center overflow-hidden rounded-lg border border-line bg-white dark:border-dark-line dark:bg-dark-surface;
+}
+.te-value input { @apply h-full min-w-0 flex-1 bg-transparent px-2.5 text-right text-sm font-semibold text-ink outline-none disabled:opacity-60 dark:text-white; font-variant-numeric: tabular-nums; }
+.te-value span { @apply pr-2.5 text-xs text-muted; }
+.te-fixed { @apply w-32 text-right text-xs text-muted; }
+.te-sev { @apply h-9 w-28; }
+.te-toggle ts-icon { transition: transform 220ms var(--ease-out); rotate: 90deg; }
+li.open .te-toggle ts-icon { transform: rotate(180deg); }
+.te-routing { @apply mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[auto_1fr]; }
+.te-open { animation: te-open 240ms var(--ease-out) both; }
+.te-close { animation: te-close 160ms var(--ease-out) both; }
+@keyframes te-open { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes te-close { to { opacity: 0; transform: translateY(-3px); } }
+.te-routing legend { @apply mb-1.5 text-[11px] font-medium text-muted; }
+.te-pills { @apply flex flex-wrap gap-1.5; }
+.te-pills button {
+  @apply rounded-lg border border-line px-2.5 py-1 text-xs text-muted dark:border-dark-line;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms var(--ease-out);
+}
+.te-pills button:active:not(:disabled) { transform: scale(0.96); }
+.te-pills button.on { @apply border-brand-300 bg-brand-50 font-medium text-brand-800 dark:border-brand-500/40 dark:bg-brand-500/15 dark:text-brand-100; }
+.te-pills button:disabled { @apply cursor-not-allowed; }

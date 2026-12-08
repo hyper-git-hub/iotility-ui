@@ -1,0 +1,44 @@
+@reference "../../../../styles.css";
+
+.ad-head { @apply flex items-start gap-3; }
+.ad-cat {
+  @apply grid size-10 shrink-0 place-items-center rounded-xl text-lg;
+  color: var(--sev);
+  background: color-mix(in srgb, var(--sev) 12%, transparent);
+}
+.ad-title { @apply mt-1 text-lg font-bold leading-snug tracking-tight text-ink dark:text-white; }
+.ad-body { @apply flex flex-col gap-5; }
+.ad-status { @apply flex flex-wrap items-center gap-3; }
+.ad-detail { @apply text-[13px] leading-relaxed text-ink/85 dark:text-white/80; }
+.ad-fire {
+  @apply flex gap-3 rounded-xl border p-3 text-xs leading-relaxed;
+  border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
+  background: color-mix(in srgb, var(--color-danger) 6%, transparent);
+  color: var(--color-ink);
+}
+:host-context(.dark) .ad-fire { color: white; }
+.ad-fire ts-icon { @apply mt-0.5 shrink-0 text-base text-danger; }
+.ad-facts { @apply flex flex-col divide-y divide-line rounded-xl border border-line dark:divide-dark-line dark:border-dark-line; }
+.ad-facts > div { @apply grid gap-1 px-4 py-3; grid-template-columns: 6rem minmax(0, 1fr); }
+.ad-facts dt { @apply text-xs text-muted; }
+.ad-facts dd { @apply flex min-w-0 flex-col items-start gap-1 text-[13px] text-ink dark:text-white; }
+.ad-facts small { @apply text-[11px] text-muted; }
+.ad-link {
+  @apply inline-flex items-center gap-1.5 text-xs font-medium text-brand-700 no-underline dark:text-brand-300;
+}
+.ad-link ts-icon { transition: transform 200ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .ad-link:hover { @apply underline underline-offset-2; }
+}
+.ad-history h3 { @apply mb-3 text-[13px] font-semibold text-ink dark:text-white; }
+.ad-history ol { @apply relative flex flex-col gap-4 pl-5; }
+.ad-history ol::before { content: ''; @apply absolute bottom-2 left-[5px] top-2 w-px bg-line dark:bg-dark-line; }
+.ad-history li { @apply relative; }
+.ad-history .dot { @apply absolute -left-5 top-1 size-[11px] rounded-full border-2 border-white bg-brand-500 dark:border-dark-surface; }
+.ad-history p { @apply text-xs text-ink dark:text-white; }
+.ad-history time { @apply text-[11px] text-muted; }
+.ad-history blockquote { @apply my-1 rounded-lg bg-canvas px-3 py-2 text-xs text-ink/80 dark:bg-white/5 dark:text-white/80; }
+.ad-in { animation: ad-in 260ms var(--ease-out) both; }
+@keyframes ad-in { from { opacity: 0; transform: translateY(-4px); } }
+.ad-foot { @apply flex w-full flex-col gap-3; }
+.ad-readonly { @apply flex items-center gap-2 text-xs text-muted; }

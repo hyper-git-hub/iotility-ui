@@ -1,7 +1,324 @@
 /*
  * Twinscape's global styles. Imported by Twinscape's own styles.css and by the IoTility host's,
- * because inside the host only the host's global stylesheet is loaded.
+ * because inside the host only the host's global stylesheet is loaded. Everything here is prefixed
+ * `ts-` so it never collides with FleetPoint's globals, which the host loads alongside.
  */
 .twinscape-surface {
   @apply rounded-2xl border border-line bg-white dark:border-dark-line dark:bg-dark-surface;
+}
+
+/* Data colours for the smart-building workspace. Semantic tokens (danger, success…) still come from
+   the shared theme; these only name the utilities and the map layers so every chart agrees. */
+:root {
+  --ts-electricity: #f59e0b;
+  --ts-water: #0ea5e9;
+  --ts-gas: #6366f1;
+  --ts-occupancy: #7c3aed;
+  --ts-light-warm: #fbbf24;
+  --ts-air-good: #21a179;
+  --ts-air-fair: #e7a92d;
+  --ts-air-poor: #d9435f;
+  --ts-plan-wall: #d9d3e3;
+  --ts-plan-floor: #fbfaff;
+  --ts-plan-dim: #ece9f2;
+}
+.dark {
+  --ts-plan-wall: #3a3443;
+  --ts-plan-floor: #110e17;
+  --ts-plan-dim: #1d1826;
+}
+
+@layer components {
+  /* Page frame: one width and rhythm for every workspace page. */
+  .ts-page {
+    @apply mx-auto w-full max-w-[1920px] px-4 pb-10 pt-5 sm:px-6 lg:px-8;
+  }
+
+  /* Card: hairline border + the shared ink-tinted shadow; hover lift is opt-in (.ts-card-hover). */
+  .ts-card {
+    @apply rounded-2xl border border-line bg-white dark:border-dark-line dark:bg-dark-surface;
+    box-shadow: var(--shadow-card);
+  }
+  .ts-card-head {
+    @apply flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 pb-3 pt-4;
+  }
+  .ts-card-title {
+    @apply text-sm font-semibold text-ink dark:text-white;
+  }
+  .ts-card-sub {
+    @apply mt-0.5 text-xs text-muted;
+  }
+
+  /* Eyebrow label: the FleetPoint stat-card voice (small caps, tracked). */
+  .ts-eyebrow {
+    @apply text-[10px] font-bold uppercase tracking-[0.08em] text-muted dark:text-brand-300;
+  }
+
+  /* Buttons: primary (brand fill), secondary (outline), ghost (text), danger. */
+  .ts-btn {
+    @apply inline-flex h-9 shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-[13px] font-semibold;
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      box-shadow 200ms ease,
+      scale 160ms var(--ease-out);
+  }
+  .ts-btn svg {
+    @apply size-4 shrink-0;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+  .ts-btn:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+  .ts-btn-sm {
+    @apply h-8 rounded-lg px-2.5 text-xs;
+  }
+  .ts-btn-primary {
+    @apply bg-brand-600 text-white;
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.18) inset,
+      0 1px 2px rgb(76 29 149 / 0.25),
+      0 4px 12px -4px rgb(124 58 237 / 0.45);
+  }
+  .ts-btn-secondary {
+    @apply border border-line bg-white text-ink dark:border-dark-line dark:bg-dark-surface dark:text-white;
+  }
+  .ts-btn-ghost {
+    @apply text-muted dark:text-brand-300;
+  }
+  .ts-btn-danger {
+    @apply bg-danger text-white;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ts-btn-primary:not(:disabled):hover {
+      @apply bg-brand-700;
+      box-shadow:
+        0 1px 0 rgb(255 255 255 / 0.18) inset,
+        0 2px 4px rgb(76 29 149 / 0.25),
+        0 8px 20px -6px rgb(124 58 237 / 0.55);
+    }
+    .ts-btn-secondary:not(:disabled):hover {
+      @apply border-brand-300 text-brand-700 dark:border-brand-600 dark:text-white;
+    }
+    .ts-btn-ghost:not(:disabled):hover {
+      @apply bg-brand-50 text-brand-700 dark:bg-white/5 dark:text-white;
+    }
+    .ts-btn-danger:not(:disabled):hover {
+      filter: brightness(1.06);
+    }
+  }
+
+  /* Icon-only button: 32px target, quiet until hovered. */
+  .ts-icon-btn {
+    @apply inline-grid size-8 shrink-0 place-items-center rounded-lg text-muted dark:text-brand-300;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      scale 160ms var(--ease-out);
+  }
+  .ts-icon-btn svg {
+    @apply size-4;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ts-icon-btn:not(:disabled):hover {
+      @apply bg-canvas text-ink dark:bg-white/5 dark:text-white;
+    }
+  }
+
+  /* Form field: label, control, hint/error. Controls use the shared .ui-control. */
+  .ts-field {
+    @apply block min-w-0;
+  }
+  .ts-field > span:first-child {
+    @apply mb-1.5 flex items-center gap-1 text-xs font-medium text-ink dark:text-brand-200;
+  }
+  .ts-field > span:first-child b {
+    @apply font-medium text-danger;
+  }
+  .ts-hint {
+    @apply mt-1.5 block text-[11px] text-muted;
+  }
+  .ts-error {
+    @apply mt-1.5 block text-[11px] font-medium text-danger;
+    animation: ts-error-in 220ms var(--ease-out) both;
+  }
+
+  /* Dropdown trigger inside a form or toolbar: the shared dropdown styles the projected button. */
+  .ts-select {
+    @apply block min-w-0;
+  }
+
+  /* Chip: a small status label. Colour comes from --chip (a semantic token). */
+  .ts-chip {
+    --chip: var(--color-muted);
+    @apply inline-flex h-[22px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[11px] font-semibold;
+    color: color-mix(in srgb, var(--chip) 88%, black);
+    background: color-mix(in srgb, var(--chip) 11%, transparent);
+  }
+  .dark .ts-chip {
+    color: color-mix(in srgb, var(--chip) 70%, white);
+    background: color-mix(in srgb, var(--chip) 18%, transparent);
+  }
+  .ts-chip > i {
+    @apply size-1.5 rounded-full;
+    background: var(--chip);
+  }
+  .ts-chip[data-tone='success'] { --chip: var(--color-success); }
+  .ts-chip[data-tone='warning'] { --chip: var(--color-warning); }
+  .ts-chip[data-tone='danger'] { --chip: var(--color-danger); }
+  .ts-chip[data-tone='info'] { --chip: var(--color-info); }
+  .ts-chip[data-tone='brand'] { --chip: var(--color-brand-600); }
+  .ts-chip[data-tone='critical'] { --chip: #b4233f; }
+
+  /* Severity rail: a 3px coloured edge on list rows. */
+  .ts-sev {
+    --sev: var(--color-muted);
+  }
+  .ts-sev[data-severity='critical'] { --sev: #b4233f; }
+  .ts-sev[data-severity='high'] { --sev: var(--color-danger); }
+  .ts-sev[data-severity='medium'] { --sev: var(--color-warning); }
+  .ts-sev[data-severity='low'] { --sev: var(--color-info); }
+
+  /* Plain table used inside cards (the shared data table is for full-page lists). */
+  .ts-table {
+    @apply w-full border-separate border-spacing-0 text-left text-[13px];
+  }
+  .ts-table th {
+    @apply sticky top-0 z-[1] whitespace-nowrap border-b border-line bg-white px-3 py-2.5 text-[11px] sm:px-4 font-semibold uppercase tracking-[0.06em] text-muted;
+  }
+  .dark .ts-table th {
+    @apply border-dark-line bg-dark-surface text-brand-300;
+  }
+  .ts-table td {
+    @apply border-b border-line/70 px-3 py-3 align-middle text-ink sm:px-4;
+  }
+  .dark .ts-table td {
+    @apply border-dark-line/60 text-white;
+  }
+  /* Row headers read like cells, not like the sticky column header. */
+  .ts-table tbody th {
+    @apply static z-auto whitespace-normal bg-transparent py-3 text-[13px] font-medium normal-case tracking-normal text-ink;
+  }
+  .dark .ts-table tbody th {
+    @apply bg-transparent text-white;
+  }
+  .ts-table tbody tr {
+    transition: background-color 120ms ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ts-table tbody tr:hover {
+      @apply bg-brand-50/50;
+    }
+    .dark .ts-table tbody tr:hover {
+      background: rgb(255 255 255 / 0.025);
+    }
+  }
+  .ts-table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+
+  /* Empty state inside a card or panel. */
+  .ts-empty {
+    @apply flex flex-col items-center justify-center gap-2 px-6 py-12 text-center;
+  }
+  .ts-empty svg {
+    @apply mb-1 size-9 text-brand-300 dark:text-brand-700;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+  }
+  .ts-empty strong {
+    @apply text-sm font-semibold text-ink dark:text-white;
+  }
+  .ts-empty p {
+    @apply max-w-xs text-xs text-muted;
+  }
+
+  /* Paged list footer (ts-list-foot). Inside a card it sits on a hairline; standalone it floats. */
+  .ts-list-foot {
+    @apply flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line px-4 py-3 text-xs text-muted dark:border-dark-line;
+  }
+  .ts-list-foot.bare {
+    @apply mt-3 border-t-0 px-0 py-0;
+  }
+
+  /* Staggered entrance for a group of blocks: give each child --i. */
+  .ts-stagger > * {
+    animation: ts-rise 420ms var(--ease-out) both;
+    animation-delay: calc(min(var(--i, 0), 10) * 45ms);
+  }
+}
+
+@keyframes ts-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(3px);
+  }
+}
+@keyframes ts-error-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+@keyframes ts-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Exit classes for Angular's animate.leave. */
+.ts-leave-fade {
+  animation: ts-fade-out 160ms ease-out both;
+}
+.ts-leave-collapse {
+  animation: ts-collapse 220ms var(--ease-out) both;
+  overflow: hidden;
+}
+@keyframes ts-collapse {
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+    filter: blur(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-stagger > *,
+  .ts-error {
+    animation: ts-reduced-fade 200ms ease both;
+  }
+  .ts-leave-collapse {
+    animation: ts-fade-out 160ms ease both;
+  }
+}
+@keyframes ts-reduced-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Edge fades for horizontally scrolling segmented controls (see segmented.css). */
+@property --seg-fade-l {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --seg-fade-r {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
 }

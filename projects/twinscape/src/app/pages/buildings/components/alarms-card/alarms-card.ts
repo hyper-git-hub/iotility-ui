@@ -22,6 +22,7 @@ const ALARM_ICONS: Record<BuildingAlarm['tone'], string> = {
 /** Recent alarms list; `viewAll` reports intent for the full alarms screen. */
 @Component({
   selector: 'app-alarms-card',
+  host: { class: 'block min-w-0' },
   templateUrl: './alarms-card.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

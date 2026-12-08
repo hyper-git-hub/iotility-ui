@@ -1,0 +1,57 @@
+@reference "../../../../styles.css";
+
+:host { @apply block; }
+.toolbar { @apply mb-5 flex flex-wrap items-center justify-between gap-3; }
+.period-label { @apply flex items-center gap-2 text-xs text-muted; }
+
+.stats { @apply mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4; }
+.stat {
+  @apply relative overflow-hidden rounded-2xl border border-line bg-white p-4 dark:border-dark-line dark:bg-dark-surface;
+  box-shadow: var(--shadow-card);
+}
+.stat::before {
+  content: '';
+  @apply absolute inset-x-0 top-0 h-0.5;
+  background: var(--accent);
+  opacity: 0.8;
+  transition: background-color 300ms ease;
+}
+.stat strong {
+  @apply mt-2 block text-2xl font-bold leading-none tracking-tight text-ink dark:text-white;
+  font-variant-numeric: tabular-nums;
+}
+.stat strong small { @apply ml-1 text-sm font-medium text-muted; }
+.stat p { @apply mt-2 line-clamp-2 text-[11px] text-muted; }
+.stat.warn p { @apply text-warning; }
+
+.gap-note { @apply mt-2 flex items-center gap-2 px-1 text-[11px] text-muted; }
+
+.lower { @apply mt-5 grid grid-cols-1 gap-5 xl:grid-cols-12; }
+.compare { @apply xl:col-span-7; }
+.meters { @apply flex flex-col xl:col-span-5; }
+
+.bands { @apply flex flex-col gap-3 px-5 pb-2; }
+.band-top { @apply flex items-baseline justify-between gap-3 text-xs; }
+.band-name { @apply flex items-center gap-2 font-medium text-ink dark:text-white; }
+.band-name i { @apply size-2 rounded-sm; }
+.band-value { @apply font-semibold text-ink dark:text-white; font-variant-numeric: tabular-nums; }
+.band-value small { @apply ml-1 font-normal text-muted; }
+.band-bar { @apply mt-1.5 h-1.5 overflow-hidden rounded-full bg-line dark:bg-dark-line; }
+.band-bar span { @apply block h-full origin-left rounded-full; transition: transform 600ms var(--ease-out); }
+.band-gap { @apply mt-1 block text-[11px] text-warning; }
+.band-chart { @apply h-60 px-3 pb-3; }
+
+.meter-list { @apply flex flex-col px-5; }
+.meter-list li { @apply flex items-center gap-4 border-b border-line/70 py-2.5 last:border-b-0 dark:border-dark-line/60; }
+.meter-name { @apply line-clamp-2 text-[13px] font-medium text-ink dark:text-white; overflow-wrap: anywhere; }
+.meter-sub { @apply truncate text-[11px] text-muted; }
+.meter-sub a { @apply text-muted no-underline; transition: color 150ms ease; }
+@media (hover: hover) and (pointer: fine) {
+  .meter-sub a:hover { @apply text-brand-700 dark:text-brand-300; }
+}
+.meter-bar { @apply mt-1.5 h-1 overflow-hidden rounded-full bg-line dark:bg-dark-line; }
+.meter-bar span { @apply block h-full origin-left rounded-full opacity-80; transition: transform 600ms var(--ease-out); }
+.meter-value { @apply shrink-0 text-sm font-semibold text-ink dark:text-white; font-variant-numeric: tabular-nums; }
+.meter-value small { @apply ml-1 text-[11px] font-normal text-muted; }
+.offline .meter-name { @apply text-muted; }
+.meter-foot { @apply mt-auto flex items-center justify-between border-t border-line px-5 py-2.5 text-xs text-muted dark:border-dark-line; }

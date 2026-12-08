@@ -16,7 +16,7 @@
       class="dropdown-panel"
       [class.left]="align() === 'left'"
       [class.match-trigger]="matchTriggerWidth()"
-      [class.above]="placement() === 'top'"
+      [class.above]="placement() === 'top' || flipped()"
     >
       @if (searchable()) {
         <label class="dropdown-search"

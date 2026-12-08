@@ -37,24 +37,24 @@
     @for (section of nav().sections; track section.title) {
       <section>
         <p>{{ section.title }}</p>
-        @for (item of section.items; track item.label) {
-          <button
-            type="button"
+        @for (item of section.items; track item.route) {
+          <a
             class="nav-item"
-            [class.active]="activeItem() === item.label"
-            [attr.aria-current]="activeItem() === item.label ? 'page' : null"
+            [routerLink]="routeFor(item.route)"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: !!item.exact }"
+            ariaCurrentWhenActive="page"
             [tooltip]="collapsed() ? item.label : ''"
             [position]="'right'"
-            (click)="selectItem(item)"
           >
             <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path [attr.d]="item.icon" />
             </svg>
             <span class="nav-label">{{ item.label }}</span>
-            @if (item.badge) {
-              <em>{{ item.badge }}</em>
+            @if (badgeFor(item); as count) {
+              <em [attr.aria-label]="count + ' open'">{{ count }}</em>
             }
-          </button>
+          </a>
         }
       </section>
     }

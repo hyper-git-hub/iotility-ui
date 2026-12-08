@@ -1,0 +1,67 @@
+@reference "../../../../styles.css";
+
+:host { @apply block; }
+.kpis {
+  @apply grid grid-cols-2 gap-3 md:grid-cols-3 min-[1360px]:grid-cols-6;
+}
+.grid-main {
+  @apply mt-5 grid grid-cols-1 gap-5 xl:grid-cols-12;
+}
+.plan-card { @apply xl:col-span-8; }
+.alerts-card { @apply flex flex-col xl:col-span-4; }
+.grid-lower {
+  @apply mt-5 grid grid-cols-1 gap-5 xl:grid-cols-12;
+}
+.trend-card { @apply block xl:col-span-8; }
+.runs-card { @apply xl:col-span-4; }
+.muted { @apply font-normal text-muted; }
+
+.plan-wrap {
+  @apply px-4 pb-2 sm:px-5;
+}
+.floor-stats {
+  @apply flex flex-wrap items-end gap-x-8 gap-y-3 border-t border-line px-5 py-4 dark:border-dark-line;
+}
+.floor-stats div { @apply flex flex-col gap-1; }
+.floor-stats strong {
+  @apply text-lg font-bold leading-none text-ink dark:text-white;
+  font-variant-numeric: tabular-nums;
+}
+.floor-stats small { @apply ml-1 text-xs font-medium text-muted; }
+.unavail {
+  @apply ml-auto flex items-center gap-1.5 text-xs font-medium text-warning;
+}
+
+.alert-list { @apply flex flex-1 flex-col gap-1 px-2 pb-3; }
+.alert-row {
+  @apply relative flex w-full items-center gap-3 rounded-xl py-2.5 pl-4 pr-3 text-left;
+  transition: background-color 150ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .alert-row:hover { @apply bg-canvas dark:bg-white/[0.03]; }
+}
+.sev-rail {
+  @apply absolute bottom-2.5 left-1.5 top-2.5 w-[3px] rounded-full;
+  background: var(--sev);
+}
+.alert-row strong { @apply block truncate text-[13px] font-semibold text-ink dark:text-white; }
+.alert-row small { @apply mt-0.5 block truncate text-xs text-muted; }
+
+.runs { @apply relative flex flex-col gap-4 px-5 pb-5; }
+.runs::before {
+  content: '';
+  @apply absolute bottom-6 left-[27px] top-2 w-px bg-line dark:bg-dark-line;
+}
+.runs li { @apply relative flex gap-3; }
+.run-dot {
+  @apply relative z-[1] mt-1 size-[11px] shrink-0 rounded-full border-2 border-white dark:border-dark-surface;
+  background: var(--color-success);
+  box-shadow: 0 0 0 1px var(--color-line);
+}
+.run-dot[data-outcome='partial'] { background: var(--color-warning); }
+.run-dot[data-outcome='skipped'] { background: var(--color-muted); }
+.run-dot[data-outcome='failed'] { background: var(--color-danger); }
+.runs p { @apply flex flex-wrap items-center gap-2 text-[13px] text-ink dark:text-white; }
+.runs small { @apply mt-0.5 block text-xs text-muted; }
+.runs time { @apply mt-0.5 block text-[11px] text-muted/80; }
+.run-enter { animation: ts-rise 380ms var(--ease-out) both; }

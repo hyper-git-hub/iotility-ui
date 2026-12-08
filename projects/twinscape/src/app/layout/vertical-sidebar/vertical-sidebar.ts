@@ -1,8 +1,9 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, computed, effect, Inject, input, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, computed, Inject, inject, input, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Logo, TabIndicator, Tooltip } from '@iotility/shared-ui';
-import { VerticalNav, VerticalNavItem, navFor } from './menu.config';
+import { VerticalNavItem, navFor } from './menu.config';
+import { SmartBuildingStore } from '../../pages/buildings/workspace/sb-store';
 
 interface HostDialogRequest {
   handled: boolean;
@@ -22,7 +23,7 @@ interface HostDialogRequest {
  */
 @Component({
   selector: 'app-vertical-sidebar',
-  imports: [Logo, TabIndicator, Tooltip],
+  imports: [Logo, TabIndicator, Tooltip, RouterLink, RouterLinkActive],
   templateUrl: './vertical-sidebar.html',
   styleUrl: './vertical-sidebar.css',
 })
@@ -34,21 +35,17 @@ export class VerticalSidebar {
   protected readonly nav = computed(() => navFor(this.verticalId()));
   /** Read by the layout to keep the sidebar slot's width in step with the collapse. */
   readonly collapsed = signal(VerticalSidebar.restoreCollapsed());
-  protected readonly activeItem = signal('');
+  private readonly store = inject(SmartBuildingStore);
 
   constructor(
     @Inject(DOCUMENT) private readonly document: Document,
     private readonly router: Router,
-  ) {
-    // The first section opens selected, exactly like the mock's Overview row.
-    effect(() => {
-      const first = this.nav().sections[0]?.items[0];
-      if (first && !this.activeItem()) this.activeItem.set(first.label);
-    });
-  }
+  ) {}
 
-  protected selectItem(item: VerticalNavItem): void {
-    this.activeItem.set(item.label);
+  /** Live count for items that carry one (open alerts). */
+  protected badgeFor(item: VerticalNavItem): number | null {
+    if (item.badge !== 'alerts') return null;
+    return this.store.summary().alerts || null;
   }
 
   protected toggleCollapsed(): void {
@@ -98,7 +95,7 @@ export class VerticalSidebar {
   }
 
   /** Twinscape runs standalone and federated under /twinscape; the prefix follows whichever is live. */
-  private routeFor(route: string): string {
+  protected routeFor(route: string): string {
     return this.router.url.startsWith('/twinscape') ? `/twinscape${route}` : route;
   }
 
