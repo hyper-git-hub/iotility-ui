@@ -1,0 +1,58 @@
+<ts-modal [open]="open()" size="lg" labelledBy="thr-title" (closed)="closed.emit()">
+  <div modal-header>
+    <p class="ts-eyebrow">Alert configuration</p>
+    <h2 id="thr-title" class="te-title">Thresholds, recipients &amp; channels</h2>
+  </div>
+  @if (!store.isAdmin()) {
+    <p class="te-readonly"><ts-icon name="lock" />Only administrators can change thresholds. You can see how alerts are routed.</p>
+  }
+  <ul class="te-list">
+    @for (row of rows(); track row.id) {
+      <li [class.open]="expanded() === row.id">
+        <div class="te-row">
+          <div class="min-w-0 flex-1">
+            <p class="te-label">{{ row.label }}</p>
+            <p class="te-sub">{{ row.channels.length ? row.channels.join(', ') : 'No channels' }} → {{ row.recipients.join(', ') || 'nobody' }}</p>
+          </div>
+          @if (row.id !== 'fire') {
+            <div class="te-value">
+              <input type="number" min="0" [value]="row.value" [disabled]="!store.isAdmin()" (input)="setValue(row, $event)" [attr.aria-label]="row.label + ' value'" />
+              <span>{{ row.unit }}</span>
+            </div>
+          } @else {
+            <span class="te-fixed">From fire panel</span>
+          }
+          <select class="ui-control te-sev" [value]="row.severity" [disabled]="!store.isAdmin() || row.id === 'fire'" (change)="setSeverity(row, $event)" [attr.aria-label]="row.label + ' severity'">
+            @for (severity of severities; track severity) { <option [value]="severity">{{ severityLabel[severity] }}</option> }
+          </select>
+          <button type="button" class="ts-icon-btn te-toggle" [attr.aria-expanded]="expanded() === row.id" [attr.aria-label]="'Routing for ' + row.label" (click)="expanded.set(expanded() === row.id ? null : row.id)"><ts-icon name="chevron" /></button>
+        </div>
+        @if (expanded() === row.id) {
+          <div class="te-routing" animate.enter="te-open" animate.leave="te-close">
+            <fieldset>
+              <legend>Channels</legend>
+              <div class="te-pills">
+                @for (channel of channels; track channel) {
+                  <button type="button" [class.on]="row.channels.includes(channel)" [attr.aria-pressed]="row.channels.includes(channel)" [disabled]="!store.isAdmin()" (click)="toggleChannel(row, channel)">{{ channel === 'sms' ? 'SMS' : channel === 'push' ? 'Push' : 'Email' }}</button>
+                }
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Recipients</legend>
+              <div class="te-pills">
+                @for (name of recipients; track name) {
+                  <button type="button" [class.on]="row.recipients.includes(name)" [attr.aria-pressed]="row.recipients.includes(name)" [disabled]="!store.isAdmin()" (click)="toggleRecipient(row, name)">{{ name }}</button>
+                }
+              </div>
+            </fieldset>
+          </div>
+        }
+        @if (invalid(row)) { <small class="ts-error" role="alert">{{ invalid(row) }}</small> }
+      </li>
+    }
+  </ul>
+  <div modal-footer class="flex w-full justify-end gap-2">
+    <button type="button" class="ts-btn ts-btn-secondary" (click)="closed.emit()">{{ store.isAdmin() ? 'Cancel' : 'Close' }}</button>
+    @if (store.isAdmin()) { <button type="button" class="ts-btn ts-btn-primary" (click)="save()"><ts-icon name="check" />Save configuration</button> }
+  </div>
+</ts-modal>

@@ -1,0 +1,64 @@
+<ts-page-header title="Alerts & Events" subtitle="Fire, air quality, leaks, abnormal use, outages and occupancy breaches. Open one to trace it to its room and device.">
+  <button header-actions type="button" class="ts-btn ts-btn-secondary" (click)="configOpen.set(true)"><ts-icon name="sliders" />Thresholds &amp; recipients</button>
+</ts-page-header>
+
+<div class="ts-page">
+  <section class="kpis ts-stagger" aria-label="Alert summary">
+    <button type="button" class="kpi-btn" style="--i: 0" (click)="quick('active')"><ts-stat-card label="Open" [value]="counts().open" tone="danger" sub="Waiting for someone"><ts-icon stat-card-icon name="bell" /></ts-stat-card></button>
+    <button type="button" class="kpi-btn" style="--i: 1" (click)="quick('open', 'critical')"><ts-stat-card label="Critical" [value]="counts().critical" tone="priority" sub="Open or acknowledged"><ts-icon stat-card-icon name="fire" /></ts-stat-card></button>
+    <button type="button" class="kpi-btn" style="--i: 2" (click)="quick('acknowledged')"><ts-stat-card label="Acknowledged" [value]="counts().acknowledged" tone="info" [sub]="counts().unassigned + ' without an owner'"><ts-icon stat-card-icon name="user" /></ts-stat-card></button>
+    <button type="button" class="kpi-btn" style="--i: 3" (click)="quick('resolved')"><ts-stat-card label="Resolved today" [value]="counts().resolved" tone="success" sub="Last 24 hours"><ts-icon stat-card-icon name="check" /></ts-stat-card></button>
+  </section>
+
+  <shared-filter-bar
+    class="filters"
+    ariaLabel="Alert filters"
+    searchPlaceholder="Search title, source, location or owner…"
+    searchAriaLabel="Search alerts"
+    [search]="search()"
+    [dropdowns]="dropdowns()"
+    clearLabel="Clear"
+    (searchChange)="search.set($event)"
+    (filterChange)="filter($event)"
+    (cleared)="clear()"
+  />
+  <section class="ts-card list">
+    <ul class="alerts" role="list">
+      @for (alert of visible(); track alert.id) {
+        <li animate.leave="ts-leave-collapse">
+          <button type="button" class="alert ts-sev" [attr.data-severity]="alert.severity" [class.resolved]="alert.status === 'resolved'" [class.selected]="selectedId() === alert.id" (click)="open(alert.id)">
+            <span class="cat"><ts-icon [name]="categories[alert.category].icon" /></span>
+            <span class="main">
+              <span class="title"><span class="title-text" [title]="alert.title">{{ alert.title }}</span>@if (alert.category === 'fire') { <span class="fire-tag">Fire panel</span> }</span>
+              <span class="meta" [title]="store.locationLabel(alert.floorId, alert.roomId) + ' · ' + alert.source"><span class="meta-time">{{ ago(alert.createdAt, store.now()) }} · </span>{{ store.locationLabel(alert.floorId, alert.roomId) }} · {{ alert.source }}</span>
+            </span>
+            <span class="sev">{{ severityLabel[alert.severity] }}</span>
+            <span class="owner" [class.text-muted]="!alert.owner" [title]="alert.owner ?? ''">{{ alert.owner ?? 'Unassigned' }}</span>
+            <span class="time">{{ ago(alert.createdAt, store.now()) }}</span>
+            <span class="ts-chip" [attr.data-tone]="alert.status === 'active' ? (alert.severity === 'critical' ? 'critical' : 'danger') : alert.status === 'acknowledged' ? 'info' : 'success'">
+              <i></i>{{ alert.status === 'active' ? 'Open' : alert.status === 'acknowledged' ? 'Acknowledged' : 'Resolved' }}
+            </span>
+          </button>
+        </li>
+      } @empty {
+        <li class="ts-empty">
+          <svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+          @if (store.alerts().length) {
+            <strong>Nothing here</strong>
+            <p>No alerts match these filters.</p>
+            <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm mt-2" (click)="clear()">Show all alerts</button>
+          } @else {
+            <strong>All clear</strong>
+            <p>No alerts have been raised for {{ store.site().short }}. New ones appear here as soon as a threshold is crossed.</p>
+          }
+        </li>
+      }
+    </ul>
+    @if (rows().length) {
+      <ts-list-foot [shown]="visible().length" [total]="rows().length" (more)="limit.set(limit() + 30)" />
+    }
+  </section>
+</div>
+
+<app-alert-drawer [alertId]="selectedId()" (closed)="open(null)" />
+<app-threshold-editor [open]="configOpen()" (closed)="configOpen.set(false)" />

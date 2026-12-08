@@ -1,0 +1,107 @@
+<ts-drawer [open]="!!alert()" label="Alert details" width="30rem" (closed)="closed.emit()">
+  @if (alert(); as a) {
+    <div drawer-header class="ad-head">
+      <span class="ad-cat ts-sev" [attr.data-severity]="a.severity"><ts-icon [name]="categories[a.category].icon" /></span>
+      <div class="min-w-0">
+        <p class="ts-eyebrow">{{ categories[a.category].label }} · {{ severityLabel[a.severity] }}</p>
+        <h2 class="ad-title">{{ a.title }}</h2>
+      </div>
+    </div>
+  }
+
+  @if (alert(); as a) {
+    <div class="ad-body">
+      <div class="ad-status">
+        <span class="ts-chip" [attr.data-tone]="a.status === 'active' ? (a.severity === 'critical' ? 'critical' : 'danger') : a.status === 'acknowledged' ? 'info' : 'success'"><i></i>{{ a.status === 'active' ? 'Open' : a.status === 'acknowledged' ? 'Acknowledged' : 'Resolved' }}</span>
+        <span class="text-xs text-muted">Raised {{ raised() }} · {{ ago(a.createdAt, store.now()) }}</span>
+      </div>
+      <p class="ad-detail">{{ a.detail }}</p>
+
+      @if (a.category === 'fire') {
+        <div class="ad-fire" role="note">
+          <ts-icon name="shield" />
+          <p><strong>Display only.</strong> Alarm control, silencing and reset stay with the fire alarm panel and the fire service. Twinscape shows status; it never sends commands to fire systems.</p>
+        </div>
+      }
+
+      <!-- Trace: from the alert to the room and the device that raised it. -->
+      <dl class="ad-facts">
+        <div>
+          <dt>Location</dt>
+          <dd>
+            {{ store.locationLabel(a.floorId, a.roomId) }}
+            @if (a.roomId) {
+              <a class="ad-link" [routerLink]="links.to('map')" [queryParams]="{ room: a.roomId }"><ts-icon name="map" />Open on map</a>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>Source</dt>
+          <dd>
+            {{ a.source }}
+            @if (device(); as d) {
+              <a class="ad-link" [routerLink]="links.to('devices')" [queryParams]="{ floor: d.floorId, type: d.type }"><ts-icon name="chip" />{{ d.id }} · {{ deviceType() }}</a>
+              <small [class.text-danger]="d.connectivity === 'offline'">{{ d.connectivity === 'offline' ? 'Device offline' : 'Device online' }} · last update {{ ago(d.updatedAt, store.now()) }}</small>
+            }
+          </dd>
+        </div>
+        @if (room(); as r) {
+          <div>
+            <dt>Room now</dt>
+            <dd>
+              {{ r.countStatus === 'unavailable' ? 'Count unavailable' : r.people + ' / ' + r.capacity + ' people' }} · {{ r.temperature.toFixed(1) }}°C · CO₂ {{ r.co2 }} ppm
+            </dd>
+          </div>
+        }
+        <div>
+          <dt>Owner</dt>
+          <dd class="flex items-center gap-2">
+            <span [class.text-muted]="!a.owner">{{ a.owner ?? 'Unassigned' }}</span>
+            @if (store.canControl() && a.status !== 'resolved') {
+              <shared-dropdown [options]="people()" [selected]="a.owner ? [a.owner] : []" mode="single" align="left" [showOptionIcons]="false" (optionSelected)="assign($event)">
+                <button dropdown-trigger type="button" class="ts-btn ts-btn-ghost ts-btn-sm"><ts-icon name="user" />{{ a.owner ? 'Reassign' : 'Assign' }}</button>
+              </shared-dropdown>
+            }
+          </dd>
+        </div>
+      </dl>
+
+      <section class="ad-history">
+        <h3>Activity</h3>
+        <ol>
+          @for (event of a.history.slice().reverse(); track event.at + event.action) {
+            <li animate.enter="ad-in">
+              <span class="dot" aria-hidden="true"></span>
+              <div>
+                <p><strong>{{ event.action }}</strong> · {{ event.actor }}</p>
+                @if (event.note) { <blockquote>{{ event.note }}</blockquote> }
+                <time>{{ stampOf(event.at) }}</time>
+              </div>
+            </li>
+          }
+        </ol>
+      </section>
+    </div>
+  }
+
+  @if (alert(); as a) {
+    <div drawer-footer class="ad-foot">
+      @if (store.canControl() && a.status !== 'resolved') {
+        <label class="ts-field w-full">
+          <span>Note <small class="font-normal text-muted">optional, saved with the action</small></span>
+          <textarea class="ui-control" rows="2" [value]="note()" (input)="note.set(value($event))" placeholder="What you found or did"></textarea>
+        </label>
+        <div class="flex w-full justify-end gap-2">
+          @if (a.status === 'active') {
+            <button type="button" class="ts-btn ts-btn-secondary" (click)="acknowledge()"><ts-icon name="check" />Acknowledge</button>
+          }
+          <button type="button" class="ts-btn ts-btn-primary" (click)="resolve()"><ts-icon name="check" />Resolve</button>
+        </div>
+      } @else if (!store.canControl()) {
+        <p class="ad-readonly"><ts-icon name="lock" />Viewers can follow alerts but not acknowledge, assign or resolve them.</p>
+      } @else {
+        <p class="ad-readonly"><ts-icon name="check" />Resolved. The record stays in the audit log.</p>
+      }
+    </div>
+  }
+</ts-drawer>
