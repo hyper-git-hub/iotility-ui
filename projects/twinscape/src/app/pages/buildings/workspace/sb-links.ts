@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
-export type WorkspacePage = '' | 'overview' | 'map' | 'devices' | 'utilities' | 'occupancy' | 'cameras' | 'automations' | 'alerts' | 'settings';
+export type WorkspacePage = '' | 'overview' | 'map' | 'floor-plan' | 'devices' | 'utilities' | 'occupancy' | 'cameras' | 'automations' | 'alerts' | 'settings';
 
 /**
  * Workspace URLs. Twinscape runs standalone (`/vertical/…`) and inside IoTility (`/twinscape/vertical/…`);

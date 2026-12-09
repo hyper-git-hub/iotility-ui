@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 /** Accent family shared by the portfolio stat row and the building metric tiles. */
 export type StatTone = 'purple' | 'blue' | 'emerald' | 'red' | 'amber';
 
@@ -282,3 +284,120 @@ export const BUILDINGS: readonly Building[] = [
     },
   },
 ];
+
+// ── Add building ────────────────────────────────────────────────────────────────────────────────
+
+/** What the Add building form collects; `createBuilding` fills in the neutral first-run data. */
+export interface NewBuildingDraft {
+  readonly name: string;
+  readonly address: string;
+  /** "City, Country" line shown on the card. */
+  readonly location: string;
+  readonly type: string;
+  readonly certification: string;
+  readonly floors: number;
+  /** Gross floor area in m². */
+  readonly area: number;
+  readonly units: number;
+  readonly occupied: number;
+}
+
+/** Buildings added by the operator, persisted so the portfolio and the details screens agree across reloads. */
+const ADDED_KEY = 'twinscape:added-buildings';
+
+function loadAdded(): readonly Building[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(ADDED_KEY) ?? '[]');
+    return Array.isArray(parsed) ? (parsed as Building[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export const ADDED_BUILDINGS = signal<readonly Building[]>(loadAdded());
+
+/** Every building the portfolio shows: the mock pair plus anything added this session. */
+export function allBuildings(): readonly Building[] {
+  return [...BUILDINGS, ...ADDED_BUILDINGS()];
+}
+
+export function buildingBySlug(slug: string): Building | undefined {
+  return allBuildings().find((entry) => entry.slug === slug);
+}
+
+export function registerBuilding(building: Building): void {
+  ADDED_BUILDINGS.update((list) => {
+    const next = [...list, building];
+    try {
+      localStorage.setItem(ADDED_KEY, JSON.stringify(next));
+    } catch {
+      /* storage full or blocked: the building still lives for this session */
+    }
+    return next;
+  });
+}
+
+const HOUR_LABELS = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, '0')}:00`);
+const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/**
+ * A new site starts disconnected: property facts as entered, every live figure at zero and
+ * empty charts, so the portfolio, the details screens and the floor-plan builder all agree
+ * on what a building that has not reported yet looks like.
+ */
+export function createBuilding(draft: NewBuildingDraft): Building {
+  const base = draft.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'building';
+  let slug = base;
+  for (let n = 2; buildingBySlug(slug); n += 1) slug = `${base}-${n}`;
+  const units = Math.max(1, Math.round(draft.units));
+  const occupied = Math.min(Math.max(0, Math.round(draft.occupied)), units);
+  const floors = Math.max(1, Math.round(draft.floors));
+  const area = Math.max(0, Math.round(draft.area));
+  const percent = Math.round((occupied / units) * 100);
+  return {
+    slug,
+    name: draft.name.trim(),
+    type: draft.type,
+    certification: draft.certification,
+    address: draft.address.trim(),
+    location: draft.location.trim(),
+    floors,
+    areaLabel: area >= 1000 ? `${Math.round(area / 1000)}k m²` : `${area} m²`,
+    area,
+    occupancy: { percent, occupied, vacant: units - occupied },
+    devicesOnline: 0,
+    peopleInside: 0,
+    powerKw: 0,
+    alerts: 0,
+    devicesOffline: 0,
+    esg: {
+      note: 'Awaiting first reading',
+      carbon: '0 kg',
+      energy: '0 kWh',
+      score: '—',
+      scoreTone: 'amber',
+      points: 0,
+      goal: 80,
+      target: `${draft.certification} target: 80`,
+      water: '0 L',
+    },
+    vendors: [],
+    metrics: [
+      { value: '0', label: 'People inside', sub: 'No live count yet', tone: 'blue', icon: STAT_ICONS.users },
+      { value: '0 kW', label: 'Power usage', sub: 'Meter not connected', tone: 'amber', icon: STAT_ICONS.zap },
+      { value: '0', label: 'Active alarms', sub: 'Nothing reported', tone: 'red', icon: STAT_ICONS.alert },
+      { value: '0', label: 'Devices online', sub: 'Awaiting commissioning', tone: 'purple', icon: STAT_ICONS.cpu },
+    ],
+    glance: [
+      { label: 'Total floors', value: String(floors) },
+      { label: 'Total units', value: String(units) },
+      { label: 'Occupied units', value: `${occupied} (${percent}%)` },
+      { label: 'Vacant units', value: String(units - occupied) },
+      { label: 'Total area', value: `${area.toLocaleString()} m²` },
+      { label: 'Active integrations', value: '0 of 0' },
+    ],
+    alarms: [],
+    occupancyChart: { categories: HOUR_LABELS, values: HOUR_LABELS.map(() => 0) },
+    energyChart: { categories: DAY_LABELS, values: DAY_LABELS.map(() => 0) },
+  };
+}

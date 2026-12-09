@@ -56,6 +56,8 @@ const SETTINGS_ICON =
 const VERTICALS_ICON =
   'M4.5 3h4a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 3 10.5v-6A1.5 1.5 0 0 1 4.5 3zM15.5 3h4a1.5 1.5 0 0 1 1.5 1.5v2a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 14 6.5v-2A1.5 1.5 0 0 1 15.5 3zM15.5 12h4a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 14 19.5v-6A1.5 1.5 0 0 1 15.5 12zM4.5 16h4a1.5 1.5 0 0 1 1.5 1.5v2a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 3 19.5v-2A1.5 1.5 0 0 1 4.5 16z';
 const CHEVRON_LEFT_ICON = 'm15 18-6-6 6-6';
+/** Pencil over a plan edge — the floor plan builder's row. */
+const PLAN_EDIT_ICON = 'M4 20h4L19.5 8.5a2.12 2.12 0 0 0-3-3L5 17zM14.5 6.5l3 3';
 
 export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
   buildings: {
@@ -71,6 +73,7 @@ export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
           { label: 'Portfolio', route: '/vertical/buildings', icon: PORTFOLIO_ICON, exact: true },
           { label: 'Overview', route: '/vertical/buildings/overview', icon: OVERVIEW_ICON },
           { label: 'Building Map', route: '/vertical/buildings/map', icon: FLOOR_PLAN_ICON },
+          { label: 'Floor Plan Editor', route: '/vertical/buildings/floor-plan', icon: PLAN_EDIT_ICON },
           { label: 'Occupancy', route: '/vertical/buildings/occupancy', icon: OCCUPANCY_ICON },
           { label: 'Live Cameras', route: '/vertical/buildings/cameras', icon: CAMERA_ICON },
         ],

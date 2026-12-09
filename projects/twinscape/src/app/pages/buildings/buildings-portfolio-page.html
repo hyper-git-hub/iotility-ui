@@ -70,8 +70,12 @@
       <div class="pf-grid">
         @for (row of shown(); track row.building.slug) {
           <article class="sheet" [style.--i]="$index">
-            <figure class="sheet-elev">
-              <ts-elevation [floors]="row.floors" [scaleFloors]="scaleFloors()" [name]="row.building.name" />
+            <figure class="sheet-photo">
+              <app-building-photo
+                [name]="row.building.name"
+                [image]="photo()[row.building.slug] ?? null"
+                (upload)="onPhotoUpload(row.building.slug, $event)"
+                (remove)="clearPhoto(row.building.slug)" />
             </figure>
 
             <div class="sheet-body">
@@ -208,3 +212,5 @@
     </section>
   }
 </div>
+
+<app-building-editor [open]="editorOpen()" (closed)="editorOpen.set(false)" (created)="onBuildingCreated($event)" />

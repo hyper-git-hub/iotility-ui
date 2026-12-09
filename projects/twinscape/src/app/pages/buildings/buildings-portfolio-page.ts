@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Dropdown, DropdownOption } from '@iotility/shared-ui';
-import { BUILDINGS, Building, BuildingVendor } from './buildings.data';
-import { TsElevation } from './components/elevation/elevation';
+import { Building, BuildingVendor, allBuildings, registerBuilding } from './buildings.data';
+import { BuildingEditor } from './building-editor/building-editor';
+import { BuildingPhoto } from './components/building-photo/building-photo';
 import { TsIcon } from '../../shared/ui/icon';
 import { TsSegmented } from '../../shared/ui/segmented/segmented';
 import { Toaster } from '../../shared/ui/toast/toaster';
@@ -31,7 +32,7 @@ const VENDOR_STATE: Record<BuildingVendor['tone'], string> = { green: 'Connected
  */
 @Component({
   selector: 'app-buildings-portfolio-page',
-  imports: [RouterLink, Dropdown, TsElevation, TsIcon, TsSegmented],
+  imports: [RouterLink, Dropdown, BuildingPhoto, TsIcon, TsSegmented, BuildingEditor],
   templateUrl: './buildings-portfolio-page.html',
   styleUrl: './buildings-portfolio-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,6 +56,7 @@ export class BuildingsPortfolioPage {
   protected readonly search = signal('');
   protected readonly view = signal<View>('sheets');
   protected readonly sort = signal<Sort>('attention');
+  protected readonly editorOpen = signal(false);
 
   constructor() {
     effect(() => {
@@ -72,7 +74,7 @@ export class BuildingsPortfolioPage {
   protected readonly rows = computed(() => {
     const live = new Map(this.store.portfolio().map((entry) => [entry.site.slug, entry]));
     const now = this.store.now();
-    return BUILDINGS.map((building) => {
+    return allBuildings().map((building) => {
       const entry = live.get(building.slug);
       const units = building.occupancy.occupied + building.occupancy.vacant;
       return {
@@ -91,7 +93,25 @@ export class BuildingsPortfolioPage {
       };
     });
   });
-  protected readonly scaleFloors = computed(() => Math.max(1, ...this.rows().map((row) => row.floors.length)));
+  /** Uploaded card pictures, keyed by slug; the mock keeps these in memory for the session. */
+  protected readonly photo = signal<Record<string, string>>({});
+
+  protected onPhotoUpload(slug: string, file: File): void {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result === 'string') this.photo.update((photos) => ({ ...photos, [slug]: result }));
+    };
+    reader.readAsDataURL(file);
+  }
+
+  protected clearPhoto(slug: string): void {
+    this.photo.update((photos) => {
+      const next = { ...photos };
+      delete next[slug];
+      return next;
+    });
+  }
 
   protected readonly shown = computed(() => {
     const search = this.search().trim().toLowerCase();
@@ -172,7 +192,14 @@ export class BuildingsPortfolioPage {
   }
 
   protected addBuilding(): void {
-    this.toast.info('Onboarding a building', 'New sites are added with their floor plans and integrations once the buildings service is connected.');
+    this.editorOpen.set(true);
+  }
+
+  /** The new building joins the portfolio at zeroed live figures until its integrations report. */
+  protected onBuildingCreated(building: Building): void {
+    registerBuilding(building);
+    this.editorOpen.set(false);
+    this.toast.success('Building added', `${building.name} is ready for its floor plan.`);
   }
 
   protected esgShare(building: Building): number {

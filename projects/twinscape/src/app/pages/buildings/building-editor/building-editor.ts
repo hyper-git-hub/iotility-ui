@@ -1,0 +1,102 @@
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import { TsModal } from '../../../shared/ui/modal/modal';
+import { TsIcon } from '../../../shared/ui/icon';
+import { Building, NewBuildingDraft, createBuilding } from '../buildings.data';
+
+const TYPES = [
+  { id: 'mixed', label: 'Mixed use' },
+  { id: 'commercial', label: 'Commercial' },
+  { id: 'residential', label: 'Residential' },
+] as const;
+
+const CERTIFICATIONS = ['LEED Gold', 'LEED Silver', 'BREEAM Excellent', 'GSAS 3-Star', 'Estidama Pearl 3', 'Not certified'] as const;
+
+/**
+ * The Add building form: property facts only. Live figures (people, power, devices) start at
+ * zero until the site's integrations report, so the card it produces says "not connected yet"
+ * instead of inventing numbers — and the new building is immediately ready for its floor plan.
+ */
+@Component({
+  selector: 'app-building-editor',
+  imports: [TsModal, TsIcon],
+  templateUrl: './building-editor.html',
+  styleUrl: './building-editor.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class BuildingEditor {
+  readonly open = input(false);
+  readonly closed = output<void>();
+  readonly created = output<Building>();
+
+  protected readonly types = TYPES;
+  protected readonly certifications = CERTIFICATIONS;
+
+  protected readonly name = signal('');
+  protected readonly address = signal('');
+  protected readonly location = signal('');
+  protected readonly type = signal<string>('mixed');
+  protected readonly certification = signal<string>('LEED Gold');
+  protected readonly floors = signal('12');
+  protected readonly area = signal('20000');
+  protected readonly units = signal('40');
+  protected readonly occupied = signal('0');
+  protected readonly tried = signal(false);
+
+  constructor() {
+    effect(() => {
+      if (!this.open()) return;
+      untracked(() => this.reset());
+    });
+  }
+
+  protected readonly nameError = computed(() => (this.tried() && !this.name().trim() ? 'Give the building a name operators will recognise.' : ''));
+  protected readonly addressError = computed(() => (this.tried() && !this.address().trim() ? 'Add the street address shown on the card.' : ''));
+  protected readonly locationError = computed(() => (this.tried() && !this.location().trim() ? 'Add the city and country, e.g. “Dubai, UAE”.' : ''));
+  protected readonly floorsError = computed(() => (this.tried() && !(Number(this.floors()) >= 1) ? 'A building has at least one floor.' : ''));
+  protected readonly unitsError = computed(() => (this.tried() && !(Number(this.units()) >= 1) ? 'A building needs at least one unit.' : ''));
+  protected readonly occupiedError = computed(() =>
+    this.tried() && Number(this.occupied()) > Number(this.units()) ? 'Occupied units cannot exceed the total.' : '',
+  );
+  protected readonly invalid = computed(
+    () => !!(this.nameError() || this.addressError() || this.locationError() || this.floorsError() || this.unitsError() || this.occupiedError()),
+  );
+
+  protected save(): void {
+    this.tried.set(true);
+    if (this.invalid()) return;
+    const draft: NewBuildingDraft = {
+      name: this.name(),
+      address: this.address(),
+      location: this.location(),
+      type: this.type(),
+      certification: this.certification(),
+      floors: Number(this.floors()) || 1,
+      area: Number(this.area()) || 0,
+      units: Number(this.units()) || 1,
+      occupied: Number(this.occupied()) || 0,
+    };
+    this.created.emit(createBuilding(draft));
+    this.reset();
+  }
+
+  protected cancel(): void {
+    this.closed.emit();
+  }
+
+  private reset(): void {
+    this.name.set('');
+    this.address.set('');
+    this.location.set('');
+    this.type.set('mixed');
+    this.certification.set('LEED Gold');
+    this.floors.set('12');
+    this.area.set('20000');
+    this.units.set('40');
+    this.occupied.set('0');
+    this.tried.set(false);
+  }
+
+  protected value(event: Event): string {
+    return (event.target as HTMLInputElement).value;
+  }
+}

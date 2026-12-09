@@ -1,0 +1,216 @@
+<ts-page-header title="Floor plan builder" subtitle="Draw rooms over a scanned plan or start blank — an uploaded image lifts into a 3D model." [showFloor]="true">
+  <div header-actions class="fpb-actions">
+    <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" (click)="undo()" [disabled]="!canUndo()" aria-label="Undo" title="Undo — Ctrl+Z">
+      <ts-icon name="undo" />
+    </button>
+    <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" (click)="redo()" [disabled]="!canRedo()" aria-label="Redo" title="Redo — Ctrl+Shift+Z">
+      <ts-icon name="redo" />
+    </button>
+    <button type="button" class="ts-btn ts-btn-primary ts-btn-sm" (click)="save()"><ts-icon name="check" />Save plan</button>
+  </div>
+</ts-page-header>
+
+<div class="ts-page fpb-page">
+  <nav class="ts-card fpb-rail" aria-label="Tools">
+    <button
+      type="button"
+      class="fpb-tool"
+      [class.active]="tool() === 'select'"
+      (click)="setTool('select')"
+      aria-label="Select tool"
+      title="Select — V"
+    >
+      <ts-icon name="cursor" />
+    </button>
+    <button
+      type="button"
+      class="fpb-tool"
+      [class.active]="tool() === 'room'"
+      (click)="setTool('room')"
+      aria-label="Draw room tool"
+      title="Draw room — R"
+    >
+      <ts-icon name="edit" />
+    </button>
+    <button
+      type="button"
+      class="fpb-tool"
+      [class.active]="tool() === 'erase'"
+      (click)="setTool('erase')"
+      aria-label="Eraser tool"
+      title="Eraser — E"
+    >
+      <ts-icon name="trash" />
+    </button>
+    <span class="fpb-rail-sep" aria-hidden="true"></span>
+    <button type="button" class="fpb-tool" (click)="pickImage()" aria-label="Upload plan image" title="Upload plan image">
+      <ts-icon name="upload" />
+    </button>
+    <button
+      type="button"
+      class="fpb-tool"
+      (click)="deleteSelected()"
+      [disabled]="!selectedId()"
+      aria-label="Delete selected room"
+      title="Delete selected — Del"
+    >
+      <ts-icon name="x" />
+    </button>
+  </nav>
+
+  <section
+    #surface
+    class="ts-card fpb-stage"
+    [class.dragging]="dragging()"
+    [class.room-tool]="tool() === 'room'"
+    (dragover)="onDragOver($event)"
+    (dragleave)="onDragLeave()"
+    (drop)="onDrop($event)"
+    (pointerdown)="stageDown($event)"
+    (pointermove)="stageMove($event)"
+    (pointerup)="stageUp()"
+    (pointercancel)="stageUp()"
+  >
+    <input #fileInput type="file" accept="image/*" class="sr-only" (change)="onPick($event)" tabindex="-1" aria-hidden="true" />
+
+    <div class="fpb-lift" [class.is-3d]="view3d()">
+      <div
+        #stage
+        class="fpb-world"
+        [class.is-3d]="view3d()"
+        [style.--z]="zoom()"
+        [style.--fit]="fitScale()"
+        [style.width.px]="world.w"
+        [style.height.px]="world.h"
+      >
+        @if (image(); as src) {
+          <!-- Edge first: in flat mode it hides behind the top face, in 3D it is the extrusion. -->
+          <div class="fpb-image fpb-image-edge" aria-hidden="true" [style.background-image]="'url(' + src + ')'"></div>
+          <div class="fpb-image fpb-image-top" role="img" [attr.aria-label]="imageName()" [style.background-image]="'url(' + src + ')'"></div>
+        }
+        @for (room of rooms(); track room.id) {
+          <div
+            class="fpb-room"
+            [attr.data-room]="room.id"
+            [class.selected]="room.id === selectedId()"
+            [class.locked]="view3d()"
+            [style.left.%]="(room.x / world.w) * 100"
+            [style.top.%]="(room.y / world.h) * 100"
+            [style.width.%]="(room.w / world.w) * 100"
+            [style.height.%]="(room.h / world.h) * 100"
+            [attr.title]="room.name"
+          >
+            <span class="fpb-room-name">{{ room.name }}</span>
+            <span class="fpb-room-meta">{{ room.w }} × {{ room.h }} · {{ room.capacity }}p</span>
+          </div>
+        }
+        @if (draft(); as d) {
+          <div
+            class="fpb-draft"
+            [style.left.%]="(d.x / world.w) * 100"
+            [style.top.%]="(d.y / world.h) * 100"
+            [style.width.%]="(d.w / world.w) * 100"
+            [style.height.%]="(d.h / world.h) * 100"
+          ></div>
+        }
+      </div>
+    </div>
+
+    @if (empty()) {
+      <div class="fpb-empty">
+        <span class="fpb-empty-icon"><ts-icon name="upload" /></span>
+        <strong>Drop a floor plan here</strong>
+        <p>PNG, JPG or SVG — it renders as a 3D model right away.</p>
+        <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" (click)="pickImage()">Choose image</button>
+      </div>
+    }
+
+    @if (view3d()) {
+      <span class="fpb-hint"><ts-icon name="layers" />3D preview — switch to Flat to edit</span>
+    }
+
+    <div class="fpb-zoom" role="group" aria-label="Zoom">
+      <button type="button" (click)="zoomOut()" aria-label="Zoom out"><ts-icon name="zoomOut" /></button>
+      <span>{{ zoomPct() }}</span>
+      <button type="button" (click)="zoomIn()" aria-label="Zoom in"><ts-icon name="zoomIn" /></button>
+      <button type="button" (click)="fit()" aria-label="Fit plan"><ts-icon name="fit" /></button>
+    </div>
+  </section>
+
+  <aside class="ts-card fpb-panel">
+    <section class="fpb-block" (dragover)="onDragOver($event)" (drop)="onDrop($event)">
+      <header class="fpb-block-head">
+        <p class="ts-eyebrow">Plan image</p>
+        @if (image()) {
+          <span class="fpb-chip">3D ready</span>
+        }
+      </header>
+
+      @if (!image()) {
+        <button type="button" class="fpb-drop" (click)="pickImage()">
+          <ts-icon name="upload" />
+          <strong>Drop or choose an image</strong>
+          <span>PNG, JPG or SVG · up to 8 MB</span>
+        </button>
+      } @else {
+        <div class="fpb-thumb" [style.background-image]="'url(' + image() + ')'" role="img" [attr.aria-label]="imageName()"></div>
+        <div class="fpb-file-row">
+          <span class="fpb-file-name" [title]="imageName()">{{ imageName() }}</span>
+          <span class="fpb-file-actions">
+            <button type="button" class="ts-btn ts-btn-ghost ts-btn-sm" (click)="pickImage()">Replace</button>
+            <button type="button" class="ts-btn ts-btn-ghost ts-btn-sm" (click)="clearImage()">Remove</button>
+          </span>
+        </div>
+        <div class="fpb-view-row">
+          <span>Preview</span>
+          <ts-segmented label="Plan view" size="sm" [options]="viewOptions" [value]="view3d() ? '3d' : 'flat'" (valueChange)="setView($event)" />
+        </div>
+        <p class="ts-hint">The upload is shown as a 3D model; Flat returns it to the drawing surface.</p>
+      }
+    </section>
+
+    <section class="fpb-block">
+      <p class="ts-eyebrow">Selected room</p>
+      @if (selected(); as room) {
+        <div class="fpb-fields">
+          <label class="ts-field">
+            <span>Name</span>
+            <input class="ui-control" [value]="room.name" (change)="renameSelected($event)" maxlength="40" />
+          </label>
+          <label class="ts-field">
+            <span>Kind</span>
+            <select class="ui-control" [value]="room.kind" (change)="kindSelected($event)">
+              @for (kind of kindOptions; track kind.id) {
+                <option [value]="kind.id">{{ kind.label }}</option>
+              }
+            </select>
+          </label>
+          <div class="fpb-field-row">
+            <label class="ts-field">
+              <span>Capacity</span>
+              <input class="ui-control" type="number" inputmode="numeric" min="0" [value]="room.capacity" (change)="capacitySelected($event)" />
+            </label>
+            <div class="ts-field">
+              <span>Size</span>
+              <p class="fpb-readonly">{{ room.w }} × {{ room.h }}</p>
+            </div>
+          </div>
+          <button type="button" class="ts-btn ts-btn-danger ts-btn-sm" (click)="deleteSelected()"><ts-icon name="trash" />Delete room</button>
+        </div>
+      } @else {
+        <p class="fpb-none">Nothing selected. Pick a room with <b>Select</b>, or switch to <b>Draw room</b> and drag on the plan.</p>
+      }
+    </section>
+
+    <section class="fpb-block">
+      <p class="ts-eyebrow">Shortcuts</p>
+      <dl class="fpb-keys">
+        <div><dt>V</dt><dd>Select</dd></div>
+        <div><dt>R</dt><dd>Draw room</dd></div>
+        <div><dt>E</dt><dd>Eraser</dd></div>
+        <div><dt>Del</dt><dd>Delete selected</dd></div>
+        <div><dt>Ctrl Z</dt><dd>Undo</dd></div>
+      </dl>
+    </section>
+  </aside>
+</div>

@@ -1,0 +1,57 @@
+@reference "../../../../../styles.css";
+
+:host { @apply block h-full w-full min-h-0; }
+
+/* The building's picture in the card's left column: a dark plate that either carries the
+   uploaded photo — lifted off the card with a slight perspective tilt — or the mock's
+   "No image uploaded" placeholder with its faint skyline and upload button. Reading the file,
+   storing it and the toast live in the page. */
+.photo {
+  @apply relative flex h-full w-full min-h-0 items-center justify-center overflow-hidden;
+  background: radial-gradient(120% 100% at 50% 0%, #17233d 0%, #0e1729 55%, #0a1120 100%);
+}
+.photo--filled { background: #0a1120; }
+
+/* Drag & drop target feedback. */
+.photo--drag { @apply ring-2 ring-inset ring-brand-500; }
+
+/* The uploaded picture, tilted like the mock renders it. */
+.photo-img {
+  @apply h-full w-full object-cover;
+  transform: perspective(900px) rotateX(6deg) rotateY(-7deg) scale(0.92);
+  box-shadow: 0 22px 34px -20px rgb(0 0 0 / 80%);
+}
+
+.photo-remove {
+  @apply absolute right-1.5 top-1.5 z-30 grid size-6 place-items-center rounded-full border border-white/25 bg-black/50 text-white/80 backdrop-blur transition-opacity;
+}
+/* Pointer devices keep it out of the way until the picture is hovered (or the button is
+   keyboard-focused); touch devices, which have no hover, keep it visible. */
+@media (hover: hover) and (pointer: fine) {
+  .photo-remove { @apply opacity-0; }
+  .photo:hover .photo-remove { @apply opacity-100; }
+  .photo-remove:focus-visible { @apply opacity-100; }
+  .photo-remove:hover { @apply text-white; }
+}
+
+.photo-empty { @apply flex flex-col items-center justify-center gap-2 px-3 pb-5 text-center; }
+.photo-skyline { @apply w-full max-w-[112px] fill-white/20; }
+
+.photo-upload {
+  @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-900 shadow-md transition-colors;
+}
+@media (hover: hover) and (pointer: fine) {
+  .photo-upload:hover { @apply bg-slate-100; }
+}
+.photo-hint { @apply text-[10px] leading-tight text-white/50; }
+
+/* In band mode (the card is a single narrow column) the plate is wide and short, so the
+   placeholder scales up and drops its bottom reserve. */
+@container (max-width: 40rem) {
+  .photo-empty { @apply gap-2.5 pb-0; }
+  .photo-skyline { @apply max-w-[150px]; }
+}
+@container (max-width: 26rem) {
+  .photo-skyline { @apply max-w-[112px]; }
+  .photo-upload { @apply px-2 py-1 text-[10px]; }
+}

@@ -3,7 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { BarChart, ChartCard, ChartSeries, LineChart } from '@iotility/shared-ui';
-import { BUILDINGS } from './buildings.data';
+import { Building, buildingBySlug } from './buildings.data';
 import { StatTileComponent } from './components/stat-tile/stat-tile';
 import { EsgCard } from './components/esg-card/esg-card';
 import { AlarmsCard } from './components/alarms-card/alarms-card';
@@ -31,7 +31,7 @@ export class BuildingDetailsPage {
     initialValue: '',
   });
 
-  protected readonly building = computed(() => BUILDINGS.find((entry) => entry.slug === this.slug()));
+  protected readonly building = computed(() => buildingBySlug(this.slug() ?? ''));
 
   protected readonly occupancyCategories = computed(() => [...(this.building()?.occupancyChart.categories ?? [])]);
   protected readonly occupancySeries = computed<ChartSeries[]>(() => {
@@ -44,10 +44,10 @@ export class BuildingDetailsPage {
     return building ? [{ name: 'Electricity', data: [...building.energyChart.values], color: '#f59e0b' }] : [];
   });
 
-  /** Opens this building on the Building Map. */
+  /** Opens this building in the floor plan builder. */
   protected openFloorPlan(): void {
     this.focusBuilding();
-    this.links.go('map');
+    this.links.go('floor-plan');
   }
 
   /** Opens this building's open alerts. */

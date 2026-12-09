@@ -1,0 +1,188 @@
+@reference "../../../../styles.css";
+
+:host { @apply block; }
+
+/* ── Page: tool rail, drawing stage, inspector ───────────────────────────────────────────────── */
+.fpb-page {
+  @apply grid items-start gap-4;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+}
+.fpb-panel { grid-column: 1 / -1; }
+@media (min-width: 1440px) {
+  .fpb-page { grid-template-columns: 3.25rem minmax(0, 1fr) 21rem; }
+  .fpb-panel { grid-column: auto; }
+}
+
+.fpb-actions { @apply flex items-center gap-2; }
+
+/* ── Tool rail ────────────────────────────────────────────────────────────────────────────────── */
+.fpb-rail { @apply sticky top-4 flex flex-col items-center gap-1 p-2; }
+.fpb-tool {
+  @apply grid size-9 place-items-center rounded-lg text-muted transition-colors;
+}
+.fpb-tool.active { @apply bg-brand-600 text-white shadow-sm; }
+.fpb-tool:disabled { @apply cursor-not-allowed opacity-40; }
+@media (hover: hover) and (pointer: fine) {
+  .fpb-tool:not(:disabled):not(.active):hover { @apply bg-canvas text-ink dark:bg-white/5 dark:text-white; }
+}
+.fpb-rail-sep { @apply my-1 h-px w-6 bg-line dark:bg-dark-line; }
+/* Narrow: the inspector sits under the stage, so the rail scrolls away with it instead of
+   sticking over the panel's content. */
+@media (max-width: 1439.98px) {
+  .fpb-rail { position: static; }
+}
+
+/* ── Drawing stage ────────────────────────────────────────────────────────────────────────────── */
+.fpb-stage {
+  @apply relative overflow-hidden;
+  height: clamp(430px, calc(100dvh - 13.5rem), 940px);
+  touch-action: none;
+  cursor: default;
+  --fpb-grid: rgb(100 116 139 / 0.14);
+  background-color: var(--color-canvas);
+  background-image:
+    linear-gradient(var(--fpb-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--fpb-grid) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+:host-context(.dark) .fpb-stage {
+  --fpb-grid: rgb(148 163 184 / 0.1);
+  background-color: var(--color-dark-canvas);
+}
+.fpb-stage.room-tool { cursor: crosshair; }
+.fpb-stage.dragging { box-shadow: inset 0 0 0 3px rgb(124 58 237 / 0.55); }
+
+/* The lift carries the 3D shadow so the world can keep its own 3D rendering context. */
+.fpb-lift { @apply absolute inset-0; transition: filter 600ms var(--ease-dialog); }
+.fpb-lift.is-3d { filter: drop-shadow(26px 34px 26px rgb(9 9 15 / 0.45)); }
+
+.fpb-world {
+  @apply absolute;
+  left: 50%;
+  top: 50%;
+  transform-style: preserve-3d;
+  transform: translate(-50%, -50%) scale(calc(var(--z, 1) * var(--fit, 1)));
+  transition: transform 600ms var(--ease-dialog);
+  background: rgb(255 255 255 / 0.78);
+  box-shadow: 0 0 0 1px rgb(100 116 139 / 0.3), var(--shadow-card);
+}
+:host-context(.dark) .fpb-world {
+  background: rgb(255 255 255 / 0.04);
+  box-shadow: 0 0 0 1px rgb(148 163 184 / 0.28);
+}
+/* The lift into 3D: isometric tilt, slight shrink, the flat plan becoming a model. */
+.fpb-world.is-3d {
+  transform: translate(-50%, -50%) scale(calc(var(--z, 1) * var(--fit, 1) * 0.74)) perspective(1500px) rotateX(52deg) rotateZ(-42deg);
+}
+
+/* ── Uploaded plan: top face plus an extruded edge under it ───────────────────────────────────── */
+.fpb-image {
+  @apply absolute inset-0;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+  border-radius: 6px;
+}
+.fpb-image-edge {
+  transform: translateZ(-16px);
+  filter: brightness(0.42) saturate(0.55);
+}
+.fpb-image-top { box-shadow: 0 1px 2px rgb(15 18 26 / 0.18); }
+
+/* ── Rooms ────────────────────────────────────────────────────────────────────────────────────── */
+.fpb-room {
+  @apply absolute flex cursor-grab flex-col justify-center overflow-hidden rounded-md border px-2 text-left;
+  border-color: rgb(124 58 237 / 0.55);
+  background: rgb(124 58 237 / 0.12);
+  color: var(--color-ink);
+  user-select: none;
+  transition:
+    box-shadow 140ms ease,
+    background-color 140ms ease;
+}
+:host-context(.dark) .fpb-room { color: #ece9f6; }
+.fpb-room.selected {
+  background: rgb(124 58 237 / 0.2);
+  box-shadow: 0 0 0 3px rgb(124 58 237 / 0.3);
+}
+.fpb-room.locked { @apply cursor-default; }
+.fpb-room-name { @apply truncate text-[11px] font-semibold leading-tight; }
+.fpb-room-meta { @apply truncate text-[10px] leading-tight opacity-70; font-variant-numeric: tabular-nums; }
+
+.fpb-draft {
+  @apply pointer-events-none absolute rounded-md border-2 border-dashed;
+  border-color: rgb(124 58 237 / 0.8);
+  background: rgb(124 58 237 / 0.08);
+}
+
+/* ── Stage furniture ──────────────────────────────────────────────────────────────────────────── */
+.fpb-empty {
+  @apply pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-1.5 text-center;
+}
+.fpb-empty .ts-btn { @apply pointer-events-auto mt-2; }
+.fpb-empty-icon {
+  @apply mb-1 grid size-11 place-items-center rounded-xl border border-dashed border-line text-xl text-muted dark:border-dark-line;
+}
+.fpb-empty strong { @apply text-sm font-semibold text-ink dark:text-white; }
+.fpb-empty p { @apply text-xs text-muted; }
+
+.fpb-hint {
+  @apply absolute right-3 top-3 flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[11px] font-medium text-muted shadow-sm dark:border-dark-line dark:bg-dark-surface;
+}
+.fpb-hint ts-icon { @apply text-brand-600 dark:text-brand-400; }
+
+.fpb-zoom {
+  @apply absolute bottom-3 right-3 flex items-center gap-0.5 rounded-full border border-line px-1.5 py-1 shadow-sm backdrop-blur;
+  background: rgb(255 255 255 / 0.9);
+}
+:host-context(.dark) .fpb-zoom { background: rgb(23 19 31 / 0.9); border-color: var(--color-dark-line); }
+.fpb-zoom button { @apply grid size-7 place-items-center rounded-full text-muted transition-colors; }
+@media (hover: hover) and (pointer: fine) {
+  .fpb-zoom button:hover { @apply bg-canvas text-ink dark:bg-white/10 dark:text-white; }
+}
+.fpb-zoom span {
+  @apply min-w-10 text-center text-[11px] font-medium text-ink dark:text-white;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Inspector ────────────────────────────────────────────────────────────────────────────────── */
+.fpb-panel { @apply flex flex-col gap-4 p-4; }
+.fpb-block { @apply flex flex-col gap-2.5; }
+.fpb-block + .fpb-block { @apply border-t border-line pt-4 dark:border-dark-line; }
+.fpb-block-head { @apply flex items-center justify-between gap-2; }
+.fpb-chip { @apply rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300; }
+
+.fpb-drop {
+  @apply flex flex-col items-center gap-1 rounded-xl border border-dashed border-line px-4 py-6 text-center transition-colors dark:border-dark-line;
+}
+.fpb-drop ts-icon { @apply mb-1 text-xl text-muted; }
+.fpb-drop strong { @apply text-xs font-semibold text-ink dark:text-white; }
+.fpb-drop span { @apply text-[11px] text-muted; }
+@media (hover: hover) and (pointer: fine) {
+  .fpb-drop:hover { @apply border-brand-500 bg-brand-50/60 dark:bg-brand-500/10; }
+}
+
+.fpb-thumb {
+  @apply h-28 rounded-lg border border-line bg-canvas bg-contain bg-center bg-no-repeat dark:border-dark-line dark:bg-dark-canvas;
+}
+.fpb-file-row { @apply flex items-center justify-between gap-2; }
+.fpb-file-name { @apply truncate text-xs font-medium text-ink dark:text-white; }
+.fpb-file-actions { @apply flex flex-none; }
+.fpb-view-row { @apply flex items-center justify-between gap-2; }
+.fpb-view-row > span { @apply text-xs text-muted; }
+
+.fpb-fields { @apply flex flex-col gap-3; }
+.fpb-field-row { @apply grid grid-cols-2 gap-3; }
+.fpb-readonly {
+  @apply flex h-9 items-center rounded-lg border border-line bg-canvas px-3 text-xs text-muted dark:border-dark-line dark:bg-dark-canvas;
+  font-variant-numeric: tabular-nums;
+}
+.fpb-none { @apply text-xs leading-relaxed text-muted; }
+.fpb-none b { @apply font-semibold text-ink dark:text-white; }
+
+.fpb-keys { @apply flex flex-col gap-1.5; }
+.fpb-keys > div { @apply flex items-center justify-between text-[11px]; }
+.fpb-keys dt {
+  @apply rounded border border-line px-1.5 py-0.5 font-mono font-medium text-ink dark:border-dark-line dark:text-white;
+}
+.fpb-keys dd { @apply text-muted; }

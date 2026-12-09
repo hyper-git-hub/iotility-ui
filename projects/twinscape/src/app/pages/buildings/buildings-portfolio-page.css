@@ -53,36 +53,43 @@
 .pf-empty strong { @apply text-sm font-semibold text-ink dark:text-white; overflow-wrap: anywhere; }
 .pf-empty p { @apply mb-2 text-xs text-muted; }
 
-/* ── Sheets: elevation beside the building's facts ───────────────────────────────────────────── */
-.pf-grid { @apply grid grid-cols-1 gap-5; }
+/* ── Sheets: the picture in a narrow left column beside the building's facts ─────────────────── */
+.pf-grid { @apply grid grid-cols-1 gap-4 sm:gap-5; }
 @container (min-width: 92rem) {
   .pf-grid { @apply grid-cols-2; }
 }
 
 .sheet {
   @apply grid min-w-0 overflow-hidden rounded-2xl border border-line bg-white dark:border-dark-line dark:bg-dark-surface;
-  grid-template-columns: clamp(5.5rem, 17%, 8.5rem) minmax(0, 1fr);
+  grid-template-columns: clamp(9.5rem, 28%, 14rem) minmax(0, 1fr);
   box-shadow: var(--shadow-card);
   animation: sheet-in 380ms var(--ease-out) both;
   animation-delay: calc(min(var(--i, 0), 8) * 50ms);
 }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(8px); } }
 
-.sheet-elev {
-  @apply m-0 flex min-h-0 flex-col border-r border-line px-2 pb-3 pt-5 dark:border-dark-line;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--color-canvas) 40%, transparent), var(--color-canvas));
+.sheet-photo {
+  @apply m-0 flex min-h-0 flex-col border-r border-line p-2.5 dark:border-dark-line;
 }
-:host-context(.dark) .sheet-elev { background: linear-gradient(to bottom, transparent, rgb(255 255 255 / 0.02)); }
-.sheet-elev ts-elevation { @apply min-h-0 flex-1; }
+.sheet-photo app-building-photo { @apply min-h-0 flex-1; }
 
-/* Narrow: the facts run long, so the elevation becomes a short band above them instead of a tall,
-   mostly empty column beside them. */
+/* Narrow: the facts run long, so the picture becomes a band above them instead of a tall, mostly
+   empty column beside them — the band shrinks with the card so the plate never dominates. */
 @container (max-width: 40rem) {
   .sheet { grid-template-columns: minmax(0, 1fr); }
-  .sheet-elev { @apply h-52 border-b border-r-0 pt-4; }
+  .sheet-photo { @apply h-48 border-b border-r-0 p-3; }
+}
+@container (max-width: 34rem) {
+  .sheet-photo { @apply h-44; }
+}
+@container (max-width: 26rem) {
+  .sheet-photo { @apply h-40 p-2; }
 }
 
 .sheet-body { @apply flex min-w-0 flex-col gap-4 p-5; container-type: inline-size; }
+@container (max-width: 26rem) {
+  .sheet-body { @apply gap-3 p-4; }
+}
 
 .sheet-head { @apply flex items-start justify-between gap-3; }
 .sheet-head h3 { @apply text-[17px] font-semibold leading-snug tracking-[-0.01em] text-ink dark:text-white; overflow-wrap: anywhere; }

@@ -1,0 +1,17 @@
+<div class="photo" [class.photo--filled]="image()" [class.photo--drag]="dragging()" (dragover)="onDragOver($event)" (dragleave)="onDragLeave()" (drop)="onDrop($event)">
+  @if (image()) {
+    <img class="photo-img" [src]="image()!" [alt]="name()" />
+    <button type="button" class="photo-remove" (click)="remove.emit()" aria-label="Remove image"><ts-icon name="x" /></button>
+  } @else {
+    <div class="photo-empty">
+      <svg class="photo-skyline" viewBox="0 0 200 74" aria-hidden="true">
+        @for (b of bands; track b) {
+          <rect [attr.x]="14 + b * 23" [attr.y]="18 + (b % 3) * 9" width="15" [attr.height]="56 - (b % 3) * 9" />
+        }
+      </svg>
+      <button type="button" class="photo-upload" (click)="pick()"><ts-icon name="upload" />Upload image</button>
+      <span class="photo-hint">PNG or JPG, drag &amp; drop</span>
+    </div>
+  }
+</div>
+<input #file type="file" accept="image/png,image/jpeg,image/webp" (change)="onPick($event)" hidden />

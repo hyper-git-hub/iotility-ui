@@ -1,0 +1,131 @@
+<ts-modal [open]="open()" size="lg" labelledBy="building-title" (closed)="cancel()">
+  <div modal-header>
+    <p class="ts-eyebrow">New building</p>
+    <h2 id="building-title" class="be-title">Add a building</h2>
+  </div>
+
+  <form class="be-form" novalidate (submit)="$event.preventDefault(); save()">
+    <div class="be-grid">
+      <label class="ts-field be-wide">
+        <span>Building name <b>*</b></span>
+        <input
+          class="ui-control"
+          [class.invalid]="nameError()"
+          [value]="name()"
+          (input)="name.set(value($event))"
+          placeholder="e.g. Marina Gate Tower B"
+          maxlength="80"
+          [attr.aria-invalid]="!!nameError()"
+        />
+        @if (nameError()) { <small class="ts-error" role="alert">{{ nameError() }}</small> }
+      </label>
+
+      <label class="ts-field be-wide">
+        <span>Street address <b>*</b></span>
+        <input
+          class="ui-control"
+          [class.invalid]="addressError()"
+          [value]="address()"
+          (input)="address.set(value($event))"
+          placeholder="e.g. Marina Promenade, Dubai Marina"
+          maxlength="120"
+          [attr.aria-invalid]="!!addressError()"
+        />
+        @if (addressError()) { <small class="ts-error" role="alert">{{ addressError() }}</small> }
+      </label>
+
+      <label class="ts-field">
+        <span>City, Country <b>*</b></span>
+        <input
+          class="ui-control"
+          [class.invalid]="locationError()"
+          [value]="location()"
+          (input)="location.set(value($event))"
+          placeholder="e.g. Dubai, UAE"
+          maxlength="60"
+          [attr.aria-invalid]="!!locationError()"
+        />
+        @if (locationError()) { <small class="ts-error" role="alert">{{ locationError() }}</small> }
+      </label>
+
+      <label class="ts-field">
+        <span>Type</span>
+        <select class="ui-control" [value]="type()" (change)="type.set(value($event))">
+          @for (option of types; track option.id) {
+            <option [value]="option.id">{{ option.label }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="ts-field">
+        <span>Certification</span>
+        <select class="ui-control" [value]="certification()" (change)="certification.set(value($event))">
+          @for (option of certifications; track option) {
+            <option [value]="option">{{ option }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="ts-field">
+        <span>Floors</span>
+        <input
+          class="ui-control"
+          [class.invalid]="floorsError()"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max="200"
+          [value]="floors()"
+          (input)="floors.set(value($event))"
+          [attr.aria-invalid]="!!floorsError()"
+        />
+        @if (floorsError()) { <small class="ts-error" role="alert">{{ floorsError() }}</small> }
+      </label>
+
+      <label class="ts-field">
+        <span>Gross area (m²)</span>
+        <input class="ui-control" type="number" inputmode="numeric" min="0" step="100" [value]="area()" (input)="area.set(value($event))" />
+      </label>
+
+      <label class="ts-field">
+        <span>Total units</span>
+        <input
+          class="ui-control"
+          [class.invalid]="unitsError()"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          [value]="units()"
+          (input)="units.set(value($event))"
+          [attr.aria-invalid]="!!unitsError()"
+        />
+        @if (unitsError()) { <small class="ts-error" role="alert">{{ unitsError() }}</small> }
+      </label>
+
+      <label class="ts-field">
+        <span>Occupied units</span>
+        <input
+          class="ui-control"
+          [class.invalid]="occupiedError()"
+          type="number"
+          inputmode="numeric"
+          min="0"
+          [value]="occupied()"
+          (input)="occupied.set(value($event))"
+          [attr.aria-invalid]="!!occupiedError()"
+        />
+        @if (occupiedError()) { <small class="ts-error" role="alert">{{ occupiedError() }}</small> }
+      </label>
+    </div>
+
+    <p class="ts-hint be-note">
+      People, power and device figures start at zero until the building’s integrations are connected — the floor plan can be designed right away.
+    </p>
+    <button type="submit" hidden></button>
+  </form>
+
+  <div modal-footer class="flex w-full justify-end gap-2">
+    <button type="button" class="ts-btn ts-btn-secondary" (click)="cancel()">Cancel</button>
+    <button type="button" class="ts-btn ts-btn-primary" (click)="save()"><ts-icon name="check" />Add building</button>
+  </div>
+</ts-modal>

@@ -66,6 +66,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/buildings/settings/settings-page').then((module) => module.SettingsPage),
       },
       {
+        path: 'vertical/buildings/floor-plan',
+        title: 'Twinscape | Floor Plan Builder',
+        loadComponent: () => import('./pages/buildings/floor-plan/floor-plan-builder-page').then((module) => module.FloorPlanBuilderPage),
+      },
+      {
         path: 'vertical/buildings/:slug',
         title: 'Twinscape | Building',
         loadComponent: () =>
