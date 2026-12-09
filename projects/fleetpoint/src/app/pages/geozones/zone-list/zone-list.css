@@ -169,6 +169,19 @@
   @apply text-xs text-muted dark:text-brand-300;
 }
 
+.skeleton-copy {
+  @apply grid gap-2;
+}
+
+/* Margins pad each skeleton to its text's line height so rows don't shift when stats arrive. */
+.count-skeleton {
+  @apply mx-auto my-0.5;
+}
+
+.metric-skeleton {
+  @apply mx-auto my-1;
+}
+
 .zone-empty {
   @apply rounded-2xl border border-line bg-white p-8 text-center dark:border-dark-line dark:bg-dark-surface;
 }

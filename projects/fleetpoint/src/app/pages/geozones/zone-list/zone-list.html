@@ -16,7 +16,8 @@
         <article class="zone-card" aria-hidden="true">
           <div class="zone-summary">
             <ui-skeleton width="2.5rem" height="2.5rem" radius="0.75rem" />
-            <span class="zone-copy"><ui-skeleton width="45%" height="0.8rem" /><ui-skeleton width="65%" height="0.6rem" /></span>
+            <span class="zone-copy skeleton-copy"><ui-skeleton width="45%" height="0.875rem" radius="0.3rem" /><ui-skeleton width="65%" height="0.625rem" radius="0.25rem" /></span>
+            <ui-skeleton width="2.25rem" height="2rem" radius="0.4rem" />
           </div>
         </article>
       }
@@ -62,12 +63,19 @@
               <span>Assigned: {{ zone.assigned }}</span>
               @if (zone.speed) { <span class="speed">{{ zone.speed }} km/h</span> }
               @if (zone.hours) { <span class="hours">{{ zone.hours }}</span> }
-              @if (zone.link !== '—') { <span class="linked">{{ zone.link }} linked</span> }
+              @if (zone.link !== notAvailable) { <span class="linked">{{ zone.link }} linked · {{ zone.linkName }}</span> }
             </span>
           </span>
 
           <span class="zone-counts">
-            <span><strong>{{ zone.visitsToday ?? notAvailable }}</strong><small>Today</small></span>
+            <span>
+              @if (statsLoaded()) {
+                <strong>{{ zone.visitsToday ?? notAvailable }}</strong>
+              } @else {
+                <ui-skeleton class="count-skeleton" width="1.5rem" height="1rem" radius="0.3rem" />
+              }
+              <small>Today</small>
+            </span>
             @if (zone.inside) {
               <span class="inside"><strong>{{ zone.inside }}</strong><small>Inside</small></span>
             }
@@ -77,7 +85,7 @@
           </span>
 
           <span class="zone-actions" (click)="$event.stopPropagation()">
-            <button type="button" aria-label="Edit zone" tooltip="Edit zone"><span class="color-icon size-4" style="--icon: url('/assets/fleetpoint/icons/edit.svg')" aria-hidden="true"></span></button>
+            <button type="button" aria-label="Edit zone" tooltip="Edit zone" (click)="edit(zone)"><span class="color-icon size-4" style="--icon: url('/assets/fleetpoint/icons/edit.svg')" aria-hidden="true"></span></button>
             <button type="button" class="delete" aria-label="Delete zone" tooltip="Delete zone" (click)="remove(zone)"><span class="color-icon size-4" style="--icon: url('/assets/fleetpoint/icons/trash-muted.svg')" aria-hidden="true"></span></button>
           </span>
           <span class="expand-icon"><img src="assets/fleetpoint/icons/chevron-down.svg" alt="" aria-hidden="true" /></span>
@@ -87,18 +95,29 @@
           @if (expandedId() === zone.id) {
             <section class="zone-expanded">
               <div class="zone-metrics">
-                <article><strong>{{ zone.visitsToday ?? notAvailable }}</strong><span>Visits Today</span></article>
-                <article><strong>{{ zone.visitsWeek ?? notAvailable }}</strong><span>This Week</span></article>
-                <article><strong>{{ zone.avgDwell }}</strong><span>Avg Dwell</span></article>
-                <article><strong>{{ zone.violations ?? notAvailable }}</strong><span>Violations</span></article>
+                @if (statsLoaded()) {
+                  <article><strong>{{ zone.visitsToday ?? notAvailable }}</strong><span>Visits Today</span></article>
+                  <article><strong>{{ zone.visitsWeek ?? notAvailable }}</strong><span>This Week</span></article>
+                  <article><strong>{{ zone.avgDwell }}</strong><span>Avg Dwell</span></article>
+                  <article><strong>{{ zone.violations ?? notAvailable }}</strong><span>Violations</span></article>
+                } @else {
+                  @for (label of metricLabels; track label) {
+                    <article><ui-skeleton class="metric-skeleton" width="2.5rem" height="1.25rem" radius="0.3rem" /><span>{{ label }}</span></article>
+                  }
+                }
               </div>
               <h3>Recent Events</h3>
               <div class="recent-events">
-                @if (zone.visitsToday) {
-                  <span class="exit">← Exited &nbsp; {{ zone.id }} · {{ zone.avgDwell }}</span>
-                  <span class="entry">→ Entered &nbsp; {{ zone.assigned }}</span>
+                @if (events(); as recent) {
+                  @for (event of recent; track event.id) {
+                    <span [class]="event.event">{{ event.event === 'entry' ? '→' : '←' }} {{ event.vehicle }} &nbsp; {{ event.detail }}</span>
+                  } @empty {
+                    <p>No recent events for this zone.</p>
+                  }
                 } @else {
-                  <p>No recent events for this zone.</p>
+                  @for (width of eventSkeletonWidths; track $index) {
+                    <ui-skeleton [width]="width" height="2rem" radius="0.75rem" />
+                  }
                 }
               </div>
             </section>

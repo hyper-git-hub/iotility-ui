@@ -1,11 +1,11 @@
 <app-modal [open]="open()" size="lg" labelledBy="geozone-form-title" (closed)="cancel()">
-  <div modal-header><h2 id="geozone-form-title">New Geozone</h2><p>Step {{activeStep()+1}} of {{steps.length}}</p></div>
+  <div modal-header><h2 id="geozone-form-title">{{editing()?'Edit Geozone':'New Geozone'}}</h2><p>Step {{activeStep()+1}} of {{steps.length}}</p></div>
   <div class="zone-form-layout">
     <app-stepper [steps]="steps" [activeIndex]="activeStep()" (stepSelected)="goToStep($event)"/>
     <shared-smooth-height>
       <form id="geozone-form" class="zone-form" [formGroup]="form" (ngSubmit)="submit()">
         @if(activeStep()===0){
-          <section class="form-step"><header><h3>Choose Zone Type</h3><p>What kind of geozone are you creating?</p></header>
+          <section class="form-step"><header><h3>Choose Zone Type</h3><p>{{editing()?'What kind of geozone is this?':'What kind of geozone are you creating?'}}</p></header>
             <div class="type-grid">@for(type of zoneTypes;track type.id){
               <button type="button" [class.selected]="form.controls.type.value===type.id" [attr.data-type]="type.id" (click)="chooseType(type.id)">
                 <span class="type-icon">
@@ -24,13 +24,13 @@
         }@else if(activeStep()===1){
           <section class="form-step details-grid"><header class="full"><h3>Zone Details &amp; Shape</h3><p>Name the zone and define its boundary type.</p></header>
             <label class="shared-form-field full"><span>Zone Name <b>*</b></span><input class="ui-control" formControlName="name" placeholder="e.g. Stratford Depot Yard" [attr.aria-invalid]="invalid('name')"/>@if(invalid('name')){<small class="shared-form-error">Enter a zone name.</small>}</label>
-            <label class="shared-form-field full"><span>Description <b>*</b></span><textarea class="ui-control" formControlName="description" rows="2" placeholder="What is this zone used for?" [attr.aria-invalid]="invalid('description')"></textarea>@if(invalid('description')){<small class="shared-form-error">Enter a description.</small>}</label>
+            <label class="shared-form-field full"><span>Description</span><textarea class="ui-control" formControlName="description" rows="2" placeholder="What is this zone used for?"></textarea></label>
             <div class="shape-field full"><span>Shape Type</span><div>
               <button type="button" [class.selected]="form.controls.shape.value==='circle'" (click)="chooseShape('circle')"><img src="assets/fleetpoint/icons/radius.svg" alt="" aria-hidden="true" />Circle</button>
               <button type="button" [class.selected]="form.controls.shape.value==='polygon'" (click)="chooseShape('polygon')"><img src="assets/fleetpoint/icons/polygon.svg" alt="" aria-hidden="true" />Polygon</button>
             </div></div>
             <div class="drawing-field full">
-              <app-geozone-drawing-map [active]="open()" [shape]="form.controls.shape.value" (geometryChanged)="setGeometry($event)" (geometryCleared)="clearGeometry()"/>
+              <app-geozone-drawing-map [active]="open()" [shape]="form.controls.shape.value" [initial]="currentGeometry()" (geometryChanged)="setGeometry($event)" (geometryCleared)="clearGeometry()"/>
               @if(submitted()&&form.controls.geometry.invalid){<small class="shared-form-error">Draw the zone boundary on the map.</small>}
             </div>
           </section>
@@ -38,21 +38,23 @@
           <section class="form-step rules-grid"><header class="full"><h3>Zone Rules</h3><p>Configure alerts, limits and active hours.</p></header>
             <label class="rule-toggle"><input class="fleet-checkbox" type="checkbox" formControlName="alertOnEntry"/><span><strong>Alert on entry</strong><small>Notify when a vehicle enters.</small></span></label>
             <label class="rule-toggle"><input class="fleet-checkbox" type="checkbox" formControlName="alertOnExit"/><span><strong>Alert on exit</strong><small>Notify when a vehicle leaves.</small></span></label>
-            @if(form.controls.type.value==='speed'){<label class="shared-form-field full"><span>Speed Limit (km/h)</span><input type="number" min="1" class="ui-control" formControlName="speedLimit" placeholder="e.g. 8"/></label>}
-            <label class="shared-form-field full"><span>Maximum Dwell Time (minutes)</span><input type="number" min="1" class="ui-control" formControlName="maxDwell" placeholder="Leave blank for no limit"/></label>
-            <label class="shared-form-field"><span>Curfew Start</span><shared-date-time-picker mode="time" formControlName="curfewStart" placeholder="Select start time"/></label>
-            <label class="shared-form-field"><span>Curfew End</span><shared-date-time-picker mode="time" formControlName="curfewEnd" placeholder="Select end time"/></label>
+            @if(form.controls.type.value==='speed'){<label class="shared-form-field full"><span>Speed Limit (km/h)</span><input type="number" min="1" class="ui-control" formControlName="speedLimit" placeholder="e.g. 8" [attr.aria-invalid]="invalid('speedLimit')"/>@if(invalid('speedLimit')){<small class="shared-form-error">Enter a speed of at least 1 km/h.</small>}</label>}
+            <label class="shared-form-field full"><span>Maximum Dwell Time (minutes)</span><input type="number" min="1" class="ui-control" formControlName="maxDwell" placeholder="Leave blank for no limit" [attr.aria-invalid]="invalid('maxDwell')"/>@if(invalid('maxDwell')){<small class="shared-form-error">Enter at least 1 minute, or leave blank.</small>}</label>
+            @if(form.controls.type.value==='curfew'){
+              <label class="shared-form-field"><span>Curfew Start</span><shared-date-time-picker mode="time" formControlName="curfewStart" placeholder="Select start time"/></label>
+              <label class="shared-form-field"><span>Curfew End</span><shared-date-time-picker mode="time" formControlName="curfewEnd" placeholder="Select end time"/></label>
+            }
           </section>
         }@else{
           <section class="form-step assignment-grid"><header class="full"><h3>Assignment &amp; Links</h3><p>Choose who the zone applies to and connect related records.</p></header>
             <label class="shared-form-field full"><span>Assign To <b>*</b></span><shared-dropdown class="zone-dropdown" [options]="assignmentOptions" mode="single" align="left" [showOptionIcons]="false" [matchTriggerWidth]="true" [selected]="[form.controls.assignment.value]" (optionSelected)="select('assignment',$event)"><button dropdown-trigger type="button">{{label(assignmentOptions,form.controls.assignment.value,'All vehicles')}}</button></shared-dropdown></label>
-            @if(form.controls.assignment.value!=='all'){<label class="shared-form-field full"><span>Choose {{form.controls.assignment.value}} <b>*</b></span><shared-dropdown class="zone-dropdown" [options]="assignmentTargets()" mode="single" align="left" [searchable]="true" [showOptionIcons]="false" [matchTriggerWidth]="true" [selected]="[form.controls.assignedTarget.value]" (optionSelected)="select('assignedTarget',$event)"><button dropdown-trigger type="button">{{label(assignmentTargets(),form.controls.assignedTarget.value,'Select an option...')}}</button></shared-dropdown>@if(submitted()&&!form.controls.assignedTarget.value){<small class="shared-form-error">Select an assignment.</small>}</label>}
-            <label class="shared-form-field full"><span>Link to POI (optional)</span><shared-dropdown class="zone-dropdown" [options]="poiOptions" mode="single" align="left" placement="top" [showOptionIcons]="false" [matchTriggerWidth]="true" [selected]="[form.controls.poi.value]" (optionSelected)="select('poi',$event)"><button dropdown-trigger type="button">{{label(poiOptions,form.controls.poi.value,'No POI link')}}</button></shared-dropdown></label>
-            <label class="shared-form-field full"><span>Link to Route (optional)</span><shared-dropdown class="zone-dropdown" [options]="routeOptions" mode="single" align="left" placement="top" [showOptionIcons]="false" [matchTriggerWidth]="true" [selected]="[form.controls.route.value]" (optionSelected)="select('route',$event)"><button dropdown-trigger type="button">{{label(routeOptions,form.controls.route.value,'No route link')}}</button></shared-dropdown></label>
+            @if(form.controls.assignment.value!=='all'){<label class="shared-form-field full"><span>Choose {{form.controls.assignment.value}} <b>*</b></span><shared-dropdown class="zone-dropdown" [options]="assignmentTargets()" mode="single" align="left" [searchable]="true" [showOptionIcons]="false" [matchTriggerWidth]="true" [selected]="[form.controls.assignedTarget.value]" (optionSelected)="select('assignedTarget',$event)"><button dropdown-trigger type="button">{{targetLabel()}}</button></shared-dropdown>@if(targetMissing()){<small class="shared-form-error">Select an assignment.</small>}</label>}
+            <label class="shared-form-field full"><span>Link to POI (optional)</span><shared-dropdown class="zone-dropdown" [options]="poiOptions()" mode="single" align="left" placement="top" [showOptionIcons]="false" [matchTriggerWidth]="true" [selected]="[form.controls.poi.value]" (optionSelected)="select('poi',$event)"><button dropdown-trigger type="button">{{label(poiOptions(),form.controls.poi.value,'No POI link')}}</button></shared-dropdown></label>
+            <label class="shared-form-field full"><span>Link to Route (optional)</span><shared-dropdown class="zone-dropdown" [options]="routeOptions()" mode="single" align="left" placement="top" [showOptionIcons]="false" [matchTriggerWidth]="true" [selected]="[form.controls.route.value]" (optionSelected)="select('route',$event)"><button dropdown-trigger type="button">{{label(routeOptions(),form.controls.route.value,'No route link')}}</button></shared-dropdown></label>
           </section>
         }
       </form>
     </shared-smooth-height>
   </div>
-  <div modal-footer class="form-actions with-stepper"><button type="button" class="shared-button-secondary" (click)="back()">{{activeStep()===0?'Cancel':'Back'}}</button>@if(activeStep()<3){<button type="button" class="shared-button-primary" (click)="next()">Next</button>}@else{<button type="submit" form="geozone-form" class="shared-button-primary" [disabled]="saving()">{{saving()?'Creating...':'Create Zone'}}</button>}</div>
+  <div modal-footer class="form-actions with-stepper"><button type="button" class="shared-button-secondary" (click)="back()">{{activeStep()===0?'Cancel':'Back'}}</button>@if(activeStep()<3){<button type="button" class="shared-button-primary" (click)="next()">Next</button>}@else{<button type="submit" form="geozone-form" class="shared-button-primary" [disabled]="saving()">{{editing()?(saving()?'Saving...':'Save Changes'):(saving()?'Creating...':'Create Zone')}}</button>}</div>
 </app-modal>

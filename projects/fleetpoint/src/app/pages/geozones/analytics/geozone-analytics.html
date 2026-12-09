@@ -1,9 +1,13 @@
 <section class="analytics-grid">
-  <ui-chart-card title="Visits Today — by Zone" subtitle="Daily zone traffic" [height]="320" [loading]="!loaded()" [empty]="true" [emptyMessage]="emptyMessage"></ui-chart-card>
-  <ui-chart-card title="Violations — by Zone" subtitle="Triggered geozone events" [height]="320" [loading]="!loaded()" [empty]="true" [emptyMessage]="emptyMessage"></ui-chart-card>
+  <ui-chart-card title="Visits Today — by Zone" subtitle="Daily zone traffic" [height]="320" [loading]="!statsLoaded()" skeleton="bar" [empty]="visits().empty" emptyMessage="No zone visits today">
+    <ui-bar-chart [categories]="visits().categories" [series]="visits().series" [legend]="false" />
+  </ui-chart-card>
+  <ui-chart-card title="Violations Today — by Zone" subtitle="Triggered geozone events" [height]="320" [loading]="!statsLoaded()" skeleton="bar" [empty]="violations().empty" emptyMessage="No zone violations today">
+    <ui-bar-chart [categories]="violations().categories" [series]="violations().series" [legend]="false" />
+  </ui-chart-card>
 </section>
 
-@if (!loaded()) {
+@if (!loaded() || !statsLoaded()) {
 <ui-data-table-skeleton
   title="Zone Summary"
   [columns]="columns.length"

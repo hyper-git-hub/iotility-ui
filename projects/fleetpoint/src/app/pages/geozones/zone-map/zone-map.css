@@ -88,6 +88,18 @@
   @apply p-6 text-center text-xs text-muted dark:text-brand-300;
 }
 
+.zone-row-skeleton {
+  @apply flex items-start gap-2 border-b border-line px-3 py-3 dark:border-dark-line;
+}
+
+.zone-dot-skeleton {
+  @apply mt-1 shrink-0;
+}
+
+.skeleton-copy {
+  @apply grid flex-1 gap-1.5;
+}
+
 .zone-map-card {
   @apply flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-white dark:border-dark-line dark:bg-dark-surface;
 }
@@ -270,6 +282,9 @@
 .recent-zone-activity small { @apply block; }
 .recent-zone-activity small { @apply mt-0.5 opacity-80; }
 .recent-zone-activity > p { @apply text-[10px] text-muted dark:text-brand-300; }
+/* Sized to the real metric value and activity row, so the panel doesn't shift when data arrives. */
+.metric-skeleton { @apply mx-auto my-0.5; }
+.activity-skeleton { @apply mt-2; }
 
 .zone-details > footer {
   @apply grid shrink-0 grid-cols-2 gap-2 border-t border-line p-3 dark:border-dark-line;

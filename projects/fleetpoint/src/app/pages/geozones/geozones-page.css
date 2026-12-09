@@ -11,6 +11,10 @@
 .geo-heading p {
   @apply mt-1 text-xs text-muted dark:text-brand-300;
 }
+/* Same height as the subtitle line, so the heading doesn't shift when counts arrive. */
+.heading-skeleton {
+  @apply flex h-4 items-center;
+}
 .geo-heading > div:last-child {
   @apply flex gap-2;
 }

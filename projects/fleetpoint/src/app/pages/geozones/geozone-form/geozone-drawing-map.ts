@@ -1,7 +1,7 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, effect, input, output, signal, viewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, effect, input, output, signal, untracked, viewChild } from '@angular/core';
 import { Map } from 'maplibre-gl';
 import {
-  LatLng, circlePolygon, createIotMap, timezoneCenter, polygonFeature, removeGeoJson, upsertGeoJson,
+  LatLng, circlePolygon, createIotMap, fitLatLngs, timezoneCenter, polygonFeature, removeGeoJson, upsertGeoJson,
 } from '../../../shared/maps/maplibre';
 import { MapControls } from '../../../shared/map-overlays/map-controls';
 
@@ -21,6 +21,8 @@ export interface GeozoneGeometry {
 export class GeozoneDrawingMap implements AfterViewInit, OnDestroy {
   readonly active = input(true);
   readonly shape = input.required<'circle' | 'polygon'>();
+  /** A boundary to show as already drawn (editing, or coming back to this step); read once on init. */
+  readonly initial = input<GeozoneGeometry | null>(null);
   readonly geometryChanged = output<GeozoneGeometry>();
   readonly geometryCleared = output<void>();
   protected readonly pointCount = signal(0);
@@ -32,6 +34,7 @@ export class GeozoneDrawingMap implements AfterViewInit, OnDestroy {
   private circleRadius = 0;
   private resizeObserver?: ResizeObserver;
   private previousShape?: 'circle' | 'polygon';
+  private pendingInitial: GeozoneGeometry | null = null;
 
   constructor() {
     effect(() => {
@@ -40,13 +43,15 @@ export class GeozoneDrawingMap implements AfterViewInit, OnDestroy {
       if (!active) { this.resetDrawing(true); return; }
       if (this.previousShape && this.previousShape !== shape) this.resetDrawing(true);
       this.previousShape = shape;
-      this.startDrawing();
+      // A restored or finished boundary stays; only an idle map starts a new drawing.
+      if (untracked(this.drawingState) === 'idle') this.begin();
       queueMicrotask(() => this.map?.resize());
     });
   }
 
   ngAfterViewInit(): void {
     this.previousShape = this.shape();
+    this.pendingInitial = this.initial()?.shape === this.shape() ? this.initial() : null;
     // Default map center to Pakistan; will override if geolocation succeeds
     this.map = createIotMap(this.mapElement().nativeElement, timezoneCenter(), 5, {
       canvasContextAttributes: { antialias: false },
@@ -58,7 +63,7 @@ export class GeozoneDrawingMap implements AfterViewInit, OnDestroy {
       touchPitch: false,
     });
     this.map.on('click', ({ lngLat }) => this.onMapClick([lngLat.lat, lngLat.lng]));
-    if (navigator.geolocation) {
+    if (!this.pendingInitial && navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           // Fires seconds later — the component may already be destroyed.
@@ -80,7 +85,7 @@ export class GeozoneDrawingMap implements AfterViewInit, OnDestroy {
     });
     // Ensure the map resizes correctly after initial load
     this.map.once('load', () => this.map?.resize());
-    if (this.active()) this.startDrawing();
+    if (this.active()) this.begin();
     this.resizeObserver = new ResizeObserver(() => this.map?.resize());
     this.resizeObserver.observe(this.mapElement().nativeElement);
   }
@@ -103,6 +108,24 @@ export class GeozoneDrawingMap implements AfterViewInit, OnDestroy {
     this.drawingState.set('drawing');
     this.geometryCleared.emit();
     if (this.map?.isStyleLoaded()) removeGeoJson(this.map, 'drawn-geozone', ['geozone-fill', 'geozone-line', 'geozone-points']);
+  }
+
+  /** Shows the initial boundary once if there is one, otherwise starts a new drawing. */
+  private begin(): void {
+    const initial = this.pendingInitial;
+    this.pendingInitial = null;
+    if (!initial) { this.startDrawing(); return; }
+    if (initial.shape === 'circle' && initial.center) {
+      this.circleCenter = [initial.center.latitude, initial.center.longitude];
+      this.circleRadius = initial.radius ?? 0;
+    } else {
+      this.points = (initial.points ?? []).map(({ latitude, longitude }): LatLng => [latitude, longitude]);
+      this.pointCount.set(this.points.length);
+    }
+    this.drawingState.set('complete');
+    this.renderShape();
+    const boundary = this.circleCenter ? circlePolygon(this.circleCenter, this.circleRadius) : this.points;
+    if (this.map) fitLatLngs(this.map, boundary, 40, 16);
   }
 
   protected finishPolygon(): void {
