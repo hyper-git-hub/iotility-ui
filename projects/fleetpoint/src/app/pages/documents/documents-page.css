@@ -62,6 +62,9 @@ router-outlet + * {
 .attention button[data-status='expiring'] {
   @apply border-warning/40 bg-warning/10 text-warning;
 }
+.attention-more {
+  @apply self-center text-[11px] font-semibold text-danger;
+}
 .category-tabs {
   @apply flex overflow-x-auto border-b border-line dark:border-dark-line;
 }
@@ -160,12 +163,6 @@ router-outlet + * {
 .document-status[data-status='expired'] {
   @apply border-danger/30 bg-danger/10 text-danger;
 }
-.detail-status[data-status='missing'],
-.document-status[data-status='missing'],
-.detail-status[data-status='unknown'],
-.document-status[data-status='unknown'] {
-  @apply border-line bg-canvas text-muted;
-}
 .document-details dl {
   @apply grid gap-2;
 }
@@ -230,6 +227,17 @@ router-outlet + * {
 .document-status {
   @apply inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold;
 }
+/* Skeletons sit in the line box of the text they stand for, so nothing shifts when data arrives. */
+.skeleton-line {
+  @apply flex h-4 items-center;
+}
+.skeleton-lines {
+  @apply grid gap-1.5;
+}
+/* Same spacing as the four 1.75rem icon buttons it stands in for. */
+.actions-skeleton {
+  @apply flex gap-3.5 px-1.5;
+}
 .compliance {
   @apply rounded-2xl border border-line bg-white p-5 dark:border-dark-line dark:bg-dark-surface;
 }
@@ -248,14 +256,28 @@ router-outlet + * {
 .compliance > div {
   @apply mt-4 grid gap-3 md:grid-cols-3;
 }
+/* Every card is the same fixed height; a long list scrolls inside its card, under a fixed title. */
 .compliance article {
-  @apply rounded-xl bg-canvas p-4 dark:bg-dark-canvas;
+  @apply flex h-80 min-h-0 flex-col overflow-hidden rounded-xl bg-canvas p-4 dark:bg-dark-canvas;
 }
 .compliance h3 {
-  @apply mb-2 flex items-center gap-2 text-xs font-bold;
+  @apply mb-2 flex shrink-0 items-center gap-2 text-xs font-bold;
+}
+/* The list reaches past the card's right and bottom padding, so its scrollbar sits on the card's
+   edge and rows run to the bottom; the padding moves inside the list to keep the rows in place. */
+.compliance .gap-rows {
+  @apply -mb-4 -mr-4 min-h-0 flex-1 overflow-y-auto pb-4 pr-4;
+  overscroll-behavior: contain;
 }
 .compliance article p {
   @apply flex items-center justify-between border-b border-line py-2 text-[11px] last:border-0 dark:border-dark-line;
+}
+.compliance article p b[data-issue='missing'],
+.compliance article p b[data-issue='expired'] {
+  @apply text-danger;
+}
+.compliance article p b[data-issue='expiring'] {
+  @apply text-warning;
 }
 .compliance article button {
   @apply rounded-lg bg-brand-600 px-2 py-1 text-[10px] font-semibold text-white;

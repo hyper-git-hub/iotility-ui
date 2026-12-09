@@ -2,38 +2,44 @@
   <header class="page-heading">
     <div>
       <h1>Documents</h1>
-      <p>
-        {{ counts().total }} documents · {{ counts().expired }} expired ·
-        {{ counts().expiring }} expiring soon
-      </p>
+      @if (summaryLoading()) {
+        <p class="skeleton-line" aria-hidden="true">
+          <ui-skeleton width="14rem" height="0.75rem" radius="0.25rem" />
+        </p>
+      } @else {
+        <p>
+          {{ counts().total }} documents · {{ counts().expired }} expired ·
+          {{ counts().expiring }} expiring soon
+        </p>
+      }
     </div>
     <div class="heading-actions">
-      <shared-export-menu [exporting]="exporting()" [disabled]="!documents().length" (exportFormat)="export($event)" /><button type="button" class="primary" (click)="openUpload()">＋ Upload Document</button>
+      <shared-export-menu [exporting]="exporting()" [disabled]="!total()" (exportFormat)="export($event)" /><button type="button" class="primary" (click)="openForm({ mode: 'create' })">＋ Upload Document</button>
     </div>
   </header>
 
   <section class="document-stats">
     <button type="button" (click)="setStatus('all')">
-      <app-stat-card label="Total Documents" [value]="counts().total" tone="neutral"
+      <app-stat-card label="Total Documents" [value]="counts().total" tone="neutral" [loading]="summaryLoading()"
         ><svg stat-card-icon viewBox="0 0 24 24">
           <path d="M6 4h12v16H6z" />
           <path d="M9 8h6M9 12h6M9 16h4" /></svg
       ></app-stat-card>
     </button>
     <button type="button" (click)="setStatus('valid')">
-      <app-stat-card label="Valid" [value]="counts().valid" tone="success"
+      <app-stat-card label="Valid" [value]="counts().valid" tone="success" [loading]="summaryLoading()"
         ><svg stat-card-icon viewBox="0 0 24 24"><path d="m6 12 4 4 8-9" /></svg
       ></app-stat-card>
     </button>
     <button type="button" (click)="setStatus('expiring')">
-      <app-stat-card label="Expiring Soon" [value]="counts().expiring" tone="warning"
+      <app-stat-card label="Expiring Soon" [value]="counts().expiring" tone="warning" [loading]="summaryLoading()"
         ><svg stat-card-icon viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="8" />
           <path d="M12 7v5l3 2" /></svg
       ></app-stat-card>
     </button>
     <button type="button" (click)="setStatus('expired')">
-      <app-stat-card label="Expired" [value]="counts().expired" tone="danger"
+      <app-stat-card label="Expired" [value]="counts().expired" tone="danger" [loading]="summaryLoading()"
         ><svg stat-card-icon viewBox="0 0 24 24">
           <path d="M12 4 3 20h18L12 4Z" />
           <path d="M12 9v5M12 17h.01" /></svg
@@ -45,15 +51,25 @@
     <span class="attention-icon">!</span>
     <div>
       <h2>Documents Requiring Immediate Attention</h2>
-      <div>
-        @for (item of attention(); track item.id) {
-          <button type="button" [attr.data-status]="item.status" (click)="show(item)">
-            <strong>{{ item.linkedTo }}</strong
-            ><span>· {{ item.name }}</span
-            ><b>({{ deadline(item) }})</b>
-          </button>
-        } @empty {
-          <span>—</span>
+      <!-- The "+N more" count and the empty text both come from the summary, so wait for both. -->
+      <div [attr.aria-busy]="attentionLoading() || summaryLoading()">
+        @if (attentionLoading() || summaryLoading()) {
+          @for (width of attentionSkeletons; track $index) {
+            <ui-skeleton [width]="width" height="1.875rem" radius="0.75rem" />
+          }
+        } @else {
+          @for (item of attention(); track item.id) {
+            <button type="button" [attr.data-status]="item.status" (click)="show(item)">
+              <strong>{{ item.linkedTo }}</strong
+              ><span>· {{ item.name }}</span
+              ><b>({{ deadline(item) }})</b>
+            </button>
+          } @empty {
+            <span>{{ summary() ? 'No expired or expiring documents.' : '—' }}</span>
+          }
+          @if (attentionMore()) {
+            <span class="attention-more">+{{ attentionMore() }} more</span>
+          }
         }
       </div>
     </div>
@@ -61,80 +77,147 @@
 
   <nav sharedTabIndicator class="category-tabs" aria-label="Document categories">
     <a routerLink="all" routerLinkActive="active"
-      >All Documents <span>{{ counts().total }}</span></a
+      >All Documents
+      <span>@if (summaryLoading()) {<ui-skeleton width="0.75rem" height="0.8125rem" radius="0.25rem" />} @else { {{ counts().total }} }</span></a
     >
     <a routerLink="vehicle" routerLinkActive="active"
-      >Vehicle <span>{{ counts().vehicle }}</span></a
+      >Vehicle
+      <span>@if (summaryLoading()) {<ui-skeleton width="0.75rem" height="0.8125rem" radius="0.25rem" />} @else { {{ counts().vehicle }} }</span></a
     >
     <a routerLink="driver" routerLinkActive="active"
-      >Driver <span>{{ counts().driver }}</span></a
+      >Driver
+      <span>@if (summaryLoading()) {<ui-skeleton width="0.75rem" height="0.8125rem" radius="0.25rem" />} @else { {{ counts().driver }} }</span></a
     >
     <a routerLink="company" routerLinkActive="active"
-      >Company <span>{{ counts().company }}</span></a
+      >Company
+      <span>@if (summaryLoading()) {<ui-skeleton width="0.75rem" height="0.8125rem" radius="0.25rem" />} @else { {{ counts().company }} }</span></a
     >
   </nav>
   <router-outlet />
 
   <shared-filter-bar
     ariaLabel="Document filters"
-    searchPlaceholder="Search document name, vehicle, driver or issuer..."
+    searchPlaceholder="Search vehicle, driver, document number or issuer..."
     searchAriaLabel="Search documents"
     [search]="search()"
     [dropdowns]="filterDropdowns()"
     (searchChange)="search.set($event)"
-    (filterChange)="chooseStatus($event)"
+    (filterChange)="chooseFilter($event)"
+    (cleared)="clearFilters()"
   />
 
   <section class="documents-workspace" [class.with-detail]="selected()">
-    <div class="documents-list">
-      <shared-data-table
-        title="Document Library"
-        [subtitle]="'Showing ' + filtered().length + ' of ' + documents().length + ' documents'"
-        [columns]="columns"
-        [rows]="rows()"
-        [actions]="actions"
-        [showToolbar]="false"
-        [showExport]="false"
-        [showPrimaryAction]="false"
-        [rowsClickable]="true"
-        [selectedRowId]="selected()?.id ?? null"
-        [minTableWidth]="1050"
-        (rowSelected)="selectRow($event)"
-        (rowAction)="tableAction($event)"
-      >
-        <ng-template tableCell="document" let-row
-          ><div class="document-cell">
-            <span [attr.data-category]="row['category']">▤</span>
-            <div>
-              <strong>{{ row['document'] }}</strong
-              ><small>{{ row['file'] }} · {{ row['size'] }}</small>
-            </div>
-          </div></ng-template
+    <div class="documents-list" [attr.aria-busy]="loading()">
+      @if (!listLoaded()) {
+        <ui-data-table-skeleton
+          title="Document Library"
+          [columns]="columns.length"
+          [columnLabels]="columnLabels"
+          [rows]="6"
+          [showToolbar]="false"
+          [leadingVisual]="true"
+          [minTableWidth]="1050"
+        />
+      } @else {
+        <shared-data-table
+          title="Document Library"
+          [subtitle]="'Showing ' + documents().length + ' of ' + total() + ' documents'"
+          [columns]="columns"
+          [rows]="rows()"
+          [actions]="actions"
+          [showToolbar]="false"
+          [showExport]="false"
+          [showPrimaryAction]="false"
+          [rowsClickable]="!loading()"
+          [selectedRowId]="selected()?.id ?? null"
+          [minTableWidth]="1050"
+          [pagination]="{ totalItems: total(), pageSize: pageSize, page: page(), loading: loading() }"
+          (pageChange)="page.set($event)"
+          (rowSelected)="selectRow($event)"
+          (rowAction)="tableAction($event)"
         >
-        <ng-template tableCell="categoryLabel" let-row
-          ><span class="category-value" [attr.data-category]="row['category']">{{
-            row['categoryLabel']
-          }}</span></ng-template
-        >
-        <ng-template tableCell="linkedTo" let-row
-          ><strong class="linked">{{ row['linkedTo'] }}</strong></ng-template
-        >
-        <ng-template tableCell="expiry" let-row
-          ><div class="expiry-cell" [attr.data-status]="row['status']">
-            <strong>{{ row['expiry'] }}</strong>
-            @if (row['days'] !== '') {
-              <small>{{
-                row['days'] < 0 ? -row['days'] + 'd overdue' : row['days'] + 'd left'
-              }}</small>
+          <!-- While a page loads, rows() holds placeholders and each cell draws its skeleton. -->
+          <ng-template tableCell="document" let-row>
+            @if (row['skeleton']) {
+              <div class="document-cell">
+                <ui-skeleton width="2rem" height="2rem" radius="0.5rem" />
+                <div class="skeleton-lines">
+                  <ui-skeleton width="7.5rem" height="0.75rem" radius="0.25rem" />
+                  <ui-skeleton width="9rem" height="0.625rem" radius="0.25rem" />
+                </div>
+              </div>
+            } @else {
+              <div class="document-cell">
+                <span [attr.data-category]="row['category']">▤</span>
+                <div>
+                  <strong>{{ row['document'] }}</strong
+                  ><small>{{ row['file'] }} · {{ row['size'] }}</small>
+                </div>
+              </div>
             }
-          </div></ng-template
-        >
-        <ng-template tableCell="statusLabel" let-row
-          ><span class="document-status" [attr.data-status]="row['status']"
-            ><i></i>{{ row['statusLabel'] }}</span
-          ></ng-template
-        >
-      </shared-data-table>
+          </ng-template>
+          <ng-template tableCell="categoryLabel" let-row>
+            @if (row['skeleton']) {
+              <ui-skeleton width="3.5rem" height="0.75rem" radius="0.25rem" />
+            } @else {
+              <span class="category-value" [attr.data-category]="row['category']">{{ row['categoryLabel'] }}</span>
+            }
+          </ng-template>
+          <ng-template tableCell="linkedTo" let-row>
+            @if (row['skeleton']) {
+              <ui-skeleton width="5.5rem" height="0.75rem" radius="0.25rem" />
+            } @else {
+              <strong class="linked">{{ row['linkedTo'] }}</strong>
+            }
+          </ng-template>
+          <ng-template tableCell="issuedBy" let-row>
+            @if (row['skeleton']) {
+              <ui-skeleton width="5rem" height="0.75rem" radius="0.25rem" />
+            } @else {
+              {{ row['issuedBy'] }}
+            }
+          </ng-template>
+          <ng-template tableCell="issueDate" let-row>
+            @if (row['skeleton']) {
+              <ui-skeleton width="4.5rem" height="0.75rem" radius="0.25rem" />
+            } @else {
+              {{ row['issueDate'] }}
+            }
+          </ng-template>
+          <ng-template tableCell="expiry" let-row>
+            @if (row['skeleton']) {
+              <div class="skeleton-lines">
+                <ui-skeleton width="4.5rem" height="0.75rem" radius="0.25rem" />
+                <ui-skeleton width="3rem" height="0.625rem" radius="0.25rem" />
+              </div>
+            } @else {
+              <div class="expiry-cell" [attr.data-status]="row['status']">
+                <strong>{{ row['expiry'] }}</strong>
+                @if (row['days'] !== '') {
+                  <small>{{ row['days'] < 0 ? -row['days'] + 'd overdue' : row['days'] + 'd left' }}</small>
+                }
+              </div>
+            }
+          </ng-template>
+          <ng-template tableCell="statusLabel" let-row>
+            @if (row['skeleton']) {
+              <ui-skeleton width="4.5rem" height="1.5rem" radius="9999px" />
+            } @else {
+              <span class="document-status" [attr.data-status]="row['status']"><i></i>{{ row['statusLabel'] }}</span>
+            }
+          </ng-template>
+          <!-- Placeholder rows get no action buttons; the real ones return with the data. -->
+          @if (loading()) {
+            <ng-template tableCell="actions">
+              <span class="actions-skeleton">
+                @for (action of actions; track action) {
+                  <ui-skeleton width="1rem" height="1rem" radius="0.3rem" />
+                }
+              </span>
+            </ng-template>
+          }
+        </shared-data-table>
+      }
     </div>
     <aside class="document-details" [attr.aria-hidden]="!selected()" [inert]="!selected()">
       @if (shownDocument(); as item) {
@@ -195,7 +278,7 @@
               </section>
             }
             @if (item.status === 'expired' || item.status === 'expiring') {
-              <button type="button" class="renew" (click)="openUpload()">
+              <button type="button" class="renew" (click)="renew(item)">
                 <img src="assets/fleetpoint/icons/upload.svg" alt="" aria-hidden="true" />
                 {{
                   item.status === 'expired' ? 'Upload Renewed Document' : 'Upload Before Expiry'
@@ -212,32 +295,62 @@
     <header>
       <img src="assets/fleetpoint/icons/shield-check.svg" alt="" aria-hidden="true" />
       <h2>Compliance Gaps</h2>
-      <p>— missing required documents</p>
+      @if (gapsLoading()) {
+        <ui-skeleton width="18rem" height="0.6875rem" radius="0.25rem" />
+      } @else {
+        <p>{{ complianceNote() }}</p>
+      }
     </header>
-    <div>
-      @if (category() === 'all' || category() === 'vehicle') {
-        <article>
+    <div [attr.aria-busy]="gapsLoading()">
+      @for (card of gapCards(); track card.entity) {
+        <article [class.gap-clear]="card.loaded && !card.rows.length && !card.more">
           <h3>
-            <img src="assets/fleetpoint/icons/truck.svg" alt="" aria-hidden="true" />
-            Vehicles — MOT Required
+            <img [src]="'assets/fleetpoint/icons/' + card.icon + '.svg'" alt="" aria-hidden="true" />
+            {{ card.title }} — Required Documents
           </h3>
-          <p><span>—</span></p>
+          <div class="gap-rows">
+            @if (gapsLoading()) {
+              @for (width of gapSkeletons; track $index) {
+                <p aria-hidden="true">
+                  <ui-skeleton [width]="width" height="0.75rem" radius="0.25rem" />
+                  <ui-skeleton width="3.25rem" height="1.4375rem" radius="0.5rem" />
+                </p>
+              }
+            } @else {
+              @for (row of card.rows; track row.key) {
+                <p>
+                  <span
+                    ><strong>{{ row.entityName }}</strong> · {{ row.gap.document_type_name }}
+                    <b [attr.data-issue]="row.gap.issue">{{ gapLabel(row.gap) }}</b></span
+                  ><button type="button" (click)="resolveGap(row)">
+                    {{ row.gap.issue === 'missing' || row.gap.document_id === null ? 'Upload' : 'Renew' }}
+                  </button>
+                </p>
+              } @empty {
+                @if (!card.more) {
+                  <p>
+                    <span>{{ card.loaded ? 'All ' + card.title.toLowerCase() + ' have their required documents.' : '—' }}</span>
+                  </p>
+                }
+              }
+              @if (card.more) {
+                <p><span>+{{ card.more }} more {{ card.title.toLowerCase() }} with gaps</span></p>
+              }
+            }
+          </div>
         </article>
       }
-      @if (category() === 'all' || category() === 'driver') {
-        <article>
-          <h3>
-            <img src="assets/fleetpoint/icons/user.svg" alt="" aria-hidden="true" />
-            Drivers — Licence Missing
-          </h3>
-          <p><span>—</span></p>
-        </article>
+      @if (gapScope().length && (gapsLoading() || gaps())) {
+        @let summary = gapsLoading() ? null : gaps()?.summary;
         <article>
           <h3>
             <img src="assets/fleetpoint/icons/document-check.svg" alt="" aria-hidden="true" />
-            Drivers — CPC Missing
+            Required Documents
           </h3>
-          <p><span>—</span></p>
+          <p><span>Missing</span>@if (summary) {<b>{{ summary.missing }}</b>} @else {<ui-skeleton width="1.5rem" height="0.75rem" radius="0.25rem" />}</p>
+          <p><span>Expired</span>@if (summary) {<b>{{ summary.expired }}</b>} @else {<ui-skeleton width="1.5rem" height="0.75rem" radius="0.25rem" />}</p>
+          <p><span>Expiring soon</span>@if (summary) {<b>{{ summary.expiring }}</b>} @else {<ui-skeleton width="1.5rem" height="0.75rem" radius="0.25rem" />}</p>
+          <p><span>Fully compliant</span>@if (summary) {<b>{{ summary.fully_compliant }}</b>} @else {<ui-skeleton width="1.5rem" height="0.75rem" radius="0.25rem" />}</p>
         </article>
       }
       @if (category() === 'company') {
@@ -246,12 +359,11 @@
             <img src="assets/fleetpoint/icons/shield-check.svg" alt="" aria-hidden="true" />
             Company Documents
           </h3>
-          <p>—</p>
+          <p>No company document is required, so there is nothing missing.</p>
         </article>
       }
     </div>
   </section>
 </section>
 
-<app-upload-document-form [open]="uploadOpen()" (cancelled)="closeUpload()" (created)="upload()"/>
-
+<app-upload-document-form [open]="formOpen()" [target]="formTarget()" (cancelled)="formOpen.set(false)" (saved)="saved($event)" />
