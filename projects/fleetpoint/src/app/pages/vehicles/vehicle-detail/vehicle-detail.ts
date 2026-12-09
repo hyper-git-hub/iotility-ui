@@ -34,6 +34,16 @@ export class VehicleDetail implements OnInit, OnDestroy {
   protected readonly violations = signal<unknown>(null);
   protected readonly maintenance = signal<unknown>(null);
   protected readonly lastJob = signal<unknown>(null);
+  /** The driver's in-progress job (jobs/active-job-summary); `{}` from the API means none. */
+  private readonly activeJob = signal<Record<string, unknown> | null>(null);
+  /** "Morning Delivery · High priority", or the fallback when the vehicle has no job in progress. */
+  protected readonly activeJobLabel = computed(() => {
+    const job = this.activeJob();
+    const name = this.text(job?.['name'] ?? job?.['job_name'], '');
+    if (!name) return 'No active job';
+    const priority = ({ 1: 'High', 2: 'Normal', 3: 'Low' } as Record<string, string>)[String(job?.['priority'])];
+    return priority ? `${name} · ${priority} priority` : name;
+  });
   protected readonly trailData = signal<any>(null);
   protected readonly trailLoading = signal(false);
   protected readonly fillupsData = signal<any[]>([]);
@@ -469,11 +479,13 @@ export class VehicleDetail implements OnInit, OnDestroy {
       violations: this.api.getViolations(this.vehicleId).pipe(catchError(() => of(null))),
       maintenance: this.api.getMaintenance(this.vehicleId).pipe(catchError(() => of(null))),
       lastJob: this.api.getLastJob(this.vehicleId).pipe(catchError(() => of(null))),
+      activeJob: this.api.getActiveJob(this.vehicleId).pipe(catchError(() => of(null))),
     }).pipe(finalize(() => this.loading.set(false))).subscribe({
       next: (result) => {
         const vehicle = result.vehicle.data?.data?.[0];
         if (!vehicle) { this.showLoadError('Vehicle details were not found.'); return; }
         this.record.set(vehicle); this.metrics.set(result.metrics.data ?? []); this.violations.set(result.violations?.data ?? null); this.maintenance.set(result.maintenance?.data ?? null); this.lastJob.set(result.lastJob?.data ?? null);
+        this.activeJob.set(result.activeJob?.data ?? null);
         // Fresh from the API, so the quiet-stream re-check counts from here.
         this.lastRealtimeAt = Date.now();
         const liveSource = environment.sseTelemetryEnabled ? this.telemetryStream : this.realtime;
@@ -494,7 +506,6 @@ export class VehicleDetail implements OnInit, OnDestroy {
   protected deviceDetails(): DetailItem[] { const v = this.record(); return [['Device ID', v?.['device_id']], ['SIM Number', v?.['sim_no']], ['Vehicle Type', v?.['vehicle_type']], ['RFID Tag', v?.['rfid_tag']], ['Immobilizer', v?.['is_immobilization_enabled'] ? 'Enabled' : 'Disabled'], ['Ignition', v?.['ignition_status'] ? 'On' : 'Off']].map(([label, value]) => ({ label: String(label), value: this.text(value) })); }
   protected monitoring(): { label: string; enabled: boolean }[] { const v = this.record(); return [['Harsh acceleration', v?.['harsh_acceleration']], ['Harsh braking', v?.['harsh_braking']], ['Geo zone', v?.['geo_zone']], ['Sharp turning', v?.['sharp_turning']], ['Seat belt monitoring', v?.['seat_belt']], ['Immobilization', v?.['is_immobilization_enabled']]].map(([label, enabled]) => ({ label: String(label), enabled: Boolean(enabled) })); }
   protected count(value: unknown): number { const data = value as { count?: number; data?: unknown[] } | null; return Number(data?.count ?? data?.data?.length ?? (Array.isArray(value) ? value.length : 0)); }
-  protected summary(value: unknown, fallback: string): string { if (!value) return fallback; const data = value as Record<string, unknown>; const nested = (data['data'] as unknown[])?.[0] as Record<string, unknown> | undefined; return this.text(data['name'] || data['status'] || data['job_status'] || nested?.['name'] || nested?.['status'], fallback); }
   protected image(): string { const value = String(this.record()?.image || '').trim(); return value && !['none', 'null', 'no image', 'n/a'].includes(value.toLowerCase()) ? value : 'assets/fleetpoint/def-car.svg'; }
   protected useDefaultImage(event: Event): void { (event.target as HTMLImageElement).src = 'assets/fleetpoint/def-car.svg'; }
   protected back(): void { void this.router.navigateByUrl('/fleetpoint/vehicles'); }

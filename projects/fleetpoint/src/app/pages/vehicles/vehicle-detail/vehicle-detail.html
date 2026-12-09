@@ -68,7 +68,7 @@
               <div><dt>Assigned driver</dt><dd>{{ text(vehicle.vehicle_driver_name, 'Unassigned') }}</dd></div>
               <div><dt>Registration expiry</dt><dd>{{ text(vehicle['expiry_date']) }}</dd></div>
               <div><dt>Average distance / day</dt><dd>{{ text(vehicle.km_per_day, '0') }} km</dd></div>
-              <div><dt>Active dispatch job</dt><dd>{{ summary(lastJob(), 'No active job') }}</dd></div>
+              <div><dt>Active dispatch job</dt><dd>{{ activeJobLabel() }}</dd></div>
               <div><dt>Maintenance records</dt><dd>{{ count(maintenance()) }}</dd></div>
               <div><dt>Next maintenance</dt><dd>{{ text(vehicle.next_maintenance) }}</dd></div>
               <div><dt>Diagnostic status</dt><dd class="status-value" [class.online]="vehicle.online_status">{{ vehicle.online_status ? 'Connected' : 'Offline' }}</dd></div>
@@ -258,7 +258,7 @@
             <dl>
               <div><dt>Maintenance records</dt><dd>{{ count(maintenance()) }}</dd></div>
               <div><dt>Next maintenance</dt><dd>{{ text(vehicle.next_maintenance) }}</dd></div>
-              <div><dt>Active dispatch job</dt><dd>{{ summary(lastJob(), 'No active job') }}</dd></div>
+              <div><dt>Active dispatch job</dt><dd>{{ activeJobLabel() }}</dd></div>
               <div><dt>Registration expiry</dt><dd>{{ text(vehicle['expiry_date']) }}</dd></div>
             </dl>
           </article>

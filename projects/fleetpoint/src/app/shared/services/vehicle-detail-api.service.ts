@@ -58,6 +58,14 @@ export class VehicleDetailApiService {
     return this.http.get<ApiResponse<unknown>>(`${environment.maintenanceBaseUrl}/api/maintenance`, { params });
   }
 
+  /**
+   * The in-progress job of the driver allocated to this vehicle (fms-driver), shaped like a jobs
+   * list row; `data` is `{}` when there is none.
+   */
+  getActiveJob(id: string): Observable<ApiResponse<Record<string, unknown>>> {
+    return this.http.get<ApiResponse<Record<string, unknown>>>(`${environment.driverBaseUrl}/jobs/active-job-summary`, { params: { vehicle_id: id } });
+  }
+
   getLastJob(id: string): Observable<ApiResponse<unknown>> {
     return this.http.get<ApiResponse<unknown>>(`${environment.driverBaseUrl}/jobs/last-job-summary`, { params: { vehicle_id: id } });
   }
