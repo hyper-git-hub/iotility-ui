@@ -294,9 +294,11 @@ export class DateTimePicker implements ControlValueAccessor, OnDestroy {
     const current = this.resolvedValue();
     const now = new Date();
     if (this.mode() === 'time') {
-      const [hour = '00', minute = '00'] = current.split(':');
-      this.draftHour.set(hour);
-      this.draftMinute.set(minute);
+      // An empty value splits to [''], so default empty parts too, not only missing ones:
+      // picking just the minutes used to commit ":05".
+      const [hour, minute] = current.split(':');
+      this.draftHour.set(hour || '00');
+      this.draftMinute.set(minute || '00');
       return;
     }
     const [datePart, timePart = '00:00'] = current.split('T');
