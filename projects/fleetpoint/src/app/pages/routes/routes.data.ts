@@ -4,7 +4,7 @@ import { NOT_AVAILABLE, text } from '../maintenance/maintenance.data';
 
 export { NOT_AVAILABLE };
 
-export type RunStatus = 'Scheduled' | 'En Route' | 'Completed' | 'Cancelled';
+export type RunStatus = 'Scheduled' | 'En Route' | 'Delayed' | 'On Time' | 'Completed' | 'Aborted' | 'Cancelled';
 export interface RouteRecord {
   recordId: number;
   id: string;
@@ -14,9 +14,9 @@ export interface RouteRecord {
   stops: number;
   distance: string;
   duration: string;
-  /** Vehicles this route is allocated to. */
-  assigned: string;
-  vehicleIds: string[];
+  fleet: string;
+  template: string;
+  compliance: string;
   runs: number;
   stopList: RouteStop[];
   /** Planned road path as [lat, lng] pairs. */
@@ -25,14 +25,13 @@ export interface RouteRecord {
 export interface RunRecord {
   recordId: number;
   id: string;
-  routeId: string;
+  routeRecordId: number | null;
   route: string;
   driver: string;
   vehicle: string;
   status: RunStatus;
   dispatch: string;
   scheduled: string;
-  startsAt: Date | null;
   stops: string;
   compliance: string;
   deviations: string;
@@ -47,15 +46,17 @@ export const STATUS_OPTIONS: DropdownOption[] = [
   { id: 'Cancelled', label: 'Cancelled' },
 ];
 
-/** job_status_display → run status ("En-route" is the API's spelling). */
-const RUN_STATUS: Record<string, RunStatus> = { scheduled: 'Scheduled', 'en-route': 'En Route', completed: 'Completed', cancelled: 'Cancelled' };
+/** Status chip → the runs list's status filter word. */
+export const STATUS_QUERY: Record<string, string> = { Scheduled: 'scheduled', 'En Route': 'en-route', Completed: 'completed', Cancelled: 'cancelled' };
+
+/** job_status → run status; 7 is cancelled by the user, 4 aborted. */
+const RUN_STATUS: Record<number, RunStatus> = { 1: 'Scheduled', 2: 'En Route', 3: 'Completed', 4: 'Aborted', 5: 'Delayed', 6: 'On Time', 7: 'Cancelled' };
+const DISPATCH_MODE: Record<string, string> = { manual: 'Manual', suggested: 'Suggested', auto: 'Auto' };
 
 export const routeCode = (id: number | null | undefined) => (id == null ? NOT_AVAILABLE : `RT-${String(id).padStart(3, '0')}`);
 
-/** Binds what GET /api/route/ sends; anything it doesn't is "—". */
+/** Binds what GET /api/route sends; anything it doesn't is "—". */
 export function toRouteRecord(route: RouteApiRecord): RouteRecord {
-  const allocations = route.route_allocations ?? [];
-  const vehicles = [...new Set(allocations.map((item) => item.vehicle_name).filter((name): name is string => !!name))];
   const subroutes = route.subroutes ?? [];
   return {
     recordId: route.id,
@@ -66,9 +67,10 @@ export function toRouteRecord(route: RouteApiRecord): RouteRecord {
     stops: route.no_of_stops ?? route.stops?.length ?? 0,
     distance: kilometres(route.distance),
     duration: minutes(route.estimated_arrival ?? route.travel_duration),
-    assigned: vehicles.length ? vehicles.join(', ') : NOT_AVAILABLE,
-    vehicleIds: allocations.map((item) => String(item.vehicle ?? '')).filter(Boolean),
-    runs: allocations.length,
+    fleet: route.fleet_name?.trim() || 'Unassigned',
+    template: route.is_template ? 'Yes' : 'No',
+    compliance: percent(route.avg_compliance),
+    runs: route.route_allocations?.length ?? 0,
     stopList: [
       { name: place(route.origin_name), address: 'Start point', dwell: NOT_AVAILABLE },
       ...(route.stops ?? []).map((_, index) => ({
@@ -82,24 +84,41 @@ export function toRouteRecord(route: RouteApiRecord): RouteRecord {
   };
 }
 
+export function runStatus(run: RouteAllocationRecord): RunStatus {
+  return RUN_STATUS[run.job_status ?? -1] ?? 'Scheduled';
+}
+
 export function toRunRecord(run: RouteAllocationRecord): RunRecord {
-  const startsAt = run.start_date ? new Date(run.start_date) : null;
-  const status = RUN_STATUS[String(run.job_status_display ?? '').toLowerCase()];
+  const stops = run.no_of_stops != null ? String(run.no_of_stops) : NOT_AVAILABLE;
   return {
     recordId: run.id,
     id: `RUN-${run.id}`,
-    routeId: routeCode(run.route),
+    routeRecordId: run.route ?? null,
     route: text(run.route_name),
     driver: text(run.driver_name),
     vehicle: text(run.vehicle_name),
-    status: status ?? 'Scheduled',
-    dispatch: NOT_AVAILABLE,
-    scheduled: startsAt && !Number.isNaN(startsAt.getTime()) ? dateTime(startsAt) : NOT_AVAILABLE,
-    startsAt,
-    stops: run.no_of_stops != null ? String(run.no_of_stops) : NOT_AVAILABLE,
-    compliance: NOT_AVAILABLE,
-    deviations: NOT_AVAILABLE,
+    status: runStatus(run),
+    dispatch: dispatchLabel(run.dispatch_mode),
+    scheduled: formatDateTime(run.start_date),
+    stops: run.stops_completed != null ? `${run.stops_completed}/${stops}` : stops,
+    compliance: percent(run.compliance_score),
+    deviations: run.deviation_count != null ? String(run.deviation_count) : NOT_AVAILABLE,
   };
+}
+
+export function dispatchLabel(mode: string | null | undefined): string {
+  return DISPATCH_MODE[mode ?? ''] ?? NOT_AVAILABLE;
+}
+
+export function percent(value: number | null | undefined): string {
+  return value == null ? NOT_AVAILABLE : `${value.toLocaleString(undefined, { maximumFractionDigits: 1 })}%`;
+}
+
+/** ISO 8601 UTC → "10 Dec 06:00" in the viewer's time zone. */
+export function formatDateTime(value: string | null | undefined): string {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return NOT_AVAILABLE;
+  return `${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 /** The API keeps full addresses; the UI shows the first part, like hypernym-fms-fe. */
@@ -115,10 +134,6 @@ function minutes(value: number | null): string {
   if (value == null) return NOT_AVAILABLE;
   const total = Math.round(value);
   return total >= 60 ? `${Math.floor(total / 60)}h ${total % 60}m` : `${total}m`;
-}
-
-function dateTime(date: Date): string {
-  return `${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 /** Google encoded polyline (precision 5) → [lat, lng] pairs. */
@@ -163,7 +178,58 @@ export function encodePolyline(path: [number, number][]): string {
   return output;
 }
 
-/** Local "YYYY-MM-DDTHH:mm" (date picker value) → UTC "yyyy-MM-dd HH:mm:ss", as hypernym-fms-fe sends it. */
-export function toUtcDateTime(value: string): string {
+/**
+ * Stretches of the driven path farther than `tolerance` metres from the planned one, the same corridor the API
+ * scores compliance with. Each stretch keeps its neighbouring on-route points so it joins the actual line.
+ */
+export function offRouteSegments(actual: [number, number][], planned: [number, number][], tolerance: number): [number, number][][] {
+  if (actual.length < 2 || planned.length < 2) return [];
+  // Flat metres around the route are accurate enough at corridor scale.
+  const [lat0] = planned[0];
+  const kx = 111320 * Math.cos((lat0 * Math.PI) / 180), ky = 110540;
+  const xy = ([lat, lng]: [number, number]) => [lng * kx, lat * ky];
+  const plan = planned.map(xy);
+  const offRoute = (point: [number, number]) => {
+    const [px, py] = xy(point);
+    for (let index = 1; index < plan.length; index++) {
+      const [ax, ay] = plan[index - 1], [bx, by] = plan[index];
+      const dx = bx - ax, dy = by - ay, length = dx * dx + dy * dy;
+      const t = length ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length)) : 0;
+      if (Math.hypot(px - (ax + t * dx), py - (ay + t * dy)) <= tolerance) return false;
+    }
+    return true;
+  };
+  const segments: [number, number][][] = [];
+  let current: [number, number][] | null = null;
+  for (let index = 0; index < actual.length; index++) {
+    const point = actual[index];
+    if (offRoute(point)) {
+      current ??= index > 0 ? [actual[index - 1]] : [];
+      current.push(point);
+    } else if (current) {
+      current.push(point);
+      segments.push(current);
+      current = null;
+    }
+  }
+  if (current) segments.push(current);
+  return segments.filter((segment) => segment.length > 1);
+}
+
+/** Local "YYYY-MM-DDTHH:mm" (date picker value) → UTC "yyyy-MM-dd HH:mm:ss"; the API reads dates without a zone as UTC. */
+export function toUtcDateTime(value: string | Date): string {
   return new Date(value).toISOString().slice(0, 19).replace('T', ' ');
+}
+
+/** ISO 8601 UTC → local "YYYY-MM-DDTHH:mm" (date picker value). */
+export function toPickerValue(value: string | Date): string {
+  const date = new Date(value);
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${localDate(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** The viewer's calendar date as "YYYY-MM-DD" (sent with time_zone). */
+export function localDate(date = new Date()): string {
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }

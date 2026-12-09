@@ -11,3 +11,23 @@
 .run-status-chips button.active {
   @apply border-brand-600 bg-brand-600 font-semibold text-white hover:text-white;
 }
+.run-status-chips button.route-filter {
+  @apply border-brand-400 text-brand-600 dark:text-brand-300;
+}
+/* Sits on the chip's text line so the chip keeps its height. */
+.count-skeleton {
+  @apply inline-block align-middle;
+}
+.table-slot {
+  @apply relative;
+}
+/* Hidden, not removed, while a page loads: the search box keeps its text and the body keeps its measured height. */
+.paging {
+  @apply invisible absolute inset-x-0 top-0;
+}
+.run-dates {
+  @apply ml-auto grid grid-cols-2 gap-2;
+}
+.run-dates > * {
+  @apply w-36;
+}

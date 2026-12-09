@@ -71,8 +71,10 @@ export class RouteBuilderMap implements AfterViewInit, OnDestroy {
     // Default map center to Pakistan; will override if geolocation succeeds
     this.map = createIotMap(this.element().nativeElement, timezoneCenter(), 6);
     this.mapRef.set(this.map);
+    // A route shown for editing before the map existed.
+    if (this.points.length) this.drawPoints();
     // Attempt live geolocation, overriding the default on success
-    if (navigator.geolocation) {
+    else if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           // Fires seconds later — the component may already be destroyed.
@@ -123,6 +125,14 @@ export class RouteBuilderMap implements AfterViewInit, OnDestroy {
     this.routePath = [];
     this.calculation = null;
     if (this.map?.isStyleLoaded()) removeGeoJson(this.map, 'builder-route', ['builder-outline', 'builder-line']);
+  }
+
+  /** Shows a saved route (points and road path) without counting it as a new calculation. */
+  show(points: RoutePoint[], path: LatLng[]): void {
+    this.reset();
+    this.points = [...points];
+    this.routePath = path;
+    if (this.map) this.drawPoints();
   }
 
   async calculateRoute(): Promise<boolean> {
@@ -206,11 +216,21 @@ export class RouteBuilderMap implements AfterViewInit, OnDestroy {
     this.points.push(point);
     this.routePath = [];
     this.calculation = null;
-    const color = type === 'start' ? '#10b981' : type === 'end' ? '#ef4444' : '#8b5cf6';
-    const element = markerElement(`<span style="display:block;width:16px;height:16px;border:3px solid #fff;border-radius:50%;background:${color}"></span>`);
-    this.markers.push(new maplibregl.Marker({ element }).setLngLat([lng, lat]).setPopup(popup(label)).addTo(this.map!));
+    this.markers.push(this.marker(point));
     this.renderLine(true);
     this.pointSelected.emit(point);
+  }
+
+  private drawPoints(): void {
+    this.markers = this.points.map((point) => this.marker(point));
+    this.renderLine();
+    fitLatLngs(this.map!, this.routePath.length ? this.routePath : this.points.map(({ lat, lng }) => [lat, lng] as LatLng), 42, 14);
+  }
+
+  private marker({ lat, lng, type, label }: RoutePoint): maplibregl.Marker {
+    const color = type === 'start' ? '#10b981' : type === 'end' ? '#ef4444' : '#8b5cf6';
+    const element = markerElement(`<span style="display:block;width:16px;height:16px;border:3px solid #fff;border-radius:50%;background:${color}"></span>`);
+    return new maplibregl.Marker({ element }).setLngLat([lng, lat]).setPopup(popup(label)).addTo(this.map!);
   }
 
   ngOnDestroy(): void {

@@ -1,0 +1,68 @@
+@reference "../../../../styles.css";
+.run-detail {
+  @apply grid gap-4;
+}
+.run-facts {
+  @apply grid grid-cols-2 gap-x-4;
+}
+.run-facts div {
+  @apply flex justify-between gap-3 border-b border-line py-2.5 text-xs dark:border-dark-line;
+}
+/* Bars are shorter than a text line, so extra padding keeps each row the loaded height. */
+.skeleton-facts > div {
+  @apply items-center py-3;
+}
+.skeleton-lines {
+  @apply grid gap-1.5 py-0.5;
+}
+.inline-skeleton {
+  @apply inline-block align-middle;
+}
+.run-facts dt {
+  @apply text-muted dark:text-brand-300;
+}
+.run-facts dd {
+  @apply text-right font-semibold text-ink dark:text-white;
+}
+.run-stops h3 {
+  @apply mb-2 text-[11px] font-medium uppercase tracking-wide text-muted dark:text-brand-300;
+}
+.run-stops ol {
+  @apply grid gap-2;
+}
+.run-stops li {
+  @apply flex items-center gap-3 rounded-xl border border-line p-2.5 dark:border-dark-line;
+}
+.run-stops strong,
+.run-stops small {
+  @apply block;
+}
+.run-stops strong {
+  @apply text-xs text-ink dark:text-white;
+}
+.run-stops small {
+  @apply text-[10px] text-muted dark:text-brand-300;
+}
+.stop-marker {
+  @apply size-3 shrink-0 rounded-full bg-brand-500;
+}
+.stop-marker.start {
+  @apply bg-success;
+}
+.stop-marker.finish {
+  @apply bg-danger;
+}
+.run-edit {
+  @apply grid gap-3;
+}
+.run-edit textarea {
+  @apply resize-none;
+}
+.cancel-run {
+  @apply text-danger;
+}
+/* Tunes the shared modal so the date picker isn't clipped (see shared/modal/modal.css). */
+:host {
+  --modal-overflow: visible;
+  --modal-content-overflow: visible;
+}

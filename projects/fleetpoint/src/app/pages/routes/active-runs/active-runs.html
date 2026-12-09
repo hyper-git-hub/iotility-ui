@@ -1,4 +1,10 @@
-<nav class="run-status-chips">@for(option of options;track option.id){<button type="button" [class.active]="status()===option.id" (click)="status.set(option.id)">{{option.id==='all'?'All Runs':option.label}} ({{count(option.id)}})</button>}</nav>
-@if(!loaded()){<ui-data-table-skeleton title="Route Runs" [columns]="columns.length" [columnLabels]="columnLabels" [rows]="6" [leadingVisual]="true" [twoLineFirstColumn]="true" [minTableWidth]="1360"/>}@else{
-<shared-data-table title="Route Runs" [subtitle]="'Showing '+filtered().length+' of '+runs().length+' runs'" [columns]="columns" [rows]="rows()" [clientSideSearch]="false" [showExport]="false" [showPrimaryAction]="false" [minTableWidth]="1360" [actions]="actions" searchPlaceholder="Search route, driver or vehicle..." (searchChange)="search.set($event)"/>
+<nav class="run-status-chips">@for(option of options;track option.id){<button type="button" [class.active]="status()===option.id" (click)="selectStatus(option.id)">{{option.id==='all'?'All Runs':option.label}} @if(summaryLoading()){<ui-skeleton class="count-skeleton" width="1.5rem" height="0.75rem" radius="0.25rem"/>}@else{({{count(option.id)}})}</button>}
+@if(routeId()){<button type="button" class="route-filter" title="Show runs of every route" (click)="clearRoute()">Route: {{routeLabel()}} ✕</button>}
+<span class="run-dates"><shared-date-time-picker mode="date" density="compact" [value]="from()" placeholder="From date" ariaLabel="Runs from" (valueChange)="selectFrom($event)"/><shared-date-time-picker mode="date" density="compact" [value]="to()" [min]="from()" placeholder="To date" ariaLabel="Runs to" (valueChange)="selectTo($event)"/></span></nav>
+<div class="table-slot">
+@if(!loaded()||paging()){<ui-data-table-skeleton title="Route Runs" [columns]="columns.length" [columnLabels]="columnLabels" [rows]="rows().length||6" [leadingVisual]="true" [twoLineFirstColumn]="true" [minTableWidth]="1360"/>}
+@if(loaded()){
+<shared-data-table [class.paging]="paging()" title="Route Runs" [subtitle]="'Showing '+rows().length+' of '+total()+' runs'" [columns]="columns" [rows]="rows()" [clientSideSearch]="false" [showExport]="false" [showPrimaryAction]="false" [minTableWidth]="1360" [actions]="actions" [pagination]="{ totalItems: total(), pageSize: limit, page: offset() / limit + 1, loading: loading() }" searchPlaceholder="Search route, driver or vehicle..." (pageChange)="goToPage($event)" (searchChange)="searchChanged($event)" (rowAction)="open($event)"/>
 }
+</div>
+<app-run-detail [runId]="selectedRun()" (closed)="selectedRun.set(null)" (changed)="runChanged()"/>

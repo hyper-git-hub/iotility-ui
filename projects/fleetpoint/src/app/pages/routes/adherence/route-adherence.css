@@ -92,6 +92,10 @@
 .note p {
   @apply mt-1 text-[10px] text-muted dark:text-brand-300;
 }
+/* Sits on the text line so rows keep their loaded height. */
+.inline-skeleton {
+  @apply inline-block align-middle;
+}
 :host-context(.dark) .main,
 :host-context(.dark) .summary {
   background: var(--color-dark-surface);

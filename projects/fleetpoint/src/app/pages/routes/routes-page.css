@@ -11,6 +11,10 @@
 .heading p {
   @apply mt-1 text-xs text-muted dark:text-brand-300;
 }
+/* Sits on the text line so the header keeps its height. */
+.inline-skeleton {
+  @apply inline-block align-middle;
+}
 .heading > div:last-child {
   @apply flex gap-2;
 }

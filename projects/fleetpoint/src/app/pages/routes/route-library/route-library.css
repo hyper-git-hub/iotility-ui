@@ -2,6 +2,13 @@
 :host {
   @apply block;
 }
+.table-slot {
+  @apply relative;
+}
+/* Hidden, not removed, while a page loads: the search box keeps its text and the body keeps its measured height. */
+.paging {
+  @apply invisible absolute inset-x-0 top-0;
+}
 :host ::ng-deep .icon-actions button.dispatch-action {
   @apply inline-flex h-7 w-auto gap-1.5 rounded-lg bg-brand-600 px-2.5 text-[10px] font-semibold text-white hover:bg-brand-500 hover:text-white dark:bg-brand-600 dark:text-white dark:hover:bg-brand-500;
 }
@@ -44,4 +51,14 @@
 }
 .stop-item article em {
   @apply text-[10px] not-italic text-brand-500;
+}
+/* Matches the table's own Fleet filter beside it. */
+.type-filter {
+  @apply grid gap-1;
+}
+.type-filter > span {
+  @apply text-[10px] text-muted dark:text-brand-300;
+}
+.type-filter [dropdown-trigger] {
+  @apply min-w-32;
 }

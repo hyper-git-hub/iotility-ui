@@ -1,0 +1,25 @@
+<app-modal [open]="runId()!==null" size="md" labelledBy="run-detail-title" (closed)="close()">
+  <div modal-header><h2 id="run-detail-title">RUN-{{run()?.id ?? runId()}}</h2><p>@if(run();as run){{{run.route_name || 'Route run'}}}@else{<ui-skeleton class="inline-skeleton" width="9rem" height="0.75rem" radius="0.25rem"/>}</p></div>
+  @if(run()){
+    <section class="run-detail">
+      <dl class="run-facts">@for(fact of facts();track fact.label){<div><dt>{{fact.label}}</dt><dd>{{fact.value}}</dd></div>}</dl>
+      @if(stops().length){<section class="run-stops"><h3>Stops</h3><ol>@for(stop of stops();track stop.key;let first=$first;let last=$last){<li><span class="stop-marker" [class.start]="first" [class.finish]="last"></span><span><strong>{{stop.name}}</strong><small>{{stop.status}}@if(stop.time){ · {{stop.time}}}</small></span></li>}</ol></section>}
+      @if(editable()){
+        <section class="run-edit">
+          <label class="shared-form-field"><span>Description</span><textarea class="ui-control" rows="2" placeholder="Notes for this run" [value]="description()" (input)="description.set($any($event.target).value)"></textarea></label>
+          <label class="shared-form-field"><span>End Date/Time</span><shared-date-time-picker mode="datetime" [value]="end()" [min]="startValue()" placeholder="Select end date and time" (valueChange)="end.set($event)"/></label>
+        </section>
+      }
+    </section>
+  }@else{
+    <section class="run-detail" aria-hidden="true">
+      <div class="run-facts skeleton-facts">@for(_ of [1,2,3,4,5,6,7,8];track $index){<div><ui-skeleton width="4.5rem" height="0.75rem" radius="0.25rem"/><ui-skeleton width="5.5rem" height="0.75rem" radius="0.25rem"/></div>}</div>
+      <section class="run-stops"><h3>Stops</h3><ol>@for(_ of [1,2,3];track $index){<li><ui-skeleton variant="circle" width="0.75rem" height="0.75rem"/><span class="skeleton-lines"><ui-skeleton width="8rem" height="0.75rem" radius="0.25rem"/><ui-skeleton width="6rem" height="0.625rem" radius="0.25rem"/></span></li>}</ol></section>
+    </section>
+  }
+  <div modal-footer class="form-actions">
+    @if(cancellable()){<button type="button" class="shared-button-secondary cancel-run" (click)="cancelRun()">Cancel Run</button>}
+    <button type="button" class="shared-button-secondary" (click)="close()">Close</button>
+    @if(editable()){<button type="button" class="shared-button-primary" [disabled]="!hasEdits()" (click)="save()">Save Changes</button>}
+  </div>
+</app-modal>

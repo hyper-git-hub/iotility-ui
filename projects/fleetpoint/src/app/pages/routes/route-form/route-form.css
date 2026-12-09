@@ -92,3 +92,19 @@
   --modal-overflow: visible;
   --modal-content-overflow: visible
 }
+.template-toggle {
+  @apply flex cursor-pointer gap-2 rounded-xl border border-line bg-canvas p-3 dark:border-dark-line dark:bg-dark-canvas;
+}
+.template-toggle input {
+  @apply mt-0.5;
+}
+.template-toggle strong,
+.template-toggle small {
+  @apply block;
+}
+.template-toggle strong {
+  @apply text-xs text-ink dark:text-white;
+}
+.template-toggle small {
+  @apply mt-1 text-[10px] text-muted dark:text-brand-300;
+}

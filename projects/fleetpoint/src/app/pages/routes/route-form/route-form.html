@@ -1,11 +1,12 @@
 <app-modal [open]="open()" size="lg" labelledBy="route-form-title" (closed)="cancel()">
-  <div modal-header><h2 id="route-form-title">Create Route</h2><p>Define route details and build the journey on the map</p></div>
+  <div modal-header><h2 id="route-form-title">{{editing()?'Edit Route':'Create Route'}}</h2><p>{{editing()?'Update route details, or reset the route to rebuild its journey':'Define route details and build the journey on the map'}}</p></div>
   <form id="route-form" class="route-form" [formGroup]="form" (ngSubmit)="submit()">
     <section class="route-fields">
       <label class="shared-form-field wide"><span>Route Name <b>*</b></span><input class="ui-control" formControlName="name" placeholder="e.g. London → Birmingham Express"/>@if(submitted()&&form.controls.name.invalid){<small class="shared-form-error">Enter a route name.</small>}</label>
       <label class="shared-form-field wide"><span>Description</span><textarea class="ui-control" rows="2" formControlName="description" placeholder="Brief description of this route"></textarea></label>
       <label class="shared-form-field"><span>Tolerance (meters)</span><input class="ui-control" type="number" min="10" formControlName="tolerance"/></label>
       <label class="shared-form-field"><span>Assign to Fleet</span><shared-dropdown class="form-dropdown" [options]="fleetOptions()" mode="single" align="left" [showOptionIcons]="false" [matchTriggerWidth]="true" [selected]="[form.controls.fleet.value]" (optionSelected)="selectFleet($event)"><button dropdown-trigger type="button">{{fleetLabel()}}</button></shared-dropdown></label>
+      <label class="template-toggle wide"><input class="ui-checkbox" type="checkbox" formControlName="template"/><span><strong>Save as template</strong><small>Templates are reusable routes you dispatch again and again.</small></span></label>
     </section>
     <section class="builder">
       <header><div><h3>Build Route</h3><p>Select the point type, then click its location on the map.</p></div><button type="button" (click)="resetRoute()">Reset route</button></header>
@@ -19,5 +20,5 @@
       @if(submitted()&&(!hasStart()||!hasEnd())){<small class="shared-form-error">Select both a start and end point on the map.</small>}
     </section>
   </form>
-  <div modal-footer class="form-actions"><button type="button" class="shared-button-secondary" (click)="cancel()">Cancel</button><button type="submit" form="route-form" class="shared-button-primary" [disabled]="saving()">{{saving()?'Creating...':'Create Route'}}</button></div>
+  <div modal-footer class="form-actions"><button type="button" class="shared-button-secondary" (click)="cancel()">Cancel</button><button type="submit" form="route-form" class="shared-button-primary" [disabled]="saving()">{{saving()?(editing()?'Saving...':'Creating...'):(editing()?'Save Changes':'Create Route')}}</button></div>
 </app-modal>
