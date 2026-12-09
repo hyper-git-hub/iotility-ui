@@ -469,3 +469,10 @@
 .poi-skeleton-lines {
   @apply grid min-w-0 flex-1 gap-2;
 }
+/* Inline so a placeholder keeps the line height of the text it stands in for. */
+.poi-text-skeleton {
+  @apply inline-block align-middle;
+}
+.visit-skeleton {
+  @apply grid gap-1.5;
+}

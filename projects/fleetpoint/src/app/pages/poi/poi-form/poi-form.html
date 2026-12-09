@@ -1,13 +1,16 @@
 <app-modal [open]="open()" size="lg" labelledBy="poi-form-title" (closed)="cancel()">
-  <div modal-header><h2 id="poi-form-title">Add Point of Interest</h2><p>Step {{ activeStep() + 1 }} of {{ steps.length }}</p></div>
+  <div modal-header><h2 id="poi-form-title">{{ editing() ? 'Edit Point of Interest' : 'Add Point of Interest' }}</h2><p>Step {{ activeStep() + 1 }} of {{ steps.length }}</p></div>
   <div class="poi-form-layout">
     <app-stepper [steps]="steps" [activeIndex]="activeStep()" (stepSelected)="goToStep($event)"/>
     <shared-smooth-height>
       <form id="poi-form" class="poi-form" [formGroup]="form" (ngSubmit)="submit()">
         @if (activeStep() === 0) {
           <section class="form-step"><header><h3>Choose POI Type</h3><p>What kind of point of interest is this?</p></header><div class="type-grid">
-            @for (type of poiTypes; track type.id) {
-              <button type="button" [class.selected]="form.controls.type.value === type.id" (click)="chooseType(type.id)">
+            @if (typesLoading()) {
+              @for (row of skeletonTypes; track row) { <ui-skeleton height="5rem" radius="0.75rem" /> }
+            }
+            @for (type of poiTypes(); track type.id) {
+              <button type="button" [class.selected]="form.controls.type.value === type.id" [disabled]="typeLocked()" (click)="chooseType(type.id)">
                 <span class="type-icon" [attr.data-type]="type.id">
                   @switch (type.id) {
                     @case ('depot') { <img src="assets/fleetpoint/icons/poi-type-depot.svg" alt="" aria-hidden="true"/> }
@@ -25,18 +28,20 @@
                 <small>{{ type.description }}</small>
               </button>
             }
-          </div>@if (submitted() && !form.controls.type.value) { <small class="shared-form-error">Choose a POI type.</small> }</section>
+          </div>@if (typeLocked()) { <small class="type-locked-note">This POI was created by the system, so its type cannot be changed.</small> }@if (submitted() && !form.controls.type.value) { <small class="shared-form-error">Choose a POI type.</small> }</section>
         } @else if (activeStep() === 1) {
           <section class="form-step details-grid"><header class="full"><h3>POI Details &amp; Location</h3><p>Enter the POI information and map coordinates.</p></header>
             <label class="shared-form-field full"><span>POI Name <b>*</b></span><input class="ui-control" formControlName="name" placeholder="e.g. Amazon BHX2 Fulfilment" [attr.aria-invalid]="invalid('name')"/>@if(invalid('name')){<small class="shared-form-error">Enter a POI name.</small>}</label>
             <label class="shared-form-field full"><span>Address <b>*</b></span><input class="ui-control" formControlName="address" placeholder="Full address or postcode" [attr.aria-invalid]="invalid('address')"/>@if(invalid('address')){<small class="shared-form-error">Enter an address.</small>}</label>
+            <label class="shared-form-field"><span>Contact person</span><input class="ui-control" formControlName="contact" placeholder="e.g. Site manager"/></label>
+            <label class="shared-form-field"><span>Phone</span><input type="tel" class="ui-control" formControlName="phone" placeholder="Contact number"/></label>
             <label class="shared-form-field"><span>Radius (meters) <b>*</b></span><input type="number" [min]="radiusMin" class="ui-control" formControlName="radius" [attr.aria-invalid]="invalid('radius')"/>@if(invalid('radius')){<small class="shared-form-error">Radius must be at least {{ radiusMin }}m.</small>}</label>
             <span></span>
             <div class="location-picker full">
               <div class="location-picker-heading"><span><strong>Choose location <b>*</b></strong><small>Click anywhere on the map to place the marker. Drag it to adjust the position.</small></span>
                 @if (form.controls.latitude.value) { <span class="location-selected"><img src="assets/fleetpoint/icons/check.svg" alt="" aria-hidden="true"/>Location selected</span> }
               </div>
-              <app-poi-location-picker (locationSelected)="setLocation($event)"/>
+              <app-poi-location-picker [initial]="coordinates()" (locationSelected)="setLocation($event)"/>
               @if (form.controls.latitude.value) {
                 <div class="coordinate-values"><span><small>Latitude</small><strong>{{ form.controls.latitude.value }}</strong></span><span><small>Longitude</small><strong>{{ form.controls.longitude.value }}</strong></span></div>
               } @else {
@@ -48,36 +53,38 @@
         } @else if (activeStep() === 2) {
           <section class="form-step rules-grid"><header class="full"><h3>Assignment &amp; Alert Rules</h3><p>Choose which vehicles use this POI and when alerts are raised.</p></header>
             <label class="shared-form-field full"><span>Assign to</span><shared-dropdown class="poi-dropdown" [options]="assignmentOptions" mode="single" align="left" [showOptionIcons]="false" [matchTriggerWidth]="true" [selected]="[form.controls.assignment.value]" (optionSelected)="select('assignment',$event)"><button dropdown-trigger type="button">{{ optionsLabel(assignmentOptions,form.controls.assignment.value,'All vehicles') }}</button></shared-dropdown></label>
-            @if (form.controls.assignment.value !== 'all') { <label class="shared-form-field full"><span>{{ form.controls.assignment.value === 'fleet' ? 'Fleet' : 'Vehicle' }} <b>*</b></span><shared-dropdown class="poi-dropdown" [options]="assignmentTargets()" mode="single" align="left" [searchable]="true" [showOptionIcons]="false" [matchTriggerWidth]="true" [selected]="[form.controls.assignedTarget.value]" (optionSelected)="select('assignedTarget',$event)"><button dropdown-trigger type="button">{{ optionsLabel(assignmentTargets(),form.controls.assignedTarget.value,'Select an option...') }}</button></shared-dropdown>@if(submitted() && !form.controls.assignedTarget.value){<small class="shared-form-error">Select an assignment.</small>}</label> }
+            @if (form.controls.assignment.value === 'fleet') { <label class="shared-form-field full"><span>Fleet <b>*</b></span><shared-dropdown class="poi-dropdown" [options]="fleetOptions()" mode="single" align="left" [searchable]="true" [showOptionIcons]="false" [matchTriggerWidth]="true" [selected]="[form.controls.assignedTarget.value]" (optionSelected)="select('assignedTarget',$event)"><button dropdown-trigger type="button">{{ optionsLabel(fleetOptions(),form.controls.assignedTarget.value,'Select a fleet...') }}</button></shared-dropdown>@if(submitted() && !assignmentValid()){<small class="shared-form-error">Select a fleet.</small>}</label> }
+            @if (form.controls.assignment.value === 'vehicle') { <label class="shared-form-field full"><span>Vehicles <b>*</b></span><shared-dropdown class="poi-dropdown" [options]="vehicleOptions()" mode="multi" align="left" [searchable]="true" searchPlaceholder="Search vehicles" [showOptionIcons]="false" [matchTriggerWidth]="true" [selected]="form.controls.vehicles.value" (selectionChange)="selectVehicles($event)"><button dropdown-trigger type="button">{{ vehiclesLabel('Select vehicles...') }}</button></shared-dropdown>@if(submitted() && !assignmentValid()){<small class="shared-form-error">Select at least one vehicle.</small>}</label> }
             <label class="rule-toggle"><input class="fleet-checkbox" type="checkbox" formControlName="alertOnEntry"/><span><strong>Alert on entry</strong><small>Notify when a vehicle enters this POI.</small></span></label>
             <label class="rule-toggle"><input class="fleet-checkbox" type="checkbox" formControlName="alertOnExit"/><span><strong>Alert on exit</strong><small>Notify when a vehicle leaves this POI.</small></span></label>
             <label class="shared-form-field"><span>Maximum dwell time (minutes)</span><input type="number" min="1" class="ui-control" formControlName="maxDwell" placeholder="No limit"/></label>
-            <label class="shared-form-field"><span>Link to Geozone (optional)</span><shared-dropdown class="poi-dropdown" [options]="geozoneOptions" mode="single" align="left" placement="top" [showOptionIcons]="false" [matchTriggerWidth]="true" [selected]="[form.controls.geozone.value]" (optionSelected)="select('geozone',$event)"><button dropdown-trigger type="button">{{ optionsLabel(geozoneOptions,form.controls.geozone.value,'No geozone') }}</button></shared-dropdown></label>
             <label class="shared-form-field full"><span>Notes</span><textarea class="ui-control" formControlName="notes" rows="3" placeholder="Operational notes or special instructions..."></textarea></label>
           </section>
         } @else {
           <section class="form-step confirmation">
             <span class="confirm-icon" aria-hidden="true"><img src="assets/fleetpoint/icons/review-file.svg" alt=""/></span>
-            <header><span class="review-label">Final review</span><h3>Review your POI</h3><p>Check these details before creating the point of interest.</p></header>
+            <header><span class="review-label">Final review</span><h3>Review your POI</h3><p>Check these details before {{ editing() ? 'saving' : 'creating' }} the point of interest.</p></header>
             <dl>
               <div><dt>Type</dt><dd><span class="summary-badge">{{ selectedTypeLabel() }}</span></dd></div>
               <div><dt>Name</dt><dd>{{ form.controls.name.value }}</dd></div>
               <div><dt>Address</dt><dd>{{ form.controls.address.value }}</dd></div>
+              @if (form.controls.contact.value || form.controls.phone.value) { <div><dt>Contact</dt><dd>{{ form.controls.contact.value }}{{ form.controls.contact.value && form.controls.phone.value ? ' · ' : '' }}{{ form.controls.phone.value }}</dd></div> }
               <div><dt>Location</dt><dd>{{ form.controls.latitude.value }}, {{ form.controls.longitude.value }}</dd></div>
               <div><dt>Radius</dt><dd>{{ form.controls.radius.value }}m</dd></div>
               <div><dt>Assignment</dt><dd>{{ optionsLabel(assignmentOptions,form.controls.assignment.value,'All vehicles') }}</dd></div>
-              @if (form.controls.assignment.value !== 'all') {
-                <div><dt>{{ form.controls.assignment.value === 'fleet' ? 'Fleet' : 'Vehicle' }}</dt><dd>{{ optionsLabel(assignmentTargets(),form.controls.assignedTarget.value,'Not selected') }}</dd></div>
+              @if (form.controls.assignment.value === 'fleet') {
+                <div><dt>Fleet</dt><dd>{{ optionsLabel(fleetOptions(),form.controls.assignedTarget.value,'Not selected') }}</dd></div>
+              } @else if (form.controls.assignment.value === 'vehicle') {
+                <div><dt>Vehicles</dt><dd>{{ vehiclesLabel('Not selected') }}</dd></div>
               }
               <div><dt>Alerts</dt><dd>{{ form.controls.alertOnEntry.value ? 'Entry' : '' }}{{ form.controls.alertOnEntry.value && form.controls.alertOnExit.value ? ' · ' : '' }}{{ form.controls.alertOnExit.value ? 'Exit' : '' }}{{ !form.controls.alertOnEntry.value && !form.controls.alertOnExit.value ? 'None' : '' }}</dd></div>
               @if (form.controls.maxDwell.value) { <div><dt>Maximum dwell</dt><dd>{{ form.controls.maxDwell.value }} minutes</dd></div> }
-              @if (form.controls.geozone.value) { <div><dt>Geozone</dt><dd>{{ optionsLabel(geozoneOptions,form.controls.geozone.value,'None') }}</dd></div> }
             </dl>
-            <p class="creation-note"><img src="assets/fleetpoint/icons/info-brand.svg" alt="" aria-hidden="true"/>The POI will become active immediately after it is created.</p>
+            <p class="creation-note"><img src="assets/fleetpoint/icons/info-brand.svg" alt="" aria-hidden="true"/>{{ editing() ? 'Changes apply as soon as they are saved.' : 'The POI will become active immediately after it is created.' }}</p>
           </section>
         }
       </form>
     </shared-smooth-height>
   </div>
-  <div modal-footer class="form-actions with-stepper"><button type="button" class="shared-button-secondary" (click)="back()">{{ activeStep() === 0 ? 'Cancel' : 'Back' }}</button>@if(activeStep() < 3){<button type="button" class="shared-button-primary" (click)="next()">Next</button>}@else{<button type="submit" form="poi-form" class="shared-button-primary" [disabled]="saving()">{{ saving() ? 'Creating...' : 'Create POI' }}</button>}</div>
+  <div modal-footer class="form-actions with-stepper"><button type="button" class="shared-button-secondary" (click)="back()">{{ activeStep() === 0 ? 'Cancel' : 'Back' }}</button>@if(activeStep() < 3){<button type="button" class="shared-button-primary" (click)="next()">Next</button>}@else{<button type="submit" form="poi-form" class="shared-button-primary" [disabled]="saving()">{{ editing() ? (saving() ? 'Saving...' : 'Save changes') : (saving() ? 'Creating...' : 'Create POI') }}</button>}</div>
 </app-modal>

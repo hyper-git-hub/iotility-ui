@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, output, signal, viewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, input, output, signal, viewChild } from '@angular/core';
 import maplibregl, { Map } from 'maplibre-gl';
 import { createIotMap, timezoneCenter, markerElement } from '../../../shared/maps/maplibre';
 import { MapControls } from '../../../shared/map-overlays/map-controls';
@@ -30,6 +30,8 @@ export interface PoiCoordinates {
   styleUrl: './poi-location-picker.css',
 })
 export class PoiLocationPicker implements AfterViewInit, OnDestroy {
+  /** Where to start: the marker is placed here (without emitting) instead of locating the user. */
+  readonly initial = input<PoiCoordinates | null>(null);
   readonly locationSelected = output<PoiCoordinates>();
   private readonly mapElement = viewChild.required<ElementRef<HTMLElement>>('map');
   private map?: Map;
@@ -38,11 +40,18 @@ export class PoiLocationPicker implements AfterViewInit, OnDestroy {
   private resizeObserver?: ResizeObserver;
 
   ngAfterViewInit(): void {
+    const initial = this.initial();
     // Default map center to Pakistan; will override if geolocation succeeds
-    this.map = createIotMap(this.mapElement().nativeElement, timezoneCenter(), 6);
+    this.map = createIotMap(
+      this.mapElement().nativeElement,
+      initial ? [initial.latitude, initial.longitude] : timezoneCenter(),
+      initial ? 15 : 6,
+    );
     this.mapRef.set(this.map);
-    // Attempt live geolocation, overriding the default on success
-    if (navigator.geolocation) {
+    if (initial) {
+      this.placeMarker(initial.latitude, initial.longitude);
+    } else if (navigator.geolocation) {
+      // Attempt live geolocation, overriding the default on success
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           // Fires seconds later — the component may already be destroyed.
@@ -86,6 +95,11 @@ export class PoiLocationPicker implements AfterViewInit, OnDestroy {
   }
 
   private selectLocation(latitude: number, longitude: number): void {
+    this.placeMarker(latitude, longitude);
+    this.emitCoordinates(latitude, longitude);
+  }
+
+  private placeMarker(latitude: number, longitude: number): void {
     if (!this.marker) {
       const element = markerElement('<span class="poi-picker-marker"><svg viewBox="0 0 36 46" aria-hidden="true"><path d="M18 1.5A15.5 15.5 0 0 0 2.5 17c0 11.2 12.2 24 15.5 27.2C21.3 41 33.5 28.2 33.5 17A15.5 15.5 0 0 0 18 1.5Z"/><circle cx="18" cy="17" r="6"/></svg></span>');
       this.marker = new maplibregl.Marker({ element, draggable: true, anchor: 'bottom' })
@@ -96,7 +110,6 @@ export class PoiLocationPicker implements AfterViewInit, OnDestroy {
         this.emitCoordinates(position.lat, position.lng);
       });
     } else this.marker.setLngLat([longitude, latitude]);
-    this.emitCoordinates(latitude, longitude);
   }
 
   private emitCoordinates(latitude: number, longitude: number): void {

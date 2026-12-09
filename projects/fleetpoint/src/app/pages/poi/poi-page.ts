@@ -1,14 +1,27 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Skeleton, SmoothHeight, Tooltip } from '@iotility/shared-ui';
-import { Subscription } from 'rxjs';
+import { Subscription, catchError, debounceTime, distinctUntilChanged, forkJoin, map, of } from 'rxjs';
 import { FeedbackDialogBridgeService } from '../../shared/services/feedback-dialog-bridge.service';
-import { PoiApiRecord, PoisApiService } from '../../shared/services/pois-api.service';
+import {
+  POI_STATUS,
+  PoiApiRecord,
+  PoiStatistics,
+  PoiStatisticsRow,
+  PoiTypeOption,
+  PoiVisitRecord,
+  PoisApiService,
+  territoryCentre,
+  territoryPoints,
+} from '../../shared/services/pois-api.service';
 import { NOT_AVAILABLE, text } from '../maintenance/maintenance.data';
 import { FleetMap, MapZoneOverlay, TrackedVehicle, VehicleStatus } from '../../shared/fleet-map/fleet-map';
+import { escapeHtml } from '../../shared/maps/maplibre';
 import { StatCard } from '../../shared/stat-card/stat-card';
 import { PoiForm } from './poi-form/poi-form';
 
+/** Type codes with their own art and colours; any other code (e.g. the system `zone`) is drawn as Custom. */
 type PoiType =
   | 'depot' | 'customer' | 'fuel' | 'rest' | 'exclusion'
   | 'unsafe' | 'competitor' | 'route' | 'custom';
@@ -70,7 +83,7 @@ const POI_TYPE_CONFIG: Array<{ id: PoiType; label: string; paths: string[] }> = 
 /** Legacy minimum accepted radius, reused as the floor for area footprints. */
 const POI_RADIUS_MIN = 50;
 
-interface PoiVisit { vehicle: string; driver: string; time: string; dwell: string; breach?: boolean; }
+interface PoiVisit { id: number; vehicle: string; driver: string; time: string; dwell: string; breach?: boolean; }
 /**
  * Per-type map marker art. The fleet map draws whatever image the marker
  * record carries, so POIs point at the type pin/asset set instead of the
@@ -120,36 +133,73 @@ const POI_MAP_COLORS: Record<PoiType, string> = {
 };
 interface PoiRecord {
   recordId: number; id: string; name: string; address: string; type: PoiType; typeName: string;
-  visitsToday: string; assigned: string; radius: number; geozone: boolean; alerts: number; sla?: number;
-  lat: number; lng: number; visitsWeek: string; avgDwell: string; contact?: string; phone?: string; visits: PoiVisit[];
+  /** Visits are only recorded through a linked geozone; without one the visit figures are not tracked. */
+  geozone: boolean; visitsToday: string; assigned: string; radius: number | null; alerts: number; sla?: number;
+  lat: number; lng: number; points: [number, number][]; visitsWeek: string; avgDwell: string; contact?: string; phone?: string;
+  source: PoiApiRecord;
 }
 
-/**
- * Binds what GET fms-fleet/api/poi sends. The API has one generic "Marker" type, no address and
- * no visit, alert or SLA tracking, so those read "—" and every POI uses the generic Custom pin.
- */
-function toPoiRecord(poi: PoiApiRecord): PoiRecord | null {
-  const point = territory(poi.territory);
+function visualType(code: string | null): PoiType {
+  return code && Object.hasOwn(POI_MARKER_ASSETS, code) ? code as PoiType : 'custom';
+}
+
+function minutes(value: number | null | undefined): string {
+  if (value == null) return NOT_AVAILABLE;
+  const total = Math.round(value);
+  return total < 60 ? `${total} min` : `${Math.floor(total / 60)}h ${total % 60}m`;
+}
+
+function figure(value: number | undefined): string {
+  return value == null ? NOT_AVAILABLE : String(value);
+}
+
+function statisticsById(statistics: PoiStatistics | null): Map<number, PoiStatisticsRow> {
+  return new Map((statistics?.pois ?? []).map((row) => [row.id, row]));
+}
+
+/** One POI from GET /poi, with today's and this week's figures from GET /poi/statistics. */
+function toPoiRecord(poi: PoiApiRecord, typeName: string, today?: PoiStatisticsRow, week?: PoiStatisticsRow): PoiRecord | null {
+  const point = territoryCentre(poi.territory);
   if (!point) return null;
-  const vehicles = poi.assigned_trucks_count;
+  const geozone = poi.geo_zone != null;
+  const vehicles = poi.assigned_trucks_count ?? 0;
+  const radius = poi.radius == null || poi.radius === '' ? null : Number(poi.radius) || null;
+  const weekVisits = week?.visits ?? 0;
   return {
-    recordId: poi.id, id: `POI${String(poi.id).padStart(2, '0')}`, name: text(poi.name), address: NOT_AVAILABLE,
-    type: 'custom', typeName: text(poi.type_name ?? poi.poi_type_name ?? 'Marker'), visitsToday: NOT_AVAILABLE,
-    assigned: vehicles ? `${vehicles} vehicle${vehicles === 1 ? '' : 's'}` : NOT_AVAILABLE,
-    radius: Number(poi.radius) || POI_RADIUS_MIN, geozone: poi.geo_zone != null, alerts: 0, lat: point.lat, lng: point.lng,
-    visitsWeek: NOT_AVAILABLE, avgDwell: NOT_AVAILABLE, visits: [],
+    recordId: poi.id, id: `POI${String(poi.id).padStart(2, '0')}`, name: text(poi.name), address: text(poi.address),
+    type: visualType(poi.type_code), typeName, geozone,
+    visitsToday: geozone ? figure(today?.visits) : NOT_AVAILABLE,
+    assigned: `${vehicles} vehicle${vehicles === 1 ? '' : 's'}`,
+    radius, alerts: today?.active_alerts ?? 0,
+    // Compliance against the POI's max dwell, over the week so a single visit does not swing it.
+    sla: poi.max_dwell != null && weekVisits > 0
+      ? Math.max(0, Math.round(((weekVisits - (week?.sla_breaches ?? 0)) / weekVisits) * 100)) : undefined,
+    lat: point.lat, lng: point.lng, points: territoryPoints(poi.territory).map(({ lat, lng }) => [lat, lng]),
+    visitsWeek: geozone ? figure(week?.visits) : NOT_AVAILABLE,
+    avgDwell: geozone && weekVisits ? minutes(week?.avg_dwell_minutes) : NOT_AVAILABLE,
+    contact: poi.contact?.trim() || undefined, phone: poi.phone?.trim() || '',
+    source: poi,
   };
 }
 
-/** territory arrives as {"lat","lng"}, either parsed or as a JSON string. */
-function territory(value: PoiApiRecord['territory']): { lat: number; lng: number } | null {
-  let parsed: unknown = value;
-  if (typeof value === 'string') {
-    try { parsed = JSON.parse(value); } catch { return null; }
-  }
-  const point = parsed as { lat?: unknown; lng?: unknown } | null;
-  const lat = Number(point?.lat), lng = Number(point?.lng);
-  return Number.isFinite(lat) && Number.isFinite(lng) && (lat || lng) ? { lat, lng } : null;
+function clock(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function toPoiVisit(visit: PoiVisitRecord): PoiVisit {
+  const exit = visit.status === 'completed' && visit.exit_time ? clock(visit.exit_time)
+    : visit.status === 'inside' ? 'now' : 'no exit recorded';
+  return {
+    id: visit.id, vehicle: text(visit.vehicle_name), driver: visit.driver_name?.trim() || '',
+    time: `${clock(visit.entry_time)} – ${exit}`,
+    dwell: visit.status === 'inside' ? `${minutes(visit.dwell_minutes)} · inside` : minutes(visit.dwell_minutes),
+    breach: visit.sla_breach,
+  };
+}
+
+/** The API body of a failed request: the HTTP error's body, or a non-1000 response thrown by the service. */
+function errorBody(error: unknown): { status?: number; message?: string } | undefined {
+  return error instanceof HttpErrorResponse ? error.error ?? undefined : error as { status?: number; message?: string };
 }
 
 /** Lucide icon paths from the `main` branch POI card (Clock, Users, MapPin, ShieldCheck, ChevronDown). */
@@ -175,33 +225,56 @@ export class PoiPage {
   private readonly feedback = inject(FeedbackDialogBridgeService);
   private readonly destroyRef = inject(DestroyRef);
   private request?: Subscription;
-  /** False until the first POI response; stat cards and the list show skeletons. */
+  private statsRequest?: Subscription;
+  private visitsRequest?: Subscription;
+  /** False until the first POI response; the list shows skeletons. */
   protected readonly loaded = signal(false);
+  /** False until the first statistics response; every figure it feeds shows a skeleton. */
+  protected readonly statsLoaded = signal(false);
+  private readonly statsFailed = signal(false);
   protected readonly skeletonCards = [0, 1, 2, 3];
+  protected readonly skeletonTabs = [0, 1, 2];
+  protected readonly skeletonVisits = [0, 1];
   protected readonly search = signal('');
-  protected readonly typeFilter = signal<'all' | PoiType>('all');
+  /** The search box, settled, so the server is not queried on every keystroke. */
+  private readonly searchTerm = toSignal(
+    toObservable(this.search).pipe(debounceTime(300), map((value) => value.trim()), distinctUntilChanged()),
+    { initialValue: '' },
+  );
+  /** 'all' or a type_code. */
+  protected readonly typeFilter = signal('all');
   protected readonly expandedId = signal<string | null>(null);
   protected readonly poiFormOpen = signal(false);
-  protected readonly typeTabs: Array<{ id: 'all' | PoiType; label: string }> = [
-    { id: 'all', label: 'All POIs' }, { id: 'depot', label: 'Depot' },
-    { id: 'customer', label: 'Customer Site' }, { id: 'fuel', label: 'Fuel Station' },
-    { id: 'rest', label: 'Rest Stop' }, { id: 'exclusion', label: 'Exclusion Zone' },
-    { id: 'unsafe', label: 'Unsafe Area' }, { id: 'competitor', label: 'Competitor' },
-    { id: 'route', label: 'Route' }, { id: 'custom', label: 'Custom' },
-  ];
-  private readonly records = signal<PoiRecord[]>([]);
-  protected readonly visibleTabs = computed(() => this.typeTabs
-    .filter((tab) => tab.id === 'all' || this.count(tab.id) > 0));
-  protected readonly total = computed(() => this.records().length);
-  /** The API has no visit, alert, SLA or exclusion tracking. */
-  protected readonly visitsToday = NOT_AVAILABLE;
-  protected readonly activeAlerts = NOT_AVAILABLE;
-  protected readonly slaBreaches = NOT_AVAILABLE;
-  protected readonly exclusionViolations = NOT_AVAILABLE;
-  protected readonly filtered = computed(() => {
-    const query = this.search().trim().toLowerCase();
-    return this.records().filter((poi) => (this.typeFilter() === 'all' || poi.type === this.typeFilter())
-      && (!query || `${poi.name} ${poi.address}`.toLowerCase().includes(query)));
+  /** The POI being edited, or null when the form creates one. */
+  protected readonly editingPoi = signal<PoiApiRecord | null>(null);
+  private readonly types = toSignal(this.api.types().pipe(catchError(() => of<PoiTypeOption[]>([]))), { initialValue: [] });
+  private readonly rows = signal<PoiApiRecord[]>([]);
+  private readonly today = signal<PoiStatistics | null>(null);
+  private readonly week = signal<PoiStatistics | null>(null);
+  protected readonly visits = signal<PoiVisit[]>([]);
+  protected readonly visitsLoading = signal(false);
+  private readonly typeCounts = computed(() => new Map((this.today()?.by_type ?? []).map((type) => [type.type_code, type.count])));
+  protected readonly typeTabs = computed<Array<{ id: string; label: string }>>(() => {
+    const types = this.types().length
+      ? this.types().map((type) => ({ id: type.code, label: type.name }))
+      : (this.today()?.by_type ?? []).map((type) => ({ id: type.type_code, label: type.name }));
+    return [{ id: 'all', label: 'All POIs' }, ...types];
+  });
+  /** Types with POIs, plus the selected one; every type when the counts could not be loaded. */
+  protected readonly visibleTabs = computed(() => this.typeTabs().filter((tab) => tab.id === 'all'
+    || tab.id === this.typeFilter() || this.statsFailed() || (this.typeCounts().get(tab.id) ?? 0) > 0));
+  protected readonly total = computed(() => figure(this.today()?.summary.total_pois));
+  protected readonly visitsToday = computed(() => figure(this.today()?.summary.visits));
+  protected readonly activeAlerts = computed(() => figure(this.today()?.summary.active_alerts));
+  protected readonly slaBreaches = computed(() => figure(this.today()?.summary.sla_breaches));
+  protected readonly exclusionViolations = computed(() => figure(this.today()?.summary.exclusion_violations));
+  /** The list as the server filtered it, with each POI's figures joined in. */
+  protected readonly records = computed(() => {
+    const names = new Map(this.types().map((type) => [type.code, type.name]));
+    const today = statisticsById(this.today()), week = statisticsById(this.week());
+    return this.rows()
+      .map((poi) => toPoiRecord(poi, names.get(poi.type_code ?? '') ?? text(poi.type_name), today.get(poi.id), week.get(poi.id)))
+      .filter((poi): poi is PoiRecord => !!poi);
   });
   /**
    * Filter signature handed to the fleet map. The type tabs and the search box
@@ -211,31 +284,33 @@ export class PoiPage {
    * is included so the map re-frames once the POIs load or one is added.
    */
   protected readonly mapFilterKey = computed(
-    () => `${this.typeFilter()}|${this.search().trim().toLowerCase()}|${this.records().length}`,
+    () => `${this.typeFilter()}|${this.searchTerm()}|${this.rows().length}`,
   );
-  protected readonly mapPois = computed<TrackedVehicle[]>(() => this.filtered().map((poi) => ({
+  protected readonly mapPois = computed<TrackedVehicle[]>(() => this.records().map((poi) => ({
     id: poi.id, model: poi.name, driver: poi.typeName, status: this.mapStatus(poi),
-    speed: 0, fuel: 0, location: poi.address, updated: `${poi.visitsToday} visits today`,
+    speed: 0, fuel: 0, location: poi.address, updated: this.visitsTodayLabel(poi),
     lat: poi.lat, lng: poi.lng, image: POI_MARKER_ASSETS[poi.type],
   })));
   /** True when the POI covers an area rather than a single location. */
-  protected isArea(poi: PoiRecord): boolean { return POI_AREA_TYPES[poi.type]; }
+  protected isArea(poi: PoiRecord): boolean { return POI_AREA_TYPES[poi.type] || poi.points.length > 2; }
   /**
-   * Area-typed POIs are handed to the map as zone overlays, so they render as a
-   * geozone footprint (filled area + outline) built from the POI radius. Their
-   * pin is kept as well, so the marker stays clickable and the popup keeps
-   * working exactly as it does for point POIs.
+   * Area POIs are handed to the map as zone overlays, so they render as a
+   * geozone footprint (filled area + outline): their polygon, or a circle built
+   * from the radius. Their pin is kept as well, so the marker stays clickable
+   * and the popup keeps working exactly as it does for point POIs.
    */
-  protected readonly mapZones = computed<MapZoneOverlay[]>(() => this.filtered()
-    .filter((poi) => POI_AREA_TYPES[poi.type])
-    .map((poi) => ({
-      id: poi.id,
-      label: poi.name,
-      geometry: 'circle' as const,
-      color: POI_MAP_COLORS[poi.type],
-      center: [poi.lat, poi.lng] as [number, number],
-      radius: Math.max(POI_RADIUS_MIN, poi.radius),
-    })));
+  protected readonly mapZones = computed<MapZoneOverlay[]>(() => this.records()
+    .filter((poi) => this.isArea(poi))
+    .map((poi) => poi.points.length > 2
+      ? { id: poi.id, label: poi.name, geometry: 'polygon' as const, color: POI_MAP_COLORS[poi.type], points: poi.points }
+      : {
+          id: poi.id,
+          label: poi.name,
+          geometry: 'circle' as const,
+          color: POI_MAP_COLORS[poi.type],
+          center: [poi.lat, poi.lng] as [number, number],
+          radius: Math.max(POI_RADIUS_MIN, poi.radius ?? 0),
+        }));
   /**
    * Popup body for a POI marker, matching the `main` design: title, address,
    * type with today's visit count, and an alert line when the POI has active
@@ -243,32 +318,43 @@ export class PoiPage {
    */
   protected readonly poiPopupTemplate = (item: TrackedVehicle): string => {
     const poi = this.records().find((record) => record.id === item.id);
-    const visits = poi?.visitsToday ?? NOT_AVAILABLE;
+    const visits = poi ? this.visitsTodayLabel(poi) : `${NOT_AVAILABLE} visits today`;
     const alerts = poi?.alerts ?? 0;
     const alertRow = alerts
       ? `<p class="poi-popup-alert"><span aria-hidden="true">⚠</span> ${alerts} active alert${alerts === 1 ? '' : 's'}</p>`
       : '';
     return `
       <div class="poi-popup">
-        <h4 class="poi-popup-title">${item.model}</h4>
-        <p class="poi-popup-address">${item.location}</p>
-        <p class="poi-popup-meta"><span>${item.driver}</span><b>·</b><span>${visits} visits today</span></p>
+        <h4 class="poi-popup-title">${escapeHtml(item.model)}</h4>
+        <p class="poi-popup-address">${escapeHtml(item.location)}</p>
+        <p class="poi-popup-meta"><span>${escapeHtml(item.driver)}</span><b>·</b><span>${visits}</span></p>
         ${alertRow}
       </div>`;
   };
   protected updateSearch(event: Event): void { this.search.set((event.target as HTMLInputElement).value); }
-  protected selectType(type: 'all' | PoiType): void { this.typeFilter.set(type); this.expandedId.set(null); }
+  protected selectType(type: string): void { this.typeFilter.set(type); this.expandedId.set(null); }
   protected toggle(poi: PoiRecord): void { this.expandedId.update((id) => id === poi.id ? null : poi.id); }
   protected selectFromMap(item: TrackedVehicle): void { this.expandedId.set(item.id); }
-  protected openPoiForm(): void { this.poiFormOpen.set(true); }
+  protected openPoiForm(): void { this.editingPoi.set(null); this.poiFormOpen.set(true); }
+  protected edit(poi: PoiRecord): void { this.editingPoi.set(poi.source); this.poiFormOpen.set(true); }
   protected closePoiForm(): void { this.poiFormOpen.set(false); }
-  protected createPoi(): void { this.closePoiForm(); this.api.changed(); }
-  protected count(type: 'all' | PoiType): number { return type === 'all' ? this.total() : this.records().filter((poi) => poi.type === type).length; }
+  protected savePoi(): void { this.closePoiForm(); this.api.changed(); }
+  protected count(type: string): number | string { return type === 'all' ? this.total() : this.typeCounts().get(type) ?? 0; }
+  protected visitsTodayLabel(poi: PoiRecord): string { return poi.geozone ? `${poi.visitsToday} visits today` : 'Visits not tracked'; }
 
   constructor() {
     effect(() => {
       this.api.version();
-      untracked(() => this.load());
+      const search = this.searchTerm(), type = this.typeFilter();
+      untracked(() => this.load(search, type));
+    });
+    effect(() => {
+      this.api.version();
+      untracked(() => this.loadStatistics());
+    });
+    effect(() => {
+      const id = this.expandedId();
+      untracked(() => this.loadVisits(id));
     });
   }
 
@@ -276,28 +362,82 @@ export class PoiPage {
     const confirmed = await this.feedback.open({ type: 'warning', title: 'Delete POI?', message: `${poi.name} will be permanently deleted.`, confirmText: 'Delete', cancelText: 'Cancel', showCancel: true });
     if (!confirmed) return;
     const failed = (message?: string) => void this.feedback.open({ type: 'error', title: 'Unable to delete', message: message || 'The POI could not be deleted. Please try again.', showCancel: false });
+    const removed = () => {
+      if (this.expandedId() === poi.id) this.expandedId.set(null);
+      this.api.changed();
+    };
     this.api.delete(poi.recordId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (response) => {
-        if (response.status === 1002) return failed(response.message);
-        if (this.expandedId() === poi.id) this.expandedId.set(null);
-        this.api.changed();
+      next: (response) => response.status === POI_STATUS.deleted ? removed() : failed(response.message),
+      error: (error: unknown) => {
+        const body = errorBody(error);
+        // Already deleted elsewhere: the outcome the user asked for, so just refresh.
+        if (body?.status === POI_STATUS.notFound) return removed();
+        failed(body?.message);
       },
-      error: (error: { error?: { message?: string } }) => failed(error.error?.message),
     });
   }
 
-  private load(): void {
+  private load(search: string, type: string): void {
     this.request?.unsubscribe();
-    this.request = this.api.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (pois) => { this.records.set(pois.map(toPoiRecord).filter((poi): poi is PoiRecord => !!poi)); this.loaded.set(true); },
-      error: () => { this.records.set([]); this.loaded.set(true); },
-    });
+    this.request = this.api.list({ search, poiType: type === 'all' ? undefined : type })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => { this.rows.set(page?.data ?? []); this.loaded.set(true); },
+        error: (error: unknown) => {
+          this.rows.set([]);
+          this.loaded.set(true);
+          this.loadFailed('Unable to load POIs', 'The points of interest could not be loaded. Please try again.', error);
+        },
+      });
   }
-  protected typeIconPaths(type: PoiType): string[] {
+
+  /** Today feeds the cards, tab counts and per-POI daily figures; the week feeds the visit summary and SLA rate. */
+  private loadStatistics(): void {
+    this.statsRequest?.unsubscribe();
+    this.statsRequest = forkJoin([this.api.statistics('today'), this.api.statistics('week')])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ([today, week]) => {
+          this.today.set(today);
+          this.week.set(week);
+          this.statsFailed.set(false);
+          this.statsLoaded.set(true);
+        },
+        error: (error: unknown) => {
+          this.today.set(null);
+          this.week.set(null);
+          this.statsFailed.set(true);
+          this.statsLoaded.set(true);
+          this.loadFailed('Unable to load POI statistics', 'Visit and alert figures could not be loaded. Please try again.', error);
+        },
+      });
+  }
+
+  /** Only POIs with a linked geozone record visits, so the others are not queried. */
+  private loadVisits(id: string | null): void {
+    this.visitsRequest?.unsubscribe();
+    this.visits.set([]);
+    const poi = id ? this.records().find((record) => record.id === id) : undefined;
+    if (!poi?.geozone) { this.visitsLoading.set(false); return; }
+    this.visitsLoading.set(true);
+    this.visitsRequest = this.api.visits(poi.recordId, 'today')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => { this.visits.set((page?.data ?? []).map(toPoiVisit)); this.visitsLoading.set(false); },
+        error: (error: unknown) => {
+          this.visitsLoading.set(false);
+          this.loadFailed('Unable to load visits', 'Recent visits for this POI could not be loaded. Please try again.', error);
+        },
+      });
+  }
+
+  private loadFailed(title: string, fallback: string, error: unknown): void {
+    void this.feedback.open({ type: 'error', title, message: errorBody(error)?.message || fallback, showCancel: false });
+  }
+  protected typeIconPaths(type: string): string[] {
     return POI_TYPE_CONFIG.find((config) => config.id === type)?.paths ?? POI_TYPE_CONFIG[8].paths;
   }
 
-  protected typeLabel(type: PoiType): string { return this.typeTabs.find((item) => item.id === type)?.label ?? 'Custom'; }
   protected icon(name: keyof typeof ICONS): string[] { return ICONS[name]; }
   protected typeIconPath(type: PoiType): string {
     return ({
