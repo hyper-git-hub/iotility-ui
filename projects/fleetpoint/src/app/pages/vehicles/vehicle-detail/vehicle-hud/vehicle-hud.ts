@@ -921,7 +921,7 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
     if (target !== null) this.targetBearing = target;
     this.maybeLoadRoadBearing(coords);
     this.prevFix = coords;
-    this.track.push({ ...coords, t: Number(this.vehicle()?.['fix_time']), speedKmh: this.speed() });
+    this.track.push({ ...coords, t: Number(this.vehicle()?.['fix_time']) });
     this.turnArrow();
   }
 
