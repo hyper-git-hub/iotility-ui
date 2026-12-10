@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Skeleton, SmoothHeight, Tooltip } from '@iotility/shared-ui';
+import { Skeleton, SmoothHeight, Tooltip, lingerWhileClosing } from '@iotility/shared-ui';
 import { Subscription, catchError, debounceTime, distinctUntilChanged, forkJoin, map, of } from 'rxjs';
 import { FeedbackDialogBridgeService } from '../../shared/services/feedback-dialog-bridge.service';
 import {
@@ -19,6 +19,7 @@ import { NOT_AVAILABLE, text } from '../maintenance/maintenance.data';
 import { FleetMap, MapZoneOverlay, TrackedVehicle, VehicleStatus } from '../../shared/fleet-map/fleet-map';
 import { escapeHtml } from '../../shared/maps/maplibre';
 import { StatCard } from '../../shared/stat-card/stat-card';
+import { PoiDetails, PoiDetailsData } from './poi-details/poi-details';
 import { PoiForm } from './poi-form/poi-form';
 
 /** Type codes with their own art and colours; any other code (e.g. the system `zone`) is drawn as Custom. */
@@ -216,7 +217,7 @@ const ICONS: Record<string, string[]> = {
 
 @Component({
   selector: 'app-poi-page',
-  imports: [FleetMap, PoiForm, Skeleton, SmoothHeight, StatCard, Tooltip],
+  imports: [FleetMap, PoiDetails, PoiForm, Skeleton, SmoothHeight, StatCard, Tooltip],
   templateUrl: './poi-page.html',
   styleUrl: './poi-page.css',
 })
@@ -229,6 +230,13 @@ export class PoiPage {
   private visitsRequest?: Subscription;
   /** False until the first POI response; the list shows skeletons. */
   protected readonly loaded = signal(false);
+  /** True while a changed type tab or search is being fetched; a plain refresh keeps the current list on screen. */
+  private readonly filtering = signal(false);
+  private lastQuery: string | null = null;
+  /** The type and search behind the rows on screen; set when their response arrives. */
+  private readonly loadedQuery = signal('');
+  /** The list (and its "shown" count) shows skeletons. */
+  protected readonly listLoading = computed(() => !this.loaded() || this.filtering());
   /** False until the first statistics response; every figure it feeds shows a skeleton. */
   protected readonly statsLoaded = signal(false);
   private readonly statsFailed = signal(false);
@@ -244,6 +252,8 @@ export class PoiPage {
   /** 'all' or a type_code. */
   protected readonly typeFilter = signal('all');
   protected readonly expandedId = signal<string | null>(null);
+  /** The POI open in the details drawer. */
+  private readonly detailsId = signal<number | null>(null);
   protected readonly poiFormOpen = signal(false);
   /** The POI being edited, or null when the form creates one. */
   protected readonly editingPoi = signal<PoiApiRecord | null>(null);
@@ -276,15 +286,30 @@ export class PoiPage {
       .map((poi) => toPoiRecord(poi, names.get(poi.type_code ?? '') ?? text(poi.type_name), today.get(poi.id), week.get(poi.id)))
       .filter((poi): poi is PoiRecord => !!poi);
   });
+  /** The drawer's POI with the figures already loaded for it; null once it is closed or the POI is gone. */
+  private readonly detailsData = computed<PoiDetailsData | null>(() => {
+    const id = this.detailsId();
+    const poi = id == null ? undefined : this.records().find((record) => record.recordId === id);
+    if (!poi) return null;
+    return {
+      source: poi.source, type: poi.type, typeName: poi.typeName, iconPaths: this.typeIconPaths(poi.type),
+      today: statisticsById(this.today()).get(poi.recordId), week: statisticsById(this.week()).get(poi.recordId),
+    };
+  });
+  protected readonly detailsOpen = computed(() => this.detailsData() !== null);
+  /** Drawer content stays rendered while the drawer animates shut. */
+  protected readonly shownDetails = lingerWhileClosing(this.detailsData);
   /**
    * Filter signature handed to the fleet map. The type tabs and the search box
    * reshape the visible POI set, so the map must re-frame on them — without
    * this the camera stays parked on whichever POI was last focused and a
-   * filtered set that does not contain it renders off-screen. The record count
-   * is included so the map re-frames once the POIs load or one is added.
+   * filtered set that does not contain it renders off-screen. It is built from
+   * the query that produced the loaded rows and their ids, never from the live
+   * tab or search: those change before the response lands, and the map would
+   * frame the old POIs and then keep that view when the new set has the same count.
    */
   protected readonly mapFilterKey = computed(
-    () => `${this.typeFilter()}|${this.searchTerm()}|${this.rows().length}`,
+    () => `${this.loadedQuery()}|${this.rows().map((poi) => poi.id).join(',')}`,
   );
   protected readonly mapPois = computed<TrackedVehicle[]>(() => this.records().map((poi) => ({
     id: poi.id, model: poi.name, driver: poi.typeName, status: this.mapStatus(poi),
@@ -335,6 +360,10 @@ export class PoiPage {
   protected selectType(type: string): void { this.typeFilter.set(type); this.expandedId.set(null); }
   protected toggle(poi: PoiRecord): void { this.expandedId.update((id) => id === poi.id ? null : poi.id); }
   protected selectFromMap(item: TrackedVehicle): void { this.expandedId.set(item.id); }
+  protected openDetails(poi: PoiRecord): void { this.detailsId.set(poi.recordId); }
+  protected closeDetails(): void { this.detailsId.set(null); }
+  /** The form opens as a modal, under the drawer's layer, so the drawer closes first. */
+  protected editFromDetails(poi: PoiApiRecord): void { this.closeDetails(); this.editingPoi.set(poi); this.poiFormOpen.set(true); }
   protected openPoiForm(): void { this.editingPoi.set(null); this.poiFormOpen.set(true); }
   protected edit(poi: PoiRecord): void { this.editingPoi.set(poi.source); this.poiFormOpen.set(true); }
   protected closePoiForm(): void { this.poiFormOpen.set(false); }
@@ -379,13 +408,18 @@ export class PoiPage {
 
   private load(search: string, type: string): void {
     this.request?.unsubscribe();
+    const query = `${type}|${search}`;
+    if (query !== this.lastQuery) this.filtering.set(true);
+    this.lastQuery = query;
     this.request = this.api.list({ search, poiType: type === 'all' ? undefined : type })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => { this.rows.set(page?.data ?? []); this.loaded.set(true); },
+        next: (page) => { this.loadedQuery.set(query); this.rows.set(page?.data ?? []); this.loaded.set(true); this.filtering.set(false); },
         error: (error: unknown) => {
+          this.loadedQuery.set(query);
           this.rows.set([]);
           this.loaded.set(true);
+          this.filtering.set(false);
           this.loadFailed('Unable to load POIs', 'The points of interest could not be loaded. Please try again.', error);
         },
       });

@@ -1,0 +1,140 @@
+<app-drawer [open]="open()" width="30rem" label="POI details" (closed)="closed.emit()">
+  @if (poi(); as item) {
+    <div drawer-header class="details-heading">
+      <span class="type-icon" [attr.data-type]="item.type">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          @for (d of item.iconPaths; track $index) { <path [attr.d]="d" /> }
+        </svg>
+      </span>
+      <div>
+        <h2>{{ item.source.name || 'Unnamed POI' }}</h2>
+        <p>{{ item.source.address || 'No address' }}</p>
+        <div class="heading-badges">
+          <span class="type-badge" [attr.data-type]="item.type">{{ item.typeName }}</span>
+          <span class="status-badge" [class.inactive]="item.source.status === 2">{{ item.source.status === 2 ? 'Inactive' : 'Active' }}</span>
+        </div>
+      </div>
+    </div>
+  }
+  @if (poi(); as item) {
+    <div class="details-body">
+      <!-- Right now: only a linked geozone records who is inside and raises alerts. -->
+      @if (hasGeozone()) {
+        <section class="live-figures" aria-label="Right now">
+          <div><strong>{{ figure(item.today?.vehicles_inside) }}</strong><span>Inside now</span></div>
+          <div [class.alert]="(item.today?.active_alerts ?? 0) > 0"><strong>{{ figure(item.today?.active_alerts) }}</strong><span>Active alerts</span></div>
+          <div><strong>{{ figure(item.today?.visits) }}</strong><span>Visits today</span></div>
+        </section>
+      } @else {
+        <p class="callout">Visits, alerts and dwell times are recorded through a linked geozone. This POI has none, so they are not tracked.</p>
+      }
+
+      @if (hasGeozone()) {
+        <section class="details-section">
+          <header>
+            <h3>Visit history</h3>
+            <div class="period-tabs" role="tablist" aria-label="Visit period">
+              @for (option of periods; track option.id) {
+                <button type="button" role="tab" [attr.aria-selected]="period() === option.id" [class.active]="period() === option.id" (click)="period.set(option.id)">{{ option.label }}</button>
+              }
+            </div>
+          </header>
+          <div class="period-figures">
+            @if (statsLoading()) {
+              @for (row of [0, 1, 2]; track row) { <div><ui-skeleton width="2rem" height="0.875rem" /><ui-skeleton width="3.5rem" height="0.5rem" /></div> }
+            } @else {
+              <div><strong>{{ figure(periodStats()?.visits) }}</strong><span>Visits</span></div>
+              <div><strong>{{ dwell(periodStats()?.avg_dwell_minutes) }}</strong><span>Avg dwell</span></div>
+              @if (restricted()) {
+                <div [class.alert]="(periodStats()?.exclusion_violations ?? 0) > 0"><strong>{{ figure(periodStats()?.exclusion_violations) }}</strong><span>Violations</span></div>
+              } @else {
+                <div [class.alert]="(periodStats()?.sla_breaches ?? 0) > 0"><strong>{{ figure(periodStats()?.sla_breaches) }}</strong><span>SLA breaches</span></div>
+              }
+            }
+          </div>
+          <div class="visit-list">
+            @if (visitsLoading()) {
+              @for (row of skeletonVisits; track row) {
+                <div class="visit-skeleton" aria-hidden="true"><ui-skeleton width="50%" height="0.625rem" /><ui-skeleton width="35%" height="0.625rem" /></div>
+              }
+            } @else if (visitsFailed()) {
+              <p class="empty">Visits could not be loaded. Close and reopen to try again.</p>
+            } @else {
+              @for (visit of visits(); track visit.id) {
+                <div class="visit" [class.breach]="visit.breach">
+                  <div><strong>{{ visit.vehicle }}</strong><span>{{ visit.driver }}</span></div>
+                  <div class="visit-time"><span>{{ period() === 'today' ? '' : visit.date + ' · ' }}{{ visit.time }}</span>
+                    <b>{{ visit.dwell }}@if (visit.inside) { · inside }@if (visit.breach) { · SLA breach }</b></div>
+                </div>
+              } @empty {
+                <p class="empty">No visits {{ period() === 'today' ? 'today' : period() === 'week' ? 'this week' : 'this month' }}.</p>
+              }
+              @if (hasMoreVisits()) {
+                <button type="button" class="load-more" [disabled]="loadingMore()" (click)="loadMore()">
+                  {{ loadingMore() ? 'Loading…' : 'Show more (' + (visitCount() - visits().length) + ' left)' }}
+                </button>
+              }
+            }
+          </div>
+        </section>
+      }
+
+      <section class="details-section">
+        <h3>Rules</h3>
+        <dl>
+          <div><dt>Alert on entry</dt><dd>{{ item.source.alert_on_entry ? 'On' : 'Off' }}</dd></div>
+          <div><dt>Alert on exit</dt><dd>{{ item.source.alert_on_exit ? 'On' : 'Off' }}</dd></div>
+          <div><dt>Max dwell (SLA)</dt><dd>{{ item.source.max_dwell != null ? dwell(item.source.max_dwell) : 'Not set' }}</dd></div>
+          <div><dt>Linked geozone</dt>
+            <dd>@if (geozoneLoading()) { <ui-skeleton width="7rem" height="0.625rem" /> } @else { {{ geozoneName() ?? 'None' }} }</dd></div>
+        </dl>
+      </section>
+
+      @if (location(); as place) {
+        <section class="details-section">
+          <h3>Location</h3>
+          <dl>
+            <div><dt>Coordinates</dt>
+              <dd>@if (place.mapsUrl) { <a [href]="place.mapsUrl" target="_blank" rel="noopener noreferrer">{{ place.coordinates }}</a> } @else { {{ place.coordinates }} }</dd></div>
+            <div><dt>Footprint</dt><dd>{{ place.footprint }}</dd></div>
+            @if (item.source.created_at) { <div><dt>Created</dt><dd>{{ item.source.created_at }}</dd></div> }
+          </dl>
+        </section>
+      }
+
+      @if (item.source.contact || item.source.phone) {
+        <section class="details-section">
+          <h3>Contact</h3>
+          <dl>
+            @if (item.source.contact) { <div><dt>Name</dt><dd>{{ item.source.contact }}</dd></div> }
+            @if (item.source.phone) { <div><dt>Phone</dt><dd><a [href]="'tel:' + item.source.phone">{{ item.source.phone }}</a></dd></div> }
+          </dl>
+        </section>
+      }
+
+      @if (assignment(); as assigned) {
+        <section class="details-section">
+          <header><h3>Assigned vehicles</h3><span class="muted">{{ assigned.label }} · {{ assigned.vehicles.length }}</span></header>
+          @if (assigned.vehicles.length) {
+            <ul class="vehicle-chips">@for (name of assigned.vehicles; track $index) { <li>{{ name }}</li> }</ul>
+          } @else {
+            <p class="empty">No active vehicles assigned.</p>
+          }
+        </section>
+      }
+
+      @if (item.source.notes?.trim()) {
+        <section class="details-section">
+          <h3>Notes</h3>
+          <p class="notes">{{ item.source.notes }}</p>
+        </section>
+      }
+    </div>
+  }
+  @if (poi(); as item) {
+    <div drawer-footer class="details-actions">
+      <button type="button" class="shared-button-secondary" (click)="closed.emit()">Close</button>
+      <button type="button" class="shared-button-primary" (click)="edit.emit(item.source)">Edit POI</button>
+    </div>
+  }
+</app-drawer>
