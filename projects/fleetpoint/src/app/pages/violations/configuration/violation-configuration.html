@@ -1,10 +1,118 @@
 <section class="configuration-page">
-  <header class="config-intro"><div><h2>Violation Thresholds &amp; Rules</h2><p>Configure speed thresholds, behaviour limits and active violation types per fleet.</p></div><label><span>Configure for</span><shared-dropdown class="fleet-dropdown" [options]="fleetOptions" mode="single" align="left" [showOptionIcons]="false" [matchTriggerWidth]="true" [selected]="[fleet()]" (optionSelected)="selectFleet($event)"><button dropdown-trigger type="button">{{fleet()}}</button></shared-dropdown></label></header>
-  <div class="config-grid">
-    <article class="config-card speed-card"><header><h3>⚡ Speed Thresholds</h3><span>Road-speed monitoring</span></header><div class="speed-rules">@for(rule of speedRules();track rule.label;let index=$index){<section class="speed-rule" [class]="rule.tone"><header><strong>{{rule.label}}</strong><small>{{rule.description}}</small></header><div><label><input class="ui-control" type="text" inputmode="numeric" pattern="[0-9]*" [value]="rule.value" (input)="updateSpeed(index,$any($event.target).value)"/><span>{{rule.unit}}</span></label><input class="speed-range" type="range" [min]="rule.min" [max]="rule.max" [value]="rule.value" [style.--range-progress]="speedProgress(rule)" (input)="updateSpeed(index,$any($event.target).value)" [attr.aria-label]="rule.label"/></div></section>}</div></article>
-    <article class="config-card"><header><h3>Driving Behaviour</h3><span>Telematics event limits</span></header><div class="rule-list">@for(rule of behaviourRules;track rule.label){<label class="rule-row"><span><strong>{{rule.label}}</strong><small>{{rule.description}}</small></span><div><input class="ui-control ui-control-sm" [value]="rule.value"/></div></label>}</div></article>
-    <article class="config-card active-types"><header><h3>Active Violation Types</h3><span>Enable automatic detection</span></header><div>@for(item of types();track item.label;let index=$index){<button type="button" class="toggle-row" (click)="toggle(index)"><span>{{item.label}}</span><i [class.enabled]="item.enabled"><b></b></i></button>}</div></article>
-    <article class="config-card schedule"><header><h3>Operating Rules</h3><span>Hours and geozone monitoring</span></header><label><span>Shift Start</span><shared-date-time-picker class="shift-picker" mode="time" [value]="shiftStart()" placeholder="Select shift start" ariaLabel="Choose shift start time" (valueChange)="shiftStart.set($event)"/></label><label><span>Shift End</span><shared-date-time-picker class="shift-picker" mode="time" [value]="shiftEnd()" placeholder="Select shift end" ariaLabel="Choose shift end time" (valueChange)="shiftEnd.set($event)"/></label><button type="button"><span>Driving Outside Hours</span><strong>Enabled</strong></button><button type="button"><span>Geozone Violations</span><strong>Disabled</strong></button></article>
-  </div>
-  <footer><button type="button">Save Configuration</button></footer>
+  <header class="config-intro">
+    <div>
+      <h2>Violation Thresholds &amp; Rules</h2>
+      <p>Configure speed thresholds, behaviour limits and active violation types per fleet.</p>
+      <p class="config-note">For now these settings decide how fines are assessed. Detection and speed limits still use the current rules.</p>
+    </div>
+    <label><span>Configure for</span><shared-dropdown class="fleet-dropdown" [options]="fleetOptions()" mode="single" align="left" [showOptionIcons]="false" [matchTriggerWidth]="true" [searchable]="fleetOptions().length > 8" searchPlaceholder="Search fleets" [selected]="[fleet()]" (optionSelected)="selectFleet($event)"><button dropdown-trigger type="button" [disabled]="saving()">{{ fleetLabel() }}</button></shared-dropdown></label>
+  </header>
+
+  @if (error(); as message) {
+    <section class="config-card config-error ui-empty" role="alert">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2.9 1.8 17a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 2.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg>
+      <strong>Configuration couldn't be loaded</strong>
+      <p>{{ message }}</p>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="retry()">Try again</button>
+    </section>
+  } @else {
+    <div class="config-grid" [attr.aria-busy]="loading()">
+      <article class="config-card speed-card">
+        <header><h3>⚡ Speed Thresholds</h3><span>Road-speed monitoring</span></header>
+        <div class="speed-rules">
+          @for (rule of speedRules; track rule.key) {
+            <section class="speed-rule" [class]="rule.tone">
+              <header>
+                <span><strong><i aria-hidden="true"></i>{{ rule.label }}</strong><small>{{ rule.description }}</small></span>
+                @if (form(); as values) {
+                  <label><input class="ui-control ui-control-sm" type="number" inputmode="numeric" min="0" [max]="speedMax" step="1" [value]="values[rule.key] ?? ''" [disabled]="saving()" (input)="setSpeed(rule.key, $any($event.target).value)" [attr.aria-label]="rule.label + ' (' + speedUnit() + ')'"/><em>{{ speedUnit() }}</em></label>
+                } @else {
+                  <ui-skeleton width="6rem" height="2rem" radius="0.625rem" />
+                }
+              </header>
+              @if (form(); as values) {
+                <input class="speed-range" type="range" min="0" [max]="speedMax" [value]="values[rule.key] ?? 0" [style.--range-progress]="speedProgress(values[rule.key])" [disabled]="saving()" (input)="setSpeed(rule.key, $any($event.target).value)" [attr.aria-label]="rule.label"/>
+              } @else {
+                <ui-skeleton height="0.35rem" radius="9999px" />
+              }
+            </section>
+          }
+          @if (speedOrderError(); as message) {
+            <small class="shared-form-error" role="alert">{{ message }}</small>
+          }
+        </div>
+      </article>
+
+      <article class="config-card">
+        <header><h3>Driving Behaviour</h3><span>Telematics event limits</span></header>
+        <div class="rule-list">
+          @for (rule of behaviourRules; track rule.key) {
+            <label class="rule-row">
+              <span><strong>{{ rule.label }}</strong><small>{{ rule.description }}</small></span>
+              <div>
+                @if (form(); as values) {
+                  <input class="ui-control ui-control-sm" type="number" inputmode="decimal" min="0" [step]="rule.step" [value]="values[rule.key] ?? ''" [disabled]="saving()" (input)="setNumber(rule.key, $any($event.target).value)"/><em>{{ rule.unit }}</em>
+                } @else {
+                  <ui-skeleton width="6rem" height="2rem" radius="0.625rem" />
+                }
+              </div>
+            </label>
+          }
+        </div>
+      </article>
+
+      <article class="config-card active-types">
+        <header><h3>Active Violation Types</h3><span>Enable automatic detection</span></header>
+        @if (types() === null || !form()) {
+          <div>@for (item of [1, 2, 3, 4, 5, 6]; track item) { <ui-skeleton height="2.75rem" radius="0.75rem" /> }</div>
+        } @else if (typesError()) {
+          <p class="types-message">Violation types couldn't be loaded, so they can't be changed right now.</p>
+        } @else {
+          <div>
+            @for (type of types(); track type.id) {
+              <button type="button" class="toggle-row" role="switch" [attr.aria-checked]="typeEnabled(type.id)" [disabled]="saving()" (click)="toggleType(type.id)"><span>{{ type.name }}</span><i [class.enabled]="typeEnabled(type.id)"><b></b></i></button>
+            } @empty {
+              <p class="types-message">No violation types are set up for this account.</p>
+            }
+          </div>
+        }
+      </article>
+
+      <article class="config-card schedule">
+        <header><h3>Operating Rules</h3><span>Hours and geozone monitoring</span></header>
+        @if (form(); as values) {
+          <label><span>Shift Start</span><shared-date-time-picker class="shift-picker" mode="time" [value]="values.shift_start" [disabled]="saving()" placeholder="Select shift start" ariaLabel="Choose shift start time" (valueChange)="setShift('shift_start', $event)"/></label>
+          <label><span>Shift End</span><shared-date-time-picker class="shift-picker" mode="time" [value]="values.shift_end" [disabled]="saving()" placeholder="Select shift end" ariaLabel="Choose shift end time" (valueChange)="setShift('shift_end', $event)"/></label>
+          <button type="button" class="toggle-row" role="switch" [attr.aria-checked]="values.driving_outside_hours" [disabled]="saving()" (click)="toggle('driving_outside_hours')"><span>Driving Outside Hours</span><i [class.enabled]="values.driving_outside_hours"><b></b></i></button>
+          <button type="button" class="toggle-row" role="switch" [attr.aria-checked]="values.geozone_violations" [disabled]="saving()" (click)="toggle('geozone_violations')"><span>Geozone Violations</span><i [class.enabled]="values.geozone_violations"><b></b></i></button>
+        } @else {
+          @for (item of [1, 2, 3, 4]; track item) { <ui-skeleton height="2.75rem" radius="0.75rem" /> }
+        }
+      </article>
+
+      <article class="config-card fine-amounts">
+        <header><h3>Fine Amounts</h3><span>Charged when a violation is confirmed with Raise Fine. Leave empty for no fine.</span></header>
+        @if (types() === null || !form()) {
+          <div class="rule-list">@for (item of [1, 2, 3, 4]; track item) { <ui-skeleton height="2.75rem" radius="0.75rem" /> }</div>
+        } @else if (typesError()) {
+          <p class="types-message">Violation types couldn't be loaded, so fines can't be set right now.</p>
+        } @else {
+          <div class="rule-list">
+            @for (type of fineTypes(); track type.id) {
+              <label class="rule-row">
+                <span><strong>{{ type.name }}</strong>@if (type.severity) {<small>{{ type.severity }} severity</small>}</span>
+                <div>
+                  @if (fineCurrency()) {<em>{{ fineCurrency() }}</em>}
+                  <input class="ui-control ui-control-sm" type="number" inputmode="decimal" min="0" step="1" placeholder="No fine" [value]="fineAmount(type.id) ?? ''" [disabled]="saving()" (input)="setFine(type.id, $any($event.target).value)" [attr.aria-label]="'Fine for ' + type.name"/>
+                </div>
+              </label>
+            } @empty {
+              <p class="types-message">Turn on a violation type to set its fine.</p>
+            }
+          </div>
+        }
+      </article>
+    </div>
+  }
+  <footer><button type="button" [disabled]="!dirty() || invalid() || saving() || loading()" [attr.aria-busy]="saving()" (click)="save()">{{ saving() ? 'Saving…' : 'Save Configuration' }}</button></footer>
 </section>

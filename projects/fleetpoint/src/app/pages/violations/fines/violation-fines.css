@@ -6,11 +6,15 @@
   @apply rounded-2xl border border-line bg-white p-4 dark:border-dark-line dark:bg-dark-surface;
 }
 .fine-summary strong,
-.fine-summary span {
+.fine-summary span,
+.fine-summary .tile-value {
   @apply block;
 }
 .fine-summary strong {
   @apply text-lg font-bold text-brand-600 dark:text-brand-300;
+}
+.fine-summary .tile-value {
+  @apply my-[0.2rem];
 }
 .fine-summary span {
   @apply mt-1 text-[10px] text-muted dark:text-brand-300;
@@ -19,15 +23,19 @@
   background: var(--color-dark-surface);
   border-color: var(--color-dark-line);
 }
+.fines-error {
+  @apply rounded-2xl border border-line bg-white dark:border-dark-line dark:bg-dark-surface;
+}
+:host-context(.dark) .fines-error {
+  background: var(--color-dark-surface);
+  border-color: var(--color-dark-line);
+}
 .fine-actions {
   @apply flex items-center gap-1.5 whitespace-nowrap;
 }
-.fine-actions button {
-  @apply h-7 cursor-pointer rounded-lg bg-success px-2.5 text-[10px] font-semibold text-white;
-}
-.fine-actions button:last-child {
-  @apply bg-info;
-}
 .settled {
   @apply whitespace-nowrap text-[11px] font-medium text-success;
+}
+.muted {
+  @apply whitespace-nowrap text-[11px] text-muted dark:text-brand-300;
 }
