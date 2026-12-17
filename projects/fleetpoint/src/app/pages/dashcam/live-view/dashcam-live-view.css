@@ -135,10 +135,11 @@
 .recent-events article > span {
   @apply rounded-full bg-canvas px-2 py-1 text-[10px] font-semibold dark:bg-dark-canvas;
 }
-.recent-events article > span[data-severity='Critical'] {
+.recent-events article > span[data-severity='critical'],
+.recent-events article > span[data-severity='high'] {
   @apply bg-danger/10 text-danger;
 }
-.recent-events article > span[data-severity='Warning'] {
+.recent-events article > span[data-severity='medium'] {
   @apply bg-warning/10 text-warning;
 }
 .recent-events article p {
@@ -178,16 +179,17 @@
 .live-alerts button {
   @apply flex w-full cursor-pointer items-start gap-2 border-b border-line/60 bg-transparent px-3 py-3 text-left last:border-0 hover:bg-canvas dark:border-dark-line dark:hover:bg-dark-canvas;
 }
-.live-alerts button[data-severity='Critical'] {
+.live-alerts button[data-severity='critical'] {
   @apply bg-danger/[.035];
 }
 .live-alerts button > i {
   @apply mt-1 size-1.5 shrink-0 rounded-full bg-info;
 }
-.live-alerts button[data-severity='Critical'] > i {
+.live-alerts button[data-severity='critical'] > i,
+.live-alerts button[data-severity='high'] > i {
   @apply bg-danger;
 }
-.live-alerts button[data-severity='Warning'] > i {
+.live-alerts button[data-severity='medium'] > i {
   @apply bg-warning;
 }
 .live-alerts button > span {
@@ -301,6 +303,6 @@
   background: var(--color-brand-600) !important;
   color: white !important;
 }
-:host-context(.dark) .live-alerts button[data-severity='Critical'] {
+:host-context(.dark) .live-alerts button[data-severity='critical'] {
   background: color-mix(in srgb, var(--color-danger) 7%, var(--color-dark-surface));
 }

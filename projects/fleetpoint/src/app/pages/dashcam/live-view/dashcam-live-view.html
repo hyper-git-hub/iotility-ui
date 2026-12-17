@@ -29,7 +29,11 @@
           <span
             ><strong>{{ vehicle.plate }}</strong
             ><small>{{ vehicle.driver }}</small></span
-          ><em [class.online]="vehicle.online">{{ vehicle.online ? 'Live' : 'Offline' }}</em>
+          ><em
+            [class.online]="vehicle.online"
+            [attr.title]="vehicle.online || vehicle.lastSeen === notAvailable ? null : 'Last seen ' + vehicle.lastSeen"
+            >{{ vehicle.online ? 'Live' : 'Offline' }}</em
+          >
         </button>
       }
     </div>

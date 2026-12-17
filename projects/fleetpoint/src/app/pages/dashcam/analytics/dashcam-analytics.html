@@ -1,5 +1,12 @@
 <section class="analytics-top">
-  <ui-chart-card title="Events by Category" [height]="360">
+  <ui-chart-card
+    title="Events by Category"
+    [height]="360"
+    [loading]="loading()"
+    skeleton="donut"
+    [empty]="!slices().length"
+    emptyMessage="No DashCam events to group"
+  >
     <div class="category-body">
       <ui-donut-chart class="category-donut" [slices]="slices()" [legend]="false" centerLabel="Events" />
       <div class="category-legend">
@@ -12,17 +19,22 @@
       </div>
     </div>
   </ui-chart-card>
-  <ui-chart-card title="Events by Driver" [height]="360">
+  <ui-chart-card title="Events by Driver" [height]="360" [loading]="loading()" skeleton="bar">
     <ui-bar-chart [categories]="drivers()" [series]="driverSeries()" />
   </ui-chart-card>
 </section>
-<ui-chart-card class="trend-card" title="Event Trend — Last 7 Days" [height]="310">
-  <ui-line-chart [categories]="days()" [series]="trendSeries()" [showPoints]="true" />
-</ui-chart-card>
+<section class="analytics-bottom">
+  <ui-chart-card title="Event Trend — Last 7 Days" [height]="310" [loading]="loading()" skeleton="line">
+    <ui-line-chart [categories]="days()" [series]="trendSeries()" [showPoints]="true" />
+  </ui-chart-card>
+  <ui-chart-card title="Events by Hour of Day" [height]="310" [loading]="loading()" skeleton="bar">
+    <ui-bar-chart [categories]="hours" [series]="hourSeries()" [legend]="false" [maxVisible]="24" />
+  </ui-chart-card>
+</section>
 <aside class="ai-note">
   <img src="assets/fleetpoint/icons/robot.svg" alt="" aria-hidden="true" />
   <div>
-    <h3>False Positive Rate: {{ falsePositiveRate }}</h3>
+    <h3>False Positive Rate: {{ falsePositiveRate() }}</h3>
     <p>
       BSJ IOT AI cameras occasionally over-trigger, especially Yawn Detection and Driver ID events.
       Mark false positives during review to improve model accuracy and reduce unnecessary alerts

@@ -20,8 +20,8 @@
 .category-legend strong {
   @apply text-right;
 }
-.trend-card {
-  @apply mt-4;
+.analytics-bottom {
+  @apply mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2;
 }
 .ai-note {
   @apply mt-4 flex items-start gap-3 rounded-2xl border border-info/40 bg-info/5 p-4 text-info;
