@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { BarChart, ChartCard, ChartSeries, LineChart, Tooltip } from '@iotility/shared-ui';
+import { BarChart, ChartCard, ChartSeries, LineChart, Segmented, Tooltip } from '@iotility/shared-ui';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
-import { TsSegmented } from '../../../shared/ui/segmented/segmented';
 import { TsIcon } from '../../../shared/ui/icon';
 import { ListFoot } from '../../../shared/ui/list-foot/list-foot';
 import { SmartBuildingStore } from '../workspace/sb-store';
@@ -22,7 +21,7 @@ const BAND_COLORS = ['#7c3aed', '#0ea5e9', '#f59e0b', '#21a179'];
  */
 @Component({
   selector: 'app-utilities-page',
-  imports: [RouterLink, Tooltip, ChartCard, LineChart, BarChart, TsPageHeader, TsSegmented, TsIcon, ListFoot],
+  imports: [RouterLink, Tooltip, ChartCard, LineChart, BarChart, TsPageHeader, Segmented, TsIcon, ListFoot],
   templateUrl: './utilities-page.html',
   styleUrl: './utilities-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

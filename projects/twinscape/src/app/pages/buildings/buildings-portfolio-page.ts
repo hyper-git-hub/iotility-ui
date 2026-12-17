@@ -1,12 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Dropdown, DropdownOption } from '@iotility/shared-ui';
+import { Dropdown, DropdownOption, Segmented, Toaster } from '@iotility/shared-ui';
 import { BUILDINGS, Building, BuildingVendor } from './buildings.data';
 import { TsElevation } from './components/elevation/elevation';
 import { TsIcon } from '../../shared/ui/icon';
-import { TsSegmented } from '../../shared/ui/segmented/segmented';
-import { Toaster } from '../../shared/ui/toast/toaster';
 import { SmartBuildingStore } from './workspace/sb-store';
 import { WorkspaceLinks, WorkspacePage } from './workspace/sb-links';
 import { clock, count, grouped } from './workspace/sb.format';
@@ -31,7 +29,7 @@ const VENDOR_STATE: Record<BuildingVendor['tone'], string> = { green: 'Connected
  */
 @Component({
   selector: 'app-buildings-portfolio-page',
-  imports: [RouterLink, Dropdown, TsElevation, TsIcon, TsSegmented],
+  imports: [RouterLink, Dropdown, TsElevation, TsIcon, Segmented],
   templateUrl: './buildings-portfolio-page.html',
   styleUrl: './buildings-portfolio-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

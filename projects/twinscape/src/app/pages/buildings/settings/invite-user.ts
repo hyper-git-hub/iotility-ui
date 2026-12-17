@@ -1,54 +1,53 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { TsModal } from '../../../shared/ui/modal/modal';
-import { TsSegmented } from '../../../shared/ui/segmented/segmented';
 import { TsIcon } from '../../../shared/ui/icon';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { Role } from '../workspace/sb.model';
 import { ROLE_LABEL } from '../workspace/sb.format';
+import { Modal, Segmented } from '@iotility/shared-ui';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 @Component({
   selector: 'app-invite-user',
-  imports: [TsModal, TsSegmented, TsIcon],
+  imports: [Modal, Segmented, TsIcon],
   template: `
-    <ts-modal [open]="open()" size="md" labelledBy="invite-title" (closed)="closed.emit()">
+    <ui-modal [open]="open()" size="md" labelledBy="invite-title" (closed)="closed.emit()">
       <div modal-header>
-        <p class="ts-eyebrow">Users</p>
+        <p class="ui-eyebrow">Users</p>
         <h2 id="invite-title" class="iu-title">Invite someone</h2>
       </div>
       <form class="iu-form" novalidate (submit)="$event.preventDefault(); send()">
-        <label class="ts-field">
+        <label class="ui-field">
           <span>Full name <b>*</b></span>
           <input class="ui-control" [class.invalid]="nameError()" [value]="name()" (input)="name.set(value($event))" autocomplete="off" />
-          @if (nameError()) { <small class="ts-error" role="alert">{{ nameError() }}</small> }
+          @if (nameError()) { <small class="ui-error" role="alert">{{ nameError() }}</small> }
         </label>
-        <label class="ts-field">
+        <label class="ui-field">
           <span>Work email <b>*</b></span>
           <input class="ui-control" type="email" [class.invalid]="emailError()" [value]="email()" (input)="email.set(value($event))" placeholder="name@company.com" autocomplete="off" />
-          @if (emailError()) { <small class="ts-error" role="alert">{{ emailError() }}</small> }
+          @if (emailError()) { <small class="ui-error" role="alert">{{ emailError() }}</small> }
         </label>
-        <div class="ts-field">
+        <div class="ui-field">
           <span>Role</span>
-          <ts-segmented label="Role" [options]="roleOptions" [value]="role()" (valueChange)="role.set($any($event))" />
-          <small class="ts-hint">{{ roleHint() }}</small>
+          <ui-segmented label="Role" [options]="roleOptions" [value]="role()" (valueChange)="role.set($any($event))" />
+          <small class="ui-hint">{{ roleHint() }}</small>
         </div>
-        <fieldset class="ts-field">
+        <fieldset class="ui-field">
           <span>Location access <b>*</b></span>
           <div class="iu-locs">
             @for (site of store.sites; track site.slug) {
               <label><input type="checkbox" class="ui-checkbox" [checked]="locations().has(site.slug)" (change)="toggle(site.slug)" />{{ site.name }}</label>
             }
           </div>
-          @if (locError()) { <small class="ts-error" role="alert">{{ locError() }}</small> }
+          @if (locError()) { <small class="ui-error" role="alert">{{ locError() }}</small> }
         </fieldset>
         <button type="submit" hidden></button>
       </form>
       <div modal-footer class="flex w-full justify-end gap-2">
-        <button type="button" class="ts-btn ts-btn-secondary" (click)="closed.emit()">Cancel</button>
-        <button type="button" class="ts-btn ts-btn-primary" (click)="send()"><ts-icon name="mail" />Send invite</button>
+        <button type="button" class="ui-btn ui-btn-secondary" (click)="closed.emit()">Cancel</button>
+        <button type="button" class="ui-btn ui-btn-primary" (click)="send()"><ts-icon name="mail" />Send invite</button>
       </div>
-    </ts-modal>
+    </ui-modal>
   `,
   styles: `
     @reference "../../../../styles.css";

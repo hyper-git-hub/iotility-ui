@@ -1,10 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { BarChart, ChartCard, ChartSeries, LineChart } from '@iotility/shared-ui';
+import { BarChart, ChartCard, ChartSeries, LineChart, Segmented, StatCard } from '@iotility/shared-ui';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
-import { TsStatCard } from '../../../shared/ui/stat-card/stat-card';
 import { TsFloorPlan } from '../../../shared/ui/floor-plan/floor-plan';
-import { TsSegmented } from '../../../shared/ui/segmented/segmented';
 import { TsIcon } from '../../../shared/ui/icon';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { WorkspaceLinks } from '../workspace/sb-links';
@@ -20,7 +18,7 @@ import { RUN_LABEL, SEVERITY_LABEL, ago, count, grouped } from '../workspace/sb.
  */
 @Component({
   selector: 'app-overview-page',
-  imports: [RouterLink, TsPageHeader, TsStatCard, TsFloorPlan, TsSegmented, TsIcon, ChartCard, LineChart, BarChart],
+  imports: [RouterLink, TsPageHeader, StatCard, TsFloorPlan, Segmented, TsIcon, ChartCard, LineChart, BarChart],
   templateUrl: './overview-page.html',
   styleUrl: './overview-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,15 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { TsModal } from '../../../shared/ui/modal/modal';
-import { TsSwitch } from '../../../shared/ui/switch/switch';
 import { TsIcon } from '../../../shared/ui/icon';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { DeviceGroup } from '../workspace/sb.model';
 import { deviceTypeLabel } from '../workspace/sb.seed';
+import { Modal, Switch } from '@iotility/shared-ui';
 
 /** Create or edit a named group of controllable devices; admins decide if automation may use it. */
 @Component({
   selector: 'app-group-editor',
-  imports: [TsModal, TsSwitch, TsIcon],
+  imports: [Modal, Switch, TsIcon],
   templateUrl: './group-editor.html',
   styleUrl: './group-editor.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown } from '@iotility/shared-ui';
+import { DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown, StatCard } from '@iotility/shared-ui';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
-import { TsStatCard } from '../../../shared/ui/stat-card/stat-card';
 import { TsIcon } from '../../../shared/ui/icon';
 import { ListFoot } from '../../../shared/ui/list-foot/list-foot';
 import { SmartBuildingStore } from '../workspace/sb-store';
@@ -22,7 +21,7 @@ const SEVERITY_RANK: Record<AlertSeverity, number> = { critical: 0, high: 1, med
  */
 @Component({
   selector: 'app-alerts-page',
-  imports: [FilterBar, TsPageHeader, TsStatCard, TsIcon, ListFoot, AlertDrawer, ThresholdEditor],
+  imports: [FilterBar, TsPageHeader, StatCard, TsIcon, ListFoot, AlertDrawer, ThresholdEditor],
   templateUrl: './alerts-page.html',
   styleUrl: './alerts-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -64,4 +64,4 @@
 .runs p { @apply flex flex-wrap items-center gap-2 text-[13px] text-ink dark:text-white; }
 .runs small { @apply mt-0.5 block text-xs text-muted; }
 .runs time { @apply mt-0.5 block text-[11px] text-muted/80; }
-.run-enter { animation: ts-rise 380ms var(--ease-out) both; }
+.run-enter { animation: ui-rise 380ms var(--ease-out) both; }

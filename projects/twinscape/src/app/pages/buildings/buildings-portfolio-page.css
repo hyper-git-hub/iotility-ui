@@ -145,9 +145,9 @@
 .vendor[data-state='gray']::before { @apply bg-transparent ring-1 ring-muted ring-inset; }
 
 .sheet-actions { @apply mt-auto flex flex-wrap items-center gap-2 pt-1; }
-.sheet-actions .ts-btn-primary ts-icon { transition: transform 200ms var(--ease-out); }
+.sheet-actions .ui-btn-primary ts-icon { transition: transform 200ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) {
-  .sheet-actions .ts-btn-primary:hover ts-icon { transform: translateX(2px); }
+  .sheet-actions .ui-btn-primary:hover ts-icon { transform: translateX(2px); }
 }
 
 /* ── Table view ─────────────────────────────────────────────────────────────────────────────── */

@@ -1,31 +1,31 @@
 <ts-page-header title="Utilities & Reports" subtitle="Consumption with units and the period always named. Gaps in meter readings are flagged, never drawn as zero." [showPeriod]="true">
-  <button header-actions type="button" class="ts-btn ts-btn-secondary" (click)="exportCsv()"><ts-icon name="download" />Export CSV</button>
+  <button header-actions type="button" class="ui-btn ui-btn-secondary" (click)="exportCsv()"><ts-icon name="download" />Export CSV</button>
 </ts-page-header>
 
-<div class="ts-page">
+<div class="ui-page">
   <div class="toolbar">
-    <ts-segmented label="Utility" [options]="utilityOptions" [value]="utility()" (valueChange)="setUtility($event)" />
+    <ui-segmented label="Utility" [options]="utilityOptions" [value]="utility()" (valueChange)="setUtility($event)" />
     <p class="period-label"><ts-icon name="calendar" />{{ periodRange() }}</p>
   </div>
 
-  <section class="stats ts-stagger" aria-label="Period summary" [style.--accent]="meta().color">
+  <section class="stats ui-stagger" aria-label="Period summary" [style.--accent]="meta().color">
     <div class="stat" style="--i: 0">
-      <span class="ts-eyebrow">Total · {{ period().label }}</span>
+      <span class="ui-eyebrow">Total · {{ period().label }}</span>
       <strong>{{ format(stats().total) }}<small>{{ meta().unit }}</small></strong>
       <p>{{ meta().label }}, whole building</p>
     </div>
     <div class="stat" style="--i: 1">
-      <span class="ts-eyebrow">Average per {{ stats().unit }}</span>
+      <span class="ui-eyebrow">Average per {{ stats().unit }}</span>
       <strong>{{ format(stats().average) }}<small>{{ meta().unit }}</small></strong>
       <p>Measured {{ stats().unit }}s only</p>
     </div>
     <div class="stat" style="--i: 2">
-      <span class="ts-eyebrow">Peak {{ stats().unit }}</span>
+      <span class="ui-eyebrow">Peak {{ stats().unit }}</span>
       <strong>{{ format(stats().peak?.value) }}<small>{{ meta().unit }}</small></strong>
       <p>{{ stats().peak?.label }} · lowest {{ stats().low?.label }}</p>
     </div>
     <div class="stat" style="--i: 3" [class.warn]="gaps()">
-      <span class="ts-eyebrow">Data coverage</span>
+      <span class="ui-eyebrow">Data coverage</span>
       <strong>{{ (stats().coverage * 100).toFixed(0) }}<small>%</small></strong>
       <p>{{ gaps() ? gaps() + ' missing ' + stats().unit + (gaps() === 1 ? '' : 's') + ' — excluded from totals' : 'No gaps in readings' }}</p>
     </div>
@@ -50,11 +50,11 @@
   }
 
   <section class="lower">
-    <article class="ts-card compare">
-      <header class="ts-card-head">
+    <article class="ui-card compare">
+      <header class="ui-card-head">
         <div>
-          <h2 class="ts-card-title">Compare {{ utility() === 'gas' ? 'zones' : 'floors' }}</h2>
-          <p class="ts-card-sub">{{ period().long }}, by sub-meter</p>
+          <h2 class="ui-card-title">Compare {{ utility() === 'gas' ? 'zones' : 'floors' }}</h2>
+          <p class="ui-card-sub">{{ period().long }}, by sub-meter</p>
         </div>
       </header>
       @if (bands().length) {
@@ -78,7 +78,7 @@
           }
         </div>
       } @else {
-        <div class="ts-empty">
+        <div class="ui-empty">
           <svg viewBox="0 0 24 24"><path [attr.d]="meta().icon" /></svg>
           <strong>Not metered by floor</strong>
           <p>{{ meta().label }} is measured for the whole building only, so floors and zones can't be compared.</p>
@@ -86,11 +86,11 @@
       }
     </article>
 
-    <article class="ts-card meters">
-      <header class="ts-card-head">
+    <article class="ui-card meters">
+      <header class="ui-card-head">
         <div>
-          <h2 class="ts-card-title">Measured devices</h2>
-          <p class="ts-card-sub">Today, from sub-meters that report {{ meta().label.toLowerCase() }}</p>
+          <h2 class="ui-card-title">Measured devices</h2>
+          <p class="ui-card-sub">Today, from sub-meters that report {{ meta().label.toLowerCase() }}</p>
         </div>
       </header>
       @if (meters().length) {
@@ -110,7 +110,7 @@
                 }
               </div>
               @if (row.device.connectivity === 'offline') {
-                <span class="ts-chip" data-tone="warning" [tooltip]="'Last reading ' + ago(row.device.updatedAt, store.now())"><i></i>No reading</span>
+                <span class="ui-chip" data-tone="warning" [tooltip]="'Last reading ' + ago(row.device.updatedAt, store.now())"><i></i>No reading</span>
               } @else {
                 <span class="meter-value">{{ format(row.device.state.reading) }}<small>{{ meta().unit }}</small></span>
               }
@@ -121,7 +121,7 @@
           <ts-list-foot [shown]="meterLimit()" [total]="meters().length" [step]="20" (more)="meterLimit.set(meterLimit() + 20)" />
         }
       } @else {
-        <div class="ts-empty"><strong>No sub-meters</strong><p>Only the building meter measures {{ meta().label.toLowerCase() }}.</p></div>
+        <div class="ui-empty"><strong>No sub-meters</strong><p>Only the building meter measures {{ meta().label.toLowerCase() }}.</p></div>
       }
     </article>
   </section>

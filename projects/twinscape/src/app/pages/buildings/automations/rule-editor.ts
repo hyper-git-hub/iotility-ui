@@ -1,7 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { DateTimePicker, Dropdown, DropdownOption } from '@iotility/shared-ui';
-import { TsModal } from '../../../shared/ui/modal/modal';
-import { TsSegmented } from '../../../shared/ui/segmented/segmented';
+import { DateTimePicker, Dropdown, DropdownOption, Modal, Segmented } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { Rule, RuleActionKind, RuleTargetKind } from '../workspace/sb.model';
@@ -23,7 +21,7 @@ const CONDITIONS = [
 /** Trigger → conditions → action → target, in the order the design document describes a rule. */
 @Component({
   selector: 'app-rule-editor',
-  imports: [TsModal, TsSegmented, TsIcon, Dropdown, DateTimePicker],
+  imports: [Modal, Segmented, TsIcon, Dropdown, DateTimePicker],
   templateUrl: './rule-editor.html',
   styleUrl: './rule-editor.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

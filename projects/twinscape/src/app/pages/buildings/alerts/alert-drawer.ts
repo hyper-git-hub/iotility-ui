@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Dropdown, DropdownOption } from '@iotility/shared-ui';
-import { TsDrawer } from '../../../shared/ui/drawer/drawer';
+import { Drawer, Dropdown, DropdownOption } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { WorkspaceLinks } from '../workspace/sb-links';
@@ -13,7 +12,7 @@ import { CATEGORY_META } from './alert-meta';
 /** One alert: what, where, who owns it, its trail — and acknowledge, assign, resolve with a note. */
 @Component({
   selector: 'app-alert-drawer',
-  imports: [RouterLink, Dropdown, TsDrawer, TsIcon],
+  imports: [RouterLink, Dropdown, Drawer, TsIcon],
   templateUrl: './alert-drawer.html',
   styleUrl: './alert-drawer.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -3,13 +3,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
 import { TsFloorPlan } from '../../../shared/ui/floor-plan/floor-plan';
-import { TsSegmented } from '../../../shared/ui/segmented/segmented';
-import { TsDrawer } from '../../../shared/ui/drawer/drawer';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { LAYER_OPTIONS, planRooms } from '../workspace/sb-plan';
 import { MapLayer, Room } from '../workspace/sb.model';
 import { ago, airBand, count, grouped } from '../workspace/sb.format';
 import { RoomPanel } from './room-panel';
+import { Drawer, Segmented } from '@iotility/shared-ui';
 
 type MapView = 'plan' | 'list';
 const VIEW_OPTIONS = [
@@ -25,7 +24,7 @@ const LAYERS: MapLayer[] = ['occupancy', 'lighting', 'air'];
  */
 @Component({
   selector: 'app-building-map-page',
-  imports: [TsPageHeader, TsFloorPlan, TsSegmented, TsDrawer, RoomPanel],
+  imports: [TsPageHeader, TsFloorPlan, Segmented, Drawer, RoomPanel],
   templateUrl: './building-map-page.html',
   styleUrl: './building-map-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

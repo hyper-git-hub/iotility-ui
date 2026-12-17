@@ -96,7 +96,7 @@ tr.offline .dev-name { @apply text-muted; }
 .group { @apply flex flex-col gap-4 p-5; }
 .group-head { @apply flex items-start justify-between gap-3; }
 .group-name { @apply line-clamp-2 text-[15px] font-semibold text-ink dark:text-white; overflow-wrap: anywhere; }
-.group-head .ts-chip { @apply shrink-0 whitespace-nowrap; }
+.group-head .ui-chip { @apply shrink-0 whitespace-nowrap; }
 .group-note { @apply min-w-0 text-[11px] text-muted; }
 .group-desc { @apply mt-0.5 line-clamp-2 text-xs text-muted; }
 .group-stats { @apply grid grid-cols-3 gap-2; }
@@ -111,9 +111,9 @@ tr.offline .dev-name { @apply text-muted; }
   transition: transform 500ms var(--ease-out);
 }
 .group-foot { @apply mt-auto flex flex-wrap items-center gap-2 border-t border-line pt-4 dark:border-dark-line; }
-.ts-icon-btn.danger { @apply text-muted; }
+.ui-icon-btn.danger { @apply text-muted; }
 @media (hover: hover) and (pointer: fine) {
-  .ts-icon-btn.danger:hover { @apply text-danger; }
+  .ui-icon-btn.danger:hover { @apply text-danger; }
 }
 .group-new {
   @apply flex min-h-[12rem] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line p-6 text-center dark:border-dark-line;

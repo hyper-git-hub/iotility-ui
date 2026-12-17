@@ -1,9 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ChartCard, ChartSeries, LineChart, BarChart, Tooltip } from '@iotility/shared-ui';
+import { BarChart, ChartCard, ChartSeries, LineChart, Segmented, StatCard, Tooltip } from '@iotility/shared-ui';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
-import { TsSegmented } from '../../../shared/ui/segmented/segmented';
-import { TsStatCard } from '../../../shared/ui/stat-card/stat-card';
 import { TsIcon } from '../../../shared/ui/icon';
 import { ListFoot } from '../../../shared/ui/list-foot/list-foot';
 import { SmartBuildingStore } from '../workspace/sb-store';
@@ -25,7 +23,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  */
 @Component({
   selector: 'app-occupancy-page',
-  imports: [RouterLink, Tooltip, ChartCard, LineChart, BarChart, TsPageHeader, TsSegmented, TsStatCard, TsIcon, ListFoot],
+  imports: [RouterLink, Tooltip, ChartCard, LineChart, BarChart, TsPageHeader, Segmented, StatCard, TsIcon, ListFoot],
   templateUrl: './occupancy-page.html',
   styleUrl: './occupancy-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

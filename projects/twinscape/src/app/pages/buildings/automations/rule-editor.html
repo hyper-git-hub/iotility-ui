@@ -1,43 +1,43 @@
-<ts-modal [open]="open()" size="lg" labelledBy="rule-title" (closed)="closed.emit()">
+<ui-modal [open]="open()" size="lg" labelledBy="rule-title" (closed)="closed.emit()">
   <div modal-header>
-    <p class="ts-eyebrow">{{ editing() ? 'Edit rule' : 'New rule' }}</p>
+    <p class="ui-eyebrow">{{ editing() ? 'Edit rule' : 'New rule' }}</p>
     <h2 id="rule-title" class="re-title">{{ name() || 'Untitled rule' }}</h2>
   </div>
 
   <form class="re-form" novalidate (submit)="$event.preventDefault(); save()">
-    <label class="ts-field">
+    <label class="ui-field">
       <span>Rule name <b>*</b></span>
       <input class="ui-control" [class.invalid]="nameError()" [value]="name()" (input)="name.set(value($event))" placeholder="e.g. Vacancy shut-off — Board Room" maxlength="70" [attr.aria-invalid]="!!nameError()" />
-      @if (nameError()) { <small class="ts-error" role="alert">{{ nameError() }}</small> }
+      @if (nameError()) { <small class="ui-error" role="alert">{{ nameError() }}</small> }
     </label>
 
     <!-- 1 · Trigger -->
     <section class="re-step">
-      <header><span class="re-num">1</span><h3>When</h3><ts-segmented label="Trigger" size="sm" [options]="triggerOptions" [value]="triggerKind()" (valueChange)="setTrigger($event)" /></header>
+      <header><span class="re-num">1</span><h3>When</h3><ui-segmented label="Trigger" size="sm" [options]="triggerOptions" [value]="triggerKind()" (valueChange)="setTrigger($event)" /></header>
       @if (triggerKind() === 'schedule') {
         <div class="re-row" animate.enter="re-in">
-          <div class="ts-field w-40 shrink-0">
+          <div class="ui-field w-40 shrink-0">
             <span>Time ({{ store.site().zoneLabel }})</span>
             <shared-date-time-picker mode="time" [value]="time()" ariaLabel="Run time" (valueChange)="time.set($event)" />
           </div>
-          <div class="ts-field min-w-0 flex-1">
+          <div class="ui-field min-w-0 flex-1">
             <span>Days <b>*</b></span>
             <div class="re-days" role="group" aria-label="Days">
               @for (day of weekdays; track day; let i = $index) {
                 <button type="button" [class.on]="days().has(i)" [attr.aria-pressed]="days().has(i)" (click)="toggleDay(i)">{{ day }}</button>
               }
             </div>
-            @if (daysError()) { <small class="ts-error" role="alert">{{ daysError() }}</small> }
+            @if (daysError()) { <small class="ui-error" role="alert">{{ daysError() }}</small> }
           </div>
         </div>
       } @else {
         <div class="re-row" animate.enter="re-in">
-          <div class="ts-field min-w-0 flex-1">
+          <div class="ui-field min-w-0 flex-1">
             <span>Event</span>
-            <ts-segmented label="Occupancy event" [options]="eventOptions" [value]="event()" (valueChange)="setEvent($event)" />
+            <ui-segmented label="Occupancy event" [options]="eventOptions" [value]="event()" (valueChange)="setEvent($event)" />
           </div>
           @if (event() === 'vacancy') {
-            <div class="ts-field w-52 shrink-0" animate.enter="re-in">
+            <div class="ui-field w-52 shrink-0" animate.enter="re-in">
               <span>Vacancy delay</span>
               <div class="re-delay">
                 <button type="button" aria-label="Shorter delay" (click)="stepDelay(-15)">−</button>
@@ -45,7 +45,7 @@
                 <span>s</span>
                 <button type="button" aria-label="Longer delay" (click)="stepDelay(15)">+</button>
               </div>
-              @if (delayError()) { <small class="ts-error" role="alert">{{ delayError() }}</small> } @else { <small class="ts-hint">Continuous, verified vacancy. Default {{ store.siteConfig().vacancyDefaultSec }} s.</small> }
+              @if (delayError()) { <small class="ui-error" role="alert">{{ delayError() }}</small> } @else { <small class="ui-hint">Continuous, verified vacancy. Default {{ store.siteConfig().vacancyDefaultSec }} s.</small> }
             </div>
           }
         </div>
@@ -74,12 +74,12 @@
     <section class="re-step">
       <header><span class="re-num">3</span><h3>Then</h3></header>
       <div class="re-row">
-        <div class="ts-field min-w-0 flex-1">
+        <div class="ui-field min-w-0 flex-1">
           <span>Action</span>
-          <ts-segmented label="Action" [options]="actionOptions" [value]="actionKind()" (valueChange)="setAction($event)" />
+          <ui-segmented label="Action" [options]="actionOptions" [value]="actionKind()" (valueChange)="setAction($event)" />
         </div>
         @if (actionKind() === 'setpoint') {
-          <label class="ts-field w-36 shrink-0" animate.enter="re-in">
+          <label class="ui-field w-36 shrink-0" animate.enter="re-in">
             <span>Setpoint</span>
             <div class="re-delay">
               <input type="number" min="16" max="28" step="0.5" [value]="setpoint()" (input)="setpoint.set(+value($event))" aria-label="Setpoint in °C" />
@@ -89,17 +89,17 @@
         }
       </div>
       <div class="re-row">
-        <div class="ts-field shrink-0">
+        <div class="ui-field shrink-0">
           <span>Target</span>
-          <ts-segmented label="Target type" size="sm" [options]="targetKinds" [value]="targetKind()" (valueChange)="setTargetKind($event)" />
+          <ui-segmented label="Target type" size="sm" [options]="targetKinds" [value]="targetKind()" (valueChange)="setTargetKind($event)" />
         </div>
-        <div class="ts-field min-w-0 flex-1">
+        <div class="ui-field min-w-0 flex-1">
           <span>{{ targetKind() === 'group' ? 'Approved group' : 'Choose' }} <b>*</b></span>
           <shared-dropdown mode="single" [options]="targetOptions()" [selected]="targetId() ? [targetId()] : []" [searchable]="true" align="left" [matchTriggerWidth]="true" [showOptionIcons]="false" (optionSelected)="targetId.set($event.id)">
             <button dropdown-trigger type="button" class="ui-control re-trigger" [class.invalid]="targetError()"><span [class.text-muted]="!targetLabel()">{{ targetLabel() || 'Select a ' + targetKind() + '…' }}</span></button>
           </shared-dropdown>
-          @if (targetError()) { <small class="ts-error" role="alert">{{ targetError() }}</small> }
-          @if (targetKind() === 'group') { <small class="ts-hint">Rules can only switch groups an administrator has approved.</small> }
+          @if (targetError()) { <small class="ui-error" role="alert">{{ targetError() }}</small> }
+          @if (targetKind() === 'group') { <small class="ui-hint">Rules can only switch groups an administrator has approved.</small> }
         </div>
       </div>
     </section>
@@ -110,7 +110,7 @@
   </form>
 
   <div modal-footer class="flex w-full justify-end gap-2">
-    <button type="button" class="ts-btn ts-btn-secondary" (click)="closed.emit()">Cancel</button>
-    <button type="button" class="ts-btn ts-btn-primary" (click)="save()"><ts-icon name="check" />{{ editing() ? 'Save rule' : 'Create rule' }}</button>
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="closed.emit()">Cancel</button>
+    <button type="button" class="ui-btn ui-btn-primary" (click)="save()"><ts-icon name="check" />{{ editing() ? 'Save rule' : 'Create rule' }}</button>
   </div>
-</ts-modal>
+</ui-modal>

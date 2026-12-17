@@ -1,10 +1,10 @@
 <div class="rp" animate.enter="rp-swap">
   <header class="rp-head">
     <div class="min-w-0">
-      <p class="ts-eyebrow">{{ kindLabel[room().kind] }} · {{ store.floorLabel(room().floorId) }}</p>
+      <p class="ui-eyebrow">{{ kindLabel[room().kind] }} · {{ store.floorLabel(room().floorId) }}</p>
       <h2>{{ room().name }}</h2>
     </div>
-    <button type="button" class="ts-icon-btn rp-close" aria-label="Close room" (click)="closed.emit()"><ts-icon name="x" /></button>
+    <button type="button" class="ui-icon-btn rp-close" aria-label="Close room" (click)="closed.emit()"><ts-icon name="x" /></button>
   </header>
 
   <!-- Occupancy: the latest count, how fresh it is and what it is measured against. -->
@@ -25,7 +25,7 @@
           <span class="rp-big">{{ room().people }}</span>
           <span class="rp-cap">/ {{ room().capacity }} people</span>
         </div>
-        <span class="ts-chip" [attr.data-tone]="room().countStatus === 'live' ? 'success' : 'warning'">
+        <span class="ui-chip" [attr.data-tone]="room().countStatus === 'live' ? 'success' : 'warning'">
           <i></i>{{ room().countStatus === 'live' ? 'Live' : 'Late' }} · {{ ago(room().countUpdatedAt, store.now()) }}
         </span>
       </div>
@@ -62,7 +62,7 @@
   @if (cameras().length) {
     <section class="rp-section rp-cams">
       @for (camera of cameras(); track camera.id) {
-        <a class="ts-btn ts-btn-secondary ts-btn-sm" [routerLink]="links.to('cameras')" [queryParams]="{ camera: camera.id }">
+        <a class="ui-btn ui-btn-secondary ui-btn-sm" [routerLink]="links.to('cameras')" [queryParams]="{ camera: camera.id }">
           <ts-icon name="camera" /><span class="truncate">{{ cameras().length > 1 ? camera.name : 'View live camera' }}</span>
           @if (camera.status === 'offline') {
             <span class="text-danger">· offline</span>
@@ -78,8 +78,8 @@
       <header class="rp-section-head">
         <h3>Lighting <small>{{ lighting().on }}/{{ lighting().total }} on</small></h3>
         <div class="flex gap-1">
-          <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" [disabled]="!store.canControl()" (click)="allLights(true)">All on</button>
-          <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" [disabled]="!store.canControl()" (click)="allLights(false)">All off</button>
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!store.canControl()" (click)="allLights(true)">All on</button>
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!store.canControl()" (click)="allLights(false)">All off</button>
         </div>
       </header>
       <ul class="rp-devices">
@@ -105,7 +105,7 @@
                 <input class="rp-dim" type="range" min="10" max="100" step="10" [value]="device.state.level ?? 80" [disabled]="!store.canControl() || device.connectivity === 'offline'" (change)="dim(device, $event)" [attr.aria-label]="device.name + ' brightness'" />
               }
             </div>
-            <ts-switch [checked]="!!device.state.on" [disabled]="!store.canControl()" [label]="device.name" (checkedChange)="toggleLight(device, $event)" />
+            <ui-switch [checked]="!!device.state.on" [disabled]="!store.canControl()" [label]="device.name" (checkedChange)="toggleLight(device, $event)" />
           </li>
         }
       </ul>
@@ -120,9 +120,9 @@
         }
       </header>
       <div class="rp-stepper" [class.locked]="!store.canControl()">
-        <button type="button" class="ts-icon-btn" aria-label="Lower setpoint" [disabled]="!store.canControl()" (click)="stepSetpoint(-0.5)"><svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg></button>
+        <button type="button" class="ui-icon-btn" aria-label="Lower setpoint" [disabled]="!store.canControl()" (click)="stepSetpoint(-0.5)"><svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg></button>
         <output aria-live="polite"><strong>{{ shownSetpoint().toFixed(1) }}</strong>°C setpoint</output>
-        <button type="button" class="ts-icon-btn" aria-label="Raise setpoint" [disabled]="!store.canControl()" (click)="stepSetpoint(0.5)"><ts-icon name="plus" /></button>
+        <button type="button" class="ui-icon-btn" aria-label="Raise setpoint" [disabled]="!store.canControl()" (click)="stepSetpoint(0.5)"><ts-icon name="plus" /></button>
       </div>
     </section>
   }
@@ -131,7 +131,7 @@
   @if (room().automation) {
     <section class="rp-section">
       <header class="rp-section-head"><h3>Automation</h3>
-        <a class="ts-btn ts-btn-ghost ts-btn-sm" [routerLink]="links.to('automations')" [queryParams]="{ room: room().id, new: '1' }"><ts-icon name="plus" />Automate room</a>
+        <a class="ui-btn ui-btn-ghost ui-btn-sm" [routerLink]="links.to('automations')" [queryParams]="{ room: room().id, new: '1' }"><ts-icon name="plus" />Automate room</a>
       </header>
       @if (override(); as item) {
         <div class="rp-auto" data-state="override">
@@ -140,7 +140,7 @@
             <strong>Manual override · lights {{ item.state }}</strong>
             <p>Set by {{ item.setBy }} · ends {{ overrideExpiry() }}. Rules wait until it ends.</p>
           </div>
-          <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" [disabled]="!store.canControl()" (click)="store.clearOverride(item.id)">End</button>
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!store.canControl()" (click)="store.clearOverride(item.id)">End</button>
         </div>
       } @else {
         @switch (vacancy().kind) {
@@ -186,7 +186,7 @@
         }
         @if (store.canControl()) {
           <shared-dropdown class="rp-override" [options]="overrideOptions" align="left" placement="top" [showOptionIcons]="false" (optionSelected)="chooseOverride($event)">
-            <button dropdown-trigger type="button" class="ts-btn ts-btn-secondary ts-btn-sm w-full"><ts-icon name="lock" />Manual override…</button>
+            <button dropdown-trigger type="button" class="ui-btn ui-btn-secondary ui-btn-sm w-full"><ts-icon name="lock" />Manual override…</button>
           </shared-dropdown>
         }
       }

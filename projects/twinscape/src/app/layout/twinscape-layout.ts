@@ -4,7 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { TwinscapeHeader } from './header/twinscape-header';
 import { VerticalSidebar } from './vertical-sidebar/vertical-sidebar';
-import { ToasterOutlet } from '../shared/ui/toast/toaster-outlet';
+import { ToasterOutlet } from '@iotility/shared-ui';
 
 /** Must match the sidebar's own width transition (--sidebar-motion in sidebar.css). */
 const SIDEBAR_MOTION_MS = 260;

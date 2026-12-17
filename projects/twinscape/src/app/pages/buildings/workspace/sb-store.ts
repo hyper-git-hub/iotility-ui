@@ -1,6 +1,5 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import { secureStorage } from '@iotility/shared-ui';
-import { Toaster } from '../../../shared/ui/toast/toaster';
+import { secureStorage, Toaster } from '@iotility/shared-ui';
 import {
   Alert,
   AlertThreshold,

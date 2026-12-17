@@ -11,7 +11,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
   template: `
     <span class="tabular-nums">{{ summary() }}</span>
     @if (remaining() > 0) {
-      <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" (click)="more.emit()">Show {{ next() }} more</button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="more.emit()">Show {{ next() }} more</button>
     }
   `,
 })

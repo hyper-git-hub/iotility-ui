@@ -2,10 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown, Tooltip } from '@iotility/shared-ui';
+import { DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown, Segmented, Switch, Tooltip } from '@iotility/shared-ui';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
-import { TsSegmented } from '../../../shared/ui/segmented/segmented';
-import { TsSwitch } from '../../../shared/ui/switch/switch';
 import { TsIcon } from '../../../shared/ui/icon';
 import { ListFoot } from '../../../shared/ui/list-foot/list-foot';
 import { IconName } from '../../../shared/ui/icons';
@@ -40,7 +38,7 @@ const TYPE_ICON: Record<DeviceType, IconName> = {
  */
 @Component({
   selector: 'app-devices-page',
-  imports: [NgTemplateOutlet, RouterLink, FilterBar, Tooltip, TsPageHeader, TsSegmented, TsSwitch, TsIcon, CommandResults, GroupEditor, ListFoot],
+  imports: [NgTemplateOutlet, RouterLink, FilterBar, Tooltip, TsPageHeader, Segmented, Switch, TsIcon, CommandResults, GroupEditor, ListFoot],
   templateUrl: './devices-page.html',
   styleUrl: './devices-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

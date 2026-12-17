@@ -2,13 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
-import { DateTimePicker, Dropdown, DropdownOption } from '@iotility/shared-ui';
+import { DateTimePicker, Dropdown, DropdownOption, Segmented, Switch, Toaster } from '@iotility/shared-ui';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
-import { TsSegmented } from '../../../shared/ui/segmented/segmented';
-import { TsSwitch } from '../../../shared/ui/switch/switch';
 import { TsIcon } from '../../../shared/ui/icon';
 import { ListFoot } from '../../../shared/ui/list-foot/list-foot';
-import { Toaster } from '../../../shared/ui/toast/toaster';
 import { SiteConfig, SmartBuildingStore } from '../workspace/sb-store';
 import { AlertSeverity, AuditCategory, NotificationPrefs, PortalUser, Role } from '../workspace/sb.model';
 import { ROLE_LABEL, SEVERITY_LABEL, ago, stamp } from '../workspace/sb.format';
@@ -32,7 +29,7 @@ const PERMISSIONS: { label: string; admin: boolean; operator: boolean; viewer: b
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [NgTemplateOutlet, Dropdown, DateTimePicker, TsPageHeader, TsSegmented, TsSwitch, TsIcon, ListFoot, InviteUser],
+  imports: [NgTemplateOutlet, Dropdown, DateTimePicker, TsPageHeader, Segmented, Switch, TsIcon, ListFoot, InviteUser],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
