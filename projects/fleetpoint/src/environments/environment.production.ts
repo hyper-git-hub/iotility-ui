@@ -17,7 +17,6 @@ export const environment = {
   iotRealtimeStreamUrl: 'https://devgateway.hypernymbiz.com/iot-realtime-stream',
   sseTelemetryEnabled: true,
   notificationsUrl: 'https://devgateway.hypernymbiz.com/fms-fleet/api/notification',
-  overpassApiUrl: 'https://overpass-api.de/api/interpreter',
   firebase: {
     apiKey: "AIzaSyABXKV8XL-yirnv7Wz-gznDuM54dFGpxcA",
     authDomain: "gohyper-fleet.firebaseapp.com",
