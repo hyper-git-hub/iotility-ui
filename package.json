@@ -14,6 +14,7 @@
     "build:twinscape": "ng build twinscape",
     "build:map-styles": "node scripts/map-styles/build.mjs",
     "watch": "ng build --watch --configuration development",
+    "lint:boundaries": "node scripts/check-boundaries.mjs",
     "test": "ng test"
   },
   "prettier": {
