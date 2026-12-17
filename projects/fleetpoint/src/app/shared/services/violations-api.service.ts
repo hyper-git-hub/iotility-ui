@@ -18,19 +18,14 @@ export interface ViolationRecord {
   violation_name?: string | null;
   title?: string | null;
   speed: number | string | null;
-  speed_threshold?: number | string;
   /** Speed limit; the API sends it for every type, but it only means something for Speed. */
   threshold?: number | string;
   event_generation_time: string;
   created_at?: string | null;
   latitude: number | string;
   longitude: number | string;
-  lat?: number | string;
-  long?: number | string;
-  lng?: number | string;
   location: string;
   description: string;
-  name?: string | null;
   driver?: number | null;
   driver_name?: string | null;
   device_id?: string | null;
@@ -42,7 +37,6 @@ export interface ViolationRecord {
   /** DashCam evidence clip, when the event came with footage. */
   playback_url?: string | null;
   file_name?: string | null;
-  // Fields added by the violations push (hand-off #38). Optional until every server has them.
   severity?: ViolationSeverity | null;
   category?: string | null;
   source?: ViolationSource | null;
@@ -59,8 +53,6 @@ export interface ViolationRecord {
   job_name?: string | null;
   route_id?: number | null;
   route_name?: string | null;
-  /** Some builds send the route as one field. */
-  route?: string | { id?: number; name?: string } | null;
   /** Footage; each url already carries its access token. */
   media?: ViolationMedia[] | null;
 }
@@ -91,7 +83,6 @@ export interface ViolationTypeCatalog {
   severities: string[];
   sources: string[];
   reviewStatuses: string[];
-  fineStatuses: string[];
 }
 
 /** GET /common/violation/summary, normalised. null means the server didn't send that card. */
@@ -129,7 +120,6 @@ export interface FineSummary {
 /** POST /common/violation/manual body. */
 export interface ManualViolationBody {
   violation_type: number | null;
-  violation_name?: string;
   category: string;
   severity: ViolationSeverity;
   driver: number | null;
@@ -201,7 +191,7 @@ export interface ViolationFilters {
   end_datetime: string;
   time_zone: string;
   group: string;
-  // Server filters added by the violations push; comma lists. Empty means no filter.
+  /** Comma lists; empty means no filter. */
   severity?: string;
   category?: string;
   source?: string;
@@ -257,87 +247,65 @@ function record(value: unknown): Record<string, unknown> | null {
 }
 
 function strings(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((item) => (typeof item === 'string' ? item : String(pick(record(item), 'id', 'value', 'name', 'label') ?? '')))
-    .filter(Boolean);
+  return Array.isArray(value) ? value.map(String).filter(Boolean) : [];
 }
 
-/** {categories: [...], values: [...]} (the live API), [{name,count}], [[label,count]] or {label: count} → ViolationCount[]. */
+/** A chart series ({categories, values}) or a top list ([{driver_name | vehicle_name, count}]) → ViolationCount[]. */
 function counts(value: unknown): ViolationCount[] {
-  const series = record(value);
-  if (series && Array.isArray(series['categories']) && Array.isArray(series['values'])) {
-    const values = series['values'] as unknown[];
-    return (series['categories'] as unknown[]).map((label, index) => ({ label: String(label), count: num(values[index]) ?? 0 }));
-  }
   if (Array.isArray(value)) {
     return value.map((item) => {
-      if (Array.isArray(item)) return { label: String(item[0]), count: num(item[1]) ?? 0 };
       const row = record(item);
-      return {
-        label: String(pick(row, 'label', 'name', 'violation_type', 'type', 'date', 'day', 'hour', 'severity', 'category', 'driver_name', 'vehicle_name', 'key') ?? ''),
-        count: num(pick(row, 'count', 'total', 'value')) ?? 0,
-      };
+      return { label: String(pick(row, 'driver_name', 'vehicle_name') ?? ''), count: num(row?.['count']) ?? 0 };
     });
   }
-  const map = record(value);
-  return map ? Object.entries(map).map(([label, count]) => ({ label, count: num(count) ?? 0 })) : [];
+  const series = record(value);
+  const labels = Array.isArray(series?.['categories']) ? (series['categories'] as unknown[]) : [];
+  const values = Array.isArray(series?.['values']) ? (series['values'] as unknown[]) : [];
+  return labels.map((label, index) => ({ label: String(label), count: num(values[index]) ?? 0 }));
 }
 
 function normaliseSummary(data: unknown): ViolationSummary {
   const d = record(data) ?? {};
-  const fines = record(d['fines']);
   return {
-    total: num(pick(d, 'total', 'total_violations', 'count')),
-    critical: num(pick(d, 'critical')),
-    pendingReview: num(pick(d, 'pending_review', 'pending')),
-    unreviewed: num(pick(d, 'unreviewed')),
-    falsePositiveRate: num(pick(d, 'false_positive_rate')),
-    totalFines: num(fines ? pick(fines, 'total', 'assessed', 'total_amount', 'amount') : pick(d, 'total_fines', 'fines')),
+    total: num(d['total']),
+    critical: num(d['critical']),
+    pendingReview: num(d['pending_review']),
+    unreviewed: num(d['unreviewed']),
+    falsePositiveRate: num(d['false_positive_rate']),
+    totalFines: num(d['total_fines']),
     // A count: the header card and the Fines tab badge show how many fines are pending.
-    finesPending: num(fines ? pick(fines, 'pending_count', 'pending') : pick(d, 'fines_pending_count', 'fines_pending')),
-    scoreImpact: num(pick(d, 'score_impact')),
-    currency: (pick(fines ?? {}, 'currency') ?? pick(d, 'currency') ?? null) as string | null,
+    finesPending: num(d['fines_pending_count']),
+    scoreImpact: num(d['score_impact']),
+    currency: (d['currency'] as string | null) ?? null,
   };
 }
 
 function normaliseTypes(data: unknown): ViolationTypeCatalog {
-  const d = record(data);
-  const list = Array.isArray(data) ? data : (pick(d, 'types', 'data', 'violation_types') as unknown[]) ?? [];
-  const types = (Array.isArray(list) ? list : []).map((item) => {
+  const d = record(data) ?? {};
+  const types = (Array.isArray(d['types']) ? d['types'] : []).map((item) => {
     const row = record(item) ?? {};
     return {
-      id: num(pick(row, 'id', 'violation_type', 'type_id')) ?? 0,
-      name: String(pick(row, 'name', 'label', 'violation_name') ?? ''),
-      severity: (pick(row, 'severity') as ViolationSeverity) ?? null,
-      category: (pick(row, 'category') as string) ?? null,
-      source: (pick(row, 'source') as ViolationSource) ?? null,
+      id: num(row['id']) ?? 0,
+      name: String(row['name'] ?? ''),
+      severity: (row['severity'] as ViolationSeverity) ?? null,
+      category: (row['category'] as string) ?? null,
+      source: (row['source'] as ViolationSource) ?? null,
     };
   });
-  const lists = record(pick(d, 'dropdowns', 'options', 'filters')) ?? d;
-  const distinct = (key: keyof ViolationType) => [...new Set(types.map((type) => type[key]).filter(Boolean).map(String))];
-  const listOr = (fallback: string[], ...keys: string[]) => {
-    const found = strings(pick(lists, ...keys));
-    return found.length ? found : fallback;
-  };
   return {
     types,
-    categories: listOr(distinct('category'), 'categories', 'category'),
-    severities: listOr(['critical', 'high', 'medium', 'low'], 'severities', 'severity'),
-    sources: listOr(['telematics', 'dashcam', 'manual'], 'sources', 'source'),
-    reviewStatuses: listOr(['pending', 'acknowledged', 'confirmed', 'false_positive'], 'review_statuses', 'review_status'),
-    fineStatuses: listOr(['pending', 'paid', 'disputed', 'waived'], 'fine_statuses', 'fine_status'),
+    categories: strings(d['categories']),
+    severities: strings(d['severities']),
+    sources: strings(d['sources']),
+    reviewStatuses: strings(d['review_statuses']),
   };
 }
 
-function normaliseMap(data: unknown): { count: number; points: ViolationMapPoint[] } {
+/** Points come as compact arrays in the order `fields` names; `truncated` when the server capped them. */
+function normaliseMap(data: unknown): { count: number; truncated: boolean; points: ViolationMapPoint[] } {
   const d = record(data) ?? {};
-  const fields = (Array.isArray(d['fields']) ? d['fields'] : ['id', 'latitude', 'longitude', 'severity', 'category']) as string[];
-  const at = (name: string, fallback: number) => {
-    const index = fields.indexOf(name);
-    return index < 0 ? fallback : index;
-  };
-  const [id, lat, lng, severity, category] = [at('id', 0), at('latitude', 1), at('longitude', 2), at('severity', 3), at('category', 4)];
+  const fields = (Array.isArray(d['fields']) ? d['fields'] : []) as string[];
+  const [id, lat, lng, severity, category] = ['id', 'latitude', 'longitude', 'severity', 'category'].map((name) => fields.indexOf(name));
   const points = (Array.isArray(d['points']) ? (d['points'] as unknown[][]) : [])
     .map((point) => ({
       id: Number(point[id]),
@@ -347,23 +315,19 @@ function normaliseMap(data: unknown): { count: number; points: ViolationMapPoint
       category: (point[category] as string) ?? null,
     }))
     .filter((point) => Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
-  return { count: num(d['count']) ?? points.length, points };
+  return { count: num(d['count']) ?? points.length, truncated: d['truncated'] === true, points };
 }
 
 function normaliseFineSummary(data: unknown): FineSummary {
   const d = record(data) ?? {};
-  /* The live API sends each status as {count, amount}; the tiles show amounts. */
-  const amount = (...keys: string[]) => {
-    const value = pick(d, ...keys);
-    const nested = record(value);
-    return num(nested ? pick(nested, 'amount', 'total') : value);
-  };
+  // Each status comes as {count, amount}; the tiles show amounts.
+  const amount = (status: string) => num(record(d[status])?.['amount']);
   return {
-    assessed: amount('assessed_amount', 'assessed', 'total_assessed', 'total'),
-    paid: amount('paid', 'total_paid'),
-    pending: amount('pending', 'total_pending'),
-    disputed: amount('disputed', 'total_disputed', 'disputed_appealed'),
-    currency: (pick(d, 'currency') as string) ?? null,
+    assessed: num(d['assessed_amount']),
+    paid: amount('paid'),
+    pending: amount('pending'),
+    disputed: amount('disputed'),
+    currency: (d['currency'] as string | null) ?? null,
   };
 }
 
@@ -396,17 +360,17 @@ function configToApi(config: ViolationConfig): Record<string, unknown> {
 function normaliseAnalytics(data: unknown): ViolationAnalytics {
   const d = record(data) ?? {};
   return {
-    byType: counts(pick(d, 'by_type')),
-    trend: counts(pick(d, 'trend', 'over_time')),
-    byHour: counts(pick(d, 'by_hour')),
-    bySeverity: counts(pick(d, 'by_severity')),
-    byCategory: counts(pick(d, 'by_category')),
-    topDrivers: counts(pick(d, 'top_drivers')),
-    topVehicles: counts(pick(d, 'top_vehicles')),
+    byType: counts(d['by_type']),
+    trend: counts(d['trend']),
+    byHour: counts(d['by_hour']),
+    bySeverity: counts(d['by_severity']),
+    byCategory: counts(d['by_category']),
+    topDrivers: counts(d['top_drivers']),
+    topVehicles: counts(d['top_vehicles']),
   };
 }
 
-/** Header cards. Values the API doesn't provide for the whole filtered range are shown as '—'. */
+/** Header cards; '—' for a value the summary didn't send. */
 export interface ViolationPageSummary {
   total: number | string;
   critical: number | string;
@@ -454,16 +418,6 @@ export function violationDateRange(range: ViolationDateRange): {
 
 @Injectable({ providedIn: 'root' })
 export class ViolationsApiService {
-  readonly pageSummary = signal<ViolationPageSummary>({
-    total: 0,
-    critical: 0,
-    pending: 0,
-    finesPending: 0,
-    totalFines: '£0',
-    scoreImpact: 0,
-  });
-  /** True while a filtered violations request is in flight, so cards can show skeletons. */
-  readonly pageSummaryLoading = signal(false);
   /** Bumped after a change that moves the header cards (a fine or review saved), so the page reloads its summary. */
   readonly summaryChanged = signal(0);
   /** Filters of the list on screen (set by All Violations), so the page's Export matches it; null on other tabs. */
@@ -475,10 +429,6 @@ export class ViolationsApiService {
   >();
 
   constructor(private readonly http: HttpClient) {}
-
-  setPageSummary(summary: ViolationPageSummary): void {
-    this.pageSummary.set(summary);
-  }
 
   getViolations(filters: ViolationFilters): Observable<ApiResponse<{ count: number; data: ViolationRecord[] }>> {
     const params = this.listParams(filters);
@@ -537,20 +487,14 @@ export class ViolationsApiService {
   /** One violation, for the map popup (#7). */
   getViolation(id: number | string, timeZone: string): Observable<ViolationRecord | null> {
     return this.http
-      .get<ApiResponse<unknown>>(`${FLEET_API}/common/violation`, {
+      .get<ApiResponse<{ count: number; data: ViolationRecord[] }>>(`${FLEET_API}/common/violation`, {
         params: new HttpParams().set('id', id).set('time_zone', timeZone),
       })
-      .pipe(
-        map((response) => {
-          const data = record(response.data);
-          const rows = data && Array.isArray(data['data']) ? (data['data'] as ViolationRecord[]) : null;
-          return rows ? (rows[0] ?? null) : ((data as ViolationRecord | null) ?? null);
-        }),
-      );
+      .pipe(map((response) => response.data?.data?.[0] ?? null));
   }
 
   /** Every matching point for the map, no paging (#7). */
-  getMapPoints(scope: ViolationScope): Observable<{ count: number; points: ViolationMapPoint[] }> {
+  getMapPoints(scope: ViolationScope): Observable<{ count: number; truncated: boolean; points: ViolationMapPoint[] }> {
     return this.http
       .get<ApiResponse<unknown>>(`${FLEET_API}/common/violation/map`, { params: violationScopeParams(scope) })
       .pipe(map((response) => normaliseMap(response.data)));
@@ -601,14 +545,7 @@ export class ViolationsApiService {
     const params = fleetId ? new HttpParams().set('fleet_id', fleetId) : undefined;
     return this.http
       .get<ApiResponse<unknown>>(`${FLEET_API}/common/violation/config`, { params })
-      .pipe(
-        map((response) => {
-          const data = response.data;
-          // A list of configs (one per fleet) or a single object.
-          const one = Array.isArray(data) ? data[0] : (record(data)?.['config'] ?? data);
-          return configFromApi(record(one) ?? {});
-        }),
-      );
+      .pipe(map((response) => configFromApi(record(response.data) ?? {})));
   }
 
   saveConfig(config: ViolationConfig, fleetId?: number | string | null): Observable<ApiResponse<unknown>> {

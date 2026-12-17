@@ -37,7 +37,7 @@ export interface DashcamDeviceRecord {
 /** GET fms-fleet/api/common/violation row (the fields the FMS DashCam pages read). */
 export interface DashcamViolationRecord extends Partial<Pick<ViolationRecord,
   'severity' | 'category' | 'source' | 'review_status' | 'review_note' | 'reviewed_by' | 'reviewed_at' |
-  'fine_amount' | 'fine_status' | 'currency' | 'score_impact' | 'fleet_name' | 'job_name' | 'route_name' | 'route' | 'media' |
+  'fine_amount' | 'fine_status' | 'currency' | 'score_impact' | 'fleet_name' | 'job_name' | 'route_name' | 'media' |
   'latitude' | 'longitude'>> {
   id: number;
   vehicle: number | null;

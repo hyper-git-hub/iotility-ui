@@ -117,7 +117,7 @@ export class ViolationFines {
       return {
         id: record.id == null ? NOT_AVAILABLE : String(record.id),
         type: record.violation_name?.trim() || record.violation_type || NOT_AVAILABLE,
-        driver: record.driver_name || record.name || 'Unassigned',
+        driver: record.driver_name || 'Unassigned',
         vehicle: record.vehicle_name || (record.vehicle != null ? String(record.vehicle) : NOT_AVAILABLE),
         timestamp: formatDate(record.event_generation_time),
         fine: formatMoney(record.fine_amount, record.currency || fallback),

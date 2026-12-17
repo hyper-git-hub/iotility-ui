@@ -14,6 +14,8 @@ import { ExportRunnerService } from '../../shared/services/export-runner.service
 import { formatViolationMoney } from './violations.data';
 import { MaintenanceApiService } from '../../shared/services/maintenance-api.service';
 
+const NOT_AVAILABLE = '—';
+
 /** Scope used before any tab has published one (same as All Violations' default: today). */
 function defaultScope(): ViolationScope {
   return {
@@ -43,7 +45,7 @@ export class ViolationsPage {
   /** Scope the cards describe: the last one the list published (kept while another tab is open). */
   private readonly summaryScope = signal<string | null>(null);
   private readonly refreshTick = signal(0);
-  /** GET /violation/summary for summaryScope; 'failed' falls back to the list-derived pageSummary. */
+  /** GET /violation/summary for summaryScope. */
   private readonly remote = signal<{ state: 'loading' | 'ready' | 'failed'; summary: ViolationSummary | null }>({
     state: 'loading',
     summary: null,
@@ -53,26 +55,21 @@ export class ViolationsPage {
   /** The routed tab, so a saved manual violation can ask it to reload. */
   private activeTab: unknown = null;
 
-  /** Server summary when it answered; otherwise the current derivation (total from the list, rest '—'). */
+  /** Header cards from the summary; a card the server didn't send (or a failed load) shows '—'. */
   protected readonly summary = computed<ViolationPageSummary>(() => {
-    const fallback = this.api.pageSummary();
-    const { state, summary } = this.remote();
-    if (state !== 'ready' || !summary) return fallback;
+    const summary = this.remote().summary;
+    const value = (count: number | null | undefined) => count ?? NOT_AVAILABLE;
     return {
-      total: summary.total ?? fallback.total,
-      critical: summary.critical ?? fallback.critical,
-      pending: summary.pendingReview ?? fallback.pending,
-      finesPending: summary.finesPending ?? fallback.finesPending,
-      totalFines: summary.totalFines != null ? formatViolationMoney(summary.totalFines, summary.currency || this.accountCurrency()) : fallback.totalFines,
-      scoreImpact: summary.scoreImpact ?? fallback.scoreImpact,
+      total: value(summary?.total),
+      critical: value(summary?.critical),
+      pending: value(summary?.pendingReview),
+      finesPending: value(summary?.finesPending),
+      totalFines: summary?.totalFines != null ? formatViolationMoney(summary.totalFines, summary.currency || this.accountCurrency()) : NOT_AVAILABLE,
+      scoreImpact: value(summary?.scoreImpact),
     };
   });
-  // Card values become skeletons while the summary loads, or (fallback) while the list re-fetches;
-  // all page text stays visible.
-  protected readonly summaryLoading = computed(() => {
-    const state = this.remote().state;
-    return state === 'loading' || (state === 'failed' && this.api.pageSummaryLoading());
-  });
+  // Card values become skeletons while the summary loads; all page text stays visible.
+  protected readonly summaryLoading = computed(() => this.remote().state === 'loading');
   protected readonly manualViolationOpen = signal(false);
   protected readonly exporting = signal<ExportFormat | null>(null);
   /** Only the All Violations list publishes filters; there must be something in range to export. */
