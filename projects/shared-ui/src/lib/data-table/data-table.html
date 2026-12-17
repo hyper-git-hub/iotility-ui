@@ -70,6 +70,7 @@
           @for (r of displayedRows(); track r[rowIdentityKey()] ?? $index) {
             <tr
               [class.clickable-row]="rowsClickable() || expandableRows()"
+              [class.selectable-row]="rowsSelectable()"
               [class.selected-row]="isSelectedRow(r) || isExpandedRow(r)"
               (click)="selectRow(r)"
               [attr.aria-expanded]="expandableRows() ? isExpandedRow(r) : null"

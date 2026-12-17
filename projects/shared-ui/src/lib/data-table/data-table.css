@@ -112,12 +112,14 @@ tbody tr {
 .clickable-row {
   @apply cursor-pointer;
 }
-.clickable-row td:first-child {
+/* The accent bar marks rows that open, select or expand in place (a drawer, a panel, expanded stops),
+   not rows that only navigate to another page. */
+.selectable-row td:first-child {
   box-shadow: inset 2px 0 0 transparent;
   transition: box-shadow 150ms ease;
 }
-.clickable-row:hover td:first-child,
-.clickable-row.selected-row td:first-child {
+.selectable-row.clickable-row:hover td:first-child,
+.selectable-row.selected-row td:first-child {
   box-shadow: inset 2px 0 0 var(--color-brand-500);
 }
 .expanded-row > td {

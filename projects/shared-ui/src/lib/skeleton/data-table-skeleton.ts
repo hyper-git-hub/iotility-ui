@@ -11,6 +11,8 @@ import { Skeleton } from './skeleton';
 })
 export class DataTableSkeleton {
   readonly title = input('Data');
+  /** Mirrors DataTable.showHeader: hide the title row for tables shown without one. */
+  readonly showHeader = input(true);
   readonly columns = input(5);
   readonly columnLabels = input<string[]>([]);
   readonly rows = input(10);

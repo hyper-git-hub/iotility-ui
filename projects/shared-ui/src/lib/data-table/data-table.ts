@@ -113,7 +113,14 @@ export class DataTable implements AfterViewInit, OnDestroy {
   readonly actions = input<TableAction[]>([]);
   readonly rowsClickable = input(false);
   readonly expandableRows = input(false);
-  readonly selectedRowId = input<string | number | null>(null);
+  /**
+   * The row whose details are open (a drawer or panel), highlighted with the accent bar. Bind it, even
+   * to null, on tables whose rows open or select something in place: only those rows get the bar.
+   * Rows that just navigate away leave it unbound and get the hover tint without the bar.
+   */
+  readonly selectedRowId = input<string | number | null | undefined>(undefined);
+  /** Rows that open, select or expand in place show the accent bar on hover and while selected. */
+  protected readonly rowsSelectable = computed(() => this.expandableRows() || this.selectedRowId() !== undefined);
   readonly rowIdentityKey = input('id');
   readonly viewportHeight = input<number | null>(null);
   readonly cardHeight = input<number | null>(null);
@@ -225,7 +232,7 @@ export class DataTable implements AfterViewInit, OnDestroy {
   }
   protected isSelectedRow(row: TableRow): boolean {
     const selected = this.selectedRowId();
-    return selected !== null && String(row[this.rowIdentityKey()]) === String(selected);
+    return selected !== null && selected !== undefined && String(row[this.rowIdentityKey()]) === String(selected);
   }
   protected isExpandedRow(row: TableRow): boolean {
     return this.expandedRowIdentity() === String(row[this.rowIdentityKey()]);
