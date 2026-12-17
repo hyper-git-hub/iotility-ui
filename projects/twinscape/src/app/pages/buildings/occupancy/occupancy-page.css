@@ -31,8 +31,8 @@
 
 .table-wrap { @apply overflow-x-auto px-2 pb-2; }
 .chips { @apply text-right; }
-.chips .ts-chip { @apply my-0.5 whitespace-nowrap; }
-.chips .ts-chip + .ts-chip { @apply ml-1; }
+.chips .ui-chip { @apply my-0.5 whitespace-nowrap; }
+.chips .ui-chip + .ui-chip { @apply ml-1; }
 .view-in { animation: view-in 260ms var(--ease-out) both; }
 @keyframes view-in { from { opacity: 0; transform: translateY(5px); } }
 .row-btn { @apply text-left font-semibold text-ink no-underline dark:text-white; transition: color 150ms ease; }
@@ -44,7 +44,7 @@
 .util-bar i { @apply block h-full origin-left rounded-full bg-brand-600; transition: transform 600ms var(--ease-out), background-color 300ms ease; }
 .util-bar i.over { @apply bg-danger; }
 .util-pct { @apply w-10 shrink-0 text-right text-xs text-muted; font-variant-numeric: tabular-nums; }
-td .ts-chip + .ts-chip { @apply ml-1; }
+td .ui-chip + .ui-chip { @apply ml-1; }
 td ts-icon { @apply align-[-2px]; }
 
 .breach-list { @apply flex flex-1 flex-col gap-1 px-2 pb-2; }

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Dropdown, DropdownOption, Tooltip } from '@iotility/shared-ui';
+import { Dropdown, DropdownOption, Switch, Tooltip } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
-import { TsSwitch } from '../../../shared/ui/switch/switch';
+import { TsLightColor } from '../../../shared/ui/light-color/light-color';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { WorkspaceLinks } from '../workspace/sb-links';
 import { CommandOutcome, Device, Room } from '../workspace/sb.model';
@@ -30,7 +30,7 @@ const ROOM_KIND: Record<Room['kind'], string> = {
  */
 @Component({
   selector: 'app-room-panel',
-  imports: [RouterLink, Dropdown, Tooltip, TsIcon, TsSwitch],
+  imports: [RouterLink, Dropdown, Tooltip, TsIcon, TsLightColor, Switch],
   templateUrl: './room-panel.html',
   styleUrl: './room-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

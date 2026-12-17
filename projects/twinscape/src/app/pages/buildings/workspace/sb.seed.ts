@@ -11,10 +11,11 @@ import {
   PortalUser,
   Room,
   RoomKind,
-  RoomShape,
   Rule,
   RuleRun,
 } from './sb.model';
+import { LIGHT_COLORS } from '../../../shared/ui/light-color/light-color';
+import { floorPlanFor } from './sb.floor-plans';
 
 /**
  * Deterministic dummy data for the demo. Everything is generated from a seed so a reload shows the
@@ -46,6 +47,8 @@ export interface BuildingSite {
   readonly timeZone: string;
   /** "GST · UTC+4". */
   readonly zoneLabel: string;
+  /** Just added: its meters and counters have no history to report yet. */
+  readonly commissioning?: boolean;
 }
 
 export const SITES: readonly BuildingSite[] = [
@@ -67,6 +70,20 @@ export const SITES: readonly BuildingSite[] = [
   },
 ];
 
+/** Short building code that starts its device, camera and alert IDs, e.g. "NMT-0001". */
+export function siteCode({ slug, name }: Pick<BuildingSite, 'slug' | 'name'>): string {
+  if (slug === 'nakheel-a') return 'NMT';
+  if (slug === 'retaj-al-rayyan') return 'RAR';
+  const words = name.toUpperCase().match(/[A-Z0-9]+/g) ?? ['SITE'];
+  return (words.length > 1 ? words.map((word) => word[0]).join('') : words[0]).slice(0, 3);
+}
+
+/** "UTC+4", as it is today in that zone. */
+export function zoneOffset(timeZone: string): string {
+  const name = new Intl.DateTimeFormat('en-GB', { timeZone, timeZoneName: 'shortOffset' }).formatToParts().find((part) => part.type === 'timeZoneName')?.value ?? '';
+  return name.replace('GMT', 'UTC');
+}
+
 export function floorsFor(site: BuildingSite): Floor[] {
   const floors: Floor[] = [{ id: `${site.slug}:G`, buildingSlug: site.slug, label: 'Ground', short: 'G', level: 0 }];
   for (let level = 1; level <= site.floors; level++) {
@@ -75,36 +92,8 @@ export function floorsFor(site: BuildingSite): Floor[] {
   return floors;
 }
 
-interface RoomTemplate {
-  readonly key: string;
-  readonly name: string;
-  readonly kind: RoomKind;
-  readonly shape: RoomShape;
-  readonly capacity: number;
-}
-
-/**
- * One office floor, drawn in a 1000 × 560 box: a north row, a corridor and a south row. Every floor
- * uses it (the site-configuration step in the design document confirms the real boundaries).
- */
-const FLOOR_TEMPLATE: readonly RoomTemplate[] = [
-  { key: 'n1', name: 'Executive Office', kind: 'office', shape: { x: 24, y: 24, w: 168, h: 222 }, capacity: 4 },
-  { key: 'n2', name: 'Meeting Room A', kind: 'meeting', shape: { x: 200, y: 24, w: 124, h: 222 }, capacity: 8 },
-  { key: 'n3', name: 'Meeting Room B', kind: 'meeting', shape: { x: 332, y: 24, w: 124, h: 222 }, capacity: 6 },
-  { key: 'n4', name: 'Open Plan North', kind: 'open-plan', shape: { x: 464, y: 24, w: 292, h: 222 }, capacity: 36 },
-  { key: 'n5', name: 'Pantry', kind: 'pantry', shape: { x: 764, y: 24, w: 104, h: 222 }, capacity: 10 },
-  { key: 'n6', name: 'Restrooms', kind: 'restroom', shape: { x: 876, y: 24, w: 100, h: 222 }, capacity: 6 },
-  { key: 'c1', name: 'Corridor', kind: 'corridor', shape: { x: 24, y: 254, w: 952, h: 52 }, capacity: 20 },
-  { key: 's1', name: 'Reception', kind: 'lobby', shape: { x: 24, y: 314, w: 196, h: 222 }, capacity: 12 },
-  { key: 's2', name: 'Open Plan South', kind: 'open-plan', shape: { x: 228, y: 314, w: 324, h: 222 }, capacity: 40 },
-  { key: 's3', name: 'Focus Pods', kind: 'focus', shape: { x: 560, y: 314, w: 96, h: 222 }, capacity: 4 },
-  { key: 's4', name: 'Board Room', kind: 'boardroom', shape: { x: 664, y: 314, w: 152, h: 222 }, capacity: 14 },
-  { key: 's5', name: 'Server Room', kind: 'server', shape: { x: 824, y: 314, w: 76, h: 222 }, capacity: 2 },
-  { key: 's6', name: 'Core & Stairs', kind: 'core', shape: { x: 908, y: 314, w: 68, h: 222 }, capacity: 0 },
-];
-
 /** Rooms where people are counted and automation can act. */
-const COUNTED: ReadonlySet<RoomKind> = new Set(['office', 'meeting', 'open-plan', 'lobby', 'pantry', 'focus', 'boardroom']);
+export const COUNTED: ReadonlySet<RoomKind> = new Set(['office', 'meeting', 'open-plan', 'lobby', 'pantry', 'focus', 'boardroom']);
 
 /** Rough working-day occupancy curve by local hour (0–1). */
 export function dayCurve(hour: number): number {
@@ -119,15 +108,17 @@ export function localHour(timeZone: string, at = Date.now()): number {
   return (hour % 24) + minute / 60;
 }
 
+/** Which side of the building its stairs and lifts stand on. */
+export const hasSouthCore = (slug: string) => seeded(`core:${slug}`)() < 0.5;
+
 export function roomsFor(site: BuildingSite, floors: readonly Floor[], now: number): Room[] {
   const rand = seeded(`rooms:${site.slug}`);
   const busy = dayCurve(localHour(site.timeZone, now));
+  const southCore = hasSouthCore(site.slug);
   const rooms: Room[] = [];
   for (const floor of floors) {
-    for (const template of FLOOR_TEMPLATE) {
+    for (const template of floorPlanFor(floor.level, seeded(`plan:${floor.id}`), southCore)) {
       const counted = COUNTED.has(template.kind);
-      const ground = floor.level === 0;
-      const name = ground && template.key === 's1' ? 'Main Lobby' : template.name;
       const source = !counted ? 'none' : template.kind === 'open-plan' || template.kind === 'lobby' ? 'camera' : 'sensor';
       // A handful of feeds are missing or late, as the acceptance checks require.
       const roll = rand();
@@ -139,7 +130,7 @@ export function roomsFor(site: BuildingSite, floors: readonly Floor[], now: numb
         id: `${floor.id}:${template.key}`,
         buildingSlug: site.slug,
         floorId: floor.id,
-        name,
+        name: template.name,
         kind: template.kind,
         shape: template.shape,
         capacity: template.capacity,
@@ -164,6 +155,7 @@ const VENDORS: Record<DeviceType, readonly string[]> = {
   'gas-meter': ['Elster BK-G4'],
   switch: ['Lutron RA3 Switch', 'Shelly Pro 2'],
   light: ['Philips Hue Panel', 'Signify Interact', 'Lutron Ketra'],
+  socket: ['Schneider Wiser Socket', 'Shelly Plug S'],
   thermostat: ['Honeywell T10', 'Siemens RDG200'],
   'occupancy-camera': ['Hikvision DeepinView', 'Axis P3265'],
   'occupancy-sensor': ['Butlr Heatic 2', 'Density Open'],
@@ -177,12 +169,17 @@ const DEVICE_LABEL: Record<DeviceType, string> = {
   'gas-meter': 'Gas meter',
   switch: 'Smart switch',
   light: 'Light',
+  socket: 'Smart socket',
   thermostat: 'Thermostat',
   'occupancy-camera': 'Occupancy camera',
   'occupancy-sensor': 'People counter',
   'fire-detector': 'Fire detector',
   'air-quality': 'Air quality sensor',
 };
+
+/** Front-of-house and meeting spaces have colour-changing lights; everywhere else they are plain. */
+const COLOR_LIGHT_ROOMS: ReadonlySet<RoomKind> = new Set(['lobby', 'boardroom', 'meeting']);
+const SOCKET_ROOMS: ReadonlySet<RoomKind> = new Set(['office', 'pantry', 'lobby', 'open-plan']);
 
 export function deviceTypeLabel(type: DeviceType): string {
   return DEVICE_LABEL[type];
@@ -196,7 +193,7 @@ export function devicesFor(site: BuildingSite, floors: readonly Floor[], rooms: 
   const add = (type: DeviceType, floor: Floor, room: Room | null, name: string, state: Device['state'], control: Device['control'], groupIds: string[] = []) => {
     const offline = rand() < 0.032;
     devices.push({
-      id: `${site.slug === 'nakheel-a' ? 'NMT' : 'RAR'}-${String(serial++).padStart(4, '0')}`,
+      id: `${siteCode(site)}-${String(serial++).padStart(4, '0')}`,
       name,
       type,
       vendor: pick(type),
@@ -213,7 +210,7 @@ export function devicesFor(site: BuildingSite, floors: readonly Floor[], rooms: 
 
   for (const floor of floors) {
     const floorRooms = rooms.filter((room) => room.floorId === floor.id);
-    const lightGroup = `${site.slug}:grp:lights:${floor.short}`;
+    const lightGroup = floorLightGroupId(floor);
     add('electricity-meter', floor, null, `${floor.short} Main Distribution Board`, { reading: Math.round(80 + rand() * 120), unit: 'kWh' }, null);
     if (floor.level % 5 === 0) add('water-meter', floor, null, `${floor.short} Riser Water Meter`, { reading: Math.round(2 + rand() * 9), unit: 'm³' }, null);
     if (floor.level === 0) add('gas-meter', floor, null, 'Kitchen Gas Meter', { reading: Math.round(14 + rand() * 20), unit: 'm³' }, null);
@@ -224,10 +221,11 @@ export function devicesFor(site: BuildingSite, floors: readonly Floor[], rooms: 
         continue;
       }
       const lit = room.people === null ? rand() < 0.6 : room.people > 0 || rand() < 0.35;
+      const color = COLOR_LIGHT_ROOMS.has(room.kind) ? LIGHT_COLORS[Math.floor(rand() * LIGHT_COLORS.length)].hex : undefined;
       const lightCount = room.kind === 'open-plan' ? 2 : 1;
       for (let i = 0; i < lightCount; i++) {
         const level = lit ? 60 + Math.round(rand() * 40) : 0;
-        add('light', floor, room, `${room.name} ${lightCount > 1 ? `Panel ${i + 1}` : 'Lights'}`, { on: lit, level }, 'dimmer', [lightGroup]);
+        add('light', floor, room, `${room.name} ${lightCount > 1 ? `Panel ${i + 1}` : 'Lights'}`, { on: lit, level, color }, 'dimmer', [lightGroup]);
       }
       if (room.kind === 'meeting' || room.kind === 'boardroom' || room.kind === 'pantry') {
         add('switch', floor, room, `${room.name} Switch`, { on: lit }, 'toggle', [lightGroup]);
@@ -243,6 +241,12 @@ export function devicesFor(site: BuildingSite, floors: readonly Floor[], rooms: 
       }
     }
   }
+  // After everything else, so existing device ids and readings stay as they were.
+  for (const floor of floors) {
+    for (const room of rooms.filter((entry) => entry.floorId === floor.id && SOCKET_ROOMS.has(entry.kind))) {
+      add('socket', floor, room, `${room.name} Socket`, { on: rand() < 0.7 }, 'toggle');
+    }
+  }
   // Cameras whose feed is missing are the reason those rooms read "Unavailable".
   return devices.map((device) => {
     const room = rooms.find((entry) => entry.id === device.roomId);
@@ -253,18 +257,25 @@ export function devicesFor(site: BuildingSite, floors: readonly Floor[], rooms: 
   });
 }
 
+/** Every light and switch on one floor, as a group that rules and commands can target. */
+export function floorLightGroup(floor: Floor, deviceIds: readonly string[]): DeviceGroup {
+  return {
+    id: floorLightGroupId(floor),
+    name: `${floor.label === 'Ground' ? 'Ground Floor' : `Floor ${floor.level}`} Lights`,
+    buildingSlug: floor.buildingSlug,
+    description: 'Every light and switch on the floor',
+    deviceIds,
+    automationApproved: floor.level !== 0,
+  };
+}
+
+export const floorLightGroupId = (floor: Floor) => `${floor.buildingSlug}:grp:lights:${floor.short}`;
+
 export function groupsFor(site: BuildingSite, floors: readonly Floor[], devices: readonly Device[], rooms: readonly Room[]): DeviceGroup[] {
   const groups: DeviceGroup[] = [];
   for (const floor of floors.slice(0, 9)) {
-    const id = `${site.slug}:grp:lights:${floor.short}`;
-    groups.push({
-      id,
-      name: `${floor.label === 'Ground' ? 'Ground Floor' : `Floor ${floor.level}`} Lights`,
-      buildingSlug: site.slug,
-      description: 'Every light and switch on the floor',
-      deviceIds: devices.filter((device) => device.groupIds.includes(id)).map((device) => device.id),
-      automationApproved: floor.level !== 0,
-    });
+    const id = floorLightGroupId(floor);
+    groups.push(floorLightGroup(floor, devices.filter((device) => device.groupIds.includes(id)).map((device) => device.id)));
   }
   const meetingIds = rooms.filter((room) => room.kind === 'meeting' || room.kind === 'boardroom').map((room) => room.id);
   groups.push({
@@ -284,13 +295,14 @@ export function groupsFor(site: BuildingSite, floors: readonly Floor[], devices:
     deviceIds: devices.filter((device) => device.type === 'light' && lobby.includes(device.roomId ?? '')).map((device) => device.id),
     automationApproved: false,
   });
+  const north = new Set(rooms.filter((room) => room.shape.y + room.shape.h / 2 < 280).map((room) => room.id));
   groups.push({
     id: `${site.slug}:grp:thermostats-north`,
     name: 'North Wing Thermostats',
     buildingSlug: site.slug,
-    description: 'Thermostats in the north row of the lower floors',
+    description: 'Thermostats on the north side of the lower floors',
     deviceIds: devices
-      .filter((device) => device.type === 'thermostat' && /:n\d$/.test(device.roomId ?? '') && floors.slice(0, 6).some((floor) => floor.id === device.floorId))
+      .filter((device) => device.type === 'thermostat' && north.has(device.roomId ?? '') && floors.slice(0, 6).some((floor) => floor.id === device.floorId))
       .map((device) => device.id),
     automationApproved: true,
   });
@@ -302,13 +314,13 @@ export const PEOPLE = ['Aisha Rahman', 'Omar Haddad', 'Priya Nair', 'Daniel Cost
 
 export function alertsFor(site: BuildingSite, floors: readonly Floor[], rooms: readonly Room[], devices: readonly Device[], now: number): Alert[] {
   const at = (minutesAgo: number) => now - minutesAgo * MIN;
-  const room = (floorShort: string, key: string) => rooms.find((entry) => entry.id === `${site.slug}:${floorShort}:${key}`) ?? null;
+  const room = (floorShort: string, kind: RoomKind) => rooms.find((entry) => entry.floorId === `${site.slug}:${floorShort}` && entry.kind === kind) ?? null;
   const deviceIn = (roomId: string | undefined, type: Device['type']) => devices.find((device) => device.roomId === roomId && device.type === type) ?? null;
   const floorId = (short: string) => floors.find((floor) => floor.short === short)?.id ?? floors[0].id;
   const a = site.slug === 'nakheel-a';
   const list: Array<Omit<Alert, 'id' | 'buildingSlug'>> = [];
 
-  const smoke = room(a ? 'L8' : 'L4', 'n5');
+  const smoke = room(a ? 'L8' : 'L4', 'pantry');
   list.push({
     severity: 'critical',
     category: 'fire',
@@ -323,7 +335,7 @@ export function alertsFor(site: BuildingSite, floors: readonly Floor[], rooms: r
     status: 'active',
     history: [{ at: at(4), actor: 'Fire integration', action: 'Raised' }],
   });
-  const leak = room(a ? 'L8' : 'L6', 's6');
+  const leak = room(a ? 'L8' : 'L6', 'core');
   list.push({
     severity: 'high',
     category: 'leak',
@@ -341,7 +353,7 @@ export function alertsFor(site: BuildingSite, floors: readonly Floor[], rooms: r
       { at: at(31), actor: 'Omar Haddad', action: 'Acknowledged', note: 'Plumber on the way' },
     ],
   });
-  const stuffy = room(a ? 'L12' : 'L3', 's4');
+  const stuffy = room(a ? 'L12' : 'L3', 'boardroom');
   list.push({
     severity: 'medium',
     category: 'air',
@@ -356,12 +368,12 @@ export function alertsFor(site: BuildingSite, floors: readonly Floor[], rooms: r
     status: 'active',
     history: [{ at: at(17), actor: 'Air quality sensor', action: 'Raised' }],
   });
-  const crowded = room(a ? 'L5' : 'L2', 'n2');
+  const crowded = room(a ? 'L5' : 'L2', 'meeting');
   list.push({
     severity: 'medium',
     category: 'occupancy',
-    title: 'Over capacity — Meeting Room A',
-    detail: '11 people counted against a configured capacity of 8.',
+    title: `Over capacity — ${crowded?.name ?? 'Meeting room'}`,
+    detail: `${(crowded?.capacity ?? 8) + 3} people counted against a configured capacity of ${crowded?.capacity ?? 8}.`,
     floorId: crowded?.floorId ?? floorId('L5'),
     roomId: crowded?.id ?? null,
     deviceId: deviceIn(crowded?.id, 'occupancy-sensor')?.id ?? null,
@@ -411,8 +423,8 @@ export function alertsFor(site: BuildingSite, floors: readonly Floor[], rooms: r
     title: 'Humidity high — Server Room',
     detail: 'Relative humidity 61% for 40 minutes.',
     floorId: floorId('L2'),
-    roomId: room('L2', 's5')?.id ?? null,
-    deviceId: deviceIn(room('L2', 's5')?.id, 'air-quality')?.id ?? null,
+    roomId: room('L2', 'server')?.id ?? null,
+    deviceId: deviceIn(room('L2', 'server')?.id, 'air-quality')?.id ?? null,
     source: 'Air quality sensor',
     createdAt: at(1440 + 220),
     owner: 'Daniel Costa',

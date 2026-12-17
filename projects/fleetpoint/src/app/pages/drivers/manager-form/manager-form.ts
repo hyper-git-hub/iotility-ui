@@ -1,7 +1,6 @@
 import { Component, OnChanges, SimpleChanges, computed, input, output, signal, inject, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DateTimePicker, Dropdown, DropdownOption } from '@iotility/shared-ui';
-import { Modal } from '../../../shared/modal/modal';
+import { DateTimePicker, Dropdown, DropdownOption, Modal } from '@iotility/shared-ui';
 import { DriverApiService, DriverManager } from '../../../shared/services/driver-api.service';
 import { FormFlowService } from '../../../shared/services/form-flow.service';
 

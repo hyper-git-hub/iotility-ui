@@ -40,6 +40,13 @@ export interface RoomShape {
   readonly h: number;
 }
 
+/** The corner missing from an L-shaped room, e.g. the north-west one. */
+export interface RoomCut {
+  readonly corner: 'nw' | 'ne' | 'sw' | 'se';
+  readonly w: number;
+  readonly h: number;
+}
+
 /** Where a room's people count comes from. */
 export type CountSource = 'camera' | 'sensor' | 'none';
 /** A count is live, late (past the freshness threshold) or missing entirely. */
@@ -52,6 +59,7 @@ export interface Room {
   readonly name: string;
   readonly kind: RoomKind;
   readonly shape: RoomShape;
+  readonly cut?: RoomCut;
   readonly capacity: number;
   readonly source: CountSource;
   /** Site-approved for lighting automation. */
@@ -73,6 +81,7 @@ export type DeviceType =
   | 'gas-meter'
   | 'switch'
   | 'light'
+  | 'socket'
   | 'thermostat'
   | 'occupancy-camera'
   | 'occupancy-sensor'
@@ -86,6 +95,8 @@ export interface DeviceState {
   readonly on?: boolean;
   /** Dimmer level 0–100. */
   readonly level?: number;
+  /** Hex colour; only colour-changing lights have one. */
+  readonly color?: string;
   readonly setpoint?: number;
   readonly temperature?: number;
   /** Meter / sensor reading for the latest interval. */
@@ -102,6 +113,8 @@ export interface Device {
   readonly buildingSlug: string;
   readonly floorId: string;
   readonly roomId: string | null;
+  /** Where it hangs, in floor-plan units; the map finds a place when there is none. */
+  readonly position?: { readonly x: number; readonly y: number };
   readonly groupIds: readonly string[];
   readonly connectivity: Connectivity;
   readonly state: DeviceState;

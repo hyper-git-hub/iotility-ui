@@ -2,14 +2,17 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
-import { TsFloorPlan } from '../../../shared/ui/floor-plan/floor-plan';
-import { TsSegmented } from '../../../shared/ui/segmented/segmented';
-import { TsDrawer } from '../../../shared/ui/drawer/drawer';
+import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { LAYER_OPTIONS, planRooms } from '../workspace/sb-plan';
+import { toFloorMap, toFloorOverlays } from '../workspace/sb-floor-map';
 import { MapLayer, Room } from '../workspace/sb.model';
 import { ago, airBand, count, grouped } from '../workspace/sb.format';
+import { NoPlan } from '../workspace/no-plan';
+import { WorkspaceLinks } from '../workspace/sb-links';
+import { TsIcon } from '../../../shared/ui/icon';
 import { RoomPanel } from './room-panel';
+import { Drawer, Segmented } from '@iotility/shared-ui';
 
 type MapView = 'plan' | 'list';
 const VIEW_OPTIONS = [
@@ -20,18 +23,19 @@ const LAYERS: MapLayer[] = ['occupancy', 'lighting', 'air'];
 
 /**
  * Building Map: building → floor → room. The elevation rail picks a floor (with its live load), the
- * plan shows the floor under one data layer, and selecting a room opens everything about it. The list
- * view carries the same rooms for keyboard users and for floors without a drawn plan.
+ * floor map shows its rooms and devices under one data layer, and selecting a room opens everything
+ * about it. The list view carries the same rooms for keyboard users and for floors without a drawn plan.
  */
 @Component({
   selector: 'app-building-map-page',
-  imports: [TsPageHeader, TsFloorPlan, TsSegmented, TsDrawer, RoomPanel],
+  imports: [TsPageHeader, TsFloorMap, Segmented, Drawer, TsIcon, NoPlan, RoomPanel],
   templateUrl: './building-map-page.html',
   styleUrl: './building-map-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BuildingMapPage {
   protected readonly store = inject(SmartBuildingStore);
+  protected readonly links = inject(WorkspaceLinks);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -95,7 +99,8 @@ export class BuildingMapPage {
     return id ? (this.store.roomById().get(id) ?? null) : null;
   });
 
-  protected readonly plan = computed(() => planRooms(this.store, this.store.floorRooms(), this.layer(), this.store.alerts()));
+  protected readonly floorMap = computed(() => toFloorMap(this.store.floor(), this.store.floorRooms(), this.store.devices()));
+  protected readonly overlays = computed(() => toFloorOverlays(planRooms(this.store, this.store.floorRooms(), this.layer(), this.store.alerts()), this.layer()));
 
   /** Elevation rail: every floor, top down, with its live head-count against capacity. */
   protected readonly floors = computed(() => {
@@ -155,6 +160,11 @@ export class BuildingMapPage {
   protected select(id: string | null): void {
     this.selectedId.set(this.selectedId() === id ? null : id);
     this.syncUrl();
+  }
+
+  protected toggleDevice({ id, on }: { readonly id: string; readonly on: boolean }): void {
+    const device = this.store.deviceById().get(id);
+    if (device) this.store.setLights([id], on, `${device.name} ${on ? 'on' : 'off'}`);
   }
 
   protected lighting(room: Room) {

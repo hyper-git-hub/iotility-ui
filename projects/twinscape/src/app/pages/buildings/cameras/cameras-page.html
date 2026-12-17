@@ -1,15 +1,15 @@
 <ts-page-header title="Live Cameras" subtitle="Every camera in the building, live. Open one for playback, zoom and snapshots." />
 
-<div class="ts-page">
-  <section class="summary ts-stagger" aria-label="Camera summary">
-    <div style="--i: 0"><span class="ts-eyebrow">Cameras</span><strong>{{ grouped(counts().total) }}</strong></div>
-    <div style="--i: 1"><span class="ts-eyebrow">Live</span><strong class="text-success">{{ grouped(counts().live) }}</strong></div>
+<div class="ui-page">
+  <section class="summary ui-stagger" aria-label="Camera summary">
+    <div style="--i: 0"><span class="ui-eyebrow">Cameras</span><strong>{{ grouped(counts().total) }}</strong></div>
+    <div style="--i: 1"><span class="ui-eyebrow">Live</span><strong class="text-success">{{ grouped(counts().live) }}</strong></div>
     <button type="button" style="--i: 2" class="summary-link" [class.on]="status() === 'offline'" [attr.aria-pressed]="status() === 'offline'" (click)="showOffline()">
-      <span class="ts-eyebrow">Offline</span><strong [class.text-danger]="counts().offline">{{ grouped(counts().offline) }}</strong><ts-icon name="chevron" />
+      <span class="ui-eyebrow">Offline</span><strong [class.text-danger]="counts().offline">{{ grouped(counts().offline) }}</strong><ts-icon name="chevron" />
     </button>
-    <div style="--i: 3"><span class="ts-eyebrow">Recording</span><strong>{{ grouped(counts().recording) }}<small>/ {{ grouped(counts().security) }} security</small></strong></div>
+    <div style="--i: 3"><span class="ui-eyebrow">Recording</span><strong>{{ grouped(counts().recording) }}<small>/ {{ grouped(counts().security) }} security</small></strong></div>
     <div class="summary-tabs" style="--i: 4">
-      <ts-segmented label="Wall layout" size="sm" [options]="wallOptions" [value]="wall()" (valueChange)="setWall($event)" />
+      <ui-segmented label="Wall layout" size="sm" [options]="wallOptions" [value]="wall()" (valueChange)="setWall($event)" />
     </div>
   </section>
 
@@ -27,20 +27,20 @@
   />
 
   @if (!counts().total) {
-    <section class="ts-card">
-      <div class="ts-empty">
+    <section class="ui-card">
+      <div class="ui-empty">
         <ts-icon name="camera" />
         <strong>No cameras connected</strong>
         <p>Cameras appear here once the building's video recorder is integrated.</p>
       </div>
     </section>
   } @else if (!filtered().length) {
-    <section class="ts-card">
-      <div class="ts-empty">
+    <section class="ui-card">
+      <div class="ui-empty">
         <ts-icon name="search" />
         <strong>No cameras match</strong>
         <p>Nothing on this wall for the search and filters you set.</p>
-        <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm mt-2" (click)="clear()">Clear filters</button>
+        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm mt-2" (click)="clear()">Clear filters</button>
       </div>
     </section>
   } @else {
@@ -74,7 +74,7 @@
                   <span class="cam-sub">{{ floorShort(camera) }} · {{ camera.zone }}</span>
                 </span>
                 @if (camera.status === 'offline') {
-                  <span class="ts-chip" data-tone="danger"><i></i>Offline</span>
+                  <span class="ui-chip" data-tone="danger"><i></i>Offline</span>
                 } @else if (camera.ptz) {
                   <span class="cam-tag">PTZ</span>
                 }
@@ -88,9 +88,9 @@
         <span class="tabular-nums">{{ range() }}{{ activeFilters() ? ' · filtered' : '' }}</span>
         @if (pages() > 1) {
           <div class="pager">
-            <button type="button" class="ts-icon-btn" aria-label="Previous page" [disabled]="page() === 0" (click)="go(-1)"><ts-icon name="chevron" class="rotate-180" /></button>
+            <button type="button" class="ui-icon-btn" aria-label="Previous page" [disabled]="page() === 0" (click)="go(-1)"><ts-icon name="chevron" class="rotate-180" /></button>
             <span class="tabular-nums">Page {{ page() + 1 }} of {{ pages() }}</span>
-            <button type="button" class="ts-icon-btn" aria-label="Next page" [disabled]="page() >= pages() - 1" (click)="go(1)"><ts-icon name="chevron" /></button>
+            <button type="button" class="ui-icon-btn" aria-label="Next page" [disabled]="page() >= pages() - 1" (click)="go(1)"><ts-icon name="chevron" /></button>
           </div>
         }
       </footer>

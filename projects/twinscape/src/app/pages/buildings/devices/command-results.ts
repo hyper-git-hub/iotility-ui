@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { TsModal } from '../../../shared/ui/modal/modal';
 import { TsIcon } from '../../../shared/ui/icon';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { OUTCOME_LABEL } from '../workspace/sb.format';
+import { Modal } from '@iotility/shared-ui';
 
 /**
  * Per-device outcome of one command, as the acceptance check asks: which devices confirmed, which
@@ -10,11 +10,11 @@ import { OUTCOME_LABEL } from '../workspace/sb.format';
  */
 @Component({
   selector: 'app-command-results',
-  imports: [TsModal, TsIcon],
+  imports: [Modal, TsIcon],
   template: `
-    <ts-modal [open]="!!run()" size="md" labelledBy="cmd-title" (closed)="closed.emit()">
+    <ui-modal [open]="!!run()" size="md" labelledBy="cmd-title" (closed)="closed.emit()">
       <div modal-header class="min-w-0">
-        <p class="ts-eyebrow">Command results</p>
+        <p class="ui-eyebrow">Command results</p>
         <h2 id="cmd-title" class="cr-title">{{ run()?.label }}</h2>
       </div>
       @if (run(); as current) {
@@ -46,15 +46,15 @@ import { OUTCOME_LABEL } from '../workspace/sb.format';
         </ul>
       }
       <div modal-footer class="cr-foot">
-        <p class="ts-hint">Unconfirmed devices may still have switched; check them on site.</p>
+        <p class="ui-hint">Unconfirmed devices may still have switched; check them on site.</p>
         <div class="flex gap-2">
           @if (counts().pending === 0 && counts().failed + counts().unconfirmed > 0) {
-            <button type="button" class="ts-btn ts-btn-secondary" (click)="retry()"><ts-icon name="history" />Retry {{ counts().failed + counts().unconfirmed }}</button>
+            <button type="button" class="ui-btn ui-btn-secondary" (click)="retry()"><ts-icon name="history" />Retry {{ counts().failed + counts().unconfirmed }}</button>
           }
-          <button type="button" class="ts-btn ts-btn-primary" (click)="closed.emit()">Done</button>
+          <button type="button" class="ui-btn ui-btn-primary" (click)="closed.emit()">Done</button>
         </div>
       </div>
-    </ts-modal>
+    </ui-modal>
   `,
   styles: `
     @reference "../../../../styles.css";

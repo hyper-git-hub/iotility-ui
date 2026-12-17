@@ -16,15 +16,9 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
-import {
-  DateTimePicker,
-  Dropdown,
-  DropdownOption,
-  SmoothHeight,
-} from '@iotility/shared-ui';
+import { DateTimePicker, Dropdown, DropdownOption, SmoothHeight, Modal } from '@iotility/shared-ui';
 import { secureStorage } from '@iotility/shared-ui';
 import { forkJoin } from 'rxjs';
-import { Modal } from '../../../shared/modal/modal';
 import {
   DeviceOption,
   InventoryOption,

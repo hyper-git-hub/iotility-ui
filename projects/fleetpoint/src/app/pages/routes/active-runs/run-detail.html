@@ -1,4 +1,4 @@
-<app-modal [open]="runId()!==null" size="md" labelledBy="run-detail-title" (closed)="close()">
+<ui-modal [open]="runId()!==null" size="md" labelledBy="run-detail-title" (closed)="close()">
   <div modal-header><h2 id="run-detail-title">RUN-{{run()?.id ?? runId()}}</h2><p>@if(run();as run){{{run.route_name || 'Route run'}}}@else{<ui-skeleton class="inline-skeleton" width="9rem" height="0.75rem" radius="0.25rem"/>}</p></div>
   @if(run()){
     <section class="run-detail">
@@ -22,4 +22,4 @@
     <button type="button" class="shared-button-secondary" (click)="close()">Close</button>
     @if(editable()){<button type="button" class="shared-button-primary" [disabled]="!hasEdits()" (click)="save()">Save Changes</button>}
   </div>
-</app-modal>
+</ui-modal>

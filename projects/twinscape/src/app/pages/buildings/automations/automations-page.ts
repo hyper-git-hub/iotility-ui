@@ -1,13 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Dropdown, DropdownOption, Tooltip } from '@iotility/shared-ui';
+import { Dropdown, DropdownOption, Segmented, Switch, Toaster, Tooltip } from '@iotility/shared-ui';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
-import { TsSegmented } from '../../../shared/ui/segmented/segmented';
-import { TsSwitch } from '../../../shared/ui/switch/switch';
 import { TsIcon } from '../../../shared/ui/icon';
 import { ListFoot } from '../../../shared/ui/list-foot/list-foot';
-import { Toaster } from '../../../shared/ui/toast/toaster';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { WorkspaceLinks } from '../workspace/sb-links';
 import { Rule } from '../workspace/sb.model';
@@ -24,7 +21,7 @@ type Tab = 'rules' | 'overrides' | 'history';
  */
 @Component({
   selector: 'app-automations-page',
-  imports: [RouterLink, Dropdown, Tooltip, TsPageHeader, TsSegmented, TsSwitch, TsIcon, ListFoot, RuleEditor],
+  imports: [RouterLink, Dropdown, Tooltip, TsPageHeader, Segmented, Switch, TsIcon, ListFoot, RuleEditor],
   templateUrl: './automations-page.html',
   styleUrl: './automations-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

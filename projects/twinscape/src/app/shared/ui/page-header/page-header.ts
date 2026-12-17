@@ -1,21 +1,21 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
-import { Dropdown, DropdownOption } from '@iotility/shared-ui';
+import { Breadcrumb, Dropdown, DropdownOption, PageHeader, Segmented } from '@iotility/shared-ui';
 import { SmartBuildingStore } from '../../../pages/buildings/workspace/sb-store';
 import { PeriodId, Role } from '../../../pages/buildings/workspace/sb.model';
 import { PERIODS } from '../../../pages/buildings/workspace/sb.utilities';
-import { ROLE_LABEL, clock } from '../../../pages/buildings/workspace/sb.format';
-import { TsSegmented } from '../segmented/segmented';
+import { ROLE_LABEL, clock, count } from '../../../pages/buildings/workspace/sb.format';
 
 /**
- * Header every workspace page shares: breadcrumb, title, actions, then the context the page is
+ * The shared page header (ui-page-header, bar variant) with the Buildings workspace around it: the
+ * breadcrumb runs through the portfolio and the building; under the title sits the context the page is
  * filtered by — building, floor and reporting period — plus the building's local time and the demo
  * role (so the viewer/operator acceptance checks can be tried). The context lives in the store, so
  * it follows the operator from page to page.
  */
 @Component({
   selector: 'ts-page-header',
-  imports: [Dropdown, TsSegmented],
+  imports: [Dropdown, PageHeader, Segmented],
   templateUrl: './page-header.html',
   styleUrl: './page-header.css',
 })
@@ -31,7 +31,7 @@ export class TsPageHeader {
   private readonly router = inject(Router);
 
   protected readonly buildingOptions = computed<DropdownOption[]>(() =>
-    this.store.sites.map((site) => ({ id: site.slug, label: site.name, description: `${site.floors + 1} floors · ${site.zoneLabel}` })),
+    this.store.sites().map((site) => ({ id: site.slug, label: site.name, description: `${count(site.floors + 1, 'floor')} · ${site.zoneLabel}` })),
   );
   protected readonly floorOptions = computed<DropdownOption[]>(() =>
     this.store
@@ -46,14 +46,14 @@ export class TsPageHeader {
     label: ROLE_LABEL[role],
     description: role === 'admin' ? 'Everything, including users' : role === 'operator' ? 'Control devices, rules and alerts' : 'Read-only for assigned locations',
   }));
+  protected readonly crumbs = computed<Breadcrumb[]>(() => [
+    { label: 'Buildings', link: this.router.url.startsWith('/twinscape') ? '/twinscape/vertical/buildings' : '/vertical/buildings' },
+    { label: this.store.site().short },
+  ]);
   protected readonly localTime = computed(() => clock(this.store.now(), this.store.site().timeZone));
   protected readonly roleLabel = computed(() => ROLE_LABEL[this.store.role()]);
 
   protected selectPeriod(id: string): void {
     this.store.setPeriod(id as PeriodId);
-  }
-
-  protected goPortfolio(): void {
-    void this.router.navigateByUrl(this.router.url.startsWith('/twinscape') ? '/twinscape/vertical/buildings' : '/vertical/buildings');
   }
 }

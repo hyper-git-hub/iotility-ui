@@ -90,6 +90,7 @@ export function deviceStateText(device: Device): string {
     case 'light':
       return state.on ? `On · ${state.level ?? 100}%` : 'Off';
     case 'switch':
+    case 'socket':
       return state.on ? 'On' : 'Off';
     case 'thermostat':
       return `Set ${state.setpoint ?? '—'}°C`;

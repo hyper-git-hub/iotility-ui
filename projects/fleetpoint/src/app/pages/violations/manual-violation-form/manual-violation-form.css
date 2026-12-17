@@ -5,7 +5,7 @@
 .form-dropdown { @apply block; }
 .manual-violation-form textarea { @apply resize-none; }
 
-/* Tunes the shared modal through its --modal-* properties (see shared/modal/modal.css). */
+/* Tunes the shared modal through its --modal-* properties (see shared-ui modal.css). */
 
 :host {
  --modal-max-width: 34rem;

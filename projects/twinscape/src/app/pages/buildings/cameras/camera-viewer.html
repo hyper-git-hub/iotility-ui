@@ -1,4 +1,4 @@
-<ts-modal [open]="!!camera()" size="xl" labelledBy="cam-viewer-title" (closed)="closed.emit()">
+<ui-modal [open]="!!camera()" size="xl" labelledBy="cam-viewer-title" (closed)="closed.emit()">
   @if (view(); as cam) {
     <div modal-header class="vw-head">
       <h2 id="cam-viewer-title">{{ cam.name }}</h2>
@@ -72,13 +72,13 @@
           </div>
           <span class="vw-pos" [class.playback]="offset() < 0">{{ position() }}</span>
           <div class="vw-tools">
-            <button type="button" class="ts-icon-btn" aria-label="Zoom out" [disabled]="zoom() === 1" (click)="zoomBy(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35M8 11h6" /></svg></button>
+            <button type="button" class="ui-icon-btn" aria-label="Zoom out" [disabled]="zoom() === 1" (click)="zoomBy(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35M8 11h6" /></svg></button>
             <span class="vw-zoom tabular-nums" [attr.aria-label]="'Zoom ' + zoom() + ' times'">{{ zoom() }}×</span>
-            <button type="button" class="ts-icon-btn" aria-label="Zoom in" [disabled]="zoom() === 4" (click)="zoomBy(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35M11 8v6M8 11h6" /></svg></button>
+            <button type="button" class="ui-icon-btn" aria-label="Zoom in" [disabled]="zoom() === 4" (click)="zoomBy(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35M11 8v6M8 11h6" /></svg></button>
             <span class="vw-divider" aria-hidden="true"></span>
-            <button type="button" class="ts-icon-btn" aria-label="Save snapshot" [disabled]="cam.status === 'offline' && offset() === 0" (click)="snapshot()"><ts-icon name="camera" /></button>
+            <button type="button" class="ui-icon-btn" aria-label="Save snapshot" [disabled]="cam.status === 'offline' && offset() === 0" (click)="snapshot()"><ts-icon name="photo" /></button>
             @if (canFullscreen) {
-              <button type="button" class="ts-icon-btn" aria-label="Full screen" (click)="fullscreen()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg></button>
+              <button type="button" class="ui-icon-btn" aria-label="Full screen" (click)="fullscreen()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg></button>
             }
           </div>
         </div>
@@ -94,9 +94,9 @@
         <dl class="vw-facts">
           <div><dt>Status</dt><dd>
             @if (cam.status === 'live') {
-              <span class="ts-chip" data-tone="success"><i></i>Live</span>
+              <span class="ui-chip" data-tone="success"><i></i>Live</span>
             } @else {
-              <span class="ts-chip" data-tone="danger"><i></i>Offline · {{ ago(cam.lastFrameAt, store.now()) }}</span>
+              <span class="ui-chip" data-tone="danger"><i></i>Offline · {{ ago(cam.lastFrameAt, store.now()) }}</span>
             }
           </dd></div>
           <div><dt>Type</dt><dd>{{ cam.kind === 'analytics' ? 'People counting' : 'Security' }} · {{ sceneLabel[cam.scene] }}</dd></div>
@@ -109,7 +109,7 @@
               <dt>Recording</dt>
               <dd>
                 <span>{{ cam.recording ? 'On · ' + cam.retentionDays + ' days kept' : 'Off' }}</span>
-                <ts-switch size="sm" label="Continuous recording" [checked]="cam.recording" [disabled]="!store.canControl()" (checkedChange)="setRecording($event)" />
+                <ui-switch size="sm" label="Continuous recording" [checked]="cam.recording" [disabled]="!store.canControl()" (checkedChange)="setRecording($event)" />
               </dd>
             </div>
           }
@@ -137,10 +137,10 @@
 
         <div class="vw-links">
           @if (cam.roomId) {
-            <a class="ts-btn ts-btn-secondary ts-btn-sm" [routerLink]="links.to('map')" [queryParams]="{ room: cam.roomId }"><ts-icon name="map" />Show on map</a>
+            <a class="ui-btn ui-btn-secondary ui-btn-sm" [routerLink]="links.to('map')" [queryParams]="{ room: cam.roomId }"><ts-icon name="map" />Show on map</a>
           }
           @if (cam.deviceId) {
-            <a class="ts-btn ts-btn-ghost ts-btn-sm" [routerLink]="links.to('devices')" [queryParams]="{ floor: cam.floorId, type: 'occupancy-camera' }"><ts-icon name="chip" />Device</a>
+            <a class="ui-btn ui-btn-ghost ui-btn-sm" [routerLink]="links.to('devices')" [queryParams]="{ floor: cam.floorId, type: 'occupancy-camera' }"><ts-icon name="chip" />Device</a>
           }
         </div>
       </aside>
@@ -149,9 +149,9 @@
 
   @if (view(); as cam) {
     <div modal-footer class="vw-foot">
-      <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" [disabled]="cameras().length < 2" (click)="step(-1)"><ts-icon name="chevron" class="rotate-180" />Previous</button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="cameras().length < 2" (click)="step(-1)"><ts-icon name="chevron" class="rotate-180" />Previous</button>
       <span class="tabular-nums">{{ index() >= 0 ? index() + 1 : '–' }} of {{ cameras().length }}<kbd aria-hidden="true">←</kbd><kbd aria-hidden="true">→</kbd></span>
-      <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" [disabled]="cameras().length < 2" (click)="step(1)">Next<ts-icon name="chevron" /></button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="cameras().length < 2" (click)="step(1)">Next<ts-icon name="chevron" /></button>
     </div>
   }
-</ts-modal>
+</ui-modal>

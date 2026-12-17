@@ -3,7 +3,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { BarChart, ChartCard, ChartSeries, LineChart } from '@iotility/shared-ui';
-import { Building, buildingBySlug } from './buildings.data';
+import { Building, StatTile, buildingBySlug } from './buildings.data';
+import { count, grouped } from './workspace/sb.format';
 import { StatTileComponent } from './components/stat-tile/stat-tile';
 import { EsgCard } from './components/esg-card/esg-card';
 import { AlarmsCard } from './components/alarms-card/alarms-card';
@@ -33,6 +34,19 @@ export class BuildingDetailsPage {
 
   protected readonly building = computed(() => buildingBySlug(this.slug() ?? ''));
 
+  /** The demo records carry their own figures; a building added here shows what its floors report. */
+  protected readonly metrics = computed<readonly StatTile[]>(() => {
+    const metrics = this.building()?.metrics ?? [];
+    const live = this.store.portfolio().find((entry) => entry.site.slug === this.slug());
+    if (!live?.site.commissioning || !live.devices) return metrics;
+    const now: Readonly<Record<string, Pick<StatTile, 'value' | 'sub'>>> = {
+      'People inside': { value: grouped(live.people), sub: live.capacity ? `of ${grouped(live.capacity)} capacity` : 'No people counters yet' },
+      'Active alarms': { value: grouped(live.alerts), sub: `${count(live.devices - live.online, 'device')} offline` },
+      'Devices online': { value: grouped(live.online), sub: `of ${grouped(live.devices)} total` },
+    };
+    return metrics.map((metric) => ({ ...metric, ...now[metric.label] }));
+  });
+
   protected readonly occupancyCategories = computed(() => [...(this.building()?.occupancyChart.categories ?? [])]);
   protected readonly occupancySeries = computed<ChartSeries[]>(() => {
     const building = this.building();
@@ -58,7 +72,7 @@ export class BuildingDetailsPage {
 
   private focusBuilding(): void {
     const slug = this.slug();
-    if (slug && this.store.sites.some((site) => site.slug === slug)) this.store.setBuilding(slug);
+    if (slug) this.store.setBuilding(slug);
   }
 
   protected goBack(): void {

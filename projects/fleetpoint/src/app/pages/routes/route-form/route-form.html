@@ -1,4 +1,4 @@
-<app-modal [open]="open()" size="lg" labelledBy="route-form-title" (closed)="cancel()">
+<ui-modal [open]="open()" size="lg" labelledBy="route-form-title" (closed)="cancel()">
   <div modal-header><h2 id="route-form-title">{{editing()?'Edit Route':'Create Route'}}</h2><p>{{editing()?'Update route details, or reset the route to rebuild its journey':'Define route details and build the journey on the map'}}</p></div>
   <form id="route-form" class="route-form" [formGroup]="form" (ngSubmit)="submit()">
     <section class="route-fields">
@@ -21,4 +21,4 @@
     </section>
   </form>
   <div modal-footer class="form-actions"><button type="button" class="shared-button-secondary" (click)="cancel()">Cancel</button><button type="submit" form="route-form" class="shared-button-primary" [disabled]="saving()">{{saving()?(editing()?'Saving...':'Creating...'):(editing()?'Save Changes':'Create Route')}}</button></div>
-</app-modal>
+</ui-modal>

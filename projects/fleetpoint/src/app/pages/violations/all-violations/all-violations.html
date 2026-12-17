@@ -17,8 +17,11 @@
   </div>
 </shared-filter-bar>
 <section class="violations-workspace" [class.refreshing]="loading()">
-  <article class="map-panel"><header><h2>Violation Map</h2><div class="map-limit" role="group" aria-label="Violations shown on the map" tooltip="More fills slower, never laggier">@for (limit of mapLimitOptions; track limit) {<button type="button" [class.active]="mapLimit() === limit" [attr.aria-pressed]="mapLimit() === limit" (click)="setMapLimit(limit)">{{ limit / 1000 }}K</button>}</div><span>@if (loading()) { <ui-skeleton class="shown-skeleton" width="3.25rem" height="0.625rem" radius="9999px" /> } @else { {{ mapViolations().length.toLocaleString() }} on map@if (mapLoading()) { <em class="map-progress">· loading</em> } @else if (totalCount() > mapTarget()) { <em class="map-progress">· latest {{ mapTarget().toLocaleString() }} of {{ totalCount().toLocaleString() }}</em> } }</span></header><div class="map-legend"><span><i class="speeding"></i>Speeding</span><span><i class="behaviour"></i>Behaviour</span><span><i class="safety"></i>Safety</span><span><i class="compliance"></i>Compliance</span><span><i class="geozone"></i>Geozone</span></div><app-violation-map [violations]="mapViolations()" [selectedId]="selected()?.id ?? null" (violationSelected)="selectViolation($event)" /></article>
-  <div class="violations-list">@if (loading()) {<app-progress-bar />}
+  <article class="map-panel"><header><h2>Violation Map</h2>@if (!mapFromServer()) {<div class="map-limit" role="group" aria-label="Violations shown on the map" tooltip="More fills slower, never laggier">@for (limit of mapLimitOptions; track limit) {<button type="button" [class.active]="mapLimit() === limit" [attr.aria-pressed]="mapLimit() === limit" (click)="setMapLimit(limit)">{{ limit / 1000 }}K</button>}</div>}<span>@if (loading() || (mapFromServer() && mapLoading())) { <ui-skeleton class="shown-skeleton" width="3.25rem" height="0.625rem" radius="9999px" /> } @else { {{ mapViolations().length.toLocaleString() }} on map@if (mapLoading()) { <em class="map-progress">· loading</em> } @else if (!mapFromServer() && totalCount() > mapTarget()) { <em class="map-progress">· latest {{ mapTarget().toLocaleString() }} of {{ totalCount().toLocaleString() }}</em> } }</span></header><div class="map-legend"><span><i class="speeding"></i>Speeding</span><span><i class="behaviour"></i>Behaviour</span><span><i class="safety"></i>Safety</span><span><i class="compliance"></i>Compliance</span><span><i class="geozone"></i>Geozone</span></div><app-violation-map [violations]="mapViolations()" [selectedId]="selected()?.id ?? null" [selectedRecord]="selected()" [detailState]="detailState()" (violationSelected)="selectViolation($event)" /></article>
+  <div class="violations-list">
+    @if (loading()) {
+    <ui-data-table-skeleton [showHeader]="false" [showToolbar]="false" [columns]="columns.length" [columnLabels]="columnLabels" [rows]="8" [leadingVisual]="true" [twoLineFirstColumn]="true" [minTableWidth]="880" />
+    } @else {
     <shared-data-table [showHeader]="false" [showToolbar]="false" [columns]="columns" [rows]="rows()" [clientSideSearch]="false" [rowsClickable]="true" [selectedRowId]="selected()?.id ?? null" [cardHeight]="490" [minTableWidth]="880" [showBottomPanel]="!!selected()" (rowSelected)="selectRow($event)" [pagination]="paginationConfig()" (pageChange)="changePage($event)">
       <ng-template tableCell="type" let-row><span class="violation-cell"><span class="type-icon-badge" [style.background]="violationIconBackground(row['type'])" [style.color]="violationIconColor(row['type'])" [innerHTML]="violationIcon(row['type'])"></span><span><strong>{{row['type']}}</strong><small>{{row['location']}}</small></span></span></ng-template>
       <ng-template tableCell="driver" let-row><span class="driver-cell"><i>{{initials(row['driver'])}}</i><span><strong>{{firstName(row['driver'])}}</strong><small>{{row['vehicle']}}</small></span></span></ng-template>
@@ -26,10 +29,47 @@
       <ng-template tableCell="severity" let-row><span class="severity" [attr.data-severity]="row['severity'].toLowerCase()"><i></i>{{row['severity']}}</span></ng-template>
       <ng-template tableCell="speedDisplay" let-row><span class="speed" [class.exceeded]="row['thresholdKph']>0 && row['speedKph']>row['thresholdKph']">@if(row['speedKph']>0){<strong>{{row['speedKph']}}</strong>@if(row['thresholdKph']>0){<small>/{{row['thresholdKph']}}</small>}}@else{—}</span></ng-template>
       <ng-template tableCell="timestamp" let-row>{{timeOnly(row['timestamp'])}}</ng-template>
-      <ng-template tableCell="fineDisplay" let-row>{{row['fine']>0?('£'+row['fine']):'—'}}</ng-template>
-      <ng-template tableCell="review" let-row><span class="review" [attr.data-review]="row['review'].toLowerCase()">{{row['review']}}</span></ng-template>
-      <ng-template tableBottomPanel>@if(selected();as item){<section class="violation-details"><button type="button" aria-label="Close details" (click)="selected.set(null);$event.stopPropagation()">×</button><strong>{{item.title}}</strong><p>{{item.driver}} · {{item.vehicle}} · Device {{item.device}}</p><p>{{item.timestamp}} · {{item.location}}</p>@if(item.geozone !== notAvailable){<p>Geozone: {{item.geozone}}</p>}<span>{{item.description}}</span>@if(item.playbackUrl){<a class="footage-link" [href]="item.playbackUrl" target="_blank" rel="noopener">View footage</a>}</section>}</ng-template>
+      <ng-template tableCell="fineDisplay" let-row>{{row['fineDisplay']}}</ng-template>
+      <ng-template tableCell="review" let-row>@if(row['reviewStatus']){<span class="review" [attr.data-review]="row['reviewStatus']">{{row['review']}}</span>}@else{—}</ng-template>
+      <ng-template tableBottomPanel>@if(selected();as item){<section class="violation-details"><button type="button" aria-label="Close details" (click)="select(null);$event.stopPropagation()">×</button><strong>{{item.title}}</strong>
+        @if(item.partial){
+          <p>{{item.category}} · {{item.severity}}</p>
+          @if(detailState()==='error'){<p class="detail-state" role="alert">Couldn't load this violation's details.</p>}
+          @else{<p class="detail-state" aria-live="polite"><ui-skeleton width="9rem" height="0.5rem" radius="9999px" /><span>Loading details…</span></p>}
+        } @else {
+          <p>{{item.driver}} · {{item.vehicle}} · Device {{item.device}}</p>
+          <p>{{item.timestamp}} · {{item.location}}</p>
+          <p>{{item.category}} · {{item.severity}} · {{item.source}}@if(item.reviewStatus){ · <span class="review" [attr.data-review]="item.reviewStatus">{{item.review}}</span>}</p>
+          @if(item.fleet !== notAvailable || item.route !== notAvailable){<p>@if(item.fleet !== notAvailable){Fleet: {{item.fleet}}}@if(item.fleet !== notAvailable && item.route !== notAvailable){ · }@if(item.route !== notAvailable){Route: {{item.route}}}</p>}
+          @if(item.geozone !== notAvailable){<p>Geozone: {{item.geozone}}</p>}
+          @if(item.fineDisplay !== notAvailable || item.scoreImpact !== notAvailable){<p>@if(item.fineDisplay !== notAvailable){Fine: {{item.fineDisplay}}@if(item.fineStatus !== notAvailable){ ({{item.fineStatus}})}}@if(item.fineDisplay !== notAvailable && item.scoreImpact !== notAvailable){ · }@if(item.scoreImpact !== notAvailable){Score impact: {{item.scoreImpact}}}</p>}
+          <span>{{item.description}}</span>
+          @if(item.media.length){
+            @let clip = mediaClip(item);
+            <div class="detail-media">
+              @if(item.media.length > 1){<div class="media-cameras" role="group" aria-label="Camera">@for(media of item.media; track media.url; let i = $index){<button type="button" [class.active]="clip === media" [attr.aria-pressed]="clip === media" (click)="mediaIndex.set(i);$event.stopPropagation()">{{media.camera || 'Camera ' + (i + 1)}}</button>}</div>}
+              @if(isImage(clip.url)){<img [src]="clip.url" [alt]="(clip.camera || 'Camera') + ' footage'" />}
+              @else{<video [src]="clip.url" controls preload="metadata" playsinline></video>}
+              <a class="footage-link" [href]="clip.url" target="_blank" rel="noopener">Open footage</a>
+            </div>
+          } @else if(item.playbackUrl){<a class="footage-link" [href]="item.playbackUrl" target="_blank" rel="noopener">View footage</a>}
+          @if(canReview(item) || item.fineStatusKey === 'pending' || item.fineStatusKey === 'disputed'){
+            <div class="detail-actions" (click)="$event.stopPropagation()">
+              @if(canReview(item)){
+                @if(item.reviewStatus !== 'acknowledged'){<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!!acting()" (click)="reviewViolation(item, 'acknowledged')">{{ acting() === 'acknowledged' ? 'Saving…' : 'Mark Reviewed' }}</button>}
+                <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="!!acting()" (click)="reviewViolation(item, 'confirmed')">{{ acting() === 'confirmed' ? 'Raising…' : 'Raise Fine' }}</button>
+                <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" [disabled]="!!acting()" (click)="reviewViolation(item, 'false_positive')">False Positive</button>
+              } @else {
+                <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="!!acting()" (click)="setFineStatus(item, 'paid')">{{ acting() === 'paid' ? 'Saving…' : 'Mark Paid' }}</button>
+                @if(item.fineStatusKey === 'pending'){<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!!acting()" (click)="setFineStatus(item, 'disputed')">Dispute</button>}
+                <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" [disabled]="!!acting()" (click)="setFineStatus(item, 'waived')">Waive</button>
+              }
+            </div>
+          }
+        }
+      </section>}</ng-template>
 
     </shared-data-table>
+    }
   </div>
 </section>

@@ -1,9 +1,8 @@
 @reference "../../../styles.css";
 
-.profile-page { @apply min-h-full p-5 text-ink dark:text-white sm:p-8; }
+.profile-page { @apply min-h-full text-ink dark:text-white;
+  padding: var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom); }
 .page-heading { @apply mb-5; }
-.page-heading h1 { @apply text-xl font-bold; }
-.page-heading p { @apply mt-1 text-xs text-muted dark:text-brand-300; }
 .profile-layout { @apply grid items-start gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]; }
 .identity-card { @apply rounded-2xl border border-line bg-white dark:border-dark-line dark:bg-dark-canvas/40; }
 .info-card { @apply rounded-2xl border border-line bg-white dark:border-dark-line dark:bg-dark-canvas/40; }

@@ -1,15 +1,7 @@
 @reference "../../../styles.css";
 .dashcam-page {
-  @apply grid content-start gap-4 p-5 text-ink dark:text-white;
-}
-.dashcam-heading {
-  @apply flex items-end justify-between gap-4;
-}
-.dashcam-heading h1 {
-  @apply text-xl font-bold;
-}
-.dashcam-heading p {
-  @apply mt-1 text-xs text-muted dark:text-brand-300;
+  @apply grid content-start gap-4 text-ink dark:text-white;
+  padding: var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom);
 }
 .dashcam-stats {
   @apply grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5;
@@ -25,9 +17,4 @@
 }
 .dashcam-tabs span {
   @apply rounded-full bg-canvas px-2 py-0.5 text-[10px] dark:bg-dark-canvas;
-}
-@media (max-width: 700px) {
-  .dashcam-heading {
-    @apply items-start flex-col;
-  }
 }

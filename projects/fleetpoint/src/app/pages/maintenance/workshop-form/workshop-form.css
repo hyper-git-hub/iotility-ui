@@ -1,5 +1,5 @@
 @reference "../../../../styles.css";
-.workshop-form{@apply grid gap-3 sm:grid-cols-2;}.workshop-form .full{@apply sm:col-span-2;}.form-dropdown{@apply block;}/* Tunes the shared modal through its --modal-* properties (see shared/modal/modal.css). */:host {
+.workshop-form{@apply grid gap-3 sm:grid-cols-2;}.workshop-form .full{@apply sm:col-span-2;}.form-dropdown{@apply block;}/* Tunes the shared modal through its --modal-* properties (see shared-ui modal.css). */:host {
 --modal-max-width: 32rem;
 --modal-overflow: visible;
 --modal-content-overflow: visible}

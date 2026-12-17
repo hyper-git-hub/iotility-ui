@@ -1,0 +1,108 @@
+@reference "../../styles/theme.css";
+@reference "tailwindcss";
+
+:host {
+  @apply block min-w-0;
+}
+
+.ph-top {
+  @apply flex flex-wrap items-end justify-between gap-x-6 gap-y-3;
+}
+.ph-heading {
+  @apply min-w-0 flex-1;
+}
+
+/* Breadcrumb: ancestors are quiet, the current page reads in ink; the middle yields first. */
+.ph-crumbs {
+  @apply mb-1.5 flex min-w-0 items-center gap-1 whitespace-nowrap text-[11px] font-medium text-muted dark:text-brand-300;
+}
+.ph-crumbs > * {
+  @apply shrink-0;
+}
+.ph-crumbs > :is(a, span):not(.ph-current) {
+  @apply min-w-0 shrink truncate;
+}
+.ph-crumbs a {
+  @apply text-inherit no-underline transition-colors;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ph-crumbs a:hover {
+    @apply text-brand-600 dark:text-white;
+  }
+}
+.ph-crumbs a:focus-visible {
+  @apply rounded-sm outline-2 outline-offset-2 outline-brand-500;
+}
+.ph-crumbs svg {
+  @apply size-3 opacity-60;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ph-current {
+  @apply text-ink dark:text-white;
+}
+
+.ph-title {
+  @apply flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1;
+}
+h1 {
+  @apply m-0 text-[22px] font-bold leading-tight tracking-tight text-ink dark:text-white;
+}
+.ph-sub {
+  @apply mt-1 max-w-3xl text-[13px] text-muted dark:text-brand-300;
+}
+.ph-sub:empty {
+  display: none;
+}
+.ph-sub ::ng-deep p {
+  @apply m-0;
+}
+
+.ph-actions {
+  @apply flex flex-wrap items-center justify-end gap-2;
+}
+.ph-actions:empty {
+  display: none;
+}
+
+.ph-context {
+  @apply mt-4 flex flex-wrap items-center gap-2;
+}
+.ph-context:empty {
+  display: none;
+}
+
+/*
+ * Bar (default): a white band across the content area with the page padding inside it. Inside a
+ * padded page the app sets --page-bleed-x/-top to that padding and the band reaches past it to the
+ * edges; at the top of an unpadded workspace (Twinscape) they stay 0.
+ */
+:host(.bar) {
+  /* Only top and sides: a page may still set the gap below the header. */
+  margin-top: calc(-1 * var(--page-bleed-top, 0px));
+  margin-inline: calc(-1 * var(--page-bleed-x, 0px));
+}
+:host(.bar) .ph {
+  @apply border-b border-line bg-white dark:border-dark-line dark:bg-dark-surface;
+}
+:host(.bar) .ph-top {
+  @apply mx-auto max-w-[1920px] pt-5;
+  padding-inline: var(--page-pad-x, 1rem);
+}
+:host(.bar) .ph-top:last-child,
+:host(.bar) .ph-top:has(+ .ph-context:empty) {
+  @apply pb-5;
+}
+:host(.bar) .ph-context {
+  @apply mx-auto mt-0 max-w-[1920px] pb-4 pt-4;
+  padding-inline: var(--page-pad-x, 1rem);
+}
+
+@media (max-width: 639px) {
+  .ph-actions {
+    @apply w-full justify-start;
+  }
+}

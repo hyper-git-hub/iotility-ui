@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
-import { Modal } from '../modal/modal';
+import { Modal } from '@iotility/shared-ui';
 import { FeedbackDialogBridgeService } from './feedback-dialog-bridge.service';
 
 export interface FormSubmitOptions<T> {

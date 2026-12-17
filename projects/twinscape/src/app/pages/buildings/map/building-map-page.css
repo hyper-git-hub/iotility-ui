@@ -84,7 +84,7 @@ tr.selected { @apply bg-brand-50/70 dark:bg-brand-500/10; }
 .legend span { @apply inline-flex items-center gap-1.5; }
 .legend .legend-hint { @apply ml-auto hidden lg:inline-flex; }
 .sw { @apply inline-block h-2.5 w-4 rounded-[3px]; }
-.sw-ramp { background: linear-gradient(90deg, rgb(124 58 237 / 0.14), rgb(124 58 237 / 0.76)); }
+.sw-ramp { background: linear-gradient(90deg, #4b0b80, #8c62ae); }
 .sw-light { background: radial-gradient(circle, #fcd34d, #f59e0b); box-shadow: 0 0 8px rgb(245 158 11 / 0.6); }
 .sw-off { @apply border border-line bg-canvas dark:border-dark-line dark:bg-white/5; }
 .sw-hatch {

@@ -1,31 +1,27 @@
 <section class="users-roles-page">
   <ui-blocking-loader [visible]="actionLoading() && !userModalOpen() && !roleModalOpen() && !assignModalOpen()" [compact]="true" label="Saving changes..." />
 
-  <header class="page-heading">
-    <div>
-      <h1>Users &amp; Roles</h1>
-      <p>Manage FleetPoint users, access groups, and permissions</p>
-    </div>
-    <div class="heading-actions">
+  <ui-page-header title="Users &amp; Roles" subtitle="Manage FleetPoint users, access groups, and permissions">
+    <div page-actions class="heading-actions">
       @if (activeTab() === 'users') {
-        <button type="button" class="primary-action" (click)="openCreateUser()">
+        <button type="button" class="ui-btn ui-btn-primary" (click)="openCreateUser()">
           <span
-            class="color-icon size-4"
+            class="color-icon"
             style="--icon: url('/assets/fleetpoint/icons/plus.svg')"
             aria-hidden="true"
           ></span
           >Add user
         </button>
       } @else {
-        <button type="button" class="secondary-action" (click)="openAssignUsers()">
+        <button type="button" class="ui-btn ui-btn-secondary" (click)="openAssignUsers()">
           Assign users to a group
         </button>
-        <button type="button" class="primary-action" (click)="openCreateRole()">
+        <button type="button" class="ui-btn ui-btn-primary" (click)="openCreateRole()">
           + Add access group
         </button>
       }
     </div>
-  </header>
+  </ui-page-header>
 
   <nav sharedTabIndicator class="management-tabs" aria-label="User and role management">
     <button type="button" [class.active]="activeTab() === 'users'" (click)="selectTab('users')">
@@ -59,6 +55,9 @@
             [columns]="userColumns"
             [rows]="userRows()"
             [actions]="userActions"
+            [rowsClickable]="true"
+            [selectedRowId]="viewedUser()?.guid ?? null"
+            rowIdentityKey="guid"
             [clientSideSearch]="false"
             [showPrimaryAction]="false"
             [showExport]="false"
@@ -72,6 +71,7 @@
             searchPlaceholder="Search users by name or email"
             (searchChange)="userSearchChanged($event)"
             (headerFilterChange)="selectStatusFilter($event)"
+            (rowSelected)="openUser($event)"
             (rowAction)="handleUserAction($event)"
           />
         </div>
@@ -139,7 +139,7 @@
   }
 </section>
 
-<app-modal
+<ui-modal
   #userModal
   [open]="userModalOpen()"
   size="lg"
@@ -302,9 +302,9 @@
       {{ selectedUser() ? 'Save changes' : 'Create user' }}
     </button>
   </div>
-</app-modal>
+</ui-modal>
 
-<app-modal
+<ui-modal
   #roleModal
   [open]="roleModalOpen()"
   size="xl"
@@ -434,9 +434,9 @@
       {{ selectedRole() ? 'Update group' : 'Create group' }}
     </button>
   </div>
-</app-modal>
+</ui-modal>
 
-<app-modal
+<ui-modal
   #assignModal
   [open]="assignModalOpen()"
   size="lg"
@@ -532,4 +532,38 @@
       Assign users
     </button>
   </div>
-</app-modal>
+</ui-modal>
+
+<ui-drawer [open]="!!viewedUser()" label="User details" (closed)="closeUser()">
+  @if (shownUser(); as user) {
+    <div drawer-header class="user-drawer-head">
+      @if (user.user_image || user.image; as image) {
+        <img class="user-drawer-avatar" [src]="image" alt="" />
+      } @else {
+        <span class="user-drawer-avatar" aria-hidden="true">{{ viewedInitials(user) }}</span>
+      }
+      <div class="ui-drawer-title">
+        <h2>{{ userName(user) }}</h2>
+        <p>{{ user.email }}</p>
+        <span class="ui-chip" [attr.data-tone]="userActive(user) ? 'success' : null"><i></i>{{ userActive(user) ? 'Active' : 'Inactive' }}</span>
+      </div>
+    </div>
+  }
+  @if (shownUser(); as user) {
+    <dl class="ui-facts">
+      <div><dt>Phone</dt><dd>@if (user.phone) { <a [href]="'tel:' + user.phone">{{ user.phone }}</a> } @else { — }</dd></div>
+      <div><dt>Access group</dt><dd>{{ user.group || 'Unassigned' }}</dd></div>
+      <div><dt>Access</dt><dd>{{ user.write ? 'Read & write' : 'Read only' }}</dd></div>
+      <div><dt>Department</dt><dd>{{ user.department || 'Not assigned' }}</dd></div>
+      <div><dt>Designation</dt><dd>{{ user.designation || '—' }}</dd></div>
+      <div><dt>Work location</dt><dd>{{ user.work_location || '—' }}</dd></div>
+      <div><dt>Date joined</dt><dd>{{ userDate(user.date_joined) }}</dd></div>
+    </dl>
+  }
+  @if (shownUser(); as user) {
+    <div drawer-footer class="user-drawer-actions">
+      <button type="button" class="ui-btn ui-btn-ghost" (click)="deleteViewedUser(user)">Delete</button>
+      <button type="button" class="ui-btn ui-btn-primary" (click)="editViewedUser(user)">Edit user</button>
+    </div>
+  }
+</ui-drawer>

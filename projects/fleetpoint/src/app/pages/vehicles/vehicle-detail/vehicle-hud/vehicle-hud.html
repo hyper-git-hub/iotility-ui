@@ -112,19 +112,41 @@
       <div class="hud-speed-scale"><span>0</span><span>30</span><b>• 60</b><span>90</span><span>120</span><span>150</span><span>180</span></div>
       <div class="hud-speed-trend">
         <header><span><i></i>Last 15 min trend</span><small>Live speed · {{ shownSpeed() }} km/h</small></header>
+        <div class="trend-plot">
+        <div class="trend-y" aria-hidden="true"><span>{{ trendMaxSpeed }}</span><span>0</span></div>
+        <div class="trend-chart" (pointermove)="trendPointer($event)" (pointerleave)="trendLeave()">
         <svg viewBox="0 0 320 50" preserveAspectRatio="none" aria-label="Speed readings collected during this session">
-          <defs><linearGradient id="hudTrendFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".35"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient></defs>
+          <defs>
+            <linearGradient id="hudTrendFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".35"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient>
+            <!-- Everything above the limit line: the part of the trend drawn in the over-limit colour. -->
+            <clipPath id="hudTrendOver"><rect x="0" y="-10" width="330" [attr.height]="(trendLimitY() ?? -10) + 10"/></clipPath>
+          </defs>
           @if (trendLimitY() !== null) {
             <line class="trend-limit" x1="0" [attr.y1]="trendLimitY()" x2="320" [attr.y2]="trendLimitY()"/>
             <text x="8" [attr.y]="(trendLimitY() ?? 10) - 4">LIMIT {{ speedLimit() }}</text>
           }
           <path class="trend-area" [attr.d]="speedTrendArea()"/>
           <path class="trend-line" [attr.d]="speedTrendPath()"/>
+          @if (trendLimitY() !== null) {
+            <path class="trend-line over" [attr.d]="speedTrendPath()" clip-path="url(#hudTrendOver)"/>
+          }
           @if (hasSpeedTrend()) {
-            <circle class="trend-dot-ring" cx="318" [attr.cy]="trendEndY()" r="6"/>
-            <circle class="trend-dot" cx="318" [attr.cy]="trendEndY()" r="3"/>
+            <circle class="trend-dot-ring" [class.over]="trendEndOver()" cx="318" [attr.cy]="trendEndY()" r="6"/>
+            <circle class="trend-dot" [class.over]="trendEndOver()" cx="318" [attr.cy]="trendEndY()" r="3"/>
           }
         </svg>
+        @if (trendHover(); as hover) {
+          <div class="trend-hover" aria-hidden="true">
+            <i class="trend-guide" [style.left.%]="hover.left"></i>
+            <i class="trend-hover-dot" [class.over]="hover.over" [style.left.%]="hover.left" [style.top.%]="hover.top"></i>
+            <span class="trend-tip" [class.over]="hover.over" [attr.data-align]="hover.align" [style.left.%]="hover.left">
+              <strong>{{ hover.speed }} km/h@if (hover.over) { <em>over limit</em>}</strong><small>{{ hover.live ? 'Now' : hover.time }}</small>
+            </span>
+          </div>
+        }
+        </div>
+        <div class="trend-x" aria-hidden="true"><span>{{ trendSpanLabel() }}</span><span>Now</span></div>
+        </div>
       </div>
     </div>
 

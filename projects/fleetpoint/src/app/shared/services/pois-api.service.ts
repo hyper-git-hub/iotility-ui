@@ -204,13 +204,13 @@ export class PoisApiService {
   }
 
   /** Newest first. Only POIs with a linked geozone have visits. */
-  visits(poiId: number, period: PoiStatisticsPeriod, limit = 20): Observable<PoiPage<PoiVisitRecord>> {
+  visits(poiId: number, period: PoiStatisticsPeriod, limit = 20, offset = 0): Observable<PoiPage<PoiVisitRecord>> {
     const params = new HttpParams()
       .set('poi_id', poiId)
       .set('filter_by', period)
       .set('time_zone', timeZone())
       .set('limit', limit)
-      .set('offset', 0);
+      .set('offset', offset);
     return this.http.get<ApiResponse<PoiPage<PoiVisitRecord>>>(`${POI_API}/visits`, { params }).pipe(readData());
   }
 

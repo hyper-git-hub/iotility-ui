@@ -226,6 +226,16 @@ export class GeozonesApiService {
     });
   }
 
+  /** One zone by id (the list endpoint filtered to it); null when it is gone or the request fails. */
+  get(id: number): Observable<GeozoneApiRecord | null> {
+    return this.http
+      .get<ApiResponse<Page<GeozoneApiRecord>>>(GEOZONE_API, { params: new HttpParams().set('id', id) })
+      .pipe(
+        map((response) => response.data?.data?.find((zone) => zone.id === id) ?? null),
+        catchError(() => of(null)),
+      );
+  }
+
   private page(offset: number): Observable<Page<GeozoneApiRecord>> {
     return this.http
       .get<ApiResponse<Page<GeozoneApiRecord>>>(GEOZONE_API, {

@@ -72,6 +72,8 @@ export interface Building {
   readonly address: string;
   /** City line shown on the card, e.g. `Dubai, UAE`. */
   readonly location: string;
+  /** IANA zone; the building's clock and daily readings follow it. */
+  readonly timeZone?: string;
   readonly floors: number;
   /** Card area label, e.g. `49k m²`. */
   readonly areaLabel: string;
@@ -293,6 +295,7 @@ export interface NewBuildingDraft {
   readonly address: string;
   /** "City, Country" line shown on the card. */
   readonly location: string;
+  readonly timeZone: string;
   readonly type: string;
   readonly certification: string;
   readonly floors: number;
@@ -361,6 +364,7 @@ export function createBuilding(draft: NewBuildingDraft): Building {
     certification: draft.certification,
     address: draft.address.trim(),
     location: draft.location.trim(),
+    timeZone: draft.timeZone,
     floors,
     areaLabel: area >= 1000 ? `${Math.round(area / 1000)}k m²` : `${area} m²`,
     area,
@@ -384,7 +388,7 @@ export function createBuilding(draft: NewBuildingDraft): Building {
     vendors: [],
     metrics: [
       { value: '0', label: 'People inside', sub: 'No live count yet', tone: 'blue', icon: STAT_ICONS.users },
-      { value: '0 kW', label: 'Power usage', sub: 'Meter not connected', tone: 'amber', icon: STAT_ICONS.zap },
+      { value: '0 kW', label: 'Power usage', sub: 'No readings yet', tone: 'amber', icon: STAT_ICONS.zap },
       { value: '0', label: 'Active alarms', sub: 'Nothing reported', tone: 'red', icon: STAT_ICONS.alert },
       { value: '0', label: 'Devices online', sub: 'Awaiting commissioning', tone: 'purple', icon: STAT_ICONS.cpu },
     ],

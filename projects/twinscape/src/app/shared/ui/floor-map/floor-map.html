@@ -1,0 +1,174 @@
+@if (toolbar()) {
+  <div class="bar">
+    <div class="filters" role="group" aria-label="Show devices">
+      @for (filter of filters(); track filter.type) {
+        <button
+          type="button"
+          class="filter"
+          [class.off]="hidden().has(filter.type)"
+          [attr.aria-pressed]="!hidden().has(filter.type)"
+          [attr.aria-label]="filter.label + ', ' + filter.count"
+          [title]="filter.label"
+          (click)="toggleType(filter.type)"
+        >
+          <svg [tsFloorDeviceIcon]="filter.type" />
+          <span>{{ filter.count }}</span>
+        </button>
+      }
+    </div>
+    <div class="tools">
+      <div class="tones" role="radiogroup" aria-label="Map colour">
+        @for (option of tones; track option.id) {
+          <button type="button" role="radio" class="tone" [attr.data-tone]="option.id" [attr.aria-checked]="tone() === option.id" [attr.aria-label]="option.label" [title]="option.label" (click)="tone.set(option.id)"></button>
+        }
+      </div>
+      @if (canFullscreen) {
+        <button type="button" class="ui-icon-btn" [attr.aria-label]="fullscreen() ? 'Exit full screen' : 'Full screen'" [title]="fullscreen() ? 'Exit full screen' : 'Full screen'" (click)="toggleFullscreen()"><ts-icon [name]="fullscreen() ? 'x' : 'fit'" /></button>
+      }
+    </div>
+  </div>
+}
+
+<div class="scroller">
+  <div class="sheet" [style.aspect-ratio]="frame().w + ' / ' + frame().h" [style.--ratio]="frame().w / frame().h" (pointerleave)="hoverRoom.set(null)">
+    @for (key of keys(); track key) {
+      <svg class="plan" animate.enter="plan-in" [attr.viewBox]="frame().x + ' ' + frame().y + ' ' + frame().w + ' ' + frame().h" role="group" [attr.aria-label]="'Floor map, ' + data().label">
+        <defs>
+          <radialGradient id="ts-map-glow"><stop offset="0" stop-color="#fde68a" stop-opacity="0.85" /><stop offset="0.4" stop-color="#fbbf24" stop-opacity="0.32" /><stop offset="1" stop-color="#f59e0b" stop-opacity="0" /></radialGradient>
+          @for (color of glowColors(); track color) {
+            <radialGradient [attr.id]="'ts-map-glow-' + color.slice(1)"><stop offset="0" [attr.stop-color]="color" stop-opacity="0.95" /><stop offset="0.5" [attr.stop-color]="color" stop-opacity="0.45" /><stop offset="1" [attr.stop-color]="color" stop-opacity="0" /></radialGradient>
+          }
+          @for (room of colorRooms(); track room.id) {
+            <clipPath [attr.id]="'ts-map-clip-' + room.id"><path [attr.d]="room.path" /></clipPath>
+          }
+          <pattern id="ts-map-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V9" class="hatch" /></pattern>
+        </defs>
+
+        <path class="dims" [attr.d]="scene().dimensions" />
+
+        @for (room of scene().rooms; track room.id) {
+          <g
+            class="room"
+            [class.selected]="selectedRoomId() === room.id"
+            [attr.tabindex]="0"
+            role="button"
+            [attr.aria-label]="room.name + (overlays()[room.id]?.value ? ', ' + overlays()[room.id].value : '')"
+            [attr.aria-pressed]="selectedRoomId() === room.id"
+            (click)="chooseRoom(room)"
+            (keydown.enter)="chooseRoom(room, $event)"
+            (keydown.space)="chooseRoom(room, $event)"
+            (pointerenter)="hoverRoom.set(room)"
+          >
+            <path class="floor" [attr.d]="room.path" />
+            @if (overlays()[room.id]; as overlay) {
+              <path class="tint" [attr.d]="room.path" [style.fill]="overlay.fill" [style.fill-opacity]="overlay.unavailable ? 0 : overlay.strength" />
+              @if (overlay.unavailable) {
+                <path [attr.d]="room.path" fill="url(#ts-map-hatch)" />
+              }
+            }
+            <path class="pick" [attr.d]="room.path" />
+          </g>
+        }
+
+        <g class="passive">
+          @for (piece of scene().furniture; track $index) {
+            <path class="fitting" [class.dashed]="piece.dashed" [attr.d]="piece.path" [attr.transform]="'translate(' + piece.x + ' ' + piece.y + ')'" />
+          }
+          @for (room of colorRooms(); track room.id) {
+            <path class="strip" animate.enter="glow-in" animate.leave="glow-out" [attr.d]="room.path" [attr.clip-path]="'url(#ts-map-clip-' + room.id + ')'" [style.stroke]="room.color" />
+          }
+          @for (item of lit(); track item.device.id) {
+            <g [attr.clip-path]="item.device.color ? 'url(#ts-map-clip-' + item.device.id + ')' : null"><circle class="glow" animate.enter="glow-in" animate.leave="glow-out" [attr.cx]="item.place.x" [attr.cy]="item.place.y" [attr.r]="item.place.glow * (item.device.color ? 1.7 : 1)" [attr.fill]="item.device.color ? 'url(#ts-map-glow-' + item.device.color.slice(1) + ')' : 'url(#ts-map-glow)'" [style.--glow]="0.35 + (item.device.level ?? 100) / 155" /></g>
+          }
+          <path class="walls" [attr.d]="scene().walls" />
+          <path class="gaps" [attr.d]="scene().gaps" />
+          <path class="glazing" [attr.d]="scene().glazing" />
+          <path class="swings" [attr.d]="scene().doorSwings" />
+          <path class="leaves" [attr.d]="scene().doorLeaves" />
+
+          @for (room of scene().rooms; track room.id) {
+            @if (selectedRoomId() === room.id) {
+              <path class="outline" [attr.d]="room.path" />
+            }
+            @if (room.badge; as badge) {
+              <circle class="badge" [attr.cx]="badge.x" [attr.cy]="badge.y" r="11.5" />
+              <text class="code" text-anchor="middle" [attr.x]="badge.x" [attr.y]="badge.y + 4">{{ room.code }}</text>
+            }
+            @for (line of room.lines; track $index) {
+              <text class="name" [attr.text-anchor]="room.anchor" [attr.x]="line.x" [attr.y]="line.y">{{ line.text }}</text>
+            }
+            <text class="reading" [attr.text-anchor]="room.anchor" [attr.x]="room.value.x" [attr.y]="room.value.y">{{ value(room) }}</text>
+            @if (overlays()[room.id]?.alert) {
+              <circle class="ping" [attr.cx]="room.marker.x" [attr.cy]="room.marker.y" r="6" />
+              <circle class="ping-dot" [attr.cx]="room.marker.x" [attr.cy]="room.marker.y" r="5" />
+            }
+          }
+        </g>
+
+        @for (item of devices(); track item.device.id; let index = $index) {
+          <g [attr.transform]="'translate(' + item.place.x + ' ' + item.place.y + ')'">
+            <g
+              class="device"
+              animate.enter="device-in"
+              animate.leave="device-out"
+              [style.--i]="index"
+              [class.offline]="!item.device.online"
+              [class.idle]="item.device.on === false"
+              [class.open]="openDeviceId() === item.device.id"
+              tabindex="0"
+              role="button"
+              [attr.aria-label]="deviceLabel(item.device)"
+              [attr.aria-expanded]="openDeviceId() === item.device.id"
+              (click)="chooseDevice(item.device.id, $event)"
+              (keydown.enter)="chooseDevice(item.device.id, $event)"
+              (keydown.space)="chooseDevice(item.device.id, $event)"
+            >
+              <title>{{ item.device.name }}</title>
+              <rect class="chip" [attr.x]="-chip / 2" [attr.y]="-chip / 2" [attr.width]="chip" [attr.height]="chip" rx="6" />
+              <svg class="glyph" x="-8.5" y="-8.5" width="17" height="17" [tsFloorDeviceIcon]="item.device.type" />
+              @if (item.device.color && item.device.on) {
+                <circle class="hue" [attr.cx]="chip / 2 - 2" [attr.cy]="chip / 2 - 2" r="5" [style.fill]="item.device.color" />
+              }
+              @if (item.device.alarm || !item.device.online) {
+                <circle class="state" [class.alarm]="item.device.alarm" [attr.cx]="chip / 2 - 2" [attr.cy]="2 - chip / 2" r="4.5" />
+              }
+            </g>
+          </g>
+        }
+      </svg>
+    }
+
+    @if (tip(); as info) {
+      <div class="tip" role="tooltip" [style.left.%]="info.left" [style.top.%]="info.top" [class.flip]="info.left > 75" [class.above]="info.top > 55">
+        <strong>{{ info.name }}</strong>
+        @for (line of info.lines; track $index) { <span>{{ line }}</span> }
+      </div>
+    }
+
+    @if (openDevice(); as open) {
+      <div class="pop" animate.enter="pop-in" animate.leave="pop-out" role="dialog" [attr.aria-label]="open.device.name" [attr.data-align]="open.align" [class.below]="open.below" [style.left.%]="open.left" [style.top.%]="open.top">
+        <header>
+          <span class="pop-icon"><svg [tsFloorDeviceIcon]="open.device.type" /></span>
+          <div class="min-w-0 flex-1">
+            <strong>{{ open.device.name }}</strong>
+            <small>{{ open.room?.name ?? data().label }}</small>
+          </div>
+          <button type="button" class="pop-close" aria-label="Close" (click)="closeDevice()"><ts-icon name="x" /></button>
+        </header>
+        <div class="pop-row">
+          <span class="ui-chip" [attr.data-tone]="open.device.alarm || !open.device.online ? 'danger' : 'success'"><i></i>{{ open.device.alarm ? 'Alarm' : open.device.online ? 'Online' : 'Offline' }}</span>
+          @if (open.device.reading) { <span class="pop-reading">{{ open.device.reading }}</span> }
+          @if (open.device.switchable) {
+            <ui-switch size="sm" [checked]="!!open.device.on" [disabled]="!canControl() || !open.device.online" [label]="open.device.name" (checkedChange)="deviceToggled.emit({ id: open.device.id, on: $event })" />
+          }
+        </div>
+        @if (open.device.color && open.device.on) {
+          <ts-light-color class="mb-3" [color]="open.device.color" [label]="open.device.name + ' colour'" [disabled]="!canControl() || !open.device.online" (colorChange)="deviceColored.emit({ id: open.device.id, color: $event })" />
+        }
+        @if (open.room; as room) {
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm w-full" (click)="openRoom(room.id)">Room details</button>
+        }
+      </div>
+    }
+  </div>
+</div>

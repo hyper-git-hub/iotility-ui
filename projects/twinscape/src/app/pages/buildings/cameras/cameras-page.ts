@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown } from '@iotility/shared-ui';
+import { DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown, Segmented } from '@iotility/shared-ui';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
-import { TsSegmented } from '../../../shared/ui/segmented/segmented';
 import { TsIcon } from '../../../shared/ui/icon';
 import { TsCameraFeed } from '../../../shared/ui/camera-feed/camera-feed';
 import { SmartBuildingStore } from '../workspace/sb-store';
@@ -27,7 +26,7 @@ const GRID = (n: number) => {
  */
 @Component({
   selector: 'app-cameras-page',
-  imports: [FilterBar, TsPageHeader, TsSegmented, TsIcon, TsCameraFeed, CameraViewer],
+  imports: [FilterBar, TsPageHeader, Segmented, TsIcon, TsCameraFeed, CameraViewer],
   templateUrl: './cameras-page.html',
   styleUrl: './cameras-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

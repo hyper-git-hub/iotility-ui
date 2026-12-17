@@ -1,7 +1,6 @@
 <section class="documents-page">
-  <header class="page-heading">
-    <div>
-      <h1>Documents</h1>
+  <ui-page-header title="Documents">
+    <div page-subtitle>
       @if (summaryLoading()) {
         <p class="skeleton-line" aria-hidden="true">
           <ui-skeleton width="14rem" height="0.75rem" radius="0.25rem" />
@@ -13,37 +12,38 @@
         </p>
       }
     </div>
-    <div class="heading-actions">
-      <shared-export-menu [exporting]="exporting()" [disabled]="!total()" (exportFormat)="export($event)" /><button type="button" class="primary" (click)="openForm({ mode: 'create' })">＋ Upload Document</button>
-    </div>
-  </header>
+    <shared-export-menu page-actions [exporting]="exporting()" [disabled]="!total()" (exportFormat)="export($event)" />
+    <button page-actions type="button" class="ui-btn ui-btn-primary" (click)="openForm({ mode: 'create' })">
+      <span class="color-icon" style="--icon: url('/assets/fleetpoint/icons/plus.svg')" aria-hidden="true"></span>Upload Document
+    </button>
+  </ui-page-header>
 
   <section class="document-stats">
     <button type="button" (click)="setStatus('all')">
-      <app-stat-card label="Total Documents" [value]="counts().total" tone="neutral" [loading]="summaryLoading()"
+      <ui-stat-card label="Total Documents" [value]="counts().total" tone="neutral" [loading]="summaryLoading()"
         ><svg stat-card-icon viewBox="0 0 24 24">
           <path d="M6 4h12v16H6z" />
           <path d="M9 8h6M9 12h6M9 16h4" /></svg
-      ></app-stat-card>
+      ></ui-stat-card>
     </button>
     <button type="button" (click)="setStatus('valid')">
-      <app-stat-card label="Valid" [value]="counts().valid" tone="success" [loading]="summaryLoading()"
+      <ui-stat-card label="Valid" [value]="counts().valid" tone="success" [loading]="summaryLoading()"
         ><svg stat-card-icon viewBox="0 0 24 24"><path d="m6 12 4 4 8-9" /></svg
-      ></app-stat-card>
+      ></ui-stat-card>
     </button>
     <button type="button" (click)="setStatus('expiring')">
-      <app-stat-card label="Expiring Soon" [value]="counts().expiring" tone="warning" [loading]="summaryLoading()"
+      <ui-stat-card label="Expiring Soon" [value]="counts().expiring" tone="warning" [loading]="summaryLoading()"
         ><svg stat-card-icon viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="8" />
           <path d="M12 7v5l3 2" /></svg
-      ></app-stat-card>
+      ></ui-stat-card>
     </button>
     <button type="button" (click)="setStatus('expired')">
-      <app-stat-card label="Expired" [value]="counts().expired" tone="danger" [loading]="summaryLoading()"
+      <ui-stat-card label="Expired" [value]="counts().expired" tone="danger" [loading]="summaryLoading()"
         ><svg stat-card-icon viewBox="0 0 24 24">
           <path d="M12 4 3 20h18L12 4Z" />
           <path d="M12 9v5M12 17h.01" /></svg
-      ></app-stat-card>
+      ></ui-stat-card>
     </button>
   </section>
 
@@ -106,190 +106,118 @@
     (cleared)="clearFilters()"
   />
 
-  <section class="documents-workspace" [class.with-detail]="selected()">
-    <div class="documents-list" [attr.aria-busy]="loading()">
-      @if (!listLoaded()) {
-        <ui-data-table-skeleton
-          title="Document Library"
-          [columns]="columns.length"
-          [columnLabels]="columnLabels"
-          [rows]="6"
-          [showToolbar]="false"
-          [leadingVisual]="true"
-          [minTableWidth]="1050"
-        />
-      } @else {
-        <shared-data-table
-          title="Document Library"
-          [subtitle]="'Showing ' + documents().length + ' of ' + total() + ' documents'"
-          [columns]="columns"
-          [rows]="rows()"
-          [actions]="actions"
-          [showToolbar]="false"
-          [showExport]="false"
-          [showPrimaryAction]="false"
-          [rowsClickable]="!loading()"
-          [selectedRowId]="selected()?.id ?? null"
-          [minTableWidth]="1050"
-          [pagination]="{ totalItems: total(), pageSize: pageSize, page: page(), loading: loading() }"
-          (pageChange)="page.set($event)"
-          (rowSelected)="selectRow($event)"
-          (rowAction)="tableAction($event)"
-        >
-          <!-- While a page loads, rows() holds placeholders and each cell draws its skeleton. -->
-          <ng-template tableCell="document" let-row>
-            @if (row['skeleton']) {
-              <div class="document-cell">
-                <ui-skeleton width="2rem" height="2rem" radius="0.5rem" />
-                <div class="skeleton-lines">
-                  <ui-skeleton width="7.5rem" height="0.75rem" radius="0.25rem" />
-                  <ui-skeleton width="9rem" height="0.625rem" radius="0.25rem" />
-                </div>
-              </div>
-            } @else {
-              <div class="document-cell">
-                <span [attr.data-category]="row['category']">▤</span>
-                <div>
-                  <strong>{{ row['document'] }}</strong
-                  ><small>{{ row['file'] }} · {{ row['size'] }}</small>
-                </div>
-              </div>
-            }
-          </ng-template>
-          <ng-template tableCell="categoryLabel" let-row>
-            @if (row['skeleton']) {
-              <ui-skeleton width="3.5rem" height="0.75rem" radius="0.25rem" />
-            } @else {
-              <span class="category-value" [attr.data-category]="row['category']">{{ row['categoryLabel'] }}</span>
-            }
-          </ng-template>
-          <ng-template tableCell="linkedTo" let-row>
-            @if (row['skeleton']) {
-              <ui-skeleton width="5.5rem" height="0.75rem" radius="0.25rem" />
-            } @else {
-              <strong class="linked">{{ row['linkedTo'] }}</strong>
-            }
-          </ng-template>
-          <ng-template tableCell="issuedBy" let-row>
-            @if (row['skeleton']) {
-              <ui-skeleton width="5rem" height="0.75rem" radius="0.25rem" />
-            } @else {
-              {{ row['issuedBy'] }}
-            }
-          </ng-template>
-          <ng-template tableCell="issueDate" let-row>
-            @if (row['skeleton']) {
-              <ui-skeleton width="4.5rem" height="0.75rem" radius="0.25rem" />
-            } @else {
-              {{ row['issueDate'] }}
-            }
-          </ng-template>
-          <ng-template tableCell="expiry" let-row>
-            @if (row['skeleton']) {
+  <div class="documents-list" [attr.aria-busy]="loading()">
+    @if (!listLoaded()) {
+      <ui-data-table-skeleton
+        title="Document Library"
+        [columns]="columns.length"
+        [columnLabels]="columnLabels"
+        [rows]="6"
+        [showToolbar]="false"
+        [leadingVisual]="true"
+        [minTableWidth]="1050"
+      />
+    } @else {
+      <shared-data-table
+        title="Document Library"
+        [subtitle]="'Showing ' + documents().length + ' of ' + total() + ' documents'"
+        [columns]="columns"
+        [rows]="rows()"
+        [actions]="actions"
+        [showToolbar]="false"
+        [showExport]="false"
+        [showPrimaryAction]="false"
+        [rowsClickable]="!loading()"
+        [selectedRowId]="selected()?.id ?? null"
+        [minTableWidth]="1050"
+        [pagination]="{ totalItems: total(), pageSize: pageSize, page: page(), loading: loading() }"
+        (pageChange)="page.set($event)"
+        (rowSelected)="selectRow($event)"
+        (rowAction)="tableAction($event)"
+      >
+        <!-- While a page loads, rows() holds placeholders and each cell draws its skeleton. -->
+        <ng-template tableCell="document" let-row>
+          @if (row['skeleton']) {
+            <div class="document-cell">
+              <ui-skeleton width="2rem" height="2rem" radius="0.5rem" />
               <div class="skeleton-lines">
-                <ui-skeleton width="4.5rem" height="0.75rem" radius="0.25rem" />
-                <ui-skeleton width="3rem" height="0.625rem" radius="0.25rem" />
+                <ui-skeleton width="7.5rem" height="0.75rem" radius="0.25rem" />
+                <ui-skeleton width="9rem" height="0.625rem" radius="0.25rem" />
               </div>
-            } @else {
-              <div class="expiry-cell" [attr.data-status]="row['status']">
-                <strong>{{ row['expiry'] }}</strong>
-                @if (row['days'] !== '') {
-                  <small>{{ row['days'] < 0 ? -row['days'] + 'd overdue' : row['days'] + 'd left' }}</small>
-                }
+            </div>
+          } @else {
+            <div class="document-cell">
+              <span [attr.data-category]="row['category']">▤</span>
+              <div>
+                <strong>{{ row['document'] }}</strong
+                ><small>{{ row['file'] }} · {{ row['size'] }}</small>
               </div>
-            }
-          </ng-template>
-          <ng-template tableCell="statusLabel" let-row>
-            @if (row['skeleton']) {
-              <ui-skeleton width="4.5rem" height="1.5rem" radius="9999px" />
-            } @else {
-              <span class="document-status" [attr.data-status]="row['status']"><i></i>{{ row['statusLabel'] }}</span>
-            }
-          </ng-template>
-          <!-- Placeholder rows get no action buttons; the real ones return with the data. -->
-          @if (loading()) {
-            <ng-template tableCell="actions">
-              <span class="actions-skeleton">
-                @for (action of actions; track action) {
-                  <ui-skeleton width="1rem" height="1rem" radius="0.3rem" />
-                }
-              </span>
-            </ng-template>
+            </div>
           }
-        </shared-data-table>
-      }
-    </div>
-    <aside class="document-details" [attr.aria-hidden]="!selected()" [inert]="!selected()">
-      @if (shownDocument(); as item) {
-        <div class="detail-inner">
-          <header>
-            <h2>Document Details</h2>
-            <button type="button" (click)="selected.set(null)">×</button>
-          </header>
-          <div class="details-body">
-            <section class="file-preview">
-              <img class="file-icon" src="assets/fleetpoint/icons/document.svg" alt="" aria-hidden="true" />
-              <strong>{{ item.fileName }}</strong
-              ><small>{{ item.fileSize }}</small
-              ><button type="button" [disabled]="!item.fileUrls.length" (click)="viewFile(item)">
-                <img src="assets/fleetpoint/icons/eye.svg" alt="" aria-hidden="true" />
-                View Document
-              </button>
-            </section>
-            <section class="detail-status" [attr.data-status]="item.status">
-              <span
-                ><i></i><strong>{{ statusLabel(item.status) }}</strong></span
-              ><b>{{ deadline(item) }}</b>
-            </section>
-            <dl>
-              <div>
-                <dt>Type</dt>
-                <dd>{{ item.name }}</dd>
-              </div>
-              <div>
-                <dt>Linked To</dt>
-                <dd>{{ item.linkedTo }}</dd>
-              </div>
-              <div>
-                <dt>Doc Number</dt>
-                <dd>{{ item.documentNumber || '—' }}</dd>
-              </div>
-              <div>
-                <dt>Issued By</dt>
-                <dd>{{ item.issuedBy }}</dd>
-              </div>
-              <div>
-                <dt>Issue Date</dt>
-                <dd>{{ item.issueDate }}</dd>
-              </div>
-              <div>
-                <dt>Expiry Date</dt>
-                <dd>{{ item.expiryDate || 'No expiry' }}</dd>
-              </div>
-              <div>
-                <dt>Uploaded By</dt>
-                <dd>{{ item.uploadedBy }}</dd>
-              </div>
-            </dl>
-            @if (item.notes) {
-              <section class="notes">
-                <strong>Notes</strong>
-                <p>{{ item.notes }}</p>
-              </section>
-            }
-            @if (item.status === 'expired' || item.status === 'expiring') {
-              <button type="button" class="renew" (click)="renew(item)">
-                <img src="assets/fleetpoint/icons/upload.svg" alt="" aria-hidden="true" />
-                {{
-                  item.status === 'expired' ? 'Upload Renewed Document' : 'Upload Before Expiry'
-                }}
-              </button>
-            }
-          </div>
-        </div>
-      }
-    </aside>
-  </section>
+        </ng-template>
+        <ng-template tableCell="categoryLabel" let-row>
+          @if (row['skeleton']) {
+            <ui-skeleton width="3.5rem" height="0.75rem" radius="0.25rem" />
+          } @else {
+            <span class="category-value" [attr.data-category]="row['category']">{{ row['categoryLabel'] }}</span>
+          }
+        </ng-template>
+        <ng-template tableCell="linkedTo" let-row>
+          @if (row['skeleton']) {
+            <ui-skeleton width="5.5rem" height="0.75rem" radius="0.25rem" />
+          } @else {
+            <strong class="linked">{{ row['linkedTo'] }}</strong>
+          }
+        </ng-template>
+        <ng-template tableCell="issuedBy" let-row>
+          @if (row['skeleton']) {
+            <ui-skeleton width="5rem" height="0.75rem" radius="0.25rem" />
+          } @else {
+            {{ row['issuedBy'] }}
+          }
+        </ng-template>
+        <ng-template tableCell="issueDate" let-row>
+          @if (row['skeleton']) {
+            <ui-skeleton width="4.5rem" height="0.75rem" radius="0.25rem" />
+          } @else {
+            {{ row['issueDate'] }}
+          }
+        </ng-template>
+        <ng-template tableCell="expiry" let-row>
+          @if (row['skeleton']) {
+            <div class="skeleton-lines">
+              <ui-skeleton width="4.5rem" height="0.75rem" radius="0.25rem" />
+              <ui-skeleton width="3rem" height="0.625rem" radius="0.25rem" />
+            </div>
+          } @else {
+            <div class="expiry-cell" [attr.data-status]="row['status']">
+              <strong>{{ row['expiry'] }}</strong>
+              @if (row['days'] !== '') {
+                <small>{{ row['days'] < 0 ? -row['days'] + 'd overdue' : row['days'] + 'd left' }}</small>
+              }
+            </div>
+          }
+        </ng-template>
+        <ng-template tableCell="statusLabel" let-row>
+          @if (row['skeleton']) {
+            <ui-skeleton width="4.5rem" height="1.5rem" radius="9999px" />
+          } @else {
+            <span class="document-status" [attr.data-status]="row['status']"><i></i>{{ row['statusLabel'] }}</span>
+          }
+        </ng-template>
+        <!-- Placeholder rows get no action buttons; the real ones return with the data. -->
+        @if (loading()) {
+          <ng-template tableCell="actions">
+            <span class="actions-skeleton">
+              @for (action of actions; track action) {
+                <ui-skeleton width="1rem" height="1rem" radius="0.3rem" />
+              }
+            </span>
+          </ng-template>
+        }
+      </shared-data-table>
+    }
+  </div>
 
   <section class="compliance">
     <header>
@@ -365,5 +293,86 @@
     </div>
   </section>
 </section>
+
+<ui-drawer [open]="!!selected()" label="Document details" (closed)="selected.set(null)">
+  @if (shownDocument(); as item) {
+    <div drawer-header class="ui-drawer-title">
+      <h2>{{ item.name }}</h2>
+      <p>{{ item.linkedTo }}</p>
+      <span class="ui-chip" [attr.data-tone]="statusTone(item.status)"><i></i>{{ statusLabel(item.status) }}</span>
+    </div>
+  }
+  @if (shownDocument(); as item) {
+    <div class="document-drawer-body">
+      <section class="file-preview">
+        <img class="file-icon" src="assets/fleetpoint/icons/document.svg" alt="" aria-hidden="true" />
+        <strong>{{ item.fileName }}</strong
+        ><small>{{ item.fileSize }}</small>
+      </section>
+      <section class="detail-status" [attr.data-status]="item.status">
+        <span
+          ><i></i><strong>{{ statusLabel(item.status) }}</strong></span
+        ><b>{{ deadline(item) }}</b>
+      </section>
+      <dl class="ui-facts">
+        <div>
+          <dt>Type</dt>
+          <dd>{{ item.name }}</dd>
+        </div>
+        <div>
+          <dt>Linked To</dt>
+          <dd>{{ item.linkedTo }}</dd>
+        </div>
+        <div>
+          <dt>Doc Number</dt>
+          <dd>{{ item.documentNumber || '—' }}</dd>
+        </div>
+        <div>
+          <dt>Issued By</dt>
+          <dd>{{ item.issuedBy }}</dd>
+        </div>
+        <div>
+          <dt>Issue Date</dt>
+          <dd>{{ item.issueDate }}</dd>
+        </div>
+        <div>
+          <dt>Expiry Date</dt>
+          <dd>{{ item.expiryDate || 'No expiry' }}</dd>
+        </div>
+        <div>
+          <dt>Uploaded By</dt>
+          <dd>{{ item.uploadedBy }}</dd>
+        </div>
+      </dl>
+      @if (item.notes) {
+        <section class="notes">
+          <strong>Notes</strong>
+          <p>{{ item.notes }}</p>
+        </section>
+      }
+    </div>
+  }
+  @if (shownDocument(); as item) {
+    <div drawer-footer class="document-drawer-actions">
+      @let needsRenewal = item.status === 'expired' || item.status === 'expiring';
+      <button
+        type="button"
+        class="ui-btn"
+        [class.ui-btn-secondary]="needsRenewal"
+        [class.ui-btn-primary]="!needsRenewal"
+        [disabled]="!item.fileUrls.length"
+        (click)="viewFile(item)"
+      >
+        <span class="color-icon" style="--icon: url('/assets/fleetpoint/icons/eye.svg')" aria-hidden="true"></span>View Document
+      </button>
+      @if (needsRenewal) {
+        <button type="button" class="ui-btn ui-btn-primary" (click)="renew(item)">
+          <span class="color-icon" style="--icon: url('/assets/fleetpoint/icons/upload.svg')" aria-hidden="true"></span>
+          {{ item.status === 'expired' ? 'Upload Renewed Document' : 'Upload Before Expiry' }}
+        </button>
+      }
+    </div>
+  }
+</ui-drawer>
 
 <app-upload-document-form [open]="formOpen()" [target]="formTarget()" (cancelled)="formOpen.set(false)" (saved)="saved($event)" />

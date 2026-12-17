@@ -8,124 +8,103 @@
   (filterChange)="filter($event)"
   (cleared)="clearFilters()"
 />
-<section class="events-workspace" [class.details-open]="selected()">
-  <div class="events-table">
-    @if (!loaded()) {
-    <ui-data-table-skeleton
-      title="DashCam Events"
-      [columns]="columns.length"
-      [columnLabels]="columnLabels"
-      [rows]="6"
-      [showToolbar]="false"
-      [leadingVisual]="true"
-      [twoLineFirstColumn]="true"
-    />
-    } @else {
-    <shared-data-table
-      title="DashCam Events"
-      [subtitle]="'Showing ' + rows().length + ' events'"
-      [columns]="columns"
-      [rows]="rows()"
-      [showToolbar]="false"
-      [showExport]="false"
-      [showPrimaryAction]="false"
-      [rowsClickable]="true"
-      [selectedRowId]="selected()?.id ?? null"
-      (rowSelected)="selectRow($event)"
+@if (!loaded()) {
+<ui-data-table-skeleton
+  title="DashCam Events"
+  [columns]="columns.length"
+  [columnLabels]="columnLabels"
+  [rows]="6"
+  [showToolbar]="false"
+  [leadingVisual]="true"
+  [twoLineFirstColumn]="true"
+/>
+} @else {
+<shared-data-table
+  title="DashCam Events"
+  [subtitle]="'Showing ' + rows().length + ' events'"
+  [columns]="columns"
+  [rows]="rows()"
+  [showToolbar]="false"
+  [showExport]="false"
+  [showPrimaryAction]="false"
+  [rowsClickable]="true"
+  [selectedRowId]="selected()?.id ?? null"
+  (rowSelected)="selectRow($event)"
+>
+  <ng-template tableCell="driver" let-row>
+    <span class="driver-cell"
+      ><i>{{ row.driverInitials }}</i
+      >{{ row.driver }}</span
     >
-      <ng-template tableCell="driver" let-row>
-        <span class="driver-cell"
-          ><i>{{ row.driverInitials }}</i
-          >{{ row.driver }}</span
-        >
-      </ng-template>
-      <ng-template tableCell="speedLabel" let-row>
-        <span class="speed-cell" [class.speed-alert]="row.speed >= 90">{{ row.speedLabel }}</span>
-      </ng-template>
-      <ng-template tableCell="jobRoute" let-row>
-        <span class="truncate-cell" [tooltip]="row.jobRoute">{{ row.jobRoute }}</span>
-      </ng-template>
-      <ng-template tableCell="scoreLabel" let-row>
-        <span class="score-cell" [class.has-score]="row.score < 0">{{ row.scoreLabel }}</span>
-      </ng-template>
-    </shared-data-table>
+  </ng-template>
+  <ng-template tableCell="speedLabel" let-row>
+    <span class="speed-cell" [class.speed-alert]="row.speed >= 90">{{ row.speedLabel }}</span>
+  </ng-template>
+  <ng-template tableCell="jobRoute" let-row>
+    <span class="truncate-cell" [tooltip]="row.jobRoute">{{ row.jobRoute }}</span>
+  </ng-template>
+  <ng-template tableCell="review" let-row>
+    @if (row.reviewTone) {
+      <span class="ui-chip review-chip" [attr.data-tone]="row.reviewTone"><i></i>{{ row.review }}</span>
+    } @else {
+      {{ row.review }}
     }
-  </div>
-  <aside class="event-details" [attr.aria-hidden]="!selected()" [inert]="!selected()">
-    @if (shownEvent(); as event) {
-      <header>
-        <h2>Event Detail</h2>
-        <button type="button" aria-label="Close details" (click)="closeDetails()">×</button>
-      </header>
-      <div class="detail-body">
-        <section class="event-summary">
-          <h3>{{ event.eventType }}</h3>
-          <div>
-            <span class="category-badge">{{ categoryLabel(event.category) }}</span
-            ><span class="severity-badge" [attr.data-severity]="event.severity">{{
-              event.severity ?? notAvailable
-            }}</span>
-          </div>
-        </section>
-        <dl class="detail-list">
-          <div>
-            <dt>Driver</dt>
-            <dd>{{ event.driver }}</dd>
-          </div>
-          <div>
-            <dt>Vehicle</dt>
-            <dd>{{ event.vehicle }}</dd>
-          </div>
-          <div>
-            <dt>Fleet</dt>
-            <dd>{{ notAvailable }}</dd>
-          </div>
-          <div>
-            <dt>Speed</dt>
-            <dd>{{ event.speed === null ? notAvailable : event.speed + ' km/h' }}</dd>
-          </div>
-          <div>
-            <dt>Location</dt>
-            <dd>{{ event.location }}</dd>
-          </div>
-          <div>
-            <dt>Job</dt>
-            <dd>{{ notAvailable }}</dd>
-          </div>
-          <div>
-            <dt>Route</dt>
-            <dd>{{ notAvailable }}</dd>
-          </div>
-          <div>
-            <dt>Score Impact</dt>
-            <dd class="impact">
-              {{ event.scoreImpact || notAvailable }}{{ event.scoreImpact ? ' pts' : '' }}
-            </dd>
-          </div>
-          <div>
-            <dt>BSJ Device</dt>
-            <dd>{{ event.device }}</dd>
-          </div>
-        </dl>
-        <section class="footage">
-          <h3>Footage — {{ event.id }}</h3>
-          <div>
-            @for (camera of ['Front', 'Rear', 'Cabin', 'Side']; track camera) {
-              <app-dashcam-video-tile
-                [src]="footage(event, camera)"
-                [label]="camera"
-                [compact]="true"
-              />
-            }
-          </div>
-        </section>
-        <section class="review-note">
-          <h3>Review Note</h3>
-          <p>
-            {{ notAvailable }}
-          </p>
-        </section>
+  </ng-template>
+  <ng-template tableCell="scoreLabel" let-row>
+    <span class="score-cell" [class.has-score]="row.score < 0">{{ row.scoreLabel }}</span>
+  </ng-template>
+</shared-data-table>
+}
+<ui-drawer [open]="!!selected()" width="32rem" label="Event details" (closed)="closeDetails()">
+  @if (shownEvent(); as event) {
+    <div drawer-header class="ui-drawer-title">
+      <h2>{{ event.eventType }}</h2>
+      <p>{{ event.id }} · {{ event.timestamp }}</p>
+      <div class="event-drawer-chips">
+        <span class="ui-chip" data-tone="info"><i></i>{{ categoryLabel(event.category) }}</span>
+        @if (event.severity) {
+          <span class="ui-chip" [attr.data-tone]="severityTones[event.severity]"
+            ><i></i>{{ severityLabel(event.severity) }}</span
+          >
+        }
+        @if (event.review) {
+          <span class="ui-chip" [attr.data-tone]="reviewTones[event.review]"
+            ><i></i>{{ reviewLabel(event.review) }}</span
+          >
+        }
       </div>
-    }
-  </aside>
-</section>
+    </div>
+  }
+  @if (shownEvent(); as event) {
+    <div class="event-drawer">
+      <dl class="ui-facts event-drawer-facts">
+        <div><dt>Driver</dt><dd>{{ event.driver }}</dd></div>
+        <div><dt>Vehicle</dt><dd>{{ event.vehicle }}</dd></div>
+        <div><dt>Fleet</dt><dd>{{ event.fleet }}</dd></div>
+        <div><dt>Speed</dt><dd>{{ event.speed === null ? notAvailable : event.speed + ' km/h' }}</dd></div>
+        <div class="wide"><dt>Location</dt><dd>{{ event.location }}</dd></div>
+        <div><dt>Job</dt><dd>{{ event.job }}</dd></div>
+        <div><dt>Route</dt><dd>{{ event.route }}</dd></div>
+        <div>
+          <dt>Score Impact</dt>
+          <dd [class.impact]="event.scoreImpact">
+            {{ event.scoreImpact || notAvailable }}{{ event.scoreImpact ? ' pts' : '' }}
+          </dd>
+        </div>
+        <div><dt>BSJ Device</dt><dd>{{ event.device }}</dd></div>
+      </dl>
+      <section class="footage">
+        <h3 class="ui-eyebrow">Footage</h3>
+        <div>
+          @for (camera of footageCameras(event); track camera) {
+            <app-dashcam-video-tile [src]="footage(event, camera)" [label]="camera" [compact]="true" />
+          }
+        </div>
+      </section>
+      <section class="review-note">
+        <h3>Review Note</h3>
+        <p>{{ event.reviewNote }}</p>
+      </section>
+    </div>
+  }
+</ui-drawer>

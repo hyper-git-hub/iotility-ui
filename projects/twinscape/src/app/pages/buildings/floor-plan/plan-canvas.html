@@ -1,0 +1,104 @@
+<div class="lift" [class.is-3d]="view3d()">
+  <div class="model" [style.--scale]="modelScale()">
+    @if (view3d() && image(); as scan) {
+      <div class="edge" aria-hidden="true" [style.background-image]="'url(' + scan.src + ')'"></div>
+    }
+    <svg
+      class="surface"
+      role="group"
+      aria-label="Floor plan drawing"
+      [attr.viewBox]="viewBox()"
+      [style.cursor]="cursor()"
+      [class.dropping]="dropping()"
+      [class.on-image]="image()"
+      (pointerdown)="onDown($event)"
+      (pointermove)="onMove($event)"
+      (pointerup)="onUp()"
+      (pointercancel)="onCancel()"
+      (wheel)="onWheel($event)"
+      (dragover)="onDragOver($event)"
+      (dragleave)="dropping.set(false)"
+      (drop)="onDrop($event)"
+    >
+      <defs>
+        <pattern id="plan-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path class="grid-line" d="M20 0H0V20" [attr.stroke-width]="px() * 0.6" /></pattern>
+      </defs>
+      <rect class="sheet" [attr.width]="sheet.w" [attr.height]="sheet.h" [attr.stroke-width]="px()" />
+      @if (image(); as scan) {
+        <image [attr.href]="scan.src" [attr.width]="sheet.w" [attr.height]="sheet.h" [attr.opacity]="scan.opacity" preserveAspectRatio="xMidYMid meet" />
+      }
+      @if (!view3d()) {
+        <rect class="grid" [attr.width]="sheet.w" [attr.height]="sheet.h" fill="url(#plan-grid)" />
+      }
+
+      @for (room of rooms(); track room.id) {
+        <g
+          class="room"
+          role="button"
+          tabindex="0"
+          [class.selected]="room.selected"
+          [class.faulty]="room.faulty"
+          [attr.data-room]="room.id"
+          [attr.aria-label]="room.name"
+          [attr.aria-pressed]="room.selected"
+          (keydown.enter)="selectByKey('room', room.id, $event)"
+          (keydown.space)="selectByKey('room', room.id, $event)"
+        >
+          @if (image()) {
+            <path class="casing" [attr.d]="room.path" />
+          }
+          <path class="wall" [attr.d]="room.path" />
+          @for (line of room.lines; track $index) {
+            <text [attr.x]="line.x" [attr.y]="line.y" [attr.text-anchor]="room.anchor">{{ line.text }}</text>
+          }
+        </g>
+      }
+
+      @for (device of devices(); track device.id) {
+        <g
+          class="device"
+          role="button"
+          tabindex="0"
+          [class.selected]="device.selected"
+          [attr.data-device]="device.id"
+          [attr.aria-label]="device.name"
+          [attr.aria-pressed]="device.selected"
+          [attr.transform]="'translate(' + device.x + ' ' + device.y + ')'"
+          (keydown.enter)="selectByKey('device', device.id, $event)"
+          (keydown.space)="selectByKey('device', device.id, $event)"
+        >
+          <title>{{ device.name }}</title>
+          <rect [attr.x]="-chip / 2" [attr.y]="-chip / 2" [attr.width]="chip" [attr.height]="chip" rx="6" />
+          <svg [tsFloorDeviceIcon]="device.type" x="-8" y="-8" width="16" height="16"></svg>
+        </g>
+      }
+
+      @if (draft(); as shape) {
+        @if (image()) {
+          <rect class="casing" [attr.x]="shape.x" [attr.y]="shape.y" [attr.width]="shape.w" [attr.height]="shape.h" />
+        }
+        <rect class="draft" [attr.x]="shape.x" [attr.y]="shape.y" [attr.width]="shape.w" [attr.height]="shape.h" [attr.stroke-width]="px() * 2" [attr.stroke-dasharray]="px() * 6 + ' ' + px() * 4" />
+      }
+      @for (x of guides().x; track x) {
+        <path class="guide" [attr.d]="'M' + x + ' 0V' + sheet.h" [attr.stroke-width]="px()" />
+      }
+      @for (y of guides().y; track y) {
+        <path class="guide" [attr.d]="'M0 ' + y + 'H' + sheet.w" [attr.stroke-width]="px()" />
+      }
+      @for (handle of handles(); track handle.id) {
+        <!-- A wide invisible ring makes the handle easy to grab with a finger. -->
+        <circle class="handle" [attr.data-handle]="handle.id" [attr.cx]="handle.x" [attr.cy]="handle.y" [attr.r]="px() * 5" [attr.stroke-width]="px() * 14" />
+        <circle class="handle-dot" [class.cut]="handle.id === 'cut'" [attr.cx]="handle.x" [attr.cy]="handle.y" [attr.r]="px() * 5" [attr.stroke-width]="px() * 2" />
+      }
+    </svg>
+  </div>
+</div>
+
+@if (!view3d()) {
+  <div class="zoom" role="group" aria-label="Zoom">
+    <button type="button" (click)="zoomBy(0.8)" aria-label="Zoom out"><ts-icon name="zoomOut" /></button>
+    <span>{{ zoomLabel() }}</span>
+    <button type="button" (click)="zoomBy(1.25)" aria-label="Zoom in"><ts-icon name="zoomIn" /></button>
+    <button type="button" (click)="fit()" aria-label="Fit plan"><ts-icon name="fit" /></button>
+  </div>
+}

@@ -10,6 +10,8 @@ export interface StepperStep {
   selector: 'app-stepper',
   templateUrl: './stepper.html',
   styleUrl: './stepper.css',
+  // Tells ui-modal this dialog is a step wizard, so it opens on the slower wizard timing.
+  host: { 'data-wizard': '' },
 })
 export class Stepper {
   readonly steps = input.required<StepperStep[]>();

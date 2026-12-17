@@ -18,6 +18,10 @@ import { environment } from '../../../environments/environment';
  *   - duplicates / out-of-order late packets → dropped by device time
  *   - a hidden browser tab                   → on return, jump to the latest
  *
+ * Playback starts PLAYBACK_BUFFER_MS after a fix arrives. That keeps the next
+ * hop (and its road route) queued before the current one ends, so a packet that
+ * is a little late, or a slow OSRM reply, no longer stops the marker at every fix.
+ *
  * Every tracker on a page shares one requestAnimationFrame loop, so a fleet map
  * with hundreds of vehicles costs one callback per frame. Road snapping can be
  * switched per tracker (`setRouting`): worth one OSRM call per packet for the
@@ -32,12 +36,6 @@ export interface TrackPoint {
 export interface TrackFix extends TrackPoint {
   /** Device timestamp in ms; NaN when the packet carried none usable. */
   t: number;
-  /**
-   * Speed the packet reports (km/h). When it is faster than the hop's own
-   * distance/time, the hop plays quicker — up to SPEED_PACE_MAX_GAIN — so the
-   * marker visibly speeds up with the speedometer. Omit for pure device pacing.
-   */
-  speedKmh?: number;
 }
 
 export interface TrackHooks {
@@ -54,7 +52,6 @@ interface Segment {
   path: TrackPoint[];
   baseMs: number;
   jump: boolean;
-  routeDone: boolean;
   queuedAt: number;
   abort?: AbortController;
 }
@@ -88,7 +85,6 @@ const FIRST_FIX_MAX_M = 300;
     costs a straight line, never a stall. */
 const ROUTE_MIN_M = 30;
 const ROUTE_RADIUS_M = 35;
-const ROUTE_WAIT_MS = 700;
 const ROUTE_TIMEOUT_MS = 3_000;
 /** Reject a route this much longer than the straight line: OSRM took a detour
     (wrong carriageway, U-turn) the vehicle almost certainly did not. */
@@ -96,10 +92,13 @@ const ROUTE_MAX_DETOUR = 1.6;
 const ROUTE_DETOUR_SLACK_M = 60;
 /** While catching up on a backlog, don't spend route calls on it. */
 const ROUTE_MAX_BACKLOG = 2;
-/** Most a reported speed may shorten a hop (0.25 = play in 75% of its time).
-    Positions bound how far the marker can go, so a faster hop ends with the
-    marker holding at the fix; capping the gain keeps that hold brief. */
-const SPEED_PACE_MAX_GAIN = 0.25;
+/**
+ * How long a fix waits before an idle marker starts towards it. Hops then chain
+ * back to back: the next one is already queued, with its road route fetched,
+ * when the current one ends. Covers packet jitter and a slow OSRM reply; when a
+ * packet is later than this the marker stops, and the wait rebuilds the margin.
+ */
+const PLAYBACK_BUFFER_MS = 1_000;
 /** A frame gap this long means the tab was hidden. */
 const HIDDEN_GAP_MS = 1_000;
 
@@ -264,19 +263,15 @@ export class SmoothTrack {
 
     dt = Math.max(dt, MIN_SEGMENT_MS);
     const kmh = (dist / (dt / 1000)) * 3.6;
+    // Each hop plays over the time the vehicle really took. Playing it faster (e.g. at the
+    // reported speed) only makes the marker reach the fix early and wait for the next packet.
     jump = jump || dt > MAX_GAP_MS || kmh > MAX_SPEED_KMH;
-    const reported = fix.speedKmh ?? 0;
-    if (!jump && reported > kmh) {
-      const atReportedSpeed = (dist / (reported / 3.6)) * 1000;
-      dt = Math.max(dt * (1 - SPEED_PACE_MAX_GAIN), atReportedSpeed, MIN_SEGMENT_MS);
-    }
 
     const segment: Segment = {
       to: pos,
       path: [from, pos],
       baseMs: Math.min(dt, MAX_SEGMENT_MS),
       jump,
-      routeDone: true,
       queuedAt: now,
     };
     if (this.routing && !jump && dist >= ROUTE_MIN_M && this.queue.length < ROUTE_MAX_BACKLOG) {
@@ -307,17 +302,13 @@ export class SmoothTrack {
     const abort = new AbortController();
     const bearing = this.lastBearing;
     segment.abort = abort;
-    segment.routeDone = false;
     this.zone.runOutsideAngular(() => {
       const timer = setTimeout(() => abort.abort(), ROUTE_TIMEOUT_MS);
       void fetchRoadPath(from, to, bearing, abort.signal)
         .then((path) => {
           if (path) segment.path = path;
         })
-        .finally(() => {
-          clearTimeout(timer);
-          segment.routeDone = true;
-        });
+        .finally(() => clearTimeout(timer));
     });
   }
 
@@ -342,7 +333,7 @@ export class SmoothTrack {
       return false;
     }
 
-    if (!this.active) this.begin(now);
+    if (!this.active) this.begin(now, now, false);
     const active = this.active as Active | null;
     if (active) {
       // Clamped below too: a frame timestamp can predate startedAt, and a
@@ -358,7 +349,7 @@ export class SmoothTrack {
         // Start the next segment from the instant this one ended, not from the
         // next frame, so per-segment rounding never accumulates into lag.
         this.active = null;
-        this.begin(now, active.startedAt + active.durationMs);
+        this.begin(now, active.startedAt + active.durationMs, true);
       }
     }
 
@@ -366,11 +357,13 @@ export class SmoothTrack {
     return this.running;
   }
 
-  private begin(now: number, startAt = now): void {
+  /** `chained`: the previous hop ended this frame, so the marker must not stop. */
+  private begin(now: number, startAt: number, chained: boolean): void {
     const segment = this.queue[0];
     if (!segment) return;
-    // Give the road route a moment, but never let it hold the vehicle for long.
-    if (!segment.routeDone && now - segment.queuedAt < ROUTE_WAIT_MS) return;
+    // From a standstill, hold the fix for the buffer (its road route loads meanwhile).
+    // Mid-drive, never wait: a route still loading costs the straight line for one hop, not a pause.
+    if (!chained && !segment.jump && now - segment.queuedAt < PLAYBACK_BUFFER_MS) return;
     this.queue.shift();
     segment.abort?.abort();
 

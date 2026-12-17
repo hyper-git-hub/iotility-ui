@@ -1,4 +1,4 @@
-<app-modal [open]="open()" size="lg" labelledBy="geozone-form-title" (closed)="cancel()">
+<ui-modal [open]="open()" size="lg" labelledBy="geozone-form-title" (closed)="cancel()">
   <div modal-header><h2 id="geozone-form-title">{{editing()?'Edit Geozone':'New Geozone'}}</h2><p>Step {{activeStep()+1}} of {{steps.length}}</p></div>
   <div class="zone-form-layout">
     <app-stepper [steps]="steps" [activeIndex]="activeStep()" (stepSelected)="goToStep($event)"/>
@@ -57,4 +57,4 @@
     </shared-smooth-height>
   </div>
   <div modal-footer class="form-actions with-stepper"><button type="button" class="shared-button-secondary" (click)="back()">{{activeStep()===0?'Cancel':'Back'}}</button>@if(activeStep()<3){<button type="button" class="shared-button-primary" (click)="next()">Next</button>}@else{<button type="submit" form="geozone-form" class="shared-button-primary" [disabled]="saving()">{{editing()?(saving()?'Saving...':'Save Changes'):(saving()?'Creating...':'Create Zone')}}</button>}</div>
-</app-modal>
+</ui-modal>

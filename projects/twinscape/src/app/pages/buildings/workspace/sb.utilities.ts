@@ -1,3 +1,4 @@
+import { ICON } from '../../../shared/ui/icons';
 import { PeriodId, UsagePoint, Utility } from './sb.model';
 import { BuildingSite, dayCurve, localHour, seeded } from './sb.seed';
 
@@ -13,7 +14,7 @@ export const UTILITY_META: Record<Utility, { label: string; unit: string; color:
     label: 'Water',
     unit: 'm³',
     color: '#0ea5e9',
-    icon: 'M12 2.7s6 6.3 6 11.3a6 6 0 0 1-12 0c0-5 6-11.3 6-11.3z',
+    icon: ICON.drop,
   },
   gas: {
     label: 'Gas',
@@ -42,8 +43,10 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  * A utility's series for the period. Some points come back `null`: those are gaps in the meter
  * readings, which the reports must flag rather than draw as zero.
  * `share` narrows the series to part of the building (a floor band) when metering allows it.
+ * A building that has only just been added has no readings at all.
  */
 export function usageSeries(site: BuildingSite, utility: Utility, period: PeriodId, share = 1, now = Date.now()): UsagePoint[] {
+  if (site.commissioning) return [];
   const rand = seeded(`usage:${site.slug}:${utility}:${period}:${share.toFixed(3)}`);
   const daily = base(site, utility) * share;
   const points: UsagePoint[] = [];
@@ -87,7 +90,7 @@ function round(value: number, utility: Utility): number {
 
 /** Floor bands the main meters can break down (water is only metered for the whole building). */
 export function meteredBands(site: BuildingSite, utility: Utility): { label: string; share: number }[] {
-  if (utility === 'water') return [];
+  if (utility === 'water' || site.commissioning) return [];
   if (utility === 'gas') return [
     { label: 'Ground kitchen', share: 0.78 },
     { label: 'Plant room', share: 0.22 },

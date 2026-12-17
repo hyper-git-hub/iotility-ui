@@ -32,6 +32,7 @@ const CLUSTER_CATEGORIES = [
   ['c', 'Compliance'],
   ['g', 'Geozone'],
 ] as const;
+const CLUSTER_CATEGORY_NAMES = new Set<string>(CLUSTER_CATEGORIES.map(([, category]) => category));
 const CLUSTER_ICON_PREFIX = 'violation-cluster|';
 /** Donuts are drawn at 2× so they stay sharp on high-density screens. */
 const CLUSTER_PIXEL_RATIO = 2;
@@ -105,6 +106,13 @@ function storedMapMode(): ViolationMapMode {
 export class ViolationMap implements AfterViewInit, OnDestroy {
   readonly violations = input.required<ViolationDisplay[]>();
   readonly selectedId = input<string | null>(null);
+  /**
+   * The selection's full record, when the parent has it: map points only carry id/position/severity/
+   * category, so the popup shows this instead and updates when the details arrive.
+   */
+  readonly selectedRecord = input<ViolationDisplay | null>(null);
+  /** Details of a partial (map point) selection: loading, or failed. */
+  readonly detailState = input<'idle' | 'loading' | 'error'>('idle');
   readonly violationSelected = output<ViolationDisplay>();
   protected readonly isFullscreen = signal(false);
   /** Clusters (counts, drill-down) or Heat (density glow, fading into dots when zoomed in). */
@@ -134,6 +142,14 @@ export class ViolationMap implements AfterViewInit, OnDestroy {
     effect(() => {
       const mode = this.mode();
       untracked(() => this.zone.runOutsideAngular(() => this.applyMode(mode)));
+    });
+    // Details loaded (or failed) for the open popup: refresh its content in place, no re-fly.
+    effect(() => {
+      const record = this.selectedRecord();
+      this.detailState();
+      untracked(() => {
+        if (record && this.popup && this.highlighted === record.id) this.popup.setHTML(this.violationPopupHtml(record));
+      });
     });
   }
 
@@ -343,16 +359,19 @@ export class ViolationMap implements AfterViewInit, OnDestroy {
     this.byId = new Map(plottable.map((record) => [record.id, record]));
     const data: GeoJSON.FeatureCollection<GeoJSON.Point> = {
       type: 'FeatureCollection',
-      features: plottable.map((record) => ({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [Number(record.longitude), Number(record.latitude)] },
-        properties: {
-          id: record.id,
-          cat: record.category,
-          color: this.categoryColor(record.category),
-          weight: SEVERITY_WEIGHT[record.severity] ?? 0.5,
-        },
-      })),
+      features: plottable.map((record) => {
+        const category = this.mapCategory(record.category);
+        return {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [Number(record.longitude), Number(record.latitude)] },
+          properties: {
+            id: record.id,
+            cat: category,
+            color: this.categoryColor(category),
+            weight: SEVERITY_WEIGHT[record.severity] ?? 0.5,
+          },
+        };
+      }),
     };
     source.setData(data);
     const heat = map.getSource<GeoJSONSource>(HEAT_SOURCE_ID);
@@ -393,7 +412,9 @@ export class ViolationMap implements AfterViewInit, OnDestroy {
     this.highlighted = record.id;
     map.setFeatureState({ source: SOURCE_ID, id: record.id }, { selected: true });
     const lngLat: [number, number] = [Number(record.longitude), Number(record.latitude)];
-    this.popup = popupHtml(this.violationPopupHtml(record)).setOffset(14).setLngLat(lngLat).addTo(map);
+    const details = untracked(() => this.selectedRecord());
+    const shown = details?.id === record.id ? details : record;
+    this.popup = popupHtml(this.violationPopupHtml(shown)).setOffset(14).setLngLat(lngLat).addTo(map);
     // Selecting a row must always pull the violation closer, never zoom back out.
     // Past the cluster zoom, so the selected dot is drawn on its own rather than inside a bubble.
     if (fly) map.flyTo({ center: lngLat, zoom: Math.max(map.getZoom(), CLUSTER_MAX_ZOOM + 1), duration: 700 });
@@ -414,6 +435,16 @@ export class ViolationMap implements AfterViewInit, OnDestroy {
   }
 
   private violationPopupHtml(record: ViolationDisplay): string {
+    if (record.partial) {
+      const failed = untracked(() => this.detailState()) === 'error';
+      return `
+        <div class="vio-popup">
+          <strong class="vio-popup-title">${escapeHtml(record.type)}</strong>
+          <span class="vio-popup-row"><span class="vio-popup-icon">⚠</span><span class="vio-popup-text">${escapeHtml(record.severity)}</span></span>
+          <span class="vio-popup-row"><span class="vio-popup-text"><small>${failed ? "Couldn't load details" : 'Loading details…'}</small></span></span>
+        </div>
+      `;
+    }
     const speedLine = record.thresholdKph > 0
       ? `<span class="vio-popup-row"><span class="vio-popup-icon vio-popup-icon--speed">⚡</span><span class="vio-popup-text"><strong>${record.speedKph} km/h</strong> <small>(limit: ${record.thresholdKph} km/h)</small></span></span>`
       : '';
@@ -494,6 +525,11 @@ export class ViolationMap implements AfterViewInit, OnDestroy {
       angle += sweep;
     }
     return context.getImageData(0, 0, canvas.width, canvas.height);
+  }
+
+  /** Legend category for a point: DashCam categories (fatigue, distraction, …) are drawn as Safety. */
+  private mapCategory(category: string): string {
+    return CLUSTER_CATEGORY_NAMES.has(category) ? category : 'Safety';
   }
 
   private isDark(): boolean {

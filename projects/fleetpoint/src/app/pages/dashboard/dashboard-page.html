@@ -1,13 +1,9 @@
 <div class="dashboard-page">
-  <header class="dashboard-heading smooth-reveal dashboard-reveal-heading">
-    <div>
-      <h1>Dashboard</h1>
-      <p>
-        <!-- LogisticsPro · B2B Logistics ·  -->
-        {{ todayLabel }} · {{ currentTime() }}</p>
-    </div>
-    <!-- <button type="button" class="customise-button">Customise Dashboard</button> -->
-    <button type="button" class="customise-button" (click)="openCustomise()">
+  <ui-page-header class="dashboard-heading smooth-reveal dashboard-reveal-heading" title="Dashboard">
+    <p page-subtitle>
+      <!-- LogisticsPro · B2B Logistics ·  -->
+      {{ todayLabel }} · {{ currentTime() }}</p>
+    <button page-actions type="button" class="ui-btn ui-btn-secondary" (click)="openCustomise()">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M14 17H5" />
         <path d="M19 7h-9" />
@@ -16,7 +12,7 @@
       </svg>
       Customise Dashboard
     </button>
-  </header>
+  </ui-page-header>
   @if (customiseOpen()) {
     <app-customise-modal animate.leave="customise-leave" [tab]="activeTab()" [tabLabel]="activeTabLabel()" (closed)="closeCustomise()" />
   }

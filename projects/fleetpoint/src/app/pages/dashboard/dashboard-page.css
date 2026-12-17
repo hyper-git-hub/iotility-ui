@@ -15,9 +15,9 @@
    a pale bar rather than a heavy dark stripe. */
 .status-segment.offline { @apply bg-slate-300 dark:bg-slate-600; }
 .fleet-status-grid { @apply grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6; }
-/* Status tiles are app-stat-card; only the alert tile is a link (to today's violations). */
-.fleet-status-grid app-stat-card.clickable { cursor: pointer; border-radius: 14px; transition: scale var(--duration-press) var(--ease-out); }
-.fleet-status-grid app-stat-card.clickable:active { scale: 0.97; }
+/* Status tiles are ui-stat-card; only the alert tile is a link (to today's violations). */
+.fleet-status-grid ui-stat-card.clickable { cursor: pointer; border-radius: 14px; transition: scale var(--duration-press) var(--ease-out); }
+.fleet-status-grid ui-stat-card.clickable:active { scale: 0.97; }
 .fleet-status-skeleton header { @apply mb-3 flex items-center justify-between gap-3; }
 .fleet-status-skeleton-grid { @apply mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6; }
 .analytics-grid { @apply grid gap-4 lg:grid-cols-3; }

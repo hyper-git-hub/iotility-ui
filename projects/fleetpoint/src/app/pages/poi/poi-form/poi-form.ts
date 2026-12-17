@@ -1,8 +1,7 @@
 import { Component, DestroyRef, OnChanges, SimpleChanges, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Dropdown, DropdownOption, Skeleton, SmoothHeight } from '@iotility/shared-ui';
-import { Modal } from '../../../shared/modal/modal';
+import { Dropdown, DropdownOption, Skeleton, SmoothHeight, Modal } from '@iotility/shared-ui';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
 import { FormFlowService } from '../../../shared/services/form-flow.service';
 import {

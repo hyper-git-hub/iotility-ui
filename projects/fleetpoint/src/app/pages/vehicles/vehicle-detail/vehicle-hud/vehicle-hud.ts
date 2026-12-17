@@ -24,7 +24,6 @@ import { SmoothTrack, TrackPoint, metresBetween } from '../../../../shared/maps/
 import { VehicleRenderer, vehicleLighting } from '../../../../shared/maps/vehicle-model';
 import { MapControls } from '../../../../shared/map-overlays/map-controls';
 import { Skeleton } from '@iotility/shared-ui';
-import { environment } from '../../../../../environments/environment';
 import {
   VehicleDetailApiService,
   VehicleDetailRecord,
@@ -113,25 +112,24 @@ const LABELS: GaugeLabel[] = MAJOR_TICK_AT.map(([value]) => {
 
 /* Close street level, so the 3D car reads near its real size on the road; the
    speed-adaptive zoom below pulls back from here as the vehicle speeds up. */
-const HUD_ZOOM = 18.5;
-/* 3D camera, tilted toward the horizon so the car and the 3D buildings read with depth,
-   following the vehicle from behind and a little to its right: the camera turns with the
-   heading but stays HUD_VIEW_ANGLE off it, so the car shows its back and side and drives
-   up-right, towards the open middle of the map rather than the left edge. The tilt widens
-   the angle on screen: 20° off the heading draws the car about 30° from straight up. 30°
-   (about 42° on screen) read almost side-on, with little road ahead. HUD_BEARING is only
-   the start, before a heading is known. */
-const HUD_PITCH = 50;
-const HUD_VIEW_ANGLE = 20;
+const HUD_ZOOM = 17.25;
+/* 3D chase camera, heading-up like a navigation app: tilted toward the horizon so the car
+   and the 3D buildings read with depth, and straight behind the vehicle (HUD_VIEW_ANGLE 0),
+   so the car points straight up and the road ahead runs up the screen. A non-zero angle
+   follows from behind and to the right instead; the tilt widens it on screen (20° off the
+   heading draws the car about 30° from vertical), which read as skewed. HUD_BEARING is
+   only the start, before a heading is known. */
+const HUD_PITCH = 55;
+const HUD_VIEW_ANGLE = 0;
 const HUD_BEARING = 0;
 /* Where the vehicle sits on the map, as fractions of its width and height:
    in the lower third, like a navigation app, so most of the map shows the
-   road ahead rather than the trail behind; and left of centre, so the road
-   ahead (drawn up and a little right) passes beside the info card in the top
-   left instead of under it. Implemented as camera padding, so it stays exact
+   road ahead rather than the trail behind; and just right of centre, so the
+   road ahead (drawn straight up) passes beside the info card in the top left
+   instead of under it. Implemented as camera padding, so it stays exact
    under pitch and bearing. */
-const HUD_MARKER_X = 0.38;
-const HUD_MARKER_Y = 0.65;
+const HUD_MARKER_X = 0.55;
+const HUD_MARKER_Y = 0.7;
 /* Fallback camera until live coordinates arrive (marker hidden meanwhile). */
 const HUD_FALLBACK = { lat: timezoneCenter()[0], lng: timezoneCenter()[1] } as const;
 
@@ -176,12 +174,12 @@ function trailLayers(): LayerWithoutSource[] {
    back only a little, so even at highway speed the car stays close to its real
    size on the road rather than shrinking to a marker on a web of streets. */
 const ZOOM_BY_SPEED: Array<[number, number]> = [
-  [0, 19],
-  [30, 18.75],
-  [60, 18.5],
-  [90, 18.25],
-  [120, 18],
-  [150, 17.75],
+  [0, 17.75],
+  [30, 17.5],
+  [60, 17.25],
+  [90, 17],
+  [120, 16.75],
+  [150, 16.5],
 ];
 /* Weight of each new packet in the smoothed speed that drives the zoom. */
 const ZOOM_SPEED_SMOOTHING = 0.35;
@@ -189,11 +187,8 @@ const ZOOM_SPEED_SMOOTHING = 0.35;
 const ZOOM_HYSTERESIS = 0.25;
 /* Fastest the camera zooms, in zoom levels per second. */
 const ZOOM_RATE_PER_S = 0.6;
-/* A zoom button press eases a whole level in about a quarter of a second. */
-const ZOOM_BUTTON_RATE_PER_S = 6;
-/* Recenter glides back onto the vehicle in this long; after a wheel or pinch zoom, quicker. */
+/* Recenter glides back onto the vehicle in this long. */
 const RECENTER_MS = 800;
-const RECENTER_AFTER_ZOOM_MS = 300;
 
 function zoomForSpeed(kmh: number): number {
   const [first] = ZOOM_BY_SPEED;
@@ -282,11 +277,6 @@ function prefersReducedMotion(): boolean {
   return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 }
 
-/* Bearing of the road segment nearest to the vehicle (OSM), so the marker can
-   sit exactly along the street instead of a noisy GPS heading. */
-interface RoadBearingResult { bearing: number | null }
-const bearingCache = new Map<string, Promise<RoadBearingResult>>();
-
 function bearingBetween(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
   const toRad = (deg: number): number => (deg * Math.PI) / 180;
   const y = Math.sin(toRad(b.lon - a.lon)) * Math.cos(toRad(b.lat));
@@ -295,45 +285,6 @@ function bearingBetween(a: { lat: number; lon: number }, b: { lat: number; lon: 
   return (Math.atan2(y, x) * 180) / Math.PI;
 }
 
-async function fetchRoadBearing(lat: number, lng: number): Promise<RoadBearingResult> {
-  const query = `[out:json][timeout:10];way(around:60,${lat},${lng})["highway"];out geometry;`;
-  const res = await fetch(environment.overpassApiUrl + '?data=' + encodeURIComponent(query));
-  if (!res.ok) throw new Error(`Overpass ${res.status}`);
-  const json = (await res.json()) as {
-    elements?: Array<{ geometry?: Array<{ lat: number; lon: number }> }>;
-  };
-  let bestDist = Infinity;
-  let bestBearing: number | null = null;
-  for (const way of json.elements ?? []) {
-    const geo = way.geometry ?? [];
-    for (let i = 0; i < geo.length - 1; i++) {
-      const a = geo[i];
-      const b = geo[i + 1];
-      /* Distance from the vehicle to segment AB (equirectangular, meters-ish). */
-      const mx = (a.lat + b.lat) / 2;
-      const cosMx = Math.cos((mx * Math.PI) / 180);
-      const axx = a.lon * cosMx;
-      const bxx = b.lon * cosMx;
-      const px = lng * cosMx;
-      const ay = a.lat;
-      const by = b.lat;
-      const abx = bxx - axx;
-      const aby = by - ay;
-      const apx = px - axx;
-      const apy = lat - ay;
-      const lenSq = abx * abx + aby * aby || 1e-12;
-      const t = Math.max(0, Math.min(1, (apx * abx + apy * aby) / lenSq));
-      const dx = apx - t * abx;
-      const dy = apy - t * aby;
-      const dist = dx * dx + dy * dy;
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestBearing = (bearingBetween(a, b) + 360) % 360;
-      }
-    }
-  }
-  return { bearing: bestBearing };
-}
 
 @Component({
   selector: 'app-vehicle-hud',
@@ -374,8 +325,6 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
   private settleRaf = 0;
   /* Unread violations: a red "!" badge that rides above the vehicle. */
   private alertBadge?: maplibregl.Marker;
-  private roadBearing: number | null = null;
-  private bearingToken = 0;
 
   /* Live-marker glide + heading smoothing. The tracker plays each fix along
      the road, and `displayedBearing` turns toward `targetBearing`, so neither
@@ -429,12 +378,18 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
   /* Trend points in viewBox space: a sliding window ending now (at least a
      minute, at most the 15 min of history kept), with a live tip that rides
      the animated needle so the end of the line glides with the speedometer. */
-  private readonly trendPoints = computed(() => {
+  private readonly trendWindow = computed(() => {
     const samples = this.speedSamples();
-    if (!samples.length) return [];
+    if (!samples.length) return null;
     const now = this.trendNow();
     const span = Math.min(TREND_WINDOW_MS, Math.max(TREND_MIN_SPAN_MS, now - samples[0].time));
-    const start = now - span;
+    return { start: now - span, span, now };
+  });
+  private readonly trendPoints = computed(() => {
+    const samples = this.speedSamples();
+    const range = this.trendWindow();
+    if (!range) return [];
+    const { start, span, now } = range;
     const toPoint = (time: number, speed: number) => ({
       x: ((time - start) / span) * 320,
       y: trendY(speed),
@@ -450,6 +405,53 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
     const path = this.speedTrendPath();
     return path ? `${path} L320 50 L${points[0].x.toFixed(1)} 50 Z` : '';
   });
+  /* Hover readout: the pointer's position across the trend (0–1), and the reading nearest
+     it. Kept as a fraction so the readout follows the line as the window slides. */
+  private readonly trendHoverX = signal<number | null>(null);
+  protected readonly trendHover = computed(() => {
+    const x = this.trendHoverX();
+    if (x === null) return null;
+    const range = this.trendWindow();
+    if (!range) return null;
+    const target = range.start + x * range.span;
+    let best = { time: range.now, speed: this.displayedSpeed() };
+    for (const sample of this.speedSamples()) {
+      if (sample.time < range.start || sample.time >= range.now) continue;
+      if (Math.abs(sample.time - target) < Math.abs(best.time - target)) best = sample;
+    }
+    const left = ((best.time - range.start) / range.span) * 100;
+    const limit = this.speedLimit();
+    return {
+      over: limit !== null && best.speed > limit,
+      left,
+      top: (trendY(best.speed) / 50) * 100,
+      speed: Math.round(best.speed),
+      time: new Date(best.time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }),
+      live: best.time === range.now,
+      /* Keep the tooltip inside the chart near either edge. */
+      align: left > 75 ? 'end' : left < 25 ? 'start' : 'center',
+    };
+  });
+  /* Axis labels: the scale's top speed, and how far back the window reaches (it grows to 15 min). */
+  protected readonly trendMaxSpeed = MAX_SPEED;
+  protected readonly trendSpanLabel = computed(() => {
+    const range = this.trendWindow();
+    const minutes = range ? Math.round(range.span / 60_000) : TREND_WINDOW_MS / 60_000;
+    return `${Math.max(1, minutes)} min ago`;
+  });
+  /* The live tip is over the limit: draw it in the over-limit colour too. */
+  protected readonly trendEndOver = computed(() => {
+    const limit = this.speedLimit();
+    return limit !== null && this.displayedSpeed() > limit;
+  });
+  protected trendPointer(event: PointerEvent): void {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    if (!rect.width || !this.hasSpeedTrend()) return;
+    this.trendHoverX.set(Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)));
+  }
+  protected trendLeave(): void {
+    this.trendHoverX.set(null);
+  }
   protected readonly trendPeak = computed(() =>
     Math.max(0, ...this.speedSamples().map((sample) => sample.speed)),
   );
@@ -478,17 +480,12 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
   private smoothedSpeed: number | null = null;
   private zoomRaf = 0;
   private zoomLastFrame = 0;
-  /* The user picked a zoom (wheel, pinch or the buttons): speed no longer changes it until Recenter. */
-  private zoomLocked = false;
-  /* A button press eases quickly, not at the gentle speed-driven pace. */
-  private zoomFast = false;
 
   private updateZoomTarget(speed: number): void {
     // Smoothed so a single noisy packet can't pump the camera in and out.
     this.smoothedSpeed = this.smoothedSpeed === null
       ? speed
       : this.smoothedSpeed + (speed - this.smoothedSpeed) * ZOOM_SPEED_SMOOTHING;
-    if (this.zoomLocked) return;
     const target = zoomForSpeed(this.smoothedSpeed);
     if (Math.abs(target - this.zoomTarget) < ZOOM_HYSTERESIS) return;
     this.zoomTarget = target;
@@ -516,23 +513,23 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
     const seconds = Math.min(0.1, Math.max(0, now - this.zoomLastFrame) / 1000);
     this.zoomLastFrame = now;
     const delta = this.zoomTarget - this.hudZoom;
-    const [rate, response] = this.zoomFast ? [ZOOM_BUTTON_RATE_PER_S, 12] : [ZOOM_RATE_PER_S, 3];
-    const step = Math.min(rate * seconds, Math.abs(delta) * Math.min(1, response * seconds));
+    const step = Math.min(ZOOM_RATE_PER_S * seconds, Math.abs(delta) * Math.min(1, 3 * seconds));
     this.hudZoom = Math.abs(delta) < 0.005 ? this.zoomTarget : this.hudZoom + Math.sign(delta) * step;
     this.recenterCamera();
     if (this.hudZoom !== this.zoomTarget) this.zoomRaf = requestAnimationFrame(this.easeZoom);
-    else this.zoomFast = false;
   };
 
   /* ── Follow camera and free camera ──
-     The camera follows the vehicle until the user drags, rotates or tilts the
-     map; then it stays where they put it and Recenter appears. Zooming (wheel,
-     pinch, buttons) keeps following, anchored on the vehicle, at the zoom they
-     chose; Recenter shows then too, to give the zoom back to the speed. */
+     The camera follows the vehicle (turning and zooming with its speed) until the user
+     touches the map in any way: drag, wheel, pinch, rotate, tilt, double-click or the
+     zoom buttons. From then on the camera is entirely theirs, and the Recenter button
+     brings back the follow camera. */
   private following = true;
-  /* A drag, wheel or pinch is in progress: the camera is the user's until it ends. */
+  /* A pointer is down on the map while following: the follow camera holds still so its
+     per-frame jumpTo can't cancel a drag or pinch before MapLibre reports it. A plain
+     click (no movement) lets go again and following carries on. */
   private userGesture = false;
-  /* Glide from wherever the camera is back onto the vehicle (Recenter, end of a zoom). */
+  /* Glide from wherever the camera is back onto the vehicle (Recenter). */
   private recenterBlend?: {
     start: number;
     duration: number;
@@ -540,70 +537,69 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
   };
   private recenterRaf = 0;
   protected readonly recenterVisible = signal(false);
+  private unbindCameraInput?: () => void;
 
-  private updateRecenterButton(): void {
-    this.recenterVisible.set(!this.following || this.zoomLocked);
-  }
-
-  /* The user took the camera (drag, rotate, tilt): stop following. */
+  /* The user took the camera: stop following until Recenter. */
   private releaseCamera(): void {
+    this.userGesture = false;
     if (!this.following) return;
     this.following = false;
     this.stopRecenterBlend();
-    this.setZoomAround(false);
-    this.updateRecenterButton();
-  }
-
-  /* A drag, wheel or pinch finished. A zoom while following keeps following at the new zoom. */
-  private endUserGesture(): void {
-    this.userGesture = false;
-    if (!this.following || !this.map) return;
-    this.zoomLocked = true;
     cancelAnimationFrame(this.zoomRaf);
     this.zoomRaf = 0;
-    this.hudZoom = this.zoomTarget = this.map.getZoom();
-    // The vehicle kept moving during the gesture; glide back onto it.
-    this.startRecenterBlend(RECENTER_AFTER_ZOOM_MS);
-    this.updateRecenterButton();
+    this.recenterVisible.set(true);
   }
 
   protected recenter(): void {
     this.following = true;
-    this.zoomLocked = false;
-    this.zoomFast = false;
+    this.userGesture = false;
     cancelAnimationFrame(this.zoomRaf);
     this.zoomRaf = 0;
     this.hudZoom = this.zoomTarget = this.smoothedSpeed === null ? HUD_ZOOM : zoomForSpeed(this.smoothedSpeed);
-    this.setZoomAround(true);
     this.startRecenterBlend(RECENTER_MS);
-    this.updateRecenterButton();
+    this.recenterVisible.set(false);
   }
 
+  /* The zoom buttons are the user's input too: free the camera and zoom where it is. */
   protected zoomBy(delta: number): void {
     const map = this.map;
     if (!map) return;
-    if (!this.following) {
-      if (delta > 0) map.zoomIn();
-      else map.zoomOut();
-      return;
-    }
-    this.zoomLocked = true;
-    this.zoomFast = true;
-    this.zoomTarget = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), this.zoomTarget + delta));
-    this.startZoomEase();
-    this.updateRecenterButton();
+    this.releaseCamera();
+    if (delta > 0) map.zoomIn();
+    else map.zoomOut();
   }
 
-  /* While following, the wheel and pinch zoom about the vehicle (the padded centre) rather than
-     the pointer, so zooming never moves it; once free, about the pointer as usual. */
-  private setZoomAround(vehicle: boolean): void {
-    const map = this.map;
-    if (!map) return;
-    const around = vehicle ? { around: 'center' as const } : undefined;
-    map.scrollZoom.disable();
-    map.scrollZoom.enable(around);
-    map.touchZoomRotate.disable();
-    map.touchZoomRotate.enable(around);
+  /* Watch for the user's own input on the map. Wheel zooms free the camera at once; a
+     pointer pauses following while it is down and frees the camera as soon as the map
+     moves under it. MapLibre's own events mark user input with `originalEvent`; the
+     follow camera's jumpTo has none, so it never counts as theirs. */
+  private bindCameraInput(map: maplibregl.Map): void {
+    const container = map.getCanvasContainer();
+    const onPointerDown = () => {
+      if (this.following) this.userGesture = true;
+    };
+    const onPointerUp = () => {
+      // Released without moving the map: a click, keep following.
+      this.userGesture = false;
+    };
+    const onWheel = () => this.releaseCamera();
+    container.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
+    container.addEventListener('wheel', onWheel, { capture: true, passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    window.addEventListener('pointercancel', onPointerUp, { passive: true });
+    const onUserMove = (event: { originalEvent?: unknown }) => {
+      if (event.originalEvent) this.releaseCamera();
+    };
+    map.on('movestart', onUserMove);
+    map.on('rotatestart', onUserMove);
+    map.on('pitchstart', onUserMove);
+    map.on('dragstart', () => this.releaseCamera());
+    this.unbindCameraInput = () => {
+      container.removeEventListener('pointerdown', onPointerDown, { capture: true });
+      container.removeEventListener('wheel', onWheel, { capture: true });
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    };
   }
 
   private startRecenterBlend(duration: number): void {
@@ -695,9 +691,8 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
         if (this.speedSamples().length) this.trendNow.set(Date.now());
       }, TREND_TICK_MS);
     });
-    /* Keep the marker and camera locked to the live coordinates. The camera
-       offset keeps the pin near the left border of the band, clear of the
-       speedometer. The marker only exists once real coordinates are available. */
+    /* Keep the marker and camera locked to the live coordinates, parked where
+       HUD_MARKER_X/Y put it. The marker only exists once real coordinates are available. */
     effect(() => {
       const coords = this.coords();
       if (!this.map) return;
@@ -706,7 +701,6 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
         this.vehicleAt = undefined;
         this.vehicle3d.body.reset();
         this.drawVehicle();
-        this.roadBearing = null;
         this.prevFix = undefined;
         this.resetTrail();
         this.syncCamera(HUD_FALLBACK.lat, HUD_FALLBACK.lng);
@@ -730,9 +724,11 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
     const host = this.mapHost().nativeElement;
     /* jumpTo has no `offset` in this maplibre version — express the same shift as
        padding: the camera centres in the padded area, so right padding moves the
-       vehicle left and top padding moves it down. */
+       vehicle left, left padding moves it right and top padding moves it down. */
+    const width = host.clientWidth || 0;
     const padding = {
-      right: Math.max(0, (host.clientWidth || 0) * (1 - 2 * HUD_MARKER_X)),
+      left: Math.max(0, width * (2 * HUD_MARKER_X - 1)),
+      right: Math.max(0, width * (1 - 2 * HUD_MARKER_X)),
       top: Math.max(0, (host.clientHeight || 0) * (2 * HUD_MARKER_Y - 1)),
     };
     let center: [number, number] = [lng, lat];
@@ -775,25 +771,9 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
     this.map.addControl(this.overlay as unknown as maplibregl.IControl);
     // The shadow is sized to the vehicle's on-screen size, so a zoom redraws it.
     this.zone.runOutsideAngular(() => this.map?.on('zoom', () => this.drawVehicle()));
-    /* The user may move the camera. Only their own input carries an `originalEvent`; the
-       follow camera's jumpTo does not, so it never counts as theirs. */
-    this.setZoomAround(true);
+    /* The user may take the camera at any time; Recenter gives it back to the vehicle. */
     this.zone.runOutsideAngular(() => {
-      const map = this.map;
-      if (!map) return;
-      map.on('movestart', (event) => {
-        if (event.originalEvent) this.userGesture = true;
-      });
-      map.on('dragstart', () => this.releaseCamera());
-      map.on('rotatestart', (event) => {
-        if (event.originalEvent) this.releaseCamera();
-      });
-      map.on('pitchstart', (event) => {
-        if (event.originalEvent) this.releaseCamera();
-      });
-      map.on('moveend', () => {
-        if (this.userGesture) this.endUserGesture();
-      });
+      if (this.map) this.bindCameraInput(this.map);
     });
     /* Off-center framing needs the pixel offset, which is applied via
        syncCamera once the container has a real width. */
@@ -901,7 +881,6 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
     this.applyRotation();
     this.prevFix = coords;
     this.track.seed(coords);
-    this.maybeLoadRoadBearing(coords);
   }
 
   /* Every later fix: hand it to the smooth tracker, which drives the marker
@@ -919,9 +898,8 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
     this.syncMarkerLive();
     const target = this.computeTargetBearing(coords);
     if (target !== null) this.targetBearing = target;
-    this.maybeLoadRoadBearing(coords);
     this.prevFix = coords;
-    this.track.push({ ...coords, t: Number(this.vehicle()?.['fix_time']), speedKmh: this.speed() });
+    this.track.push({ ...coords, t: Number(this.vehicle()?.['fix_time']) });
     this.turnArrow();
   }
 
@@ -948,23 +926,21 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
   /* Which way the arrow should point for this fix:
      1. the packet's own bearing (brng / course / heading / …) while moving,
      2. else the bearing of travel between the last fix and this one (formula),
-     3. else the nearest-road bearing once it loads (stationary only),
-     4. else keep the current heading (returns null — don't spin in place). */
+     3. else keep the current heading (returns null — don't spin in place), so a
+        parked vehicle keeps facing the way it was driving. */
   private computeTargetBearing(next: { lat: number; lng: number }): number | null {
     const packet = Number(this.vehicle()?.['heading']);
     if (this.isMoving() && Number.isFinite(packet)) return normalizeDegrees(packet);
     const prev = this.prevFix;
     if (prev && metresBetween(prev, next) >= MOVE_BEARING_MIN_M) return travelBearing(prev, next);
-    if (this.roadBearing !== null) return normalizeDegrees(this.roadBearing);
     return null;
   }
 
   /* Starting orientation when the marker first appears: the packet heading if
-     the feed carries one, otherwise the nearest-road bearing, otherwise north. */
+     the feed carries one, otherwise north. */
   private initialBearing(): number {
     const packet = Number(this.vehicle()?.['heading']);
     if (Number.isFinite(packet)) return normalizeDegrees(packet);
-    if (this.roadBearing !== null) return normalizeDegrees(this.roadBearing);
     return 0;
   }
 
@@ -1007,33 +983,8 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
   }
 
 
-  /* Only reach out to Overpass when neither the packet nor the travel vector can
-     supply a heading — i.e. the vehicle is standing still. A moving vehicle is
-     steered by its own bearing, so the network call (and its lag) is skipped. */
-  private maybeLoadRoadBearing(coords: { lat: number; lng: number }): void {
-    if (this.isMoving()) return;
-    const key = coords.lat.toFixed(5) + ',' + coords.lng.toFixed(5);
-    let request = bearingCache.get(key);
-    if (!request) {
-      request = fetchRoadBearing(coords.lat, coords.lng);
-      bearingCache.set(key, request);
-      request.catch(() => bearingCache.delete(key));
-    }
-    const token = ++this.bearingToken;
-    request.then(
-      (result) => {
-        if (token !== this.bearingToken || result.bearing === null) return;
-        this.roadBearing = result.bearing;
-        // Still parked and nothing better has arrived — turn to face the road.
-        if (this.isMoving()) return;
-        this.targetBearing = normalizeDegrees(result.bearing);
-        this.turnArrow();
-      },
-      () => { /* keep the current heading */ },
-    );
-  }
-
   ngOnDestroy(): void {
+    this.unbindCameraInput?.();
     this.trendRequest?.unsubscribe();
     clearInterval(this.trendTimer);
     cancelAnimationFrame(this.speedRaf);

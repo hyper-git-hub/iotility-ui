@@ -1,22 +1,11 @@
 @reference "../../../styles.css";
 
 .vehicles-page {
-  @apply grid content-start gap-4 p-5;
-}
-.vehicles-heading {
-  @apply flex items-center justify-between;
-}
-.vehicles-heading h1 {
-  @apply m-0 text-xl font-bold text-ink dark:text-white;
-}
-.vehicles-heading p {
-  @apply mt-1 text-xs text-muted dark:text-brand-300;
+  @apply grid content-start gap-4;
+  padding: var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom);
 }
 .vehicle-count-skeleton {
   @apply flex h-[1.125rem] items-center;
-}
-.add-vehicle {
-  @apply cursor-pointer rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-brand-700;
 }
 .fleet-status-card,
 .attention-card {

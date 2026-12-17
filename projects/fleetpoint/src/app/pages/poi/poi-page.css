@@ -1,31 +1,7 @@
 @reference "../../../styles.css";
 .poi-page {
-  @apply grid content-start gap-4 p-5;
-}
-.poi-heading {
-  @apply flex items-center justify-between gap-4;
-}
-.poi-heading h1 {
-  @apply text-xl font-bold text-ink dark:text-white;
-}
-.poi-heading p {
-  @apply mt-1 text-xs text-muted dark:text-brand-300;
-}
-.poi-heading > div:last-child {
-  @apply flex gap-2;
-}
-.export-poi,
-.add-poi {
-  @apply h-10 cursor-pointer rounded-xl px-4 text-xs font-semibold;
-}
-.export-poi {
-  @apply inline-flex items-center gap-1.5 border border-line bg-white text-muted dark:border-dark-line dark:bg-dark-surface dark:text-brand-300;
-}
-.export-poi img {
-  @apply size-4;
-}
-.add-poi {
-  @apply bg-brand-600 text-white;
+  @apply grid content-start gap-4;
+  padding: var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom);
 }
 .poi-stats {
   @apply grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5;
@@ -301,10 +277,6 @@
   }
 }
 @media (max-width: 700px) {
-  .poi-heading {
-    @apply items-start;
-  }
-  .poi-heading,
   .poi-expanded footer {
     @apply flex-wrap;
   }

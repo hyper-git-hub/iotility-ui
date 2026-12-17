@@ -1,7 +1,6 @@
 import { Component, input, output, signal, inject, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Dropdown, DropdownOption } from '@iotility/shared-ui';
-import { Modal } from '../../../shared/modal/modal';
+import { Dropdown, DropdownOption, Modal } from '@iotility/shared-ui';
 import { FormFlowService } from '../../../shared/services/form-flow.service';
 import { DeviceCategory } from '../devices.data';
 

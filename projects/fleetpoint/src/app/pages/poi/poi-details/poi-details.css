@@ -1,0 +1,166 @@
+@reference "../../../../styles.css";
+
+.details-heading {
+  @apply flex items-start gap-3;
+}
+.details-heading h2 {
+  @apply text-base font-bold leading-tight text-ink dark:text-white;
+}
+.details-heading p {
+  @apply mt-0.5 text-xs text-muted dark:text-brand-300;
+}
+.heading-badges {
+  @apply mt-2 flex flex-wrap gap-1.5;
+}
+.type-icon {
+  @apply grid size-10 shrink-0 place-items-center rounded-xl;
+}
+.type-icon svg {
+  @apply size-5;
+}
+.type-badge,
+.status-badge {
+  @apply rounded-full border px-2 py-0.5 text-[10px] font-medium;
+}
+.status-badge {
+  @apply border-success/30 bg-success/10 text-success;
+}
+.status-badge.inactive {
+  @apply border-line bg-canvas text-muted dark:border-dark-line dark:bg-dark-canvas;
+}
+
+.details-body {
+  @apply grid gap-5;
+}
+.details-section {
+  @apply grid gap-2.5;
+}
+.details-section > header {
+  @apply flex flex-wrap items-center justify-between gap-2;
+}
+.details-section h3 {
+  @apply text-[11px] font-semibold uppercase tracking-wide text-muted dark:text-brand-300;
+}
+.muted {
+  @apply text-[11px] text-muted dark:text-brand-300;
+}
+.callout {
+  @apply rounded-xl border border-dashed border-line bg-canvas px-3 py-2.5 text-xs text-muted dark:border-dark-line dark:bg-dark-canvas dark:text-brand-300;
+}
+.empty {
+  @apply py-1 text-xs text-muted dark:text-brand-300;
+}
+
+/* Three figures side by side: live ones at the top, the period's under the visit tabs. */
+.live-figures,
+.period-figures {
+  @apply grid grid-cols-3 gap-2;
+}
+.live-figures > div,
+.period-figures > div {
+  @apply grid gap-1 rounded-xl bg-canvas px-3 py-2.5 dark:bg-dark-canvas;
+}
+.live-figures strong,
+.period-figures strong {
+  @apply text-base font-bold tabular-nums text-ink dark:text-white;
+}
+.live-figures span,
+.period-figures span {
+  @apply text-[10px] text-muted dark:text-brand-300;
+}
+.live-figures .alert strong,
+.period-figures .alert strong {
+  @apply text-danger;
+}
+
+.period-tabs {
+  @apply flex rounded-lg bg-canvas p-0.5 dark:bg-dark-canvas;
+}
+.period-tabs button {
+  @apply cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium text-muted transition-colors dark:text-brand-300;
+}
+.period-tabs button.active {
+  @apply bg-white text-brand-700 shadow-sm dark:bg-dark-surface dark:text-white;
+}
+
+.visit-list {
+  @apply grid gap-1.5;
+}
+.visit,
+.visit-skeleton {
+  @apply flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2 text-[11px] dark:border-dark-line;
+}
+.visit > div {
+  @apply grid min-w-0;
+}
+.visit strong {
+  @apply truncate text-ink dark:text-white;
+}
+.visit span {
+  @apply truncate text-muted dark:text-brand-300;
+}
+.visit .visit-time {
+  @apply shrink-0 text-right;
+}
+.visit b {
+  @apply font-semibold text-success;
+}
+.visit.breach {
+  @apply border-danger/30 bg-danger/5;
+}
+.visit.breach b {
+  @apply text-danger;
+}
+.load-more {
+  @apply mt-1 cursor-pointer rounded-lg border border-line py-2 text-[11px] font-semibold text-brand-600 transition-colors hover:bg-canvas disabled:cursor-default disabled:opacity-60 dark:border-dark-line dark:text-brand-300 dark:hover:bg-dark-canvas;
+}
+
+dl {
+  @apply grid gap-2;
+}
+dl > div {
+  @apply flex items-center justify-between gap-4 text-xs;
+}
+dt {
+  @apply shrink-0 text-muted dark:text-brand-300;
+}
+dd {
+  @apply min-w-0 text-right font-semibold text-ink dark:text-white;
+}
+dd a {
+  @apply text-brand-600 underline-offset-2 hover:underline dark:text-brand-300;
+}
+
+.vehicle-chips {
+  @apply flex flex-wrap gap-1.5;
+}
+.vehicle-chips li {
+  @apply rounded-lg border border-line bg-canvas px-2 py-1 text-[11px] font-medium dark:border-dark-line dark:bg-dark-canvas;
+}
+.notes {
+  @apply whitespace-pre-line rounded-xl bg-canvas p-3 text-xs leading-relaxed text-ink dark:bg-dark-canvas dark:text-white;
+}
+
+.details-actions {
+  @apply flex w-full justify-end gap-2;
+}
+
+/* Type colours, as on the POI cards. */
+.type-icon[data-type='depot'] { @apply bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300; }
+.type-icon[data-type='customer'] { @apply bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300; }
+.type-icon[data-type='fuel'] { @apply bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300; }
+.type-icon[data-type='rest'] { @apply bg-green-50 text-green-700 dark:bg-green-500/15 dark:text-green-300; }
+.type-icon[data-type='exclusion'] { @apply bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300; }
+.type-icon[data-type='unsafe'] { @apply bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300; }
+.type-icon[data-type='competitor'] { @apply bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300; }
+.type-icon[data-type='route'] { @apply bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300; }
+.type-icon[data-type='custom'] { @apply bg-gray-100 text-gray-700 dark:bg-gray-500/20 dark:text-gray-300; }
+.type-badge[data-type='depot'] { @apply border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-400/30 dark:bg-violet-500/10 dark:text-violet-300; }
+.type-badge[data-type='customer'] { @apply border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-400/30 dark:bg-blue-500/10 dark:text-blue-300; }
+.type-badge[data-type='fuel'] { @apply border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-300; }
+.type-badge[data-type='rest'] { @apply border-green-200 bg-green-50 text-green-700 dark:border-green-400/30 dark:bg-green-500/10 dark:text-green-300; }
+.type-badge[data-type='exclusion'] { @apply border-red-200 bg-red-50 text-red-700 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-300; }
+.type-badge[data-type='unsafe'] { @apply border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-400/30 dark:bg-orange-500/10 dark:text-orange-300; }
+.type-badge[data-type='competitor'] { @apply border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-300; }
+.type-badge[data-type='route'] { @apply border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-400/30 dark:bg-teal-500/10 dark:text-teal-300; }
+.type-badge[data-type='custom'] { @apply border-gray-200 bg-gray-100 text-gray-700 dark:border-gray-400/30 dark:bg-gray-500/15 dark:text-gray-300; }

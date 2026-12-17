@@ -1,0 +1,301 @@
+/*
+ * Shared building blocks for every app's pages: buttons, cards, chips, fields, empty states and
+ * entrance/exit motion. Each app's styles.css imports this file (the host's too), so a class here
+ * looks the same in FleetPoint, Twinscape and the IoTility shell.
+ *
+ *   .ui-page                    page frame (width and --page-pad-* padding)
+ *   .ui-card / -head / -title / -sub   a surface with its header row
+ *   .ui-eyebrow                 small uppercase label (the stat-card voice)
+ *   .ui-drawer-title            a drawer's header: h2 name, p secondary line, then chips
+ *   .ui-facts                   <dl> of label/value rows (record details in a drawer or card)
+ *   .ui-btn + -primary / -secondary / -ghost / -danger, -sm      buttons
+ *   .ui-icon-btn                icon-only button (32px target)
+ *   .ui-field / .ui-hint / .ui-error   form field label, hint and error lines
+ *   .ui-chip[data-tone]         small status label
+ *   .ui-empty                   empty state inside a card or panel
+ *   .ui-stagger                 staggered entrance for a group (give each child --i)
+ *   .ui-leave-fade / -collapse  exit classes for Angular's animate.leave
+ *
+ * In @layer components so Tailwind utilities on the element can still adjust it.
+ */
+/*
+ * Page frame: one padding for every page in every app. A page root uses these (or .ui-page); the page
+ * header's bar reaches past them to the content edges when the app sets --page-bleed-x/-top.
+ */
+:root {
+  --page-pad-x: 1rem;
+  --page-pad-top: 1.25rem;
+  --page-pad-bottom: 2.5rem;
+}
+@media (min-width: 640px) {
+  :root { --page-pad-x: 1.5rem; }
+}
+@media (min-width: 1024px) {
+  :root { --page-pad-x: 2rem; }
+}
+
+@layer components {
+  .ui-page {
+    @apply mx-auto w-full max-w-[1920px];
+    padding: var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom);
+  }
+
+  /* Card: hairline border + the shared ink-tinted shadow. */
+  .ui-card {
+    @apply rounded-2xl border border-line bg-white dark:border-dark-line dark:bg-dark-surface;
+    box-shadow: var(--shadow-card);
+  }
+  .ui-card-head {
+    @apply flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 pb-3 pt-4;
+  }
+  .ui-card-title {
+    @apply text-sm font-semibold text-ink dark:text-white;
+  }
+  .ui-card-sub {
+    @apply mt-0.5 text-xs text-muted;
+  }
+
+  .ui-eyebrow {
+    @apply text-[10px] font-bold uppercase tracking-[0.08em] text-muted dark:text-brand-300;
+  }
+
+  /* Buttons: primary (brand fill), secondary (outline), ghost (text), danger. */
+  .ui-btn {
+    @apply inline-flex h-9 shrink-0 cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-[13px] font-semibold;
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      box-shadow 200ms ease,
+      scale 160ms var(--ease-out);
+  }
+  .ui-btn svg {
+    @apply size-4 shrink-0;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+  .ui-btn .color-icon,
+  .ui-btn img {
+    @apply size-4 shrink-0;
+  }
+  .ui-btn:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+  .ui-btn-sm {
+    @apply h-8 rounded-lg px-2.5 text-xs;
+  }
+  .ui-btn-primary {
+    @apply bg-brand-600 text-white;
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.18) inset,
+      0 1px 2px rgb(76 29 149 / 0.25),
+      0 4px 12px -4px rgb(124 58 237 / 0.45);
+  }
+  .ui-btn-secondary {
+    @apply border border-line bg-white text-ink dark:border-dark-line dark:bg-dark-surface dark:text-white;
+  }
+  .ui-btn-ghost {
+    @apply text-muted dark:text-brand-300;
+  }
+  .ui-btn-danger {
+    @apply bg-danger text-white;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ui-btn-primary:not(:disabled):hover {
+      @apply bg-brand-700;
+      box-shadow:
+        0 1px 0 rgb(255 255 255 / 0.18) inset,
+        0 2px 4px rgb(76 29 149 / 0.25),
+        0 8px 20px -6px rgb(124 58 237 / 0.55);
+    }
+    .ui-btn-secondary:not(:disabled):hover {
+      @apply border-brand-300 text-brand-700 dark:border-brand-600 dark:text-white;
+    }
+    .ui-btn-ghost:not(:disabled):hover {
+      @apply bg-brand-50 text-brand-700 dark:bg-white/5 dark:text-white;
+    }
+    .ui-btn-danger:not(:disabled):hover {
+      filter: brightness(1.06);
+    }
+  }
+
+  /* Icon-only button: 32px target, quiet until hovered. */
+  .ui-icon-btn {
+    @apply inline-grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted dark:text-brand-300;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      scale 160ms var(--ease-out);
+  }
+  .ui-icon-btn svg {
+    @apply size-4;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ui-icon-btn:not(:disabled):hover {
+      @apply bg-canvas text-ink dark:bg-white/5 dark:text-white;
+    }
+  }
+
+  /* Form field: label, control, hint/error. Controls use .ui-control (controls.css). */
+  .ui-field {
+    @apply block min-w-0;
+  }
+  .ui-field > span:first-child {
+    @apply mb-1.5 flex items-center gap-1 text-xs font-medium text-ink dark:text-brand-200;
+  }
+  .ui-field > span:first-child b {
+    @apply font-medium text-danger;
+  }
+  .ui-hint {
+    @apply mt-1.5 block text-[11px] text-muted;
+  }
+  .ui-error {
+    @apply mt-1.5 block text-[11px] font-medium text-danger;
+    animation: ui-error-in 220ms var(--ease-out) both;
+  }
+
+  /* Chip: a small status label. Colour comes from --chip (a semantic token). */
+  .ui-chip {
+    --chip: var(--color-muted);
+    @apply inline-flex h-[22px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[11px] font-semibold;
+    color: color-mix(in srgb, var(--chip) 88%, black);
+    background: color-mix(in srgb, var(--chip) 11%, transparent);
+  }
+  .dark .ui-chip {
+    color: color-mix(in srgb, var(--chip) 70%, white);
+    background: color-mix(in srgb, var(--chip) 18%, transparent);
+  }
+  .ui-chip > i {
+    @apply size-1.5 rounded-full;
+    background: var(--chip);
+  }
+  .ui-chip[data-tone='success'] { --chip: var(--color-success); }
+  .ui-chip[data-tone='warning'] { --chip: var(--color-warning); }
+  .ui-chip[data-tone='danger'] { --chip: var(--color-danger); }
+  .ui-chip[data-tone='info'] { --chip: var(--color-info); }
+  .ui-chip[data-tone='brand'] { --chip: var(--color-brand-600); }
+  .ui-chip[data-tone='critical'] { --chip: #b4233f; }
+
+  /* Drawer header text: the record's name, one secondary line, then any chips. */
+  .ui-drawer-title {
+    @apply grid min-w-0 justify-items-start gap-1;
+  }
+  .ui-drawer-title h2 {
+    @apply max-w-full truncate text-base font-bold text-ink dark:text-white;
+  }
+  .ui-drawer-title p {
+    @apply max-w-full truncate text-xs text-muted dark:text-brand-300;
+  }
+  .ui-drawer-title .ui-chip {
+    @apply mt-1;
+  }
+
+  /* Record details: label over value, one pair per row (or per cell when the dl is a grid). */
+  .ui-facts {
+    @apply m-0 grid gap-4;
+  }
+  .ui-facts dt {
+    @apply text-[10px] font-bold uppercase tracking-[0.08em] text-muted dark:text-brand-300;
+  }
+  .ui-facts dd {
+    @apply m-0 mt-1 text-[13px] text-ink dark:text-white;
+  }
+  .ui-facts a {
+    @apply text-brand-600 no-underline hover:underline dark:text-brand-300;
+  }
+
+  /* Empty state inside a card or panel. */
+  .ui-empty {
+    @apply flex flex-col items-center justify-center gap-2 px-6 py-12 text-center;
+  }
+  .ui-empty svg {
+    @apply mb-1 size-9 text-brand-300 dark:text-brand-700;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+  }
+  .ui-empty strong {
+    @apply text-sm font-semibold text-ink dark:text-white;
+  }
+  .ui-empty p {
+    @apply max-w-xs text-xs text-muted;
+  }
+
+  /* Staggered entrance for a group of blocks: give each child --i. */
+  .ui-stagger > * {
+    animation: ui-rise 420ms var(--ease-out) both;
+    animation-delay: calc(min(var(--i, 0), 10) * 45ms);
+  }
+}
+
+@keyframes ui-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(3px);
+  }
+}
+@keyframes ui-error-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+@keyframes ui-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Exit classes for Angular's animate.leave. */
+.ui-leave-fade {
+  animation: ui-fade-out 160ms ease-out both;
+}
+.ui-leave-collapse {
+  animation: ui-collapse 220ms var(--ease-out) both;
+  overflow: hidden;
+}
+@keyframes ui-collapse {
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+    filter: blur(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-stagger > *,
+  .ui-error {
+    animation: ui-reduced-fade 200ms ease both;
+  }
+  .ui-leave-collapse {
+    animation: ui-fade-out 160ms ease both;
+  }
+}
+@keyframes ui-reduced-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Edge fades for horizontally scrolling segmented controls (ui-segmented). */
+@property --seg-fade-l {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --seg-fade-r {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}

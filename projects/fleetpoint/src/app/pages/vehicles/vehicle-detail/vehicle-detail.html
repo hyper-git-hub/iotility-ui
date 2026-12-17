@@ -1,12 +1,14 @@
 <main class="vehicle-detail-page">
   @if (loading()) {
-    <header class="detail-heading">
-      <div class="heading-copy"><button type="button" (click)="back()" aria-label="Back to vehicles">←</button><div><p>Vehicles / <ui-skeleton width="4.5rem" height="0.625rem" /></p><h1><ui-skeleton width="8.5rem" height="1.625rem" /></h1><span><ui-skeleton width="12rem" height="0.75rem" /></span></div></div>
-      <div class="heading-actions"><ui-skeleton width="4.5rem" height="1.5rem" radius="999px" /><button type="button" class="secondary-action" disabled>Trip Replay</button><button type="button" class="primary-action" disabled>Edit Vehicle</button></div>
-    </header>
+    <ui-page-header title="Loading vehicle…">
+      <ui-skeleton page-title-extra width="4.5rem" height="1.5rem" radius="999px" />
+      <p page-subtitle><ui-skeleton width="12rem" height="0.75rem" /></p>
+      <button page-actions type="button" class="ui-btn ui-btn-secondary" disabled>Trip Replay</button>
+      <button page-actions type="button" class="ui-btn ui-btn-primary" disabled>Edit Vehicle</button>
+    </ui-page-header>
     <section class="metric-grid" aria-label="Vehicle summary loading" aria-busy="true">
       @for (card of skeletonSummaryCards; track card.label) {
-        <app-stat-card aria-hidden="true" [compact]="true" [label]="card.label" value="" [tone]="card.tone" [icon]="card.icon" [suffix]="card.suffix" [loading]="true" [skeletonWidth]="card.valueWidth" />
+        <ui-stat-card aria-hidden="true" [compact]="true" [label]="card.label" value="" [tone]="card.tone" [icon]="card.icon" [suffix]="card.suffix" [loading]="true" [skeletonWidth]="card.valueWidth" />
       }
     </section>
     <app-vehicle-hud [vehicle]="record()" [metrics]="metrics()" [lastJob]="lastJob()" [routes]="record()?.['attached_routes_list']" [loading]="true" />
@@ -32,15 +34,17 @@
       </div>
     </section>
   } @else if (record(); as vehicle) {
-    <!-- Fade-in animation disabled: <header class="detail-heading smooth-reveal"> -->
-    <header class="detail-heading">
-      <div class="heading-copy"><button type="button" (click)="back()" aria-label="Back to vehicles">←</button><div><p>Vehicles / {{ registration() }}</p><h1>{{ registration() }}</h1><span>{{ text(vehicle.year) }} {{ text(vehicle.make) }} {{ text(vehicle.model) }} · {{ text(vehicle.fleet_name, 'Unassigned fleet') }}</span></div></div>
-      <div class="heading-actions"><shared-status-badge variant="pill" [online]="vehicle.online_status" onlineLabel="Online" offlineLabel="Offline" /><button type="button" class="secondary-action" (click)="tripReplay()">Trip Replay</button><button type="button" class="primary-action" (click)="openEdit()">Edit Vehicle</button></div>
-    </header>
+    <!-- Fade-in animation disabled: <ui-page-header class="smooth-reveal"> -->
+    <ui-page-header [title]="registration()">
+      <shared-status-badge page-title-extra variant="pill" [online]="vehicle.online_status" onlineLabel="Online" offlineLabel="Offline" />
+      <p page-subtitle>{{ text(vehicle.year) }} {{ text(vehicle.make) }} {{ text(vehicle.model) }} · {{ text(vehicle.fleet_name, 'Unassigned fleet') }}</p>
+      <button page-actions type="button" class="ui-btn ui-btn-secondary" (click)="tripReplay()">Trip Replay</button>
+      <button page-actions type="button" class="ui-btn ui-btn-primary" (click)="openEdit()">Edit Vehicle</button>
+    </ui-page-header>
     <!-- Cards fade-in animation disabled: <section class="metric-grid smooth-reveal reveal-metrics" aria-label="Vehicle summary"> -->
     <section class="metric-grid" aria-label="Vehicle summary">
       @for (card of summaryCards(); track card.label) {
-        <app-stat-card [compact]="true" [label]="card.label" [value]="card.value" [tone]="card.tone" [icon]="card.icon" [suffix]="card.suffix" />
+        <ui-stat-card [compact]="true" [label]="card.label" [value]="card.value" [tone]="card.tone" [icon]="card.icon" [suffix]="card.suffix" />
       }
     </section>
     <app-vehicle-hud [vehicle]="record()" [metrics]="metrics()" [lastJob]="lastJob()" [routes]="record()?.['attached_routes_list']" [loading]="loading()" />

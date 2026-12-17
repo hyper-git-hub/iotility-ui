@@ -1,19 +1,8 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import {
-  DataTable,
-  DateTimePicker,
-  Dropdown,
-  DropdownOption,
-  Skeleton,
-  StatCardSkeleton,
-  TabIndicator,
-  TableColumn,
-  TableRow,
-} from '@iotility/shared-ui';
+import { DataTable, DateTimePicker, Dropdown, DropdownOption, PageHeader, Skeleton, StatCardSkeleton, TabIndicator, TableColumn, TableRow, StatCard } from '@iotility/shared-ui';
 import { catchError, finalize, forkJoin, Observable, of } from 'rxjs';
 import { ProgressBar } from '../../../shared/progress-bar/progress-bar';
-import { StatCard } from '../../../shared/stat-card/stat-card';
 import { DriverApiService, DriverGroup, DriverRecord } from '../../../shared/services/driver-api.service';
 import { AllocationForm } from '../allocation-form/allocation-form';
 import { DriverForm } from '../driver-form/driver-form';
@@ -45,6 +34,7 @@ interface DriverCardView {
     DateTimePicker,
     DriverForm,
     Dropdown,
+    PageHeader,
     ProgressBar,
     Skeleton,
     StatCardSkeleton,
@@ -314,9 +304,6 @@ export class DriverDetail implements OnInit {
   protected goToAlertPage(page: number): void {
     this.offset.set((page - 1) * this.limit);
     this.loadViolationPage();
-  }
-  protected back(): void {
-    void this.router.navigateByUrl(`${this.basePath()}/drivers`);
   }
   protected openEdit(): void {
     if (!this.groups().length)

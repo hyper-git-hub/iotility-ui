@@ -195,7 +195,7 @@
   @apply size-4 shrink-0;
 }
 
-/* Tunes the shared modal through its --modal-* properties (see shared/modal/modal.css). */
+/* Tunes the shared modal through its --modal-* properties (see shared-ui modal.css). */
 
 :host {
   --modal-overflow: visible;

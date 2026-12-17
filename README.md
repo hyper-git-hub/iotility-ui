@@ -52,7 +52,7 @@ iotility/
 │   │   └── src/app/
 │   │       ├── layout/        → FleetPoint shell and navigation
 │   │       ├── pages/         → Dashboard, live tracking, trip replay, vehicles, drivers, ...
-│   │       └── shared/        → Maps, charts, modals and API services
+│   │       └── shared/        → Maps, charts, forms and API services (domain only)
 │   │
 │   ├── twinscape/             → Remote app: Twinscape (port 4202)
 │   │   └── src/app/
@@ -60,12 +60,12 @@ iotility/
 │   │       ├── pages/home/    → "Under Development" home page
 │   │       └── shared/        → Presentational components
 │   │
-│   └── shared-ui/             → Shared library: @iotility/shared-ui
+│   └── shared-ui/             → Shared library: @iotility/shared-ui (see its README)
 │       └── src/
-│           ├── lib/           → Tables, charts, inputs, dropdowns, loaders, ...
-│           └── styles/        → Theme, controls, animations
+│           ├── lib/           → Page header, drawer, modal, stat card, tables, charts, inputs, ...
+│           └── styles/        → Theme, controls, shared classes (ui-btn, ui-card, ...), animations
 │
-├── scripts/                   → Map style and 3D vehicle generators
+├── scripts/                   → Map style and 3D vehicle generators, boundary check
 ├── angular.json               → Workspace and build configuration
 └── package.json               → Dependencies and scripts
 ```

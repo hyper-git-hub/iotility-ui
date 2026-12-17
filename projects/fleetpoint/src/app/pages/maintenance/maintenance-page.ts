@@ -1,11 +1,10 @@
-import { ExportFormat, ExportMenu, TabIndicator } from '@iotility/shared-ui';
+import { ExportFormat, ExportMenu, PageHeader, TabIndicator, StatCard } from '@iotility/shared-ui';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, forkJoin, map } from 'rxjs';
 import { MaintenanceApiService, PredictedMonth } from '../../shared/services/maintenance-api.service';
 import { ExportRunnerService } from '../../shared/services/export-runner.service';
-import { StatCard } from '../../shared/stat-card/stat-card';
 import { NOT_AVAILABLE } from './maintenance.data';
 import { WorkOrderForm } from './work-order-form/work-order-form';
 
@@ -16,7 +15,7 @@ function predictedThisMonth(months: PredictedMonth[]): number | null {
   return match ? Number(match.predicted) || 0 : null;
 }
 
-@Component({selector:'app-maintenance-page',imports:[TabIndicator, ExportMenu, RouterLink,RouterLinkActive,RouterOutlet,StatCard,WorkOrderForm],templateUrl:'./maintenance-page.html',styleUrl:'./maintenance-page.css'})
+@Component({selector:'app-maintenance-page',imports:[TabIndicator, ExportMenu, PageHeader, RouterLink,RouterLinkActive,RouterOutlet,StatCard,WorkOrderForm],templateUrl:'./maintenance-page.html',styleUrl:'./maintenance-page.css'})
 export class MaintenancePage {
   private readonly api=inject(MaintenanceApiService);
   private readonly destroyRef=inject(DestroyRef);

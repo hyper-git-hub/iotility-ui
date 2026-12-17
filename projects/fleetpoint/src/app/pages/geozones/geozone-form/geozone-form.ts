@@ -1,9 +1,8 @@
 import { Component, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DateTimePicker, Dropdown, DropdownOption, SmoothHeight } from '@iotility/shared-ui';
+import { DateTimePicker, Dropdown, DropdownOption, SmoothHeight, Modal } from '@iotility/shared-ui';
 import { tap } from 'rxjs';
-import { Modal } from '../../../shared/modal/modal';
 import { Stepper, StepperStep } from '../../../shared/stepper/stepper';
 import {
   GEOZONE_STATUS, GeozoneApiRecord, GeozoneAssignment, GeozoneCategory, GeozoneLink, GeozonesApiService, SaveGeozonePayload,

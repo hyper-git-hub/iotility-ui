@@ -1,13 +1,12 @@
-import { Skeleton, TabIndicator } from '@iotility/shared-ui';
+import { PageHeader, Skeleton, TabIndicator, StatCard } from '@iotility/shared-ui';
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { RoutesApiService, RoutesSummary } from '../../shared/services/routes-api.service';
-import { StatCard } from '../../shared/stat-card/stat-card';
 import { NOT_AVAILABLE, localDate, percent } from './routes.data';
 import { RouteForm } from './route-form/route-form';
-@Component({selector:'app-routes-page',imports:[Skeleton,TabIndicator, RouterLink,RouterLinkActive,RouterOutlet,StatCard,RouteForm],templateUrl:'./routes-page.html',styleUrl:'./routes-page.css'})
+@Component({selector:'app-routes-page',imports:[PageHeader, Skeleton,TabIndicator, RouterLink,RouterLinkActive,RouterOutlet,StatCard,RouteForm],templateUrl:'./routes-page.html',styleUrl:'./routes-page.css'})
 export class RoutesPage {
   private readonly api=inject(RoutesApiService);
   private readonly destroyRef=inject(DestroyRef);

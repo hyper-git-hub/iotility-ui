@@ -4,6 +4,9 @@
 /* FleetPoint fields are rounder than IoTility's; one token keeps the difference deliberate. */
 :host {
   --control-radius: 0.75rem;
+  /* Pages pad themselves with --page-pad-*; the page header's bar reaches past that padding. */
+  --page-bleed-x: var(--page-pad-x);
+  --page-bleed-top: var(--page-pad-top);
 }
 
 /*

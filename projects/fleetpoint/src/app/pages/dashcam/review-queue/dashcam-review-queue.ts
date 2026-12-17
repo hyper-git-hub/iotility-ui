@@ -1,8 +1,31 @@
 import { AnimationCallbackEvent, Component, computed, inject, signal } from '@angular/core';
 import { Skeleton, SmoothHeight } from '@iotility/shared-ui';
-import { DashcamEvent, NOT_AVAILABLE, categoryLabel } from '../dashcam.data';
+import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
+import { ReviewStatus, violationErrorText } from '../../../shared/services/violations-api.service';
+import {
+  DashcamEvent,
+  NOT_AVAILABLE,
+  SEVERITY_TONES,
+  categoryLabel,
+  footageCameras,
+  footageUrl,
+  severityLabel,
+} from '../dashcam.data';
 import { DashcamStore } from '../dashcam.store';
 import { DashcamVideoTile } from '../video-tile/video-tile';
+
+const ACTION_TITLES: Record<ReviewStatus, string> = {
+  pending: 'Review',
+  acknowledged: 'Acknowledge',
+  confirmed: 'Raise Violation',
+  false_positive: 'False Positive',
+};
+
+function without<T>(map: Readonly<Record<string, T>>, key: string): Record<string, T> {
+  const next = { ...map };
+  delete next[key];
+  return next;
+}
 
 @Component({
   selector: 'app-dashcam-review-queue',
@@ -12,26 +35,108 @@ import { DashcamVideoTile } from '../video-tile/video-tile';
 })
 export class DashcamReviewQueue {
   private readonly store = inject(DashcamStore);
+  private readonly feedback = inject(FeedbackDialogBridgeService);
   protected readonly loaded = this.store.loaded;
   protected readonly notAvailable = NOT_AVAILABLE;
   protected readonly categoryLabel = categoryLabel;
-  /** Events resolved in this session; the API keeps no review state for DashCam events. */
-  private readonly resolved = signal<ReadonlySet<string>>(new Set());
-  protected readonly queue = computed(() => this.store.events().filter((event) => !this.resolved().has(event.id)));
+  protected readonly severityLabel = severityLabel;
+  protected readonly severityTones = SEVERITY_TONES;
+  protected readonly footage = footageUrl;
+  protected readonly fullFootageCameras = (event: DashcamEvent) => footageCameras(event, ['Front', 'Cabin', 'Rear', 'Side']);
+  /** Pending events (or events without a review state yet); a saved review removes the event from here. */
+  protected readonly queue = this.store.queue;
   protected readonly expandedId = signal<string | null>(null);
+  /** Review note typed per event, sent with whichever action is taken. */
+  protected readonly notes = signal<Readonly<Record<string, string | undefined>>>({});
+  /** Events whose review is being saved; their buttons are disabled until the server answers. */
+  protected readonly saving = signal<ReadonlySet<string>>(new Set());
+  /** Action being saved per event, for the button label. */
+  private readonly savingAction = signal<Readonly<Record<string, ReviewStatus>>>({});
+  protected readonly bulkSaving = signal(false);
+  protected readonly busy = computed(() => this.bulkSaving() || this.saving().size > 0);
 
   protected toggle(event: DashcamEvent): void {
     this.expandedId.update((id) => (id === event.id ? null : event.id));
   }
 
-  protected resolve(event: DashcamEvent): void {
-    this.resolved.update((ids) => new Set(ids).add(event.id));
-    if (this.expandedId() === event.id) this.expandedId.set(null);
+  protected setNote(event: DashcamEvent, value: string): void {
+    this.notes.update((notes) => ({ ...notes, [event.id]: value }));
   }
 
-  protected resolveAll(): void {
-    this.resolved.set(new Set(this.store.events().map((event) => event.id)));
-    this.expandedId.set(null);
+  protected isSaving(event: DashcamEvent, status?: ReviewStatus): boolean {
+    if (this.bulkSaving()) return !status || status === 'acknowledged';
+    if (!this.saving().has(event.id)) return false;
+    return !status || this.savingAction()[event.id] === status;
+  }
+
+  /** Acknowledge, Raise Violation (confirmed) or False Positive: saved via PATCH /violation/review. */
+  protected resolve(event: DashcamEvent, status: ReviewStatus): void {
+    if (this.bulkSaving() || this.saving().has(event.id)) return;
+    const note = (this.notes()[event.id] ?? '').trim();
+    this.saving.update((ids) => new Set(ids).add(event.id));
+    this.savingAction.update((actions) => ({ ...actions, [event.id]: status }));
+    this.store.review([event], status, note).subscribe({
+      next: () => {
+        this.done(event.id);
+        this.notes.update((notes) => without(notes, event.id));
+        if (this.expandedId() === event.id) this.expandedId.set(null);
+      },
+      error: (error: unknown) => {
+        this.done(event.id);
+        this.showError(ACTION_TITLES[status], error);
+      },
+    });
+  }
+
+  protected async resolveAll(): Promise<void> {
+    const events = this.queue();
+    if (!events.length || this.busy()) return;
+    const confirmed = await this.feedback.open({
+      type: 'question',
+      title: 'Acknowledge all events?',
+      message: `${events.length} DashCam ${events.length === 1 ? 'event' : 'events'} will be marked as acknowledged.`,
+      confirmText: 'Acknowledge All',
+      cancelText: 'Cancel',
+      showCancel: true,
+    });
+    if (!confirmed) return;
+    this.bulkSaving.set(true);
+    this.store.review(events, 'acknowledged').subscribe({
+      next: () => {
+        this.bulkSaving.set(false);
+        this.expandedId.set(null);
+        void this.feedback.open({
+          type: 'success',
+          title: 'Events acknowledged',
+          message: `${events.length} DashCam ${events.length === 1 ? 'event was' : 'events were'} acknowledged.`,
+          confirmText: 'Done',
+          showCancel: false,
+        });
+      },
+      error: (error: unknown) => {
+        this.bulkSaving.set(false);
+        this.showError('Bulk Acknowledge', error);
+      },
+    });
+  }
+
+  private done(id: string): void {
+    this.saving.update((ids) => {
+      const next = new Set(ids);
+      next.delete(id);
+      return next;
+    });
+    this.savingAction.update((actions) => without(actions, id));
+  }
+
+  private showError(action: string, error: unknown): void {
+    void this.feedback.open({
+      type: 'error',
+      title: `${action} not saved`,
+      message: violationErrorText(error, 'The review could not be saved. Please try again.'),
+      confirmText: 'Close',
+      showCancel: false,
+    });
   }
 
   /** Resolved item slides out, then its slot (and the list gap) closes so the rest glide up instead of jumping. */
@@ -60,10 +165,5 @@ export class DashcamReviewQueue {
         { duration: reduceMotion ? 200 : 420, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
       )
       .finished.finally(() => event.animationComplete());
-  }
-
-  /** The event's evidence clip plays in the front view, as the FMS playback does; other views have none. */
-  protected footage(event: DashcamEvent, camera: string): string {
-    return camera === 'Front' ? event.mediaUrl : '';
   }
 }

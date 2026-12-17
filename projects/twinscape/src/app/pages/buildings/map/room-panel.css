@@ -75,6 +75,11 @@
   box-shadow: 0 0 0 1px #fde68a, 0 4px 14px -4px rgb(245 158 11 / 0.6);
 }
 :host-context(.dark) .rp-bulb.on { color: #fbbf24; background: rgb(251 191 36 / 0.14); box-shadow: 0 0 18px -4px rgb(251 191 36 / 0.55); }
+.rp-bulb.on[style*='--bulb'], :host-context(.dark) .rp-bulb.on[style*='--bulb'] {
+  color: #1f0039;
+  background: var(--bulb);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 4px 14px -4px var(--bulb);
+}
 .rp-dev-name { @apply truncate text-[13px] font-medium text-ink dark:text-white; }
 .rp-dev-sub { @apply flex flex-wrap items-center gap-2 text-[11px] text-muted; }
 .rp-dim { @apply mt-1.5 h-1 w-full; accent-color: var(--color-brand-600); }
@@ -140,6 +145,6 @@
 }
 
 /* Inside the mobile sheet the drawer supplies the close button. */
-:host-context(ts-drawer) .rp-close { display: none; }
+:host-context(ui-drawer) .rp-close { display: none; }
 .rp-cams { @apply flex-row flex-wrap; }
 .rp-cams a { @apply max-w-full; }

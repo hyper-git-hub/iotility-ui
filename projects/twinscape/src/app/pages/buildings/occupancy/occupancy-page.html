@@ -1,55 +1,61 @@
 <ts-page-header title="Occupancy" subtitle="Live head-counts from people counters and camera analytics, aggregated by floor unless you open a room." [showPeriod]="true" />
 
-<div class="ts-page">
-  <section class="kpis ts-stagger" aria-label="Occupancy now">
-    <ts-stat-card style="--i: 0" label="People inside" [value]="live().people" [live]="true" tone="brand" [sub]="'of ' + grouped(live().capacity) + ' counted capacity'"><ts-icon stat-card-icon name="people" /></ts-stat-card>
-    <ts-stat-card style="--i: 1" label="Utilisation" [value]="pct(live().share)" tone="info" sub="Across rooms reporting a count"><ts-icon stat-card-icon name="target" /></ts-stat-card>
-    <ts-stat-card style="--i: 2" label="Over capacity" [value]="live().over" [tone]="live().over ? 'danger' : 'success'" [sub]="live().over ? 'Rooms above their limit now' : 'All rooms within limits'"><ts-icon stat-card-icon name="bell" /></ts-stat-card>
-    <ts-stat-card style="--i: 3" label="Counts unavailable" [value]="live().unavailable" [tone]="live().unavailable ? 'warning' : 'success'" [sub]="grouped(live().stale) + ' late · ' + count(live().cameras, 'camera') + ', ' + count(live().sensors, 'sensor')"><ts-icon stat-card-icon name="wifiOff" /></ts-stat-card>
+<div class="ui-page">
+  <section class="kpis ui-stagger" aria-label="Occupancy now">
+    <ui-stat-card style="--i: 0" label="People inside" [value]="live().people" [live]="true" tone="brand" [sub]="'of ' + grouped(live().capacity) + ' counted capacity'"><ts-icon stat-card-icon name="people" /></ui-stat-card>
+    <ui-stat-card style="--i: 1" label="Utilisation" [value]="pct(live().share)" tone="info" sub="Across rooms reporting a count"><ts-icon stat-card-icon name="target" /></ui-stat-card>
+    <ui-stat-card style="--i: 2" label="Over capacity" [value]="live().over" [tone]="live().over ? 'danger' : 'success'" [sub]="live().over ? 'Rooms above their limit now' : 'All rooms within limits'"><ts-icon stat-card-icon name="bell" /></ui-stat-card>
+    <ui-stat-card style="--i: 3" label="Counts unavailable" [value]="live().unavailable" [tone]="live().unavailable ? 'warning' : 'success'" [sub]="grouped(live().stale) + ' late · ' + count(live().cameras, 'camera') + ', ' + count(live().sensors, 'sensor')"><ts-icon stat-card-icon name="wifiOff" /></ui-stat-card>
   </section>
 
   <section class="grid-a">
     <ui-chart-card class="history" title="People in the building" [subtitle]="periodLong()" [height]="300" [skeleton]="historyBars() ? 'bar' : 'line'">
-      @if (historyBars()) {
+      @if (store.site().commissioning) {
+        <div class="ui-empty"><strong>No history yet</strong><p>Counts are kept from the day the first people counter reports.</p></div>
+      } @else if (historyBars()) {
         <ui-bar-chart [categories]="history().labels" [series]="history().series" [legend]="false" [maxVisible]="31" />
       } @else {
         <ui-line-chart [categories]="history().labels" [series]="history().series" [legend]="history().series.length > 1" />
       }
     </ui-chart-card>
 
-    <article class="ts-card peaks">
-      <header class="ts-card-head">
+    <article class="ui-card peaks">
+      <header class="ui-card-head">
         <div>
-          <h2 class="ts-card-title">Peak periods</h2>
-          <p class="ts-card-sub">Typical utilisation, last 4 weeks · busiest {{ peakSlot().day }} {{ peakSlot().hour }}:00</p>
+          <h2 class="ui-card-title">Peak periods</h2>
+          <p class="ui-card-sub">Typical utilisation, last 4 weeks@if (!store.site().commissioning) { · busiest {{ peakSlot().day }} {{ peakSlot().hour }}:00 }</p>
         </div>
       </header>
-      <div class="heat" role="img" [attr.aria-label]="'Busiest period is ' + peakSlot().day + ' at ' + peakSlot().hour + ':00'">
-        <span></span>
-        @for (hour of hours; track hour) {
-          <span class="heat-hour">{{ hour % 3 === 1 ? hour : '' }}</span>
-        }
-        @for (row of heat(); track row.day) {
-          <span class="heat-day">{{ row.day }}</span>
-          @for (value of row.cells; track $index) {
-            <i [style.--v]="value" [tooltip]="heatLabel(row.day, hours[$index], value)"></i>
+      @if (store.site().commissioning) {
+        <div class="ui-empty"><strong>No pattern yet</strong><p>Peak periods need four weeks of counts.</p></div>
+      } @else {
+        <div class="heat" role="img" [attr.aria-label]="'Busiest period is ' + peakSlot().day + ' at ' + peakSlot().hour + ':00'">
+          <span></span>
+          @for (hour of hours; track hour) {
+            <span class="heat-hour">{{ hour % 3 === 1 ? hour : '' }}</span>
           }
-        }
-      </div>
-      <p class="heat-legend"><span>Quiet</span><i></i><span>Busy</span></p>
+          @for (row of heat(); track row.day) {
+            <span class="heat-day">{{ row.day }}</span>
+            @for (value of row.cells; track $index) {
+              <i [style.--v]="value" [tooltip]="heatLabel(row.day, hours[$index], value)"></i>
+            }
+          }
+        </div>
+        <p class="heat-legend"><span>Quiet</span><i></i><span>Busy</span></p>
+      }
     </article>
   </section>
 
   <section class="grid-b">
-    <article class="ts-card live-card">
-      <header class="ts-card-head">
+    <article class="ui-card live-card">
+      <header class="ui-card-head">
         <div>
-          <h2 class="ts-card-title">
+          <h2 class="ui-card-title">
             @if (level() === 'floors') { Live by floor } @else { Live by room · {{ roomFloorLabel() }} }
           </h2>
-          <p class="ts-card-sub">Most recent count, when it was taken, and capacity</p>
+          <p class="ui-card-sub">Most recent count, when it was taken, and capacity</p>
         </div>
-        <ts-segmented label="Aggregation" size="sm" [options]="levelOptions" [value]="level()" (valueChange)="setLevel($event)" />
+        <ui-segmented label="Aggregation" size="sm" [options]="levelOptions" [value]="level()" (valueChange)="setLevel($event)" />
       </header>
 
       @if (level() === 'floors') {
@@ -68,8 +74,8 @@
                   </td>
                   <td class="hidden text-muted md:table-cell">{{ row.updated ? ago(row.updated, store.now()) : '—' }}</td>
                   <td class="chips">
-                    @if (row.over) { <span class="ts-chip" data-tone="danger"><i></i>{{ row.over }} over</span> }
-                    @if (row.missing) { <span class="ts-chip" data-tone="warning" [tooltip]="count(row.missing, 'room') + ' without a live count'"><i></i>{{ row.missing }} unavailable</span> }
+                    @if (row.over) { <span class="ui-chip" data-tone="danger"><i></i>{{ row.over }} over</span> }
+                    @if (row.missing) { <span class="ui-chip" data-tone="warning" [tooltip]="count(row.missing, 'room') + ' without a live count'"><i></i>{{ row.missing }} unavailable</span> }
                   </td>
                 </tr>
               }
@@ -91,14 +97,14 @@
                   <th scope="row"><a class="row-btn" [routerLink]="links.to('map')" [queryParams]="{ room: room.id }">{{ room.name }}</a></th>
                   <td>
                     @if (room.countStatus === 'unavailable') {
-                      <span class="ts-chip" data-tone="warning"><i></i>Unavailable</span>
+                      <span class="ui-chip" data-tone="warning"><i></i>Unavailable</span>
                     } @else {
                       <span class="tabular-nums" [class.text-danger]="(room.people ?? 0) > room.capacity">{{ grouped(room.people ?? 0) }}</span> <span class="text-muted">/ {{ grouped(room.capacity) }}</span>
                     }
                   </td>
                   <td class="hidden text-muted @xl:table-cell"><ts-icon [name]="room.source === 'camera' ? 'camera' : 'sensor'" /> {{ room.source === 'camera' ? 'Camera analytics' : 'Counter' }}</td>
                   <td [class.text-warning]="room.countStatus === 'stale'" [class.text-muted]="room.countStatus !== 'stale'">{{ ago(room.countUpdatedAt, store.now()) }}{{ room.countStatus === 'stale' ? ' · late' : '' }}</td>
-                  <td class="chips">@if ((room.people ?? 0) > room.capacity) { <span class="ts-chip" data-tone="danger"><i></i>Over capacity</span> }</td>
+                  <td class="chips">@if ((room.people ?? 0) > room.capacity) { <span class="ui-chip" data-tone="danger"><i></i>Over capacity</span> }</td>
                 </tr>
               }
             </tbody>
@@ -107,24 +113,24 @@
       }
     </article>
 
-    <article class="ts-card breaches">
-      <header class="ts-card-head">
+    <article class="ui-card breaches">
+      <header class="ui-card-head">
         <div>
-          <h2 class="ts-card-title">Capacity breaches</h2>
-          <p class="ts-card-sub">Alerts raised when a count goes over the room's limit</p>
+          <h2 class="ui-card-title">Capacity breaches</h2>
+          <p class="ui-card-sub">Alerts raised when a count goes over the room's limit</p>
         </div>
-        <a class="ts-btn ts-btn-ghost ts-btn-sm" [routerLink]="links.to('alerts')">Alerts<ts-icon name="chevron" /></a>
+        <a class="ui-btn ui-btn-ghost ui-btn-sm" [routerLink]="links.to('alerts')">Alerts<ts-icon name="chevron" /></a>
       </header>
       <ul class="breach-list">
         @for (alert of breaches(); track alert.id) {
           <li animate.enter="view-in">
             <a [routerLink]="links.to('alerts')" [queryParams]="{ alert: alert.id }" class="breach ts-sev" [attr.data-severity]="alert.severity">
               <span class="min-w-0 flex-1"><strong [title]="alert.title">{{ alert.title }}</strong><small>{{ store.locationLabel(alert.floorId, alert.roomId) }} · {{ ago(alert.createdAt, store.now()) }}</small></span>
-              <span class="ts-chip" [attr.data-tone]="alert.status === 'resolved' ? 'success' : alert.status === 'acknowledged' ? 'info' : 'warning'">{{ alert.status === 'active' ? 'Open' : alert.status === 'acknowledged' ? 'Acknowledged' : 'Resolved' }}</span>
+              <span class="ui-chip" [attr.data-tone]="alert.status === 'resolved' ? 'success' : alert.status === 'acknowledged' ? 'info' : 'warning'">{{ alert.status === 'active' ? 'Open' : alert.status === 'acknowledged' ? 'Acknowledged' : 'Resolved' }}</span>
             </a>
           </li>
         } @empty {
-          <li class="ts-empty"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg><strong>No breaches</strong><p>Every room has stayed within capacity.</p></li>
+          <li class="ui-empty"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg><strong>No breaches</strong><p>Every room has stayed within capacity.</p></li>
         }
       </ul>
       <p class="privacy"><ts-icon name="shield" />Counts are anonymous totals. No images or identities are stored.</p>

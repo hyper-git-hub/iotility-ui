@@ -1,0 +1,32 @@
+<header class="ph">
+  <div class="ph-top">
+    <div class="ph-heading">
+      @if (crumbs().length) {
+        <nav class="ph-crumbs" aria-label="Breadcrumb">
+          @for (crumb of crumbs(); track $index) {
+            @if (crumb.link) {
+              <a [routerLink]="crumb.link">{{ crumb.label }}</a>
+            } @else {
+              <span>{{ crumb.label }}</span>
+            }
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+          }
+          <span class="ph-current" aria-current="page">{{ title() }}</span>
+        </nav>
+      }
+      <div class="ph-title">
+        <h1>{{ title() }}</h1>
+        <ng-content select="[page-title-extra]" />
+      </div>
+      <div class="ph-sub">
+        <ng-content select="[page-subtitle]">
+          @if (subtitle()) {
+            <p>{{ subtitle() }}</p>
+          }
+        </ng-content>
+      </div>
+    </div>
+    <div class="ph-actions"><ng-content select="[page-actions]" /></div>
+  </div>
+  <div class="ph-context"><ng-content select="[page-context]" /></div>
+</header>

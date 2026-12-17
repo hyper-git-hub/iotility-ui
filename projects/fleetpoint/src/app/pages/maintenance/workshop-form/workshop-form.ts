@@ -1,9 +1,8 @@
 import { Component, DestroyRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Dropdown, DropdownOption } from '@iotility/shared-ui';
+import { Dropdown, DropdownOption, Modal } from '@iotility/shared-ui';
 import { MaintenanceApiService } from '../../../shared/services/maintenance-api.service';
-import { Modal } from '../../../shared/modal/modal';
 import { FormFlowService } from '../../../shared/services/form-flow.service';
 
 @Component({selector:'app-workshop-form',imports:[Dropdown,Modal,ReactiveFormsModule],templateUrl:'./workshop-form.html',styleUrl:'./workshop-form.css'})

@@ -1,9 +1,12 @@
 <section class="table-card" [class.compact-rows]="compactRows()" aria-hidden="true">
+  @if (showHeader() || showToolbar()) {
   <header>
+    @if (showHeader()) {
     <div class="table-heading">
       <h2>{{ title() }}</h2>
       <span><ui-skeleton width="9rem" height="0.625rem" radius="0.25rem" /></span>
     </div>
+    }
     @if (showToolbar()) {
       <div class="toolbar-skeleton">
         @if (showSearch()) {
@@ -27,6 +30,7 @@
       </div>
     }
   </header>
+  }
   <div class="scroll">
     <table [style.min-width.px]="minTableWidth()">
       <thead>

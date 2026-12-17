@@ -1,30 +1,80 @@
-<section class="fine-summary">
-  <article><strong>£1,410</strong><span>Total Assessed</span></article>
-  <article><strong>£180</strong><span>Paid</span></article>
-  <article><strong>£520</strong><span>Pending</span></article>
-  <article><strong>£710</strong><span>Disputed / Appealed</span></article>
+<section class="fine-summary" aria-label="Fine totals">
+  @for (tile of tiles(); track tile.label) {
+    <article>
+      @if (summaryLoading()) {
+        <ui-skeleton class="tile-value" width="5rem" height="1.25rem" />
+      } @else {
+        <strong>{{ tile.value }}</strong>
+      }
+      <span>{{ tile.label }}</span>
+    </article>
+  }
 </section>
 
-<shared-data-table
-  title="Fines & Penalties"
-  [subtitle]="fines().length + ' violations with financial penalties'"
-  [columns]="columns"
-  [rows]="rows()"
-  [clientSideSearch]="false"
-  [showExport]="false"
-  [showPrimaryAction]="false"
-  [minTableWidth]="1080"
-  searchPlaceholder="Search violation, driver or vehicle..."
-  (searchChange)="search.set($event)"
->
-  <ng-template tableCell="actions" let-row>
-    @if (row['fineStatus'] === 'Paid') {
-      <span class="settled">✓ Settled</span>
-    } @else {
-      <span class="fine-actions">
-        <button type="button" (click)="markPaid(row)">Mark Paid</button>
-        <button type="button" (click)="dispute(row)">Dispute</button>
-      </span>
-    }
-  </ng-template>
-</shared-data-table>
+@if (!loaded()) {
+  @if (error(); as message) {
+    <section class="fines-error ui-empty" role="alert">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2.9 1.8 17a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 2.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg>
+      <strong>Fines couldn't be loaded</strong>
+      <p>{{ message }}</p>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="retry()">Try again</button>
+    </section>
+  } @else {
+    <ui-data-table-skeleton title="Fines & Penalties" [columns]="columns.length" [columnLabels]="columnLabels" [rows]="6" [showHeaderFilter]="true" [minTableWidth]="1080" />
+  }
+} @else {
+  <shared-data-table
+    title="Fines & Penalties"
+    [subtitle]="subtitle()"
+    [columns]="columns"
+    [rows]="rows()"
+    [clientSideSearch]="false"
+    [showExport]="false"
+    [showPrimaryAction]="false"
+    [minTableWidth]="1080"
+    [emptyMessage]="emptyMessage()"
+    [headerFilterOptions]="statusOptions"
+    [headerFilterSelected]="[status()]"
+    headerFilterTitle="Status"
+    [headerFilterLabel]="statusLabel()"
+    [pagination]="pagination()"
+    searchPlaceholder="Search violation, driver or vehicle..."
+    (searchChange)="setSearch($event)"
+    (headerFilterChange)="selectStatus($event)"
+    (pageChange)="changePage($event)"
+  >
+    <ng-template tableCell="fineStatus" let-row>
+      @if (row['statusTone']) {
+        <span class="ui-chip" [attr.data-tone]="row['statusTone']"><i></i>{{ row['fineStatus'] }}</span>
+      } @else {
+        <span class="muted">{{ row['fineStatus'] }}</span>
+      }
+    </ng-template>
+    <ng-template tableCell="actions" let-row>
+      @switch (row['statusKey']) {
+        @case ('paid') {
+          <span class="settled">✓ Settled</span>
+        }
+        @case ('waived') {
+          <span class="muted">Waived</span>
+        }
+        @case ('pending') {
+          <span class="fine-actions">
+            <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="isBusy(row)" (click)="setStatus(row, 'paid')">Mark Paid</button>
+            <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="isBusy(row)" (click)="setStatus(row, 'disputed')">Dispute</button>
+            <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" [disabled]="isBusy(row)" (click)="setStatus(row, 'waived')">Waive</button>
+          </span>
+        }
+        @case ('disputed') {
+          <span class="fine-actions">
+            <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="isBusy(row)" (click)="setStatus(row, 'paid')">Mark Paid</button>
+            <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" [disabled]="isBusy(row)" (click)="setStatus(row, 'waived')">Waive</button>
+          </span>
+        }
+        @default {
+          <span class="muted">—</span>
+        }
+      }
+    </ng-template>
+  </shared-data-table>
+}

@@ -1,4 +1,4 @@
-<app-modal [open]="open()" size="lg" labelledBy="manager-title" (closed)="cancel()"
+<ui-modal [open]="open()" size="lg" labelledBy="manager-title" (closed)="cancel()"
   ><div modal-header><h2 id="manager-title">{{ editing() ? 'Update Manager' : 'Create Manager' }}</h2><p>{{ editing() ? 'Update manager details' : 'Add a new fleet manager' }}</p></div>
   <form id="manager-form" class="manager-form" [formGroup]="form" (ngSubmit)="submit()">
     @if (error()) {
@@ -126,5 +126,5 @@
     >
       {{ editing() ? 'Update Manager' : 'Create Manager' }}
     </button>
-  </div></app-modal
+  </div></ui-modal
 >

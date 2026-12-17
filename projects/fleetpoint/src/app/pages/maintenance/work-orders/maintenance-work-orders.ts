@@ -1,7 +1,7 @@
 import { lingerWhileClosing } from '@iotility/shared-ui';
-import { Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DataTable, DataTablePaginationConfig, DataTableSkeleton, DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown, TableAction, TableColumn, TableRow } from '@iotility/shared-ui';
+import { DataTable, DataTablePaginationConfig, DataTableSkeleton, Drawer, DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown, TableAction, TableColumn, TableRow } from '@iotility/shared-ui';
 import { Subscription } from 'rxjs';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
 import { MaintenanceApiService, MaintenanceRecord } from '../../../shared/services/maintenance-api.service';
@@ -10,8 +10,9 @@ import { ADMIN_STATUS, NOT_AVAILABLE, STATUS_OPTIONS, displayDate, money, servic
 const PAGE_SIZE=25;
 /** Workflow track: raised → workshop pending → approved → in progress → completed. Rejected stops at the workshop step. */
 const WORKFLOW_STEP:Record<string,number>={Pending:2,Rejected:2,Approved:3,'In Progress':4,Completed:5};
+const STATUS_TONE:Record<string,string>={Pending:'warning',Rejected:'danger',Approved:'info','In Progress':'info',Completed:'success'};
 
-@Component({selector:'app-maintenance-work-orders',imports:[DataTable,DataTableSkeleton,FilterBar],templateUrl:'./maintenance-work-orders.html',styleUrl:'./maintenance-work-orders.css'})
+@Component({selector:'app-maintenance-work-orders',imports:[DataTable,DataTableSkeleton,Drawer,FilterBar],templateUrl:'./maintenance-work-orders.html',styleUrl:'./maintenance-work-orders.css'})
 export class MaintenanceWorkOrders {
   private readonly api=inject(MaintenanceApiService);
   private readonly feedback=inject(FeedbackDialogBridgeService);
@@ -43,46 +44,7 @@ export class MaintenanceWorkOrders {
     {id:'service',label:'Service',ariaLabel:'Filter by service type',options:this.serviceTypeOptions(),selected:this.serviceType(),placeholder:'All Services'},
   ]);
 
-  /** Drawer height that ends at the bottom of the viewport, so only the drawer scrolls, not the page. */
-  protected readonly drawerHeight=signal(580);
-  private readonly host=inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector=inject(Injector);
-
-  @HostListener('window:resize')
-  protected fitDrawer():void{
-    const aside=this.host.nativeElement.querySelector<HTMLElement>('.work-order-details');
-    if(!aside)return;
-    // Sum the bottom spacing (margin, border, padding) of every ancestor up to the scroll container,
-    // so the drawer ends exactly where that container's content ends.
-    let trailing=0;let element:HTMLElement|null=aside;let viewportBottom=window.innerHeight;
-    let scroller:Element=document.scrollingElement??document.documentElement;
-    while(element&&element!==document.body){
-      const style=getComputedStyle(element);
-      if(element!==aside&&/(auto|scroll)/.test(style.overflowY)){
-        viewportBottom=element.getBoundingClientRect().bottom-parseFloat(style.borderBottomWidth);
-        trailing+=parseFloat(style.paddingBottom);
-        scroller=element;
-        break;
-      }
-      if(element!==aside)trailing+=parseFloat(style.paddingBottom)+parseFloat(style.borderBottomWidth);
-      trailing+=parseFloat(style.marginBottom);
-      element=element.parentElement;
-    }
-    // Apply and correct synchronously (before paint) so no intermediate height or scrollbar flashes.
-    let height=Math.max(320,Math.floor(viewportBottom-aside.getBoundingClientRect().top-trailing));
-    aside.style.setProperty('--drawer-height',`${height}px`);
-    // Layout outside this page (host shell, sibling rows) can still add a few pixels: trim any
-    // remaining overflow, but only as far as the drawer reaches below the table.
-    const overflow=scroller.scrollHeight-scroller.clientHeight;
-    const table=this.host.nativeElement.querySelector('.work-orders-list');
-    const trim=Math.min(overflow,aside.getBoundingClientRect().bottom-(table?.getBoundingClientRect().bottom??0));
-    if(trim>0){height=Math.max(320,height-Math.ceil(trim));aside.style.setProperty('--drawer-height',`${height}px`);}
-    this.drawerHeight.set(height);
-  }
-
   constructor(){
-    // After the open class renders, measure in the same frame, before the browser paints.
-    effect(()=>{if(this.selectedOrder())untracked(()=>afterNextRender(()=>this.fitDrawer(),{injector:this.injector}));});
     this.api.serviceTypes().pipe(takeUntilDestroyed()).subscribe(types=>this.serviceTypeOptions.set([{id:'all',label:'All Services'},...types.map(type=>({id:String(type.id),label:type.name}))]));
     effect(()=>{this.api.version();untracked(()=>this.load());});
     this.destroyRef.onDestroy(()=>clearTimeout(this.searchTimer));
@@ -108,6 +70,7 @@ export class MaintenanceWorkOrders {
 
   protected readonly statusLabel=statusLabel;
   protected workflowStep(order:MaintenanceRecord):number{return WORKFLOW_STEP[statusLabel(order)]??1;}
+  protected statusTone(order:MaintenanceRecord):string|null{return STATUS_TONE[statusLabel(order)]??null;}
   protected approval(order:MaintenanceRecord):string{return ADMIN_STATUS[order.admin_status??-1]??NOT_AVAILABLE;}
   protected vehicle(order:MaintenanceRecord):string{return [order.vehicle_name,order.vehicle_type_name].filter(Boolean).join(' — ')||NOT_AVAILABLE;}
   protected readonly text=text;protected readonly serviceName=serviceName;protected readonly displayDate=displayDate;protected readonly workOrderId=workOrderId;

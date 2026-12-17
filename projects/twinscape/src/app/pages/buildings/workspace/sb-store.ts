@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import { secureStorage } from '@iotility/shared-ui';
-import { Toaster } from '../../../shared/ui/toast/toaster';
+import { secureStorage, Toaster } from '@iotility/shared-ui';
+import { lightColorName } from '../../../shared/ui/light-color/light-color';
 import {
   Alert,
   AlertThreshold,
@@ -30,18 +30,26 @@ import {
   alertsFor,
   auditSeed,
   devicesFor,
+  floorLightGroup,
+  floorLightGroupId,
   floorsFor,
   groupsFor,
   overridesFor,
   roomsFor,
   rulesFor,
   runsFor,
+  siteCode,
   usersSeed,
+  zoneOffset,
 } from './sb.seed';
-import { Camera, camerasFor } from './sb.cameras';
+import { Camera, analyticsCamera, camerasFor } from './sb.cameras';
+import { ADDED_BUILDINGS, Building } from '../buildings.data';
+import { FloorPlanStore } from './sb-plan-store';
+import { liveDevice, liveRoom, planOfFloor } from './sb.plan-live';
+import { FloorPlan } from './sb.plans';
+
 /** Everything the store starts from: the demo portfolio until real APIs replace it. */
 interface Dataset {
-  sites: BuildingSite[];
   rooms: Room[];
   devices: Device[];
   groups: DeviceGroup[];
@@ -83,12 +91,13 @@ export class SmartBuildingStore {
   private readonly toast = inject(Toaster);
   private readonly intents = new Map<string, (device: Device) => DeviceState>();
   private readonly started = Date.now();
+  private readonly plans = inject(FloorPlanStore);
 
   /** Dev-only stress datasets (`?data=worst|empty`); production always gets the demo seed. */
   private readonly seed = buildDemo(this.started);
 
-  readonly sites: readonly BuildingSite[] = this.seed.sites;
-  readonly floors: Readonly<Record<string, readonly Floor[]>> = Object.fromEntries(SITES.map((site) => [site.slug, floorsFor(site)]));
+  readonly sites = computed<readonly BuildingSite[]>(() => [...SITES, ...ADDED_BUILDINGS().map(siteOf)]);
+  readonly floors = computed<Readonly<Record<string, readonly Floor[]>>>(() => Object.fromEntries(this.sites().map((site) => [site.slug, floorsFor(site)])));
 
   private readonly roomsState = signal<readonly Room[]>(this.seed.rooms);
   private readonly devicesState = signal<readonly Device[]>(this.seed.devices);
@@ -121,8 +130,8 @@ export class SmartBuildingStore {
   readonly role = signal<Role>('admin');
   readonly userName = readUserName();
 
-  readonly site = computed<BuildingSite>(() => this.sites.find((site) => site.slug === this.buildingSlug()) ?? this.sites[0]);
-  readonly siteFloors = computed(() => this.floors[this.buildingSlug()] ?? []);
+  readonly site = computed<BuildingSite>(() => this.sites().find((site) => site.slug === this.buildingSlug()) ?? this.sites()[0]);
+  readonly siteFloors = computed(() => this.floors()[this.buildingSlug()] ?? []);
   readonly floor = computed(() => this.siteFloors().find((floor) => floor.id === this.floorId()) ?? this.siteFloors()[0]);
   readonly canControl = computed(() => this.role() !== 'viewer');
   readonly isAdmin = computed(() => this.role() === 'admin');
@@ -176,7 +185,7 @@ export class SmartBuildingStore {
     const deviceById = this.deviceById();
     const alerts = this.alertsState().filter((alert) => alert.status !== 'resolved');
     const cameras = this.camerasState();
-    return this.sites.map((site) => {
+    return this.sites().map((site) => {
       const byFloor = new Map<string, { people: number; capacity: number }>();
       for (const room of rooms) {
         if (room.buildingSlug !== site.slug || room.source === 'none' || room.people === null || room.countStatus === 'unavailable') continue;
@@ -198,7 +207,7 @@ export class SmartBuildingStore {
       }
       return {
         site,
-        floors: (this.floors[site.slug] ?? []).map((floor) => {
+        floors: (this.floors()[site.slug] ?? []).map((floor) => {
           const entry = byFloor.get(floor.id);
           return { floor, people: entry?.people ?? 0, share: entry?.capacity ? entry.people / entry.capacity : null, alerts: alertsByFloor.get(floor.id) ?? 0 };
         }),
@@ -216,7 +225,7 @@ export class SmartBuildingStore {
 
   readonly roomById = computed(() => new Map(this.roomsState().map((room) => [room.id, room])));
   readonly deviceById = computed(() => new Map(this.devicesState().map((device) => [device.id, device])));
-  readonly floorById = computed(() => new Map(Object.values(this.floors).flat().map((floor) => [floor.id, floor])));
+  readonly floorById = computed(() => new Map(Object.values(this.floors()).flat().map((floor) => [floor.id, floor])));
 
   /** Live building summary: the Overview cards and the sidebar badge read this. */
   readonly summary = computed(() => {
@@ -239,6 +248,7 @@ export class SmartBuildingStore {
   });
 
   constructor() {
+    for (const [floorId, { versions }] of Object.entries(this.plans.records())) if (versions.length) this.applyPlan(floorId, versions[0].plan);
     this.restore();
     const destroyRef = inject(DestroyRef);
     const clock = setInterval(() => {
@@ -254,10 +264,11 @@ export class SmartBuildingStore {
 
   // ── Context actions ────────────────────────────────────────────────────────────────────────────
   setBuilding(slug: string): void {
-    if (!SITES.some((site) => site.slug === slug) || slug === this.buildingSlug()) return;
+    const site = this.sites().find((entry) => entry.slug === slug);
+    if (!site || slug === this.buildingSlug()) return;
     this.buildingSlug.set(slug);
-    const floors = this.floors[slug];
-    this.floorId.set(floors[Math.min(5, floors.length - 1)].id);
+    const floors = this.floors()[slug];
+    this.floorId.set(floors[site.commissioning ? 0 : Math.min(5, floors.length - 1)].id);
     this.persist();
   }
 
@@ -391,6 +402,11 @@ export class SmartBuildingStore {
   setLevel(deviceId: string, level: number): CommandRun | null {
     const device = this.deviceById().get(deviceId);
     return this.sendCommand(`${device?.name ?? 'Light'} → ${level}%`, [deviceId], (current) => ({ ...current.state, on: level > 0, level }));
+  }
+
+  setColor(deviceId: string, color: string): CommandRun | null {
+    const device = this.deviceById().get(deviceId);
+    return this.sendCommand(`${device?.name ?? 'Light'} → ${lightColorName(color)}`, [deviceId], (current) => ({ ...current.state, color }));
   }
 
   setSetpoint(deviceIds: readonly string[], setpoint: number, label: string): CommandRun | null {
@@ -588,6 +604,81 @@ export class SmartBuildingStore {
     else this.toast.warning('Recording stopped', `${camera.name} is live only until recording is turned back on.`);
   }
 
+  // ── Floor plans ────────────────────────────────────────────────────────────────────────────────
+  /** The floor as it is live now, in the form the editor works on. */
+  planOf(floorId: string): FloorPlan {
+    return planOfFloor(
+      this.roomsState().filter((room) => room.floorId === floorId),
+      this.devicesState().filter((device) => device.floorId === floorId),
+    );
+  }
+
+  /** Makes a plan live on every page. The plan it replaces stays available as an earlier version. */
+  publishPlan(floorId: string, plan: FloorPlan): boolean {
+    const floor = this.floorById().get(floorId);
+    if (!floor || !this.isAdmin()) return false;
+    const before = this.planOf(floorId);
+    this.applyPlan(floorId, plan);
+    this.plans.addVersion(floorId, plan, this.userName, before.rooms.length ? before : undefined);
+    this.log('settings', 'Published floor plan', `${this.site().name}, ${floor.label}`, `${plan.rooms.length} rooms · ${plan.devices.length} devices`);
+    return true;
+  }
+
+  private applyPlan(floorId: string, plan: FloorPlan): void {
+    const floor = this.floorById().get(floorId);
+    if (!floor) return;
+    const now = Date.now();
+    const known = this.deviceById();
+    const devices = plan.devices.map((device) => liveDevice(device, floor, known.get(device.id), now));
+    const rooms = plan.rooms.map((room) => liveRoom(room, floor, plan.devices, this.roomById().get(room.id), now));
+    this.roomsState.update((list) => [...list.filter((room) => room.floorId !== floorId), ...rooms]);
+    this.devicesState.update((list) => [...list.filter((device) => device.floorId !== floorId), ...devices]);
+    this.dropStaleReferences();
+    this.syncLightGroup(floor, devices);
+    this.syncAnalyticsCameras(floor, rooms, devices, now);
+  }
+
+  /** Groups, overrides, alerts and cameras must not point at rooms or devices a new plan removed. */
+  private dropStaleReferences(): void {
+    const rooms = this.roomById();
+    const devices = this.deviceById();
+    this.groupsState.update((list) => list.map((group) => (group.deviceIds.every((id) => devices.has(id)) ? group : { ...group, deviceIds: group.deviceIds.filter((id) => devices.has(id)) })));
+    this.overridesState.update((list) => list.filter((item) => !item.roomId || rooms.has(item.roomId)));
+    this.alertsState.update((list) =>
+      list.map((alert) => {
+        const roomId = alert.roomId && rooms.has(alert.roomId) ? alert.roomId : null;
+        const deviceId = alert.deviceId && devices.has(alert.deviceId) ? alert.deviceId : null;
+        return roomId === alert.roomId && deviceId === alert.deviceId ? alert : { ...alert, roomId, deviceId };
+      }),
+    );
+    this.camerasState.update((list) =>
+      list.filter((camera) => !camera.deviceId || devices.has(camera.deviceId)).map((camera) => (camera.roomId && !rooms.has(camera.roomId) ? { ...camera, roomId: null } : camera)),
+    );
+  }
+
+  /** New lights join the floor's lighting group, which is made for floors that had none. */
+  private syncLightGroup(floor: Floor, devices: readonly Device[]): void {
+    const id = floorLightGroupId(floor);
+    const lights = devices.filter((device) => device.groupIds.includes(id)).map((device) => device.id);
+    if (!lights.length) return;
+    this.groupsState.update((list) =>
+      list.some((group) => group.id === id)
+        ? list.map((group) => (group.id === id ? { ...group, deviceIds: [...new Set([...group.deviceIds, ...lights])] } : group))
+        : [...list, floorLightGroup(floor, lights)],
+    );
+  }
+
+  private syncAnalyticsCameras(floor: Floor, rooms: readonly Room[], devices: readonly Device[], now: number): void {
+    const current = new Map(this.camerasState().flatMap((camera) => (camera.deviceId ? [[camera.deviceId, camera.id] as const] : [])));
+    const cameras = devices.flatMap((device) => {
+      const room = device.type === 'occupancy-camera' ? rooms.find((entry) => entry.id === device.roomId) : undefined;
+      return room ? [analyticsCamera(current.get(device.id) ?? `${device.id}-CAM`, floor, room, device, now)] : [];
+    });
+    const placed = new Set(cameras.map((camera) => camera.deviceId));
+    const kept = this.camerasState().filter((camera) => camera.floorId !== floor.id || !camera.deviceId);
+    if (placed.size || kept.length !== this.camerasState().length) this.camerasState.set([...kept, ...cameras]);
+  }
+
   // ── Simulation ─────────────────────────────────────────────────────────────────────────────────
   /** People drift a little every few seconds; a few rooms empty out or fill up, which drives the rules. */
   private simulate(): void {
@@ -672,7 +763,7 @@ export class SmartBuildingStore {
       if (room.people === null || room.capacity === 0 || room.people < room.capacity * 1.15 || room.people <= room.capacity || open.has(room.id)) continue;
       if (room.kind === 'corridor' || room.kind === 'core') continue;
       const alert: Alert = {
-        id: `${room.buildingSlug === 'nakheel-a' ? 'NMT' : 'RAR'}-AL-${String(Date.now()).slice(-5)}`,
+        id: `${siteCode(this.site())}-AL-${String(Date.now()).slice(-5)}`,
         severity: 'medium',
         category: 'occupancy',
         title: `Over capacity — ${room.name}`,
@@ -723,7 +814,7 @@ export class SmartBuildingStore {
   private restore(): void {
     try {
       const saved = JSON.parse(sessionStorage.getItem(CONTEXT_KEY) || '{}') as { building?: string; floor?: string; period?: PeriodId };
-      if (saved.building && SITES.some((site) => site.slug === saved.building)) this.buildingSlug.set(saved.building);
+      if (saved.building && this.sites().some((site) => site.slug === saved.building)) this.buildingSlug.set(saved.building);
       if (saved.floor && this.floorById().get(saved.floor)?.buildingSlug === this.buildingSlug()) this.floorId.set(saved.floor);
       if (saved.period) this.period.set(saved.period);
       const role = sessionStorage.getItem(ROLE_KEY) as Role | null;
@@ -732,6 +823,12 @@ export class SmartBuildingStore {
       /* ignore */
     }
   }
+}
+
+/** A building from the Add building form; its ground floor counts as one of its floors. */
+function siteOf(building: Building): BuildingSite {
+  const timeZone = building.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return { slug: building.slug, name: building.name, short: building.name, floors: building.floors - 1, timeZone, zoneLabel: zoneOffset(timeZone), commissioning: true };
 }
 
 function readUserName(): string {
@@ -753,7 +850,6 @@ function buildDemo(now: number): Dataset {
   const alerts = SITES.flatMap((site) => alertsFor(site, floors[site.slug], bySite(rooms, site.slug), bySite(devices, site.slug), now));
   const rules = SITES.flatMap((site) => rulesFor(site, floors[site.slug], bySite(rooms, site.slug), now));
   return {
-    sites: [...SITES],
     rooms,
     devices,
     groups,

@@ -325,7 +325,7 @@
 .hud-speed-trend { padding-top: 8px; border-top: 1px solid color-mix(in srgb,var(--color-line) 65%,transparent); }
 .hud-speed-trend header span { letter-spacing: 0; text-transform: none; }
 .hud-speed-trend header i { width: 6px; height: 6px; border-radius: 50%; background: var(--color-brand-500); }
-.hud-speed-trend svg { display: block; width: 100%; height: 52px; margin-top: 6px; padding: 4px; overflow: visible; border: 1px solid var(--color-line); border-radius: 7px; background: color-mix(in srgb,var(--color-canvas) 70%,transparent); }
+.hud-speed-trend svg { display: block; width: 100%; height: 52px; padding: 4px; overflow: visible; border: 1px solid var(--color-line); border-radius: 7px; background: color-mix(in srgb,var(--color-canvas) 70%,transparent); }
 .hud-trend-unavailable { display: grid; width: 100%; height: 52px; margin-top: 6px; place-items: center; border: 1px solid var(--color-line); border-radius: 7px; color: var(--color-muted); background: color-mix(in srgb,var(--color-canvas) 70%,transparent); }
 :host-context(.dark) .hud-speed-trend svg { border-color: rgb(58 52 67 / .7); background: rgb(9 9 15 / .7); }
 :host-context(.dark) .hud-trend-unavailable { border-color: rgb(58 52 67 / .7); background: rgb(9 9 15 / .7); }
@@ -335,6 +335,31 @@
 .trend-line { fill: none; stroke: var(--color-brand-500); stroke-width: 2; stroke-linecap: round; }
 .trend-dot-ring { fill: color-mix(in srgb,var(--color-brand-500) 28%,transparent); }
 .trend-dot { fill: #c084fc; stroke: #fff; stroke-width: 1; }
+/* Hover readout: guide line, a dot on the curve and a tooltip with the reading's time and speed.
+   The overlay matches the svg's drawing area (inside its 1px border and 4px padding). */
+.trend-chart { position: relative; min-width: 0; touch-action: pan-y; }
+/* Axes: the speed scale on the left (aligned to the plot inside the svg's border and padding),
+   and how far back the window reaches under it. */
+.trend-plot { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 3px; margin-top: 6px; }
+.trend-y { display: flex; flex-direction: column; justify-content: space-between; padding: 3px 0; color: var(--color-muted); font: 600 9px/1 ui-monospace, monospace; text-align: right; }
+.trend-x { grid-column: 2; display: flex; justify-content: space-between; color: var(--color-muted); font-size: 10px; line-height: 1; }
+/* Over the limit: the line above the limit, the live tip and the hover readout turn red. */
+.trend-line.over { stroke: var(--color-danger); }
+.trend-dot.over { fill: var(--color-danger); }
+.trend-dot-ring.over { fill: color-mix(in srgb,var(--color-danger) 28%,transparent); }
+.trend-hover-dot.over { background: var(--color-danger); box-shadow: 0 0 0 3px color-mix(in srgb,var(--color-danger) 25%,transparent); }
+.trend-tip em { margin-left: 6px; color: #fca5a5; font-size: 10px; font-style: normal; font-weight: 700; }
+:host-context(.dark) .trend-tip em { color: var(--color-danger); }
+.trend-hover { position: absolute; inset: 5px; pointer-events: none; }
+.trend-guide { position: absolute; top: 0; bottom: 0; width: 1px; transform: translateX(-0.5px); background: color-mix(in srgb,var(--color-brand-500) 45%,transparent); }
+.trend-hover-dot { position: absolute; width: 8px; height: 8px; border: 2px solid #fff; border-radius: 50%; background: var(--color-brand-500); box-shadow: 0 0 0 3px color-mix(in srgb,var(--color-brand-500) 25%,transparent); transform: translate(-50%, -50%); }
+.trend-tip { position: absolute; bottom: calc(100% + 8px); display: grid; gap: 1px; padding: 5px 8px; border-radius: 7px; background: var(--color-ink); color: #fff; font-size: 11px; line-height: 1.2; white-space: nowrap; box-shadow: 0 6px 16px rgb(15 10 30 / .18); transform: translateX(-50%); }
+.trend-tip[data-align='start'] { transform: translateX(-8px); }
+.trend-tip[data-align='end'] { transform: translateX(calc(-100% + 8px)); }
+.trend-tip strong { font-weight: 700; }
+.trend-tip small { color: rgb(255 255 255 / .7); font-size: 10px; }
+:host-context(.dark) .trend-tip { background: #f5f3ff; color: var(--color-ink); }
+:host-context(.dark) .trend-tip small { color: var(--color-muted); }
 
 @media (min-width:1024px) {
   .hud-gauge-panel { justify-content: space-between; }

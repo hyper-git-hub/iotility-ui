@@ -1,0 +1,24 @@
+@reference "../../../../styles.css";
+
+:host { @apply block; }
+p { @apply mb-1.5 text-[11px] text-muted; }
+strong { @apply ml-1 font-semibold text-ink dark:text-white; }
+.swatches { @apply flex items-center justify-between gap-1; }
+.swatch {
+  @apply size-5 shrink-0 cursor-pointer rounded-full;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.16);
+  transition: scale 160ms var(--ease-out), box-shadow 160ms ease;
+}
+.swatch[aria-pressed='true'], .custom.picked {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.16), 0 0 0 2px var(--color-white), 0 0 0 4px var(--color-brand-500);
+}
+:host-context(.dark) .swatch[aria-pressed='true'], :host-context(.dark) .custom.picked {
+  box-shadow: 0 0 0 2px var(--color-dark-surface), 0 0 0 4px var(--color-brand-400);
+}
+.swatch:disabled, .custom.disabled { @apply cursor-not-allowed opacity-45; }
+.swatch:focus-visible, .custom:focus-within { outline: 2px solid var(--color-brand-500); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .swatch:not(:disabled, .disabled):hover { scale: 1.15; }
+}
+.custom { background: conic-gradient(#ff4d4d, #ffb020, #2fd07a, #2f8bff, #9b5cff, #ff5fc4, #ff4d4d); }
+.custom input { @apply size-full cursor-[inherit] opacity-0; }

@@ -4,7 +4,7 @@
 <div class="table-slot">
 @if(!loaded()||paging()){<ui-data-table-skeleton title="Route Runs" [columns]="columns.length" [columnLabels]="columnLabels" [rows]="rows().length||6" [leadingVisual]="true" [twoLineFirstColumn]="true" [minTableWidth]="1360"/>}
 @if(loaded()){
-<shared-data-table [class.paging]="paging()" title="Route Runs" [subtitle]="'Showing '+rows().length+' of '+total()+' runs'" [columns]="columns" [rows]="rows()" [clientSideSearch]="false" [showExport]="false" [showPrimaryAction]="false" [minTableWidth]="1360" [actions]="actions" [pagination]="{ totalItems: total(), pageSize: limit, page: offset() / limit + 1, loading: loading() }" searchPlaceholder="Search route, driver or vehicle..." (pageChange)="goToPage($event)" (searchChange)="searchChanged($event)" (rowAction)="open($event)"/>
+<shared-data-table [class.paging]="paging()" title="Route Runs" [subtitle]="'Showing '+rows().length+' of '+total()+' runs'" [columns]="columns" [rows]="rows()" [clientSideSearch]="false" [showExport]="false" [showPrimaryAction]="false" [minTableWidth]="1360" [actions]="actions" [pagination]="{ totalItems: total(), pageSize: limit, page: offset() / limit + 1, loading: loading() }" searchPlaceholder="Search route, driver or vehicle..." (pageChange)="goToPage($event)" (searchChange)="searchChanged($event)" [rowsClickable]="true" [selectedRowId]="selectedRun()" rowIdentityKey="recordId" (rowSelected)="openRow($event)" (rowAction)="open($event)"/>
 }
 </div>
 <app-run-detail [runId]="selectedRun()" (closed)="selectedRun.set(null)" (changed)="runChanged()"/>

@@ -1,24 +1,8 @@
-<header class="ph">
-  <div class="ph-top">
-    <div class="min-w-0">
-      <nav class="ph-crumbs" aria-label="Breadcrumb">
-        <button type="button" (click)="goPortfolio()">Buildings</button>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
-        <span class="ph-site" [title]="store.site().name">{{ store.site().short }}</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
-        <span aria-current="page">{{ title() }}</span>
-      </nav>
-      <h1>{{ title() }}</h1>
-      @if (subtitle()) {
-        <p class="ph-sub">{{ subtitle() }}</p>
-      }
-    </div>
-    <div class="ph-actions"><ng-content select="[header-actions]" /></div>
-  </div>
-
-  <div class="ph-context">
+<ui-page-header variant="bar" [title]="title()" [subtitle]="subtitle()" [breadcrumbs]="crumbs()">
+  <ng-container ngProjectAs="[page-actions]"><ng-content select="[header-actions]" /></ng-container>
+  <ng-container ngProjectAs="[page-context]">
     <shared-dropdown
-      class="ph-building"
+      class="ph-building ph-picker"
       [options]="buildingOptions()"
       mode="single"
       align="left"
@@ -33,7 +17,7 @@
     </shared-dropdown>
     @if (showFloor()) {
       <shared-dropdown
-        class="ph-floor"
+        class="ph-floor ph-picker"
         [options]="floorOptions()"
         mode="single"
         align="left"
@@ -50,7 +34,7 @@
       </shared-dropdown>
     }
     @if (showPeriod()) {
-      <ts-segmented label="Reporting period" size="sm" [options]="periodOptions()" [value]="store.period()" (valueChange)="selectPeriod($event)" />
+      <ui-segmented label="Reporting period" size="sm" [options]="periodOptions()" [value]="store.period()" (valueChange)="selectPeriod($event)" />
     }
     <ng-content select="[header-context]" />
 
@@ -71,5 +55,5 @@
         </button>
       </shared-dropdown>
     </div>
-  </div>
-</header>
+  </ng-container>
+</ui-page-header>

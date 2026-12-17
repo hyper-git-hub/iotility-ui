@@ -1,7 +1,6 @@
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DateTimePicker, Skeleton } from '@iotility/shared-ui';
-import { Modal } from '../../../shared/modal/modal';
+import { DateTimePicker, Skeleton, Modal } from '@iotility/shared-ui';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
 import { FormFlowService } from '../../../shared/services/form-flow.service';
 import { ROUTE_OK, RouteRunDetail, RoutesApiService, RunStopStatus, routeErrorText } from '../../../shared/services/routes-api.service';

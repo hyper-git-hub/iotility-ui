@@ -1,5 +1,5 @@
 @reference "../../../../styles.css";
-.work-order-form{@apply grid gap-3 sm:grid-cols-2;}.work-order-form .full{@apply sm:col-span-2;}.form-dropdown{@apply block;}.work-order-form textarea{@apply resize-none;}/* Tunes the shared modal through its --modal-* properties (see shared/modal/modal.css). */:host {
+.work-order-form{@apply grid gap-3 sm:grid-cols-2;}.work-order-form .full{@apply sm:col-span-2;}.form-dropdown{@apply block;}.work-order-form textarea{@apply resize-none;}/* Tunes the shared modal through its --modal-* properties (see shared-ui modal.css). */:host {
 --modal-max-width: 34rem;
 --modal-overflow: visible;
 --modal-content-overflow: visible}

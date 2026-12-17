@@ -1,0 +1,171 @@
+@reference "../../../../styles.css";
+
+:host {
+  @apply block;
+  --ink: #fff;
+}
+:host([data-tone='midnight']), .tone[data-tone='midnight'] { --paper: #1f0039; }
+:host([data-tone='indigo']), .tone[data-tone='indigo'] { --paper: #4b0b80; }
+:host([data-tone='violet']), .tone[data-tone='violet'] { --paper: #851cb4; }
+
+/* Toolbar: one white chip per device type, as on the map itself. */
+.bar { @apply mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2; }
+.filters { @apply flex flex-wrap items-center gap-1.5; }
+.filter {
+  @apply inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-2 text-[11px] font-semibold text-ink;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 2px rgb(30 10 50 / 0.1);
+  transition: opacity 180ms ease, box-shadow 180ms ease, scale 160ms var(--ease-out), border-color 180ms ease;
+}
+.filter svg, .pop-icon svg {
+  @apply size-[18px];
+}
+.filter.off { @apply border-dashed opacity-45; box-shadow: none; }
+@media (hover: hover) and (pointer: fine) {
+  .filter:hover { @apply border-brand-300; box-shadow: 0 4px 12px -4px rgb(76 29 149 / 0.35); }
+}
+.tools { @apply ml-auto flex items-center gap-2; }
+.tones { @apply flex items-center gap-1.5; }
+.tone {
+  @apply size-5 rounded-full;
+  background: var(--paper);
+  transition: box-shadow 180ms ease;
+}
+.tone[aria-checked='true'] { box-shadow: 0 0 0 2px var(--color-white), 0 0 0 4px var(--color-brand-500); }
+:host-context(.dark) .tone[aria-checked='true'] { box-shadow: 0 0 0 2px var(--color-dark-surface), 0 0 0 4px var(--color-brand-400); }
+
+/* Sheet: the plan keeps a readable size on small screens and scrolls sideways instead. */
+.scroller { @apply overflow-x-auto; scrollbar-width: thin; }
+.sheet {
+  @apply relative mx-auto min-w-[44rem] rounded-[26px];
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  transition: background-color 420ms var(--ease-out);
+}
+.plan { @apply block size-full select-none; }
+.plan path { fill: none; stroke: none; }
+.passive { pointer-events: none; }
+
+.plan .dims { stroke: var(--ink); stroke-width: 0.8; opacity: 0.65; }
+.plan .walls { stroke: var(--ink); stroke-width: 8; stroke-linejoin: miter; }
+.plan .gaps { stroke: var(--paper); stroke-width: 9; transition: stroke 420ms var(--ease-out); }
+.plan .glazing { stroke: var(--ink); stroke-width: 5; opacity: 0.55; }
+.plan .leaves { stroke: var(--ink); stroke-width: 3; }
+.plan .swings { stroke: var(--ink); stroke-width: 1; }
+.plan .fitting { stroke: var(--ink); stroke-width: 1; opacity: 0.6; }
+.plan .fitting.dashed { stroke-dasharray: 3 3; opacity: 0.45; }
+.plan .hatch { stroke: var(--ink); stroke-width: 1.5; opacity: 0.28; }
+
+.room { cursor: pointer; outline: none; }
+.plan .floor { fill: var(--paper); transition: fill 420ms var(--ease-out); }
+.plan .tint { transition: fill 420ms var(--ease-out), fill-opacity 420ms var(--ease-out); }
+.plan .pick { fill: var(--ink); fill-opacity: 0; transition: fill-opacity 180ms ease; }
+@media (hover: hover) and (pointer: fine) {
+  .room:hover .pick { fill-opacity: 0.1; }
+}
+.room:focus-visible .pick { fill-opacity: 0.2; }
+.plan .room.selected .pick { fill-opacity: 0.24; }
+.plan .outline { stroke: #fbbf24; stroke-width: 3; animation: fade-in 200ms ease both; }
+
+.badge { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.code, .name, .reading { fill: var(--ink); font-family: var(--font-sans); }
+.code { font-size: 11px; font-weight: 700; }
+.name { font-size: 12px; font-weight: 650; }
+.reading { font-size: 11px; font-weight: 500; opacity: 0.82; font-variant-numeric: tabular-nums; }
+
+/* Devices */
+.device { cursor: pointer; outline: none; transition: scale 180ms var(--ease-out); }
+.chip { fill: #fff; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35)); transition: fill 200ms ease; }
+.glyph { transition: filter 200ms ease; }
+.device.idle .chip, .device.offline .chip { fill: #d8d2e0; }
+.device.idle .glyph, .device.offline .glyph { filter: grayscale(1) brightness(0.6); }
+.state { fill: #6f6880; stroke: #fff; stroke-width: 1.5; }
+.state.alarm { fill: var(--color-danger); }
+@media (hover: hover) and (pointer: fine) {
+  .device:hover { scale: 1.14; }
+}
+.device.open { scale: 1.14; }
+.device.open .chip, .device:focus-visible .chip { stroke: #fbbf24; stroke-width: 2.5; }
+
+.plan .strip { stroke-width: 16; transition: stroke 400ms ease; }
+.hue { stroke: #fff; stroke-width: 1.5; filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6)); transition: fill 300ms ease; }
+.glow { opacity: var(--glow); transition: opacity 400ms ease; mix-blend-mode: screen; }
+.ping-dot { fill: var(--color-danger); stroke: #fff; stroke-width: 1.5; }
+.ping {
+  fill: var(--color-danger);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: motion-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Tooltip and device card */
+.tip {
+  @apply pointer-events-none absolute z-10 flex min-w-40 flex-col gap-0.5 rounded-xl bg-white px-3 py-2 text-[11px] text-muted dark:bg-dark-surface;
+  box-shadow: var(--shadow-popover);
+  --dx: 12px;
+  --dy: 12px;
+  transform: translate(var(--dx), var(--dy));
+  animation: fade-in 160ms ease both;
+}
+.tip.flip { --dx: calc(-100% - 24px); }
+.tip.above { --dy: calc(-100% - 12px); }
+.tip strong { @apply mb-0.5 text-xs font-semibold text-ink dark:text-white; }
+
+.pop {
+  --dx: -50%;
+  --dy: calc(-100% - 1.25rem);
+  @apply absolute z-20 w-60 rounded-xl border border-line bg-white p-3 dark:border-dark-line dark:bg-dark-surface;
+  box-shadow: var(--shadow-popover);
+  transform: translate(var(--dx), var(--dy));
+}
+.pop.below { --dy: 1.25rem; }
+.pop[data-align='start'] { --dx: -1.25rem; }
+.pop[data-align='end'] { --dx: calc(-100% + 1.25rem); }
+.pop header { @apply flex items-start gap-2.5; }
+.pop strong { @apply block truncate text-[13px] font-semibold text-ink dark:text-white; }
+.pop small { @apply block truncate text-[11px] text-muted; }
+.pop-icon { @apply grid size-8 shrink-0 place-items-center rounded-lg bg-canvas dark:bg-white/10; }
+.pop-close { @apply -mr-1 -mt-1 grid size-7 shrink-0 place-items-center rounded-lg text-sm text-muted; transition: color 150ms ease, rotate 240ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .pop-close:hover { @apply text-danger; rotate: 90deg; }
+}
+.pop-row { @apply my-3 flex items-center gap-2; }
+.pop-row ui-switch { @apply ml-auto; }
+.pop-reading { @apply truncate text-xs font-medium text-ink dark:text-white; font-variant-numeric: tabular-nums; }
+
+/* Full screen: the largest sheet that fits under the toolbar. */
+:host(.fullscreen) { @apply flex flex-col justify-center bg-white p-6 dark:bg-dark-canvas; }
+:host(.fullscreen) .sheet { width: min(100%, calc((100dvh - 7rem) * var(--ratio))); }
+
+/* Motion */
+.plan-in { animation: plan-in 480ms var(--ease-out) both; }
+.device-in { animation: device-in 320ms var(--ease-out) both; animation-delay: calc(min(var(--i), 40) * 9ms); }
+.device-out { animation: device-out 160ms ease both; }
+.glow-in { animation: fade-in 420ms ease both; }
+.glow-out { animation: fade-out 320ms ease both; }
+.pop-in { animation: pop-in 220ms var(--ease-out) both; }
+.pop-out { animation: fade-out 130ms ease both; }
+@keyframes plan-in {
+  from { opacity: 0; transform: scale(0.985) translateY(6px); }
+}
+@keyframes device-in {
+  from { opacity: 0; transform: scale(0.4); }
+}
+@keyframes device-out {
+  to { opacity: 0; transform: scale(0.4); }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.94); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-in, .device-in, .pop-in { animation: fade-in 160ms ease both; }
+  .device-out { animation: fade-out 120ms ease both; }
+  .ping { animation: none; opacity: 0; }
+  .sheet, .device, .plan .floor, .plan .tint, .plan .gaps { transition: none; }
+}

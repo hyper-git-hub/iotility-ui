@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { TsModal } from '../../../shared/ui/modal/modal';
 import { TsIcon } from '../../../shared/ui/icon';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { AlertSeverity, AlertThreshold } from '../workspace/sb.model';
 import { SEVERITY_LABEL } from '../workspace/sb.format';
+import { Modal } from '@iotility/shared-ui';
 
 type Channel = 'email' | 'sms' | 'push';
 const RECIPIENTS = ['Facility operators', 'Floor wardens', 'Building manager', 'Security desk', 'Fire warden team', 'Energy manager'];
@@ -11,7 +11,7 @@ const RECIPIENTS = ['Facility operators', 'Floor wardens', 'Building manager', '
 /** Alert thresholds, who receives each alert and over which channels. Administrators edit; others read. */
 @Component({
   selector: 'app-threshold-editor',
-  imports: [TsModal, TsIcon],
+  imports: [Modal, TsIcon],
   templateUrl: './threshold-editor.html',
   styleUrl: './threshold-editor.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -53,7 +53,7 @@
 
 .form-dropdown { @apply block; }
 :host ::ng-deep .step-content .height-frame { overflow: visible; }
-/* Tunes the shared modal through its --modal-* properties (see shared/modal/modal.css). */
+/* Tunes the shared modal through its --modal-* properties (see shared-ui modal.css). */
 :host {
  --modal-overflow: visible;
  --modal-content-overflow: visible; }

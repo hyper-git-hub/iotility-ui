@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
-import { TsModal } from '../../../shared/ui/modal/modal';
+import { Modal } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
+import { zoneOffset } from '../workspace/sb.seed';
 import { Building, NewBuildingDraft, createBuilding } from '../buildings.data';
 
 const TYPES = [
@@ -8,6 +9,10 @@ const TYPES = [
   { id: 'commercial', label: 'Commercial' },
   { id: 'residential', label: 'Residential' },
 ] as const;
+
+const LOCAL_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const TIME_ZONES = [...new Set([LOCAL_ZONE, ...Intl.supportedValuesOf('timeZone')])].map((id) => ({ id, label: id.replaceAll('_', ' ') }));
+const MAX_FLOORS = 200;
 
 const CERTIFICATIONS = ['LEED Gold', 'LEED Silver', 'BREEAM Excellent', 'GSAS 3-Star', 'Estidama Pearl 3', 'Not certified'] as const;
 
@@ -18,7 +23,7 @@ const CERTIFICATIONS = ['LEED Gold', 'LEED Silver', 'BREEAM Excellent', 'GSAS 3-
  */
 @Component({
   selector: 'app-building-editor',
-  imports: [TsModal, TsIcon],
+  imports: [Modal, TsIcon],
   templateUrl: './building-editor.html',
   styleUrl: './building-editor.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,10 +35,13 @@ export class BuildingEditor {
 
   protected readonly types = TYPES;
   protected readonly certifications = CERTIFICATIONS;
+  protected readonly timeZones = TIME_ZONES;
 
   protected readonly name = signal('');
   protected readonly address = signal('');
   protected readonly location = signal('');
+  protected readonly timeZone = signal(LOCAL_ZONE);
+  protected readonly zoneOffset = computed(() => zoneOffset(this.timeZone()));
   protected readonly type = signal<string>('mixed');
   protected readonly certification = signal<string>('LEED Gold');
   protected readonly floors = signal('12');
@@ -52,7 +60,11 @@ export class BuildingEditor {
   protected readonly nameError = computed(() => (this.tried() && !this.name().trim() ? 'Give the building a name operators will recognise.' : ''));
   protected readonly addressError = computed(() => (this.tried() && !this.address().trim() ? 'Add the street address shown on the card.' : ''));
   protected readonly locationError = computed(() => (this.tried() && !this.location().trim() ? 'Add the city and country, e.g. “Dubai, UAE”.' : ''));
-  protected readonly floorsError = computed(() => (this.tried() && !(Number(this.floors()) >= 1) ? 'A building has at least one floor.' : ''));
+  protected readonly floorsError = computed(() => {
+    const floors = Number(this.floors());
+    if (!this.tried() || (Number.isInteger(floors) && floors >= 1 && floors <= MAX_FLOORS)) return '';
+    return `Enter a whole number from 1 to ${MAX_FLOORS}.`;
+  });
   protected readonly unitsError = computed(() => (this.tried() && !(Number(this.units()) >= 1) ? 'A building needs at least one unit.' : ''));
   protected readonly occupiedError = computed(() =>
     this.tried() && Number(this.occupied()) > Number(this.units()) ? 'Occupied units cannot exceed the total.' : '',
@@ -68,6 +80,7 @@ export class BuildingEditor {
       name: this.name(),
       address: this.address(),
       location: this.location(),
+      timeZone: this.timeZone(),
       type: this.type(),
       certification: this.certification(),
       floors: Number(this.floors()) || 1,
@@ -87,6 +100,7 @@ export class BuildingEditor {
     this.name.set('');
     this.address.set('');
     this.location.set('');
+    this.timeZone.set(LOCAL_ZONE);
     this.type.set('mixed');
     this.certification.set('LEED Gold');
     this.floors.set('12');

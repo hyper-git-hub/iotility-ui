@@ -176,6 +176,15 @@ tbody tr.critical td:first-child {
 .review[data-review='reviewed'] {
   @apply bg-success/10 text-success;
 }
+.review[data-review='acknowledged'] {
+  @apply bg-info/10 text-info;
+}
+.review[data-review='confirmed'] {
+  @apply bg-danger/10 text-danger;
+}
+.review[data-review='false_positive'] {
+  @apply bg-muted/10 text-muted;
+}
 .empty {
   @apply h-40 text-center;
 }
@@ -193,6 +202,10 @@ tbody tr.critical td:first-child {
 }
 .violation-details > span {
   @apply mt-1 block text-[10px] text-muted dark:text-brand-300;
+}
+/* Review and fine actions for a pending violation or an unpaid fine. */
+.detail-actions {
+  @apply mt-2.5 flex flex-wrap gap-2;
 }
 @media (max-width: 1279px) {
   .map-panel,
@@ -228,7 +241,8 @@ tbody tr.critical td:first-child {
   border-radius: 1rem;
   overflow: hidden;
 }
-.violations-list shared-data-table {
+.violations-list shared-data-table,
+.violations-list ui-data-table-skeleton {
   display: block;
   width: 100%;
   height: 520px;
@@ -412,4 +426,31 @@ tbody tr.critical td:first-child {
 }
 .map-limit button.active {
   @apply bg-white text-brand-600 shadow-sm dark:bg-dark-surface dark:text-white;
+}
+/* Map point picked outside the loaded page: its details are fetched on click. */
+.violation-details .detail-state {
+  @apply flex items-center gap-2;
+}
+.violation-details .detail-state[role='alert'] {
+  @apply text-danger;
+}
+.violation-details .review {
+  @apply py-0 text-[10px];
+}
+/* Footage of the selected violation (media[]): one camera at a time. */
+.detail-media {
+  @apply mt-2 grid max-w-sm gap-1.5;
+}
+.detail-media video,
+.detail-media img {
+  @apply max-h-40 w-full rounded-lg bg-black object-contain;
+}
+.media-cameras {
+  @apply flex w-fit rounded-lg bg-white p-0.5 dark:bg-dark-surface;
+}
+.media-cameras button {
+  @apply h-6 cursor-pointer rounded-md px-2 text-[10px] font-semibold capitalize text-muted transition-colors hover:text-ink dark:text-brand-300 dark:hover:text-white;
+}
+.media-cameras button.active {
+  @apply bg-brand-600 text-white;
 }

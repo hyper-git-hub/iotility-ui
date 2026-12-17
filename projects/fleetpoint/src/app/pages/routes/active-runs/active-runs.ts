@@ -58,6 +58,7 @@ export class ActiveRuns {
   protected clearRoute():void{void this.router.navigate([],{relativeTo:this.activatedRoute,queryParams:{}});}
   protected goToPage(page:number):void{this.offset.set((page-1)*this.limit);this.load(true);}
   protected open(event:{action:TableAction;row:TableRow}):void{this.selectedRun.set(Number(event.row['recordId']));}
+  protected openRow(row:TableRow):void{this.selectedRun.set(Number(row['recordId']));}
   protected runChanged():void{this.selectedRun.set(null);this.api.notifyChanged();}
 
   private reload():void{this.offset.set(0);this.load();}

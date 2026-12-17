@@ -1,6 +1,6 @@
-<ts-modal [open]="open()" size="lg" labelledBy="thr-title" (closed)="closed.emit()">
+<ui-modal [open]="open()" size="lg" labelledBy="thr-title" (closed)="closed.emit()">
   <div modal-header>
-    <p class="ts-eyebrow">Alert configuration</p>
+    <p class="ui-eyebrow">Alert configuration</p>
     <h2 id="thr-title" class="te-title">Thresholds, recipients &amp; channels</h2>
   </div>
   @if (!store.isAdmin()) {
@@ -25,7 +25,7 @@
           <select class="ui-control te-sev" [value]="row.severity" [disabled]="!store.isAdmin() || row.id === 'fire'" (change)="setSeverity(row, $event)" [attr.aria-label]="row.label + ' severity'">
             @for (severity of severities; track severity) { <option [value]="severity">{{ severityLabel[severity] }}</option> }
           </select>
-          <button type="button" class="ts-icon-btn te-toggle" [attr.aria-expanded]="expanded() === row.id" [attr.aria-label]="'Routing for ' + row.label" (click)="expanded.set(expanded() === row.id ? null : row.id)"><ts-icon name="chevron" /></button>
+          <button type="button" class="ui-icon-btn te-toggle" [attr.aria-expanded]="expanded() === row.id" [attr.aria-label]="'Routing for ' + row.label" (click)="expanded.set(expanded() === row.id ? null : row.id)"><ts-icon name="chevron" /></button>
         </div>
         @if (expanded() === row.id) {
           <div class="te-routing" animate.enter="te-open" animate.leave="te-close">
@@ -47,12 +47,12 @@
             </fieldset>
           </div>
         }
-        @if (invalid(row)) { <small class="ts-error" role="alert">{{ invalid(row) }}</small> }
+        @if (invalid(row)) { <small class="ui-error" role="alert">{{ invalid(row) }}</small> }
       </li>
     }
   </ul>
   <div modal-footer class="flex w-full justify-end gap-2">
-    <button type="button" class="ts-btn ts-btn-secondary" (click)="closed.emit()">{{ store.isAdmin() ? 'Cancel' : 'Close' }}</button>
-    @if (store.isAdmin()) { <button type="button" class="ts-btn ts-btn-primary" (click)="save()"><ts-icon name="check" />Save configuration</button> }
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="closed.emit()">{{ store.isAdmin() ? 'Cancel' : 'Close' }}</button>
+    @if (store.isAdmin()) { <button type="button" class="ui-btn ui-btn-primary" (click)="save()"><ts-icon name="check" />Save configuration</button> }
   </div>
-</ts-modal>
+</ui-modal>

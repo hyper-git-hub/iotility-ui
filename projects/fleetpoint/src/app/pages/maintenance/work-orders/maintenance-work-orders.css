@@ -1,12 +1,4 @@
 @reference "../../../../styles.css";
-:host-context(.dark) .work-order-details {
-  background: var(--color-dark-surface);
-  border-color: var(--color-dark-line);
-  color: white;
-}
-:host-context(.dark) .work-order-details > header {
-  border-color: var(--color-dark-line);
-}
 :host-context(.dark) .description {
   background: var(--color-dark-canvas);
   color: white;
@@ -15,7 +7,6 @@
   color: white;
 }
 :host-context(.dark) .description p,
-:host-context(.dark) .facts dt,
 :host-context(.dark) .timeline time,
 :host-context(.dark) .timeline p,
 :host-context(.dark) .timeline small {
@@ -33,67 +24,25 @@
 :host > shared-filter-bar {
   @apply mb-4 block;
 }
-.work-orders-workspace {
-  @apply max-w-full overflow-hidden;
-}
-.work-orders-list {
-  @apply max-w-full overflow-hidden;
-}
 .work-orders-table {
-  @apply block max-w-full;
+  @apply block min-w-0 max-w-full;
 }
-.work-orders-workspace {
-  @apply flex min-w-0 items-start gap-0;
-  transition: gap 280ms var(--ease-out);
+
+/* Work order drawer: the shell gives the header, close button, padding and scroll. */
+.work-order-drawer {
+  @apply grid gap-6;
 }
-.work-orders-workspace.details-open {
-  @apply gap-4;
+.work-order-drawer h3 {
+  @apply mb-2;
 }
-.work-orders-list {
-  @apply min-w-0 flex-1;
+.work-order-facts {
+  @apply grid-cols-2;
 }
-.work-orders-table {
-  @apply min-w-0;
+.work-order-facts .wide {
+  @apply col-span-2;
 }
-.work-order-details {
-  @apply min-w-0 shrink-0 overflow-hidden rounded-2xl border border-line bg-white opacity-0 dark:border-dark-line dark:bg-dark-surface;
-  width: 0;
-  height: 0;
-  visibility: hidden;
-  transition:
-    width 280ms var(--ease-out),
-    opacity 180ms ease,
-    visibility 0s linear 280ms,
-    height 0s linear 280ms;
-}
-.details-open .work-order-details {
-  @apply opacity-100;
-  width: 21rem;
-  visibility: visible;
-  transition:
-    width 280ms var(--ease-out),
-    opacity 180ms ease 100ms,
-    visibility 0s;
-}
-.work-order-details > header,
-.details-scroll {
-  width: 21rem;
-}
-.work-order-details > header {
-  @apply flex h-12 items-center justify-between border-b border-line px-4 dark:border-dark-line;
-}
-.work-order-details h2 {
-  @apply text-sm font-bold;
-}
-.work-order-details > header button {
-  @apply grid size-7 place-items-center border-0 bg-transparent text-xl text-muted hover:text-ink dark:hover:text-white;
-}
-.details-scroll {
-  @apply grid gap-4 overflow-y-auto p-4;
-  height: calc(var(--drawer-height, 580px) - 3rem);
-}
-.details-scroll h3 {
-  @apply mb-2 text-[10px] font-medium uppercase text-muted dark:text-brand-300;
+.work-order-actions {
+  @apply flex w-full justify-end gap-2;
 }
 .workflow-track {
   @apply flex gap-1;
@@ -104,29 +53,20 @@
 .workflow-track i.complete {
   @apply bg-brand-500;
 }
+.workflow-track i.rejected {
+  @apply bg-danger;
+}
 .workflow > strong {
-  @apply mt-2 block text-center text-[10px] font-medium text-brand-600 dark:text-brand-300;
-}
-.facts {
-  @apply grid gap-2;
-}
-.facts > div {
-  @apply flex items-start justify-between gap-4 text-[11px];
-}
-.facts dt {
-  @apply shrink-0 text-muted dark:text-brand-300;
-}
-.facts dd {
-  @apply text-right font-medium;
+  @apply mt-2 block text-center text-[11px] font-medium text-brand-600 dark:text-brand-300;
 }
 .description {
   @apply rounded-xl bg-canvas p-3 dark:bg-dark-canvas;
 }
-.description h3 {
-  @apply mb-1 normal-case text-[11px] font-medium text-ink dark:text-white;
+.work-order-drawer .description h3 {
+  @apply mb-1 text-[11px] font-semibold text-ink dark:text-white;
 }
 .description p {
-  @apply text-[10px] leading-4 text-muted dark:text-brand-300;
+  @apply text-xs leading-5 text-muted dark:text-brand-300;
 }
 .timeline > div {
   @apply relative flex gap-2 pb-3;
@@ -141,60 +81,29 @@
 .timeline strong,
 .timeline p,
 .timeline small {
-  @apply block text-[10px];
+  @apply block text-xs;
 }
 .timeline time {
   @apply ml-1 font-normal text-muted dark:text-brand-300;
 }
-.timeline p {
-  @apply mt-0.5 text-muted dark:text-brand-300;
-}
+.timeline p,
 .timeline small {
   @apply mt-0.5 text-muted dark:text-brand-300;
 }
-@media (max-width: 1100px) {
-  .work-orders-workspace {
-    @apply flex-col;
-  }
-  .details-open .work-order-details {
-    @apply mt-4 w-full;
-  }
-  .work-order-details > header,
-  .details-scroll {
-    @apply w-full;
-  }
-  .details-open .work-order-details {
-    height: 580px;
-  }
-  .details-scroll {
-    height: calc(580px - 3rem);
-  }
-}
-.details-open .work-order-details {
-  height: var(--drawer-height, 580px);
-}
-
-/* Push-drawer: reduced motion snaps open/closed (visibility still flips). */
-@media (prefers-reduced-motion: reduce) {
-  .work-orders-workspace,
-  .work-order-details {
-    transition: none !important;
-  }
-}
-.workflow-track i.rejected {
-  @apply bg-danger;
-}
-.parts .empty {
-  @apply rounded-lg bg-canvas px-3 py-2 text-[10px] text-muted dark:bg-dark-canvas dark:text-brand-300;
-}
+.parts .empty,
 .timeline .empty {
-  @apply rounded-lg bg-canvas px-3 py-2 text-[10px] text-muted dark:bg-dark-canvas dark:text-brand-300;
-}
-.invoice {
-  @apply inline-flex h-8 items-center justify-center rounded-lg border border-line text-[11px] font-semibold text-brand-600 no-underline hover:bg-canvas dark:border-dark-line dark:text-brand-300 dark:hover:bg-dark-canvas;
+  @apply rounded-lg bg-canvas px-3 py-2 text-xs text-muted dark:bg-dark-canvas dark:text-brand-300;
 }
 :host-context(.dark) .parts .empty,
 :host-context(.dark) .timeline .empty {
   background: var(--color-dark-canvas);
   color: var(--color-brand-300);
+}
+@media (max-width: 480px) {
+  .work-order-facts {
+    @apply grid-cols-1;
+  }
+  .work-order-facts .wide {
+    @apply col-span-1;
+  }
 }

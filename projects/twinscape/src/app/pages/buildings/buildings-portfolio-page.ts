@@ -1,13 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Dropdown, DropdownOption } from '@iotility/shared-ui';
+import { Dropdown, DropdownOption, Segmented, Toaster } from '@iotility/shared-ui';
 import { Building, BuildingVendor, allBuildings, registerBuilding } from './buildings.data';
 import { BuildingEditor } from './building-editor/building-editor';
 import { BuildingPhoto } from './components/building-photo/building-photo';
 import { TsIcon } from '../../shared/ui/icon';
-import { TsSegmented } from '../../shared/ui/segmented/segmented';
-import { Toaster } from '../../shared/ui/toast/toaster';
 import { SmartBuildingStore } from './workspace/sb-store';
 import { WorkspaceLinks, WorkspacePage } from './workspace/sb-links';
 import { clock, count, grouped } from './workspace/sb.format';
@@ -32,7 +30,7 @@ const VENDOR_STATE: Record<BuildingVendor['tone'], string> = { green: 'Connected
  */
 @Component({
   selector: 'app-buildings-portfolio-page',
-  imports: [RouterLink, Dropdown, BuildingPhoto, TsIcon, TsSegmented, BuildingEditor],
+  imports: [RouterLink, Dropdown, BuildingPhoto, TsIcon, Segmented, BuildingEditor],
   templateUrl: './buildings-portfolio-page.html',
   styleUrl: './buildings-portfolio-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -94,7 +92,7 @@ export class BuildingsPortfolioPage {
     });
   });
   /** Uploaded card pictures, keyed by slug; the mock keeps these in memory for the session. */
-  protected readonly photo = signal<Record<string, string>>({});
+  protected readonly photo = signal<Record<string, string | undefined>>({});
 
   protected onPhotoUpload(slug: string, file: File): void {
     const reader = new FileReader();
@@ -195,11 +193,12 @@ export class BuildingsPortfolioPage {
     this.editorOpen.set(true);
   }
 
-  /** The new building joins the portfolio at zeroed live figures until its integrations report. */
+  /** A new building has floors but no plans, so the next step is drawing its ground floor. */
   protected onBuildingCreated(building: Building): void {
     registerBuilding(building);
     this.editorOpen.set(false);
-    this.toast.success('Building added', `${building.name} is ready for its floor plan.`);
+    this.toast.success('Building added', `Now create the floor plan for ${building.name}.`);
+    this.openIn(building, 'floor-plan');
   }
 
   protected esgShare(building: Building): number {

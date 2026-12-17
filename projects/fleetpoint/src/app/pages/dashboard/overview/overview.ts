@@ -1,10 +1,9 @@
 import { Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
-import { ChartSkeleton, ChartSkeletonType, Skeleton } from '@iotility/shared-ui';
+import { ChartSkeleton, ChartSkeletonType, Skeleton, StatCard, StatCardTone } from '@iotility/shared-ui';
 import { finalize } from 'rxjs';
 import { DashboardGraphComponent, dashboardSkeleton } from '../../../shared/charts/dashboard-graph/dashboard-graph';
-import { StatCard, StatCardTone } from '../../../shared/stat-card/stat-card';
 import {
   DashboardCard,
   DashboardGraphData,

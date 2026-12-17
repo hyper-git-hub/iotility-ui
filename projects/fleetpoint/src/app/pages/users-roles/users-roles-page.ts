@@ -1,21 +1,24 @@
-import { TabIndicator } from '@iotility/shared-ui';
 import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   BlockingLoader,
   DataTable,
   DataTableSkeleton,
+  Drawer,
   Dropdown,
   DropdownOption,
+  Modal,
+  PageHeader,
   Skeleton,
   SmoothHeight,
+  TabIndicator,
   TableAction,
   TableColumn,
   TableRow,
+  lingerWhileClosing,
+  secureStorage,
 } from '@iotility/shared-ui';
-import { secureStorage } from '@iotility/shared-ui';
 import { finalize, forkJoin, switchMap } from 'rxjs';
-import { Modal } from '../../shared/modal/modal';
 import { FeedbackDialogBridgeService } from '../../shared/services/feedback-dialog-bridge.service';
 import { FormFlowService } from '../../shared/services/form-flow.service';
 import {
@@ -39,8 +42,10 @@ interface FeatureOption {
     BlockingLoader,
     DataTable,
     DataTableSkeleton,
+    Drawer,
     Dropdown,
     Modal,
+    PageHeader,
     ReactiveFormsModule,
     Skeleton,
     SmoothHeight,
@@ -71,6 +76,13 @@ export class UsersRolesPage implements OnInit {
   protected readonly featuresLoading = signal(false);
   protected readonly error = signal('');
   protected readonly users = signal<ManagedUser[]>([]);
+  /** The user open in the details drawer. */
+  private readonly viewedGuid = signal<string | null>(null);
+  protected readonly viewedUser = computed(
+    () => this.users().find((user) => user.guid === this.viewedGuid()) ?? null,
+  );
+  /** Drawer content stays rendered while the drawer animates shut. */
+  protected readonly shownUser = lingerWhileClosing(this.viewedUser);
   protected readonly roles = signal<RoleGroup[]>([]);
   protected readonly unassignedUsers = signal<ManagedUser[]>([]);
   protected readonly userTotal = signal(0);
@@ -284,6 +296,46 @@ export class UsersRolesPage implements OnInit {
     this.userImagePreview.set('');
     this.submitted.set(false);
     this.userModalOpen.set(true);
+  }
+
+  /** A row click opens the user's details; edit and delete stay in the row's actions and the drawer footer. */
+  protected openUser(row: TableRow): void {
+    this.viewedGuid.set(String(row['guid']));
+  }
+
+  protected closeUser(): void {
+    this.viewedGuid.set(null);
+  }
+
+  /** The form and the delete confirmation open under the drawer's layer, so the drawer closes first. */
+  protected editViewedUser(user: ManagedUser): void {
+    this.closeUser();
+    this.openEditUser(user);
+  }
+
+  protected deleteViewedUser(user: ManagedUser): void {
+    this.closeUser();
+    void this.deleteUser(user);
+  }
+
+  protected userName(user: ManagedUser): string {
+    return [user.first_name, user.last_name].filter(Boolean).join(' ') || user.email;
+  }
+
+  protected viewedInitials(user: ManagedUser): string {
+    return this.userName(user)
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('');
+  }
+
+  protected userActive(user: ManagedUser): boolean {
+    return !(user.is_active === false || user.status === 2);
+  }
+
+  protected userDate(value?: string | null): string {
+    return this.dateLabel(value ?? undefined);
   }
 
   protected handleUserAction(event: { action: TableAction; row: TableRow }): void {

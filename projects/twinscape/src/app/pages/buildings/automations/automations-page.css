@@ -27,7 +27,7 @@
 .rule.off .rule-main > div { opacity: 0.6; }
 .rule.flash { box-shadow: 0 0 0 2px var(--color-brand-500), var(--shadow-card); }
 .rule-main { @apply flex min-w-0 flex-1 items-start gap-4; }
-.rule-main ts-switch { @apply mt-0.5; }
+.rule-main ui-switch { @apply mt-0.5; }
 .rule-name { @apply line-clamp-2 text-[15px] font-semibold text-ink dark:text-white; overflow-wrap: anywhere; }
 .rule-flow { @apply mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink/80 dark:text-white/80; }
 .step { @apply inline-flex min-w-0 max-w-full items-center gap-1.5; overflow-wrap: anywhere; }

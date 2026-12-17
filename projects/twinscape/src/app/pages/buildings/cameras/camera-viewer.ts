@@ -1,14 +1,12 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { TsModal } from '../../../shared/ui/modal/modal';
 import { TsIcon } from '../../../shared/ui/icon';
-import { TsSwitch } from '../../../shared/ui/switch/switch';
 import { TsCameraFeed } from '../../../shared/ui/camera-feed/camera-feed';
-import { Toaster } from '../../../shared/ui/toast/toaster';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { WorkspaceLinks } from '../workspace/sb-links';
 import { Camera, CameraEvent, SCENE_LABEL, cameraEvents, sceneCrowd } from '../workspace/sb.cameras';
 import { ago, clock, stamp } from '../workspace/sb.format';
+import { Modal, Switch, Toaster } from '@iotility/shared-ui';
 
 const DAY = 24 * 3600;
 const ZOOMS = [1, 1.5, 2, 3, 4];
@@ -19,7 +17,7 @@ const ZOOMS = [1, 1.5, 2, 3, 4];
  */
 @Component({
   selector: 'ts-camera-viewer',
-  imports: [RouterLink, TsModal, TsIcon, TsSwitch, TsCameraFeed],
+  imports: [RouterLink, Modal, TsIcon, Switch, TsCameraFeed],
   templateUrl: './camera-viewer.html',
   styleUrl: './camera-viewer.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -10,7 +10,7 @@
         <h1>Portfolio</h1>
         <p>{{ lede() }}</p>
       </div>
-      <button type="button" class="ts-btn ts-btn-secondary" (click)="addBuilding()"><ts-icon name="plus" />Add building</button>
+      <button type="button" class="ui-btn ui-btn-secondary" (click)="addBuilding()"><ts-icon name="plus" />Add building</button>
     </div>
 
     <dl class="pf-figures">
@@ -54,7 +54,7 @@
       <shared-dropdown class="pf-sort" [options]="sorts" mode="single" align="right" [showOptionIcons]="false" [selected]="[sort()]" (optionSelected)="setSort($event)">
         <button dropdown-trigger type="button" aria-label="Sort buildings"><span class="text-muted">Sort:</span> {{ sortLabel() }}</button>
       </shared-dropdown>
-      <ts-segmented label="View" size="sm" [options]="viewOptions" [value]="view()" (valueChange)="setView($event)" />
+      <ui-segmented label="View" size="sm" [options]="viewOptions" [value]="view()" (valueChange)="setView($event)" />
     </div>
   </div>
 
@@ -63,7 +63,7 @@
       <ts-icon name="search" />
       <strong>No building matches “{{ search() }}”</strong>
       <p>Search covers names, addresses and cities.</p>
-      <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" (click)="search.set('')">Clear search</button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="search.set('')">Clear search</button>
     </div>
   } @else if (view() === 'sheets') {
     <div class="pf-sheets @container">
@@ -152,9 +152,9 @@
               </p>
 
               <footer class="sheet-actions">
-                <a class="ts-btn ts-btn-primary ts-btn-sm" [routerLink]="[row.building.slug]">Building details<ts-icon name="arrow" /></a>
-                <button type="button" class="ts-btn ts-btn-secondary ts-btn-sm" (click)="openIn(row.building, 'overview')"><ts-icon name="grid" />Workspace</button>
-                <button type="button" class="ts-btn ts-btn-ghost ts-btn-sm" (click)="openIn(row.building, 'cameras')">
+                <a class="ui-btn ui-btn-primary ui-btn-sm" [routerLink]="[row.building.slug]">Building details<ts-icon name="arrow" /></a>
+                <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="openIn(row.building, 'overview')"><ts-icon name="grid" />Workspace</button>
+                <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="openIn(row.building, 'cameras')">
                   <ts-icon name="camera" /><span>{{ row.camerasLive }}<span class="text-muted"> / {{ row.cameras }}</span> cameras live</span>
                 </button>
               </footer>
@@ -164,7 +164,7 @@
       </div>
     </div>
   } @else {
-    <section class="ts-card pf-table @container">
+    <section class="ui-card pf-table @container">
       <div class="overflow-x-auto">
         <table class="ts-table">
           <caption class="sr-only">Buildings, sorted by {{ sortLabel() }}</caption>
@@ -199,7 +199,7 @@
                 <td class="hidden text-right tabular-nums @4xl:table-cell" [class.text-warning]="row.building.esg.points < row.building.esg.goal">{{ row.building.esg.points }}</td>
                 <td class="text-right">
                   @if (row.alerts) {
-                    <span class="ts-chip" [attr.data-tone]="row.urgent ? 'danger' : 'warning'"><i></i>{{ row.alerts }}</span>
+                    <span class="ui-chip" [attr.data-tone]="row.urgent ? 'danger' : 'warning'"><i></i>{{ row.alerts }}</span>
                   } @else {
                     <span class="text-muted">–</span>
                   }

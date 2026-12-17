@@ -2,12 +2,23 @@
 :host-context(.dark) .shift-picker {
   color-scheme: dark;
 }
-.speed-rules {
-  @apply grid gap-4;
+/* Plain number fields: no browser spin arrows (the sliders and typing set the values). */
+.configuration-page input[type='number'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
 }
+.configuration-page input[type='number']::-webkit-inner-spin-button,
+.configuration-page input[type='number']::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+.speed-rules {
+  @apply grid gap-2;
+}
+/* Each threshold is a tinted row like the behaviour limits: label left, value right, slider under. */
 .speed-rule {
   --speed-accent: var(--color-warning);
-  @apply grid gap-2;
+  @apply grid gap-1.5 rounded-xl bg-canvas px-3 pb-2 pt-2.5 dark:bg-dark-canvas;
 }
 .speed-rule.danger {
   --speed-accent: #ef4444;
@@ -18,23 +29,28 @@
 .speed-rule > header {
   @apply flex items-center justify-between gap-4;
 }
+.speed-rule > header > span {
+  @apply min-w-0;
+}
 .speed-rule > header strong {
-  @apply text-[11px] font-semibold;
+  @apply flex items-center gap-1.5 text-[11px] font-semibold;
+}
+/* The threshold's colour, matching its slider. */
+.speed-rule > header strong i {
+  @apply size-1.5 shrink-0 rounded-full;
+  background: var(--speed-accent);
 }
 .speed-rule > header small {
-  @apply text-right text-[10px] text-muted dark:text-brand-300;
-}
-.speed-rule > div {
-  @apply grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-3;
+  @apply mt-0.5 block text-[10px] text-muted dark:text-brand-300;
 }
 .speed-rule label {
-  @apply flex items-center gap-2;
+  @apply flex shrink-0 items-center gap-2;
 }
 .speed-rule label input {
-  @apply w-auto min-w-0 flex-1;
+  @apply w-20 text-right;
 }
-.speed-rule label span {
-  @apply shrink-0 text-[10px] text-muted dark:text-brand-300;
+.speed-rule label em {
+  @apply w-7 text-[10px] not-italic text-muted dark:text-brand-300;
 }
 .speed-range {
   @apply h-5 w-full cursor-pointer appearance-none bg-transparent;
@@ -145,7 +161,7 @@
   @apply grid gap-2;
 }
 .rule-row {
-  @apply flex items-center justify-between gap-4 rounded-xl bg-canvas p-3 dark:bg-dark-canvas;
+  @apply flex items-center justify-between gap-4 rounded-xl bg-canvas px-3 py-2.5 dark:bg-dark-canvas;
 }
 .rule-row span strong,
 .rule-row span small {
@@ -161,13 +177,31 @@
   @apply flex items-center gap-2;
 }
 .rule-row input {
-  @apply w-24 text-right;
+  @apply w-20 text-right;
 }
+/* Units share a width so the inputs line up with the speed fields above. */
 .rule-row em {
-  @apply text-[10px] not-italic text-muted dark:text-brand-300;
+  @apply w-7 text-[10px] not-italic text-muted dark:text-brand-300;
+}
+.fine-amounts .rule-row em {
+  @apply w-auto;
+}
+/* The long lists run full width under the threshold cards, in as many columns as fit. */
+.active-types {
+  @apply xl:col-span-2;
 }
 .active-types > div {
-  @apply grid gap-2 sm:grid-cols-2;
+  @apply grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4;
+}
+/* The longest list: full width under the other cards, in as many columns as fit. */
+.fine-amounts {
+  @apply xl:col-span-2;
+}
+.fine-amounts .rule-list {
+  @apply sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4;
+}
+.fine-amounts small {
+  @apply capitalize;
 }
 .toggle-row {
   @apply flex items-center justify-between rounded-xl bg-canvas p-3 text-[11px] dark:bg-dark-canvas;
@@ -187,11 +221,16 @@
 .toggle-row i.enabled b {
   @apply translate-x-4;
 }
+/* Full width: shift start, shift end and the two rules side by side on wide screens. */
 .schedule {
-  @apply grid grid-cols-2 gap-3;
+  @apply grid grid-cols-2 items-end gap-3 xl:col-span-2 lg:grid-cols-4;
+  align-content: start;
 }
 .schedule > header {
-  @apply col-span-2;
+  @apply mb-0;
+}
+.schedule > header {
+  @apply col-span-2 lg:col-span-4;
 }
 .schedule label {
   @apply grid gap-1 text-[10px] text-muted dark:text-brand-300;
@@ -237,4 +276,24 @@
 /* Knob settles with a small overshoot. */
 .toggle-row i b {
   transition: translate 260ms var(--ease-overshoot);
+}
+
+.config-intro .config-note {
+  @apply mt-1.5 font-medium text-brand-600 dark:text-brand-300;
+}
+.config-error {
+  @apply xl:col-span-2;
+}
+.types-message {
+  @apply rounded-xl bg-canvas p-3 text-[11px] text-muted sm:col-span-2 dark:bg-dark-canvas dark:text-brand-300;
+}
+.toggle-row:disabled,
+.speed-range:disabled {
+  @apply cursor-not-allowed opacity-60;
+}
+.configuration-page > footer button:disabled {
+  @apply cursor-not-allowed opacity-50;
+}
+.speed-rules > .shared-form-error {
+  @apply mt-0;
 }
