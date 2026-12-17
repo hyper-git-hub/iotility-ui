@@ -1,15 +1,14 @@
-import { PluralPipe, Skeleton } from '@iotility/shared-ui';
+import { PageHeader, PluralPipe, Skeleton, StatCard } from '@iotility/shared-ui';
 import { TabIndicator } from '@iotility/shared-ui';
 import { Component,computed,inject,signal } from '@angular/core';
 import { RouterLink,RouterLinkActive,RouterOutlet } from '@angular/router';
-import { StatCard } from '../../shared/stat-card/stat-card';
 import { GeozoneForm } from './geozone-form/geozone-form';
 import { NOT_AVAILABLE } from './geozones.data';
 import { GeozonesStore } from './geozones.store';
 
 @Component({
   selector:'app-geozones-page',
-  imports:[PluralPipe, Skeleton, TabIndicator, GeozoneForm,RouterLink,RouterLinkActive,RouterOutlet,StatCard],
+  imports:[PageHeader, PluralPipe, Skeleton, TabIndicator, GeozoneForm,RouterLink,RouterLinkActive,RouterOutlet,StatCard],
   templateUrl:'./geozones-page.html',
   styleUrl:'./geozones-page.css',
 })

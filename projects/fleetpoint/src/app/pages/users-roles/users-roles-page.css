@@ -1,29 +1,11 @@
 @reference "../../../styles.css";
 
 .users-roles-page {
-  @apply grid min-h-full min-w-0 content-start gap-5 bg-canvas p-5 text-ink dark:bg-dark-canvas dark:text-white sm:p-6;
-}
-.page-heading {
-  @apply flex flex-wrap items-center justify-between gap-4;
-}
-.page-heading h1 {
-  @apply text-xl font-bold;
-}
-.page-heading p {
-  @apply mt-1 text-xs text-muted dark:text-brand-300;
+  @apply grid min-h-full min-w-0 content-start gap-5 bg-canvas text-ink dark:bg-dark-canvas dark:text-white;
+  padding: var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom);
 }
 .heading-actions {
   @apply flex gap-2;
-}
-.primary-action,
-.secondary-action {
-  @apply h-10 cursor-pointer rounded-xl px-4 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
-}
-.primary-action {
-  @apply bg-brand-600 text-white hover:bg-brand-700;
-}
-.secondary-action {
-  @apply border border-line bg-white text-brand-700 hover:border-brand-500 dark:border-dark-line dark:bg-dark-surface dark:text-brand-300;
 }
 .management-tabs {
   @apply flex gap-1 border-b border-line dark:border-dark-line;
@@ -272,17 +254,14 @@
     animation: none;
   }
 }
-@media (max-width: 640px) {
-  .users-roles-page {
-    @apply p-3;
-  }
-  .page-heading {
-    @apply items-start;
-  }
-  .heading-actions {
-    @apply w-full;
-  }
-  .heading-actions button {
-    @apply flex-1;
-  }
+
+/* User details drawer: avatar beside the shared .ui-drawer-title; facts use the shared .ui-facts. */
+.user-drawer-head {
+  @apply flex items-start gap-3;
+}
+.user-drawer-avatar {
+  @apply grid size-12 shrink-0 place-items-center rounded-full bg-brand-50 object-cover text-sm font-bold text-brand-700 dark:bg-white/5 dark:text-brand-200;
+}
+.user-drawer-actions {
+  @apply flex w-full justify-end gap-2;
 }

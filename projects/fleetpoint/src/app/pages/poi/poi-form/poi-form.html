@@ -1,4 +1,4 @@
-<app-modal [open]="open()" size="lg" labelledBy="poi-form-title" (closed)="cancel()">
+<ui-modal [open]="open()" size="lg" labelledBy="poi-form-title" (closed)="cancel()">
   <div modal-header><h2 id="poi-form-title">{{ editing() ? 'Edit Point of Interest' : 'Add Point of Interest' }}</h2><p>Step {{ activeStep() + 1 }} of {{ steps.length }}</p></div>
   <div class="poi-form-layout">
     <app-stepper [steps]="steps" [activeIndex]="activeStep()" (stepSelected)="goToStep($event)"/>
@@ -87,4 +87,4 @@
     </shared-smooth-height>
   </div>
   <div modal-footer class="form-actions with-stepper"><button type="button" class="shared-button-secondary" (click)="back()">{{ activeStep() === 0 ? 'Cancel' : 'Back' }}</button>@if(activeStep() < 3){<button type="button" class="shared-button-primary" (click)="next()">Next</button>}@else{<button type="submit" form="poi-form" class="shared-button-primary" [disabled]="saving()">{{ editing() ? (saving() ? 'Saving...' : 'Save changes') : (saving() ? 'Creating...' : 'Create POI') }}</button>}</div>
-</app-modal>
+</ui-modal>

@@ -1,4 +1,4 @@
-import { PluralPipe } from '@iotility/shared-ui';
+import { PageHeader, PluralPipe, StatCard } from '@iotility/shared-ui';
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Dropdown, DropdownOption, Skeleton } from '@iotility/shared-ui';
@@ -8,7 +8,6 @@ import {
   FleetInventoryApiService,
   FleetInventoryRecord,
 } from '../../shared/services/fleet-inventory-api.service';
-import { StatCard } from '../../shared/stat-card/stat-card';
 import { FleetForm } from './fleet-form/fleet-form';
 import { FeedbackDialogBridgeService } from '../../shared/services/feedback-dialog-bridge.service';
 
@@ -46,7 +45,7 @@ function hasActiveAlert(vehicle: AssignedVehicle): boolean {
 
 @Component({
   selector: 'app-fleets-page',
-  imports: [PluralPipe, Dropdown, FleetForm, ProgressBar, Skeleton, StatCard],
+  imports: [PageHeader, PluralPipe, Dropdown, FleetForm, ProgressBar, Skeleton, StatCard],
   templateUrl: './fleets-page.html',
   styleUrl: './fleets-page.css',
 })

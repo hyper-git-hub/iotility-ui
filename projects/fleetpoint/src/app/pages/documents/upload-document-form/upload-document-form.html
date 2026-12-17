@@ -1,4 +1,4 @@
-<app-modal [open]="open()" labelledBy="upload-document-title" (closed)="cancel()">
+<ui-modal [open]="open()" labelledBy="upload-document-title" (closed)="cancel()">
   <div modal-header><h2 id="upload-document-title">{{title()}}</h2><p>{{subtitle()}}</p></div>
   <form id="upload-document-form" class="upload-document-form" [formGroup]="form" (ngSubmit)="submit()">
     @if(target().mode!=='renew'){
@@ -14,4 +14,4 @@
     <label class="shared-form-field full"><span>Notes</span><textarea class="ui-control" formControlName="notes" rows="2" placeholder="Anything worth knowing about this document..."></textarea></label>
   </form>
   <div modal-footer class="form-actions"><button type="button" class="shared-button-secondary" (click)="cancel()">Cancel</button><button type="submit" form="upload-document-form" class="shared-button-primary">{{target().mode==='edit'?'Save Changes':target().mode==='renew'?'Renew Document':'Upload Document'}}</button></div>
-</app-modal>
+</ui-modal>

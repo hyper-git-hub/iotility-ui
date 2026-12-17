@@ -1,16 +1,8 @@
 @reference "../../../styles.css";
 
 .drivers-page {
-  @apply grid min-w-0 content-start gap-5 bg-canvas p-5 text-ink dark:bg-dark-canvas dark:text-white sm:p-6;
-}
-.drivers-heading {
-  @apply flex items-center justify-between gap-4;
-}
-.drivers-heading h1 {
-  @apply m-0 text-xl font-bold;
-}
-.drivers-heading p {
-  @apply mt-1 text-xs text-muted dark:text-brand-300;
+  @apply grid min-w-0 content-start gap-5 bg-canvas text-ink dark:bg-dark-canvas dark:text-white;
+  padding: var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom);
 }
 .add-driver {
   @apply h-10 cursor-pointer rounded-xl bg-brand-600 px-4 text-xs font-semibold text-white transition hover:bg-brand-700;
@@ -277,11 +269,3 @@
   .driver-grid-spinner { animation: none; }
 }
 
-@media (max-width: 640px) {
-  .drivers-page {
-    @apply p-3;
-  }
-  .drivers-heading {
-    @apply items-start;
-  }
-}

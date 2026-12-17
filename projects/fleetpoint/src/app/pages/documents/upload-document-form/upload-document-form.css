@@ -23,7 +23,7 @@
 .upload-drop small {
   @apply mt-1 text-[10px] text-muted dark:text-brand-300;
 }
-/* Tunes the shared modal through its --modal-* properties (see shared/modal/modal.css). */
+/* Tunes the shared modal through its --modal-* properties (see shared-ui modal.css). */
 :host {
   --modal-max-width: 34rem;
   --modal-overflow: visible;

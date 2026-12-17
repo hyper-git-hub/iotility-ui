@@ -1,4 +1,4 @@
-import { PluralPipe } from '@iotility/shared-ui';
+import { Drawer, lingerWhileClosing, PageHeader, PluralPipe, StatCard } from '@iotility/shared-ui';
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
@@ -16,7 +16,6 @@ import {
   Tooltip,
 } from '@iotility/shared-ui';
 import { finalize } from 'rxjs';
-import { StatCard } from '../../shared/stat-card/stat-card';
 import {
   CustomerHardwareRecord,
   DeviceHardwareApiService,
@@ -30,7 +29,7 @@ import {
 import { DeviceForm, DeviceFormValue } from './device-form/device-form';
 @Component({
   selector: 'app-devices-page',
-  imports: [PluralPipe,
+  imports: [Drawer, PageHeader, PluralPipe,
     DataTable,
     DataTableCellTemplate,
     DataTableSkeleton,
@@ -58,6 +57,9 @@ export class DevicesPage implements OnInit {
   protected readonly view = signal<'list' | 'bundle'>('list');
   protected readonly expanded = signal<string[]>(['LP-4821']);
   protected readonly formOpen = signal(false);
+  protected readonly viewedId = signal<number | null>(null);
+  protected readonly viewedDevice = computed(() => this.hardware().find((device) => device.id === this.viewedId()) ?? null);
+  protected readonly shownDevice = lingerWhileClosing(this.viewedDevice);
   protected readonly statusOptions = computed<DropdownOption[]>(() => [
     { id: 'all', label: 'All Statuses' },
     ...[...new Set(this.hardware().map((device) => device.status).filter(Boolean))].map((value) => ({
@@ -110,7 +112,8 @@ export class DevicesPage implements OnInit {
     { key: 'warranty', label: 'Warranty' },
     { key: 'actions', label: 'Actions', type: 'actions' },
   ];
-  protected readonly actions: TableAction[] = ['view', 'edit', 'delete'];
+  /** The inventory API has no edit or delete yet, so View (and a row click) is the only action. */
+  protected readonly actions: TableAction[] = ['view'];
   protected readonly columnLabels = this.columns.map((column) => column.label);
   constructor(
     private readonly router: Router,
@@ -215,6 +218,19 @@ export class DevicesPage implements OnInit {
     this.search.set('');
     this.status.set('all');
     this.category.set('all');
+  }
+  protected openDevice(row: TableRow): void {
+    this.viewedId.set(Number(row['id']));
+  }
+  protected deviceAction(event: { action: TableAction; row: TableRow }): void {
+    if (event.action === 'view') this.openDevice(event.row);
+  }
+  protected deviceTone(status: string | null): string | null {
+    const value = (status ?? '').toLowerCase();
+    if (['active', 'installed', 'online'].includes(value)) return 'success';
+    if (['faulty', 'inactive', 'offline'].includes(value)) return 'danger';
+    if (['in-stock', 'in stock', 'available'].includes(value)) return 'info';
+    return null;
   }
   protected openVehicle(row: TableRow): void {
     const registration = String(row['vehicle']);

@@ -1,4 +1,4 @@
-import { TabIndicator } from '@iotility/shared-ui';
+import { PageHeader, TabIndicator } from '@iotility/shared-ui';
 import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,7 +17,7 @@ const BOTTOM_SLACK = 8;
 
 @Component({
   selector: 'app-dashboard-page',
-  imports: [TabIndicator, RouterLink, RouterLinkActive, RouterOutlet, CustomiseModal],
+  imports: [PageHeader, TabIndicator, RouterLink, RouterLinkActive, RouterOutlet, CustomiseModal],
   templateUrl: './dashboard-page.html',
   styleUrl: './dashboard-shell.css',
 })

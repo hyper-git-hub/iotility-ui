@@ -1,4 +1,4 @@
-<app-modal [open]="open()" labelledBy="fleet-form-title" (closed)="cancel()">
+<ui-modal [open]="open()" labelledBy="fleet-form-title" (closed)="cancel()">
   <div modal-header><h2 id="fleet-form-title">{{ editing() ? 'Update Fleet' : 'Create Fleet' }}</h2><p>{{ editing() ? 'Update fleet details' : 'Group vehicles into a new fleet' }}</p></div>
   <form id="fleet-form" class="fleet-form" [formGroup]="form" (ngSubmit)="submit()">
     <label class="shared-form-field"
@@ -47,4 +47,4 @@
       {{ editing() ? 'Update Fleet' : 'Create Fleet' }}
     </button>
   </div>
-</app-modal>
+</ui-modal>

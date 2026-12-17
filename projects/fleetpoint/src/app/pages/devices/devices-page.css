@@ -1,24 +1,7 @@
 @reference "../../../styles.css";
 .devices-page {
-  @apply grid content-start gap-4 p-5 text-ink dark:text-white;
-}
-.devices-heading {
-  @apply flex items-end justify-between gap-4;
-}
-.devices-heading h1 {
-  @apply text-xl font-bold;
-}
-.devices-heading p {
-  @apply mt-1 text-xs text-muted dark:text-brand-300;
-}
-.devices-heading > div:last-child {
-  @apply flex gap-2;
-}
-.devices-heading button {
-  @apply inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold;
-}
-.register {
-  @apply bg-brand-600 text-white;
+  @apply grid content-start gap-4 text-ink dark:text-white;
+  padding: var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom);
 }
 .device-stats {
   @apply grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-5;
@@ -247,9 +230,6 @@
   @apply border-b border-line dark:border-dark-line;
 }
 @media (max-width: 900px) {
-  .devices-heading {
-    @apply items-start flex-col;
-  }
   .view-toggle {
     @apply ml-0;
   }
@@ -262,3 +242,4 @@
     @apply flex-1 justify-center;
   }
 }
+

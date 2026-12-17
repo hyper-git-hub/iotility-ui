@@ -1,8 +1,7 @@
 import { Component, DestroyRef, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Skeleton } from '@iotility/shared-ui';
+import { Skeleton, Drawer } from '@iotility/shared-ui';
 import { Subscription, catchError, of } from 'rxjs';
-import { Drawer } from '../../../shared/drawer/drawer';
 import { GeozonesApiService } from '../../../shared/services/geozones-api.service';
 import {
   PoiApiRecord,

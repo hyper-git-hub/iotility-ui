@@ -1,16 +1,12 @@
 @reference "../../../styles.css";
 
-.jobs-page { @apply grid content-start gap-4 p-5; }
-.jobs-heading { @apply flex items-center justify-between gap-4; }
-.jobs-heading h1 { @apply m-0 text-xl font-bold text-ink dark:text-white; }
-.jobs-heading p { @apply mt-1 text-xs text-muted dark:text-brand-300; }
-.heading-actions { @apply flex flex-wrap items-center justify-end gap-2; }
+.jobs-page { @apply grid content-start gap-4;
+  padding: var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom); }
 .view-switch { @apply flex overflow-hidden rounded-xl border border-line bg-white dark:border-dark-line dark:bg-dark-surface; }
 .view-switch button { @apply inline-flex h-10 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-3 text-xs font-medium text-muted dark:text-brand-300; }
 .view-switch button + button { @apply border-l border-line dark:border-dark-line; }
 .view-switch button.active { @apply bg-brand-600 text-white; }
 .view-switch img { @apply size-4; }
-.add-job { @apply cursor-pointer rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-brand-700; }
 .jobs-stats { @apply grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6; }
 .filter-actions { @apply flex gap-2; }
 .filter-actions button { @apply h-9.5 cursor-pointer whitespace-nowrap rounded-xl px-3 text-xs font-semibold; }
@@ -18,69 +14,31 @@
 .apply-filter { @apply bg-brand-600 text-white; }
 .jobs-workspace {
   --reveal-delay: 280ms;
-  @apply flex min-w-0 items-start gap-0;
-  transition: gap 280ms var(--ease-out);
+  @apply flex min-w-0 items-start;
 }
-.jobs-workspace.details-open { @apply gap-4; }
 .jobs-list-column { @apply grid min-w-0 flex-1 content-start gap-4; }
 .jobs-table { @apply min-w-0; }
-.job-details {
-  @apply min-w-0 shrink-0 overflow-hidden rounded-2xl border border-line bg-white opacity-0 dark:border-dark-line dark:bg-dark-surface;
-  width: 0;
-  visibility: hidden;
-  transition:
-    width 280ms var(--ease-out),
-    opacity 180ms ease,
-    visibility 0s linear 280ms;
-}
-.details-open .job-details { @apply opacity-100; transition-delay: 100ms; }
-.details-open .job-details {
-  width: 21rem;
-  visibility: visible;
-  transition:
-    width 280ms var(--ease-out),
-    opacity 180ms ease 100ms,
-    visibility 0s;
-}
-/*
- * The panel is as tall as the job list beside it (or the calendar), never taller, so a long job
- * scrolls inside the panel instead of stretching the page. `contain: size` stops its own content
- * from setting its height; stretching then gives it the list's height, with a floor for short lists.
- */
-.job-details {
-  @apply flex flex-col self-stretch;
-  contain: size;
-}
-.details-open .job-details { min-height: 26rem; }
-.job-details > header { @apply flex shrink-0 items-center justify-between border-b border-line px-4 py-3 dark:border-dark-line; }
-.job-details > header,.job-details-content { width: 21rem; }
-.job-details h2 { @apply text-sm font-bold text-ink dark:text-white; }
-.job-details > header button { @apply grid size-7 cursor-pointer place-items-center border-0 bg-transparent text-xl text-muted hover:text-ink dark:hover:text-white; }
-.job-details-content { @apply grid min-h-0 flex-1 content-start gap-4 overflow-y-auto p-4; overscroll-behavior: contain; }
-.job-summary h3 { @apply text-sm font-bold text-ink dark:text-white; }
-.job-summary > div { @apply mt-2 flex items-center gap-2; }
-.job-summary .status { @apply rounded-full px-2.5 py-1 text-[10px]; }
-.job-summary .status-completed { @apply bg-success/10 text-success; }
-.job-summary .status-in-progress { @apply bg-brand-600/10 text-brand-600 dark:text-brand-300; }
-.job-summary .status-failed { @apply bg-danger/10 text-danger; }
-.job-summary .status-pending { @apply bg-warning/10 text-warning; }
-.job-summary .status-assigned { @apply bg-info/10 text-info; }
-.priority { @apply text-[10px] text-info; }.priority.high { @apply text-danger; }
-.job-facts { @apply grid gap-3; }
-.job-facts > div { @apply flex items-center justify-between gap-4 text-xs; }
-.job-facts dt { @apply text-muted dark:text-brand-300; }.job-facts dd { @apply text-right font-medium text-ink dark:text-white; }
-.job-locations { @apply grid gap-3 rounded-xl bg-canvas p-3 dark:bg-dark-canvas; }
-.job-locations > div { @apply flex gap-2 text-xs; }.job-locations i { @apply mt-1 size-2 shrink-0 rounded-full; }
-.pickup-dot { @apply bg-brand-500; }.dropoff-dot { @apply bg-success; }
-.job-locations strong,.job-locations small { @apply block; }.job-locations strong { @apply text-ink dark:text-white; }.job-locations small { @apply mt-1 text-[11px] text-muted dark:text-brand-300; }
-.job-tasks h4 { @apply mb-2 text-[11px] font-semibold uppercase text-muted dark:text-brand-300; }
-.job-tasks > div { @apply mb-2 flex items-center gap-2 rounded-lg bg-canvas px-2.5 py-2 text-[11px] text-muted dark:bg-dark-canvas dark:text-brand-300; }
-.job-tasks i { @apply grid size-5 shrink-0 place-items-center rounded-full border border-muted text-[10px] not-italic; }
-.job-tasks > div.complete { @apply bg-success/10 text-muted; }
-.job-tasks > div.complete > span { @apply line-through; }
-.job-tasks > div.complete i { @apply border-success bg-success text-white; }
-.job-notes { @apply rounded-xl border border-warning/50 bg-warning/5 p-3 text-xs text-warning; }.job-notes p { @apply mt-1 text-[11px]; }
-.job-details footer { @apply text-[10px] text-muted dark:text-brand-300; }
+/* Job drawer content; the header, chips and facts use the shared ui-drawer-title / ui-chip / ui-facts. */
+.job-drawer-chips { @apply flex flex-wrap gap-2; }
+.job-drawer-body { @apply grid gap-5; }
+.job-drawer-facts { @apply grid-cols-2; }
+.job-drawer-body .job-locations { @apply grid gap-3 rounded-xl bg-canvas p-3 dark:bg-dark-canvas; }
+.job-drawer-body .job-locations > div { @apply flex gap-2 text-xs; }
+.job-drawer-body .job-locations i { @apply mt-1 size-2 shrink-0 rounded-full; }
+.job-drawer-body .pickup-dot { @apply bg-brand-500; }
+.job-drawer-body .dropoff-dot { @apply bg-success; }
+.job-drawer-body .job-locations strong,.job-drawer-body .job-locations small { @apply block; }
+.job-drawer-body .job-locations strong { @apply text-ink dark:text-white; }
+.job-drawer-body .job-locations small { @apply mt-1 text-[11px] text-muted dark:text-brand-300; }
+.job-drawer-body .job-tasks h4 { @apply mb-2 text-[10px] font-bold uppercase tracking-[0.08em] text-muted dark:text-brand-300; }
+.job-drawer-body .job-tasks > div { @apply mb-2 flex items-center gap-2 rounded-lg bg-canvas px-2.5 py-2 text-xs text-muted dark:bg-dark-canvas dark:text-brand-300; }
+.job-drawer-body .job-tasks i { @apply grid size-5 shrink-0 place-items-center rounded-full border border-muted text-[10px] not-italic; }
+.job-drawer-body .job-tasks > div.complete { @apply bg-success/10 text-muted; }
+.job-drawer-body .job-tasks > div.complete > span { @apply line-through; }
+.job-drawer-body .job-tasks > div.complete i { @apply border-success bg-success text-white; }
+.job-drawer-body .job-notes { @apply rounded-xl border border-warning/50 bg-warning/5 p-3 text-xs text-warning; }
+.job-drawer-body .job-notes p { @apply mt-1 text-xs; }
+.job-drawer-actions { @apply flex w-full justify-end gap-2; }
 .view-enter { animation: jobs-view-enter 240ms ease-out; }
 .dispatch-card { @apply min-w-0 overflow-hidden rounded-2xl border border-line bg-white dark:border-dark-line dark:bg-dark-surface; }
 .dispatch-workspace .dispatch-card { @apply flex-1; }
@@ -125,42 +83,3 @@
 .dispatch-skeleton { grid-column: var(--job-start) / span var(--job-span); @apply z-[2] my-1.5 block; }
 .dispatch-skeleton-text { @apply grid gap-1.5; }
 @keyframes jobs-view-enter { from { opacity: 0; transform: translateY(5px); } }
-@media (max-width: 1100px) {
-  .details-open .job-details { width: 20rem; }
-  .job-details > header,.job-details-content { width: 20rem; }
-}
-@media (max-width: 700px) {
-  .jobs-heading { @apply items-start; }
-  .heading-actions { @apply justify-start; }
-}
-@media (max-width: 800px) {
-  .jobs-workspace { @apply flex-col; }
-  .jobs-workspace.details-open { @apply gap-4; }
-  .job-details {
-    @apply max-h-0;
-    width: 100%;
-    transition:
-      max-height 280ms var(--ease-out),
-      opacity 180ms ease,
-      visibility 0s linear 280ms;
-  }
-  .details-open .job-details {
-    @apply max-h-[80rem];
-    width: 100%;
-    transition:
-      max-height 280ms var(--ease-out),
-      opacity 180ms ease 100ms,
-      visibility 0s;
-  }
-  .job-details > header,.job-details-content { width: 100%; }
-  /* Stacked under the list on small screens: the panel takes its own height again. */
-  .job-details { contain: none; min-height: 0; }
-  .job-details-content { overflow-y: visible; }
-}
-
-/* Push-drawer: reduced motion snaps open/closed (visibility still flips). */
-@media (prefers-reduced-motion: reduce) {
-  .jobs-workspace, .job-details {
-    transition: none !important;
-  }
-}

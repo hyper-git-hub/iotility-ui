@@ -1,4 +1,4 @@
-import { DataTableSkeleton, ExportFormat, ExportMenu, Skeleton, lingerWhileClosing } from '@iotility/shared-ui';
+import { DataTableSkeleton, Drawer, ExportFormat, ExportMenu, PageHeader, Skeleton, lingerWhileClosing, StatCard } from '@iotility/shared-ui';
 import { TabIndicator } from '@iotility/shared-ui';
 import { Component, DestroyRef, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -29,7 +29,6 @@ import {
 } from '../../shared/services/documents-api.service';
 import { ExportRunnerService } from '../../shared/services/export-runner.service';
 import { FeedbackDialogBridgeService } from '../../shared/services/feedback-dialog-bridge.service';
-import { StatCard } from '../../shared/stat-card/stat-card';
 import { DocumentCategory, DocumentStatus, ENTITY_BY_CATEGORY, FleetDocument, NOT_AVAILABLE, toFleetDocument } from './documents.data';
 import { DocumentsCategoryStore } from './documents-category.store';
 import { DocumentFormTarget, DocumentSaved, UploadDocumentForm } from './upload-document-form/upload-document-form';
@@ -60,10 +59,12 @@ interface GapRow {
 @Component({
   selector: 'app-documents-page',
   imports: [
+    PageHeader,
     TabIndicator,
     DataTable,
     DataTableCellTemplate,
     DataTableSkeleton,
+    Drawer,
     ExportMenu,
     FilterBar,
     RouterLink,
@@ -375,6 +376,9 @@ export class DocumentsPage {
   }
   protected statusLabel(value: DocumentStatus): string {
     return { valid: 'Valid', expiring: 'Expiring Soon', expired: 'Expired' }[value] ?? NOT_AVAILABLE;
+  }
+  protected statusTone(value: DocumentStatus): string | null {
+    return { valid: 'success', expiring: 'warning', expired: 'danger' }[value] ?? null;
   }
   protected categoryLabel(value: DocumentCategory | null): string {
     return value ? { vehicle: 'Vehicle', driver: 'Driver', company: 'Company' }[value] : NOT_AVAILABLE;

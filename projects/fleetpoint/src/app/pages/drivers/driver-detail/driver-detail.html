@@ -8,22 +8,13 @@
   }
 
   @if (loading()) {
-    <header class="detail-heading">
-      <div class="heading-copy">
-        <button type="button" (click)="back()" aria-label="Back to drivers">&larr;</button>
-        <div>
-          <p>Drivers</p>
-          <h1><ui-skeleton width="10rem" height="1.625rem" /></h1>
-          <span class="heading-meta"><ui-skeleton width="15rem" height="0.75rem" /></span>
-        </div>
-      </div>
-      <div class="heading-actions">
-        <ui-skeleton width="7rem" height="1.75rem" radius="999px" />
-        <button type="button" class="secondary-action" disabled>Show on Live Map</button>
-        <button type="button" class="secondary-action" disabled>Assign Vehicle</button>
-        <button type="button" class="primary-action" disabled>Edit Driver</button>
-      </div>
-    </header>
+    <ui-page-header title="Loading driver…">
+      <ui-skeleton page-title-extra width="7rem" height="1.75rem" radius="999px" />
+      <p page-subtitle><ui-skeleton width="15rem" height="0.75rem" /></p>
+      <button page-actions type="button" class="ui-btn ui-btn-secondary" disabled>Show on Live Map</button>
+      <button page-actions type="button" class="ui-btn ui-btn-secondary" disabled>Assign Vehicle</button>
+      <button page-actions type="button" class="ui-btn ui-btn-primary" disabled>Edit Driver</button>
+    </ui-page-header>
 
     <section class="driver-overview-grid" aria-busy="true">
       <article class="detail-card profile-panel" aria-hidden="true">
@@ -106,22 +97,13 @@
     </section>
   } @else if (driver(); as item) {
     <div class="driver-detail-content" [class.refreshing]="dataLoading()">
-      <header class="detail-heading">
-        <div class="heading-copy">
-          <button type="button" (click)="back()" aria-label="Back to drivers">&larr;</button>
-          <div>
-            <p>Drivers · Employee {{ text(item.employee_id) }}</p>
-            <h1>{{ item.name }}</h1>
-            <span class="heading-meta">{{ text(item.email) }} · {{ text(item.phone) }}</span>
-          </div>
-        </div>
-        <div class="heading-actions">
-          <span class="shift-pill" [class.on]="item.driver_shift_status"><i aria-hidden="true"></i>{{ shiftLabel() }}</span>
-          <button type="button" class="secondary-action" (click)="showOnMap()">Show on Live Map</button>
-          <button type="button" class="secondary-action" (click)="openAllocation()">Assign Vehicle</button>
-          <button type="button" class="primary-action" (click)="openEdit()">Edit Driver</button>
-        </div>
-      </header>
+      <ui-page-header [title]="item.name">
+        <span page-title-extra class="shift-pill" [class.on]="item.driver_shift_status"><i aria-hidden="true"></i>{{ shiftLabel() }}</span>
+        <p page-subtitle>Employee {{ text(item.employee_id) }} · {{ text(item.email) }} · {{ text(item.phone) }}</p>
+        <button page-actions type="button" class="ui-btn ui-btn-secondary" (click)="showOnMap()">Show on Live Map</button>
+        <button page-actions type="button" class="ui-btn ui-btn-secondary" (click)="openAllocation()">Assign Vehicle</button>
+        <button page-actions type="button" class="ui-btn ui-btn-primary" (click)="openEdit()">Edit Driver</button>
+      </ui-page-header>
 
       <section class="driver-overview-grid">
         <article class="detail-card profile-panel">
@@ -196,7 +178,7 @@
           </header>
           <div class="metric-grid" aria-label="Driver summary">
             @for (card of displayCards(); track card.code || $index) {
-              <app-stat-card
+              <ui-stat-card
                 [compact]="true"
                 [label]="card.name"
                 [value]="card.value"
@@ -204,10 +186,10 @@
                 icon="assets/fleetpoint/icons/activity.svg"
               />
             } @empty {
-              <app-stat-card [compact]="true" label="Distance travelled" [value]="graphs().total_distance_travelled || 0" tone="neutral" icon="assets/fleetpoint/icons/route.svg" suffix="km" />
-              <app-stat-card [compact]="true" label="Total violations" [value]="totalViolations()" tone="danger" icon="assets/fleetpoint/icons/warning.svg" suffix="total" />
-              <app-stat-card [compact]="true" label="Idle time" [value]="totalIdle()" tone="warning" icon="assets/fleetpoint/icons/history-muted.svg" suffix="min" />
-              <app-stat-card [compact]="true" label="Recorded alerts" [value]="violationCount()" tone="info" icon="assets/fleetpoint/icons/bell.svg" suffix="total" />
+              <ui-stat-card [compact]="true" label="Distance travelled" [value]="graphs().total_distance_travelled || 0" tone="neutral" icon="assets/fleetpoint/icons/route.svg" suffix="km" />
+              <ui-stat-card [compact]="true" label="Total violations" [value]="totalViolations()" tone="danger" icon="assets/fleetpoint/icons/warning.svg" suffix="total" />
+              <ui-stat-card [compact]="true" label="Idle time" [value]="totalIdle()" tone="warning" icon="assets/fleetpoint/icons/history-muted.svg" suffix="min" />
+              <ui-stat-card [compact]="true" label="Recorded alerts" [value]="violationCount()" tone="info" icon="assets/fleetpoint/icons/bell.svg" suffix="total" />
             }
           </div>
         </section>

@@ -1,10 +1,9 @@
-import { PluralPipe } from '@iotility/shared-ui';
+import { PluralPipe, StatCard } from '@iotility/shared-ui';
 import { TabIndicator } from '@iotility/shared-ui';
-import { StatCard } from '../../../shared/stat-card/stat-card';
 import { ChangeDetectionStrategy, Component, NgZone, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
-import { DateTimePicker, Skeleton, StatusBadge } from '@iotility/shared-ui';
+import { DateTimePicker, PageHeader, Skeleton, StatusBadge } from '@iotility/shared-ui';
 import { Subscription, catchError, finalize, forkJoin, of } from 'rxjs';
 import { VehicleDetailApiService, VehicleDetailRecord, VehicleMetric } from '../../../shared/services/vehicle-detail-api.service';
 import { VehicleRealtimeService, VehicleRealtimeUpdate } from '../../../shared/services/vehicle-realtime.service';
@@ -23,7 +22,7 @@ import { ReplayScrub } from '../../../shared/trip-replay-map/replay-scrub';
 interface DetailItem { label: string; value: string; }
 interface SummaryCard { label: string; value: string; suffix: string; tone: 'brand' | 'info' | 'success' | 'warning' | 'danger' | 'neutral'; icon: string; }
 
-@Component({ selector: 'app-vehicle-detail', imports: [PluralPipe, TabIndicator, DateTimePicker, DecimalPipe, FleetMap, ReplayScrub, Skeleton, StatCard, StatusBadge, TripReplayMap, VehicleForm, VehicleHud], templateUrl: './vehicle-detail.html', styleUrl: './vehicle-detail.css', changeDetection: ChangeDetectionStrategy.OnPush })
+@Component({ selector: 'app-vehicle-detail', imports: [PluralPipe, TabIndicator, DateTimePicker, DecimalPipe, FleetMap, PageHeader, ReplayScrub, Skeleton, StatCard, StatusBadge, TripReplayMap, VehicleForm, VehicleHud], templateUrl: './vehicle-detail.html', styleUrl: './vehicle-detail.css', changeDetection: ChangeDetectionStrategy.OnPush })
 export class VehicleDetail implements OnInit, OnDestroy {
   protected readonly vehicleId: string;
   protected readonly loading = signal(true);
@@ -508,7 +507,6 @@ export class VehicleDetail implements OnInit, OnDestroy {
   protected count(value: unknown): number { const data = value as { count?: number; data?: unknown[] } | null; return Number(data?.count ?? data?.data?.length ?? (Array.isArray(value) ? value.length : 0)); }
   protected image(): string { const value = String(this.record()?.image || '').trim(); return value && !['none', 'null', 'no image', 'n/a'].includes(value.toLowerCase()) ? value : 'assets/fleetpoint/def-car.svg'; }
   protected useDefaultImage(event: Event): void { (event.target as HTMLImageElement).src = 'assets/fleetpoint/def-car.svg'; }
-  protected back(): void { void this.router.navigateByUrl('/fleetpoint/vehicles'); }
 
   protected loadTrailData(start: Date, end: Date): void {
     this.trailRange = { start, end };

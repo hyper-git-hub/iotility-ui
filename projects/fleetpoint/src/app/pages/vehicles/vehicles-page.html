@@ -1,21 +1,18 @@
 <section class="vehicles-page">
   <ui-blocking-loader [visible]="actionLoading()" [compact]="true" label="Deleting vehicle..." />
 
-  <header class="vehicles-heading">
-    <div>
-      <h1>Vehicles</h1>
-      <p>
-        @if (initialLoading()) {
-          <span class="vehicle-count-skeleton"
-            ><ui-skeleton width="8rem" height="0.75rem" radius="0.3rem"
-          /></span>
-        } @else {
-          <span>{{ total() | plural: 'vehicle' }} in inventory</span>
-        }
-      </p>
-    </div>
-    <button type="button" class="add-vehicle" (click)="openCreateForm()"><span class="color-icon size-4" style="--icon: url('/assets/fleetpoint/icons/plus.svg')" aria-hidden="true"></span>Add Vehicle</button>
-  </header>
+  <ui-page-header title="Vehicles">
+    <p page-subtitle>
+      @if (initialLoading()) {
+        <span class="vehicle-count-skeleton"
+          ><ui-skeleton width="8rem" height="0.75rem" radius="0.3rem"
+        /></span>
+      } @else {
+        <span>{{ total() | plural: 'vehicle' }} in inventory</span>
+      }
+    </p>
+    <button page-actions type="button" class="ui-btn ui-btn-primary" (click)="openCreateForm()"><span class="color-icon" style="--icon: url('/assets/fleetpoint/icons/plus.svg')" aria-hidden="true"></span>Add Vehicle</button>
+  </ui-page-header>
 
   @if (initialLoading()) {
     <section class="fleet-status-card status-card-skeleton" aria-hidden="true">
@@ -157,7 +154,7 @@
         [columns]="columns"
         [rows]="vehicles()"
         [actions]="tableActions"
-        [rowsClickable]="false"
+        [rowsClickable]="true"
         [showToolbar]="true"
         [showExport]="false"
         [showSearch]="false"
@@ -166,6 +163,7 @@
         [pagination]="{ totalItems: total(), pageSize: limit, page: offset() / limit + 1, loading: loading() }"
         (pageChange)="goToPage($event)"
         (searchChange)="tableSearchChanged($event)"
+        (rowSelected)="openVehicle($event)"
         (rowAction)="handleRowAction($event)"
         (cellSelected)="openVehicle($event.row)"
       ></shared-data-table>

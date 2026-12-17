@@ -1,36 +1,31 @@
 <section class="devices-page">
-  <header class="devices-heading">
-    <div>
-      <h1>Devices</h1>
-      <p>
-        {{ counts().total | plural: 'device' }} · {{ counts().active }} active · {{ counts().faulty }} faulty ·
-        {{ counts().stock }} in stock
-      </p>
-    </div>
-    <div>
-      <button type="button" class="register" (click)="formOpen.set(true)">
-        <span class="color-icon size-4" style="--icon: url('/assets/fleetpoint/icons/plus.svg')" aria-hidden="true"></span>Register Device
-      </button>
-    </div>
-  </header>
+  <ui-page-header title="Devices">
+    <p page-subtitle>
+      {{ counts().total | plural: 'device' }} · {{ counts().active }} active · {{ counts().faulty }} faulty ·
+      {{ counts().stock }} in stock
+    </p>
+    <button page-actions type="button" class="ui-btn ui-btn-primary" (click)="formOpen.set(true)">
+      <span class="color-icon" style="--icon: url('/assets/fleetpoint/icons/plus.svg')" aria-hidden="true"></span>Register Device
+    </button>
+  </ui-page-header>
   <section class="device-stats">
-    <app-stat-card label="Total Devices" [value]="counts().total" tone="neutral" [loading]="hardwareLoading()"
+    <ui-stat-card label="Total Devices" [value]="counts().total" tone="neutral" [loading]="hardwareLoading()"
       ><svg stat-card-icon viewBox="0 0 24 24">
         <rect x="5" y="5" width="14" height="14" rx="2" />
-        <path d="M9 1v4m6-4v4M9 19v4m6-4v4M1 9h4m14 0h4M1 15h4m14 0h4" /></svg></app-stat-card
-    ><app-stat-card label="Active" [value]="counts().active" tone="success" [loading]="hardwareLoading()"
-      ><svg stat-card-icon viewBox="0 0 24 24"><path d="m6 12 4 4 8-9" /></svg></app-stat-card
-    ><app-stat-card label="Faulty" [value]="counts().faulty" tone="danger" [loading]="hardwareLoading()"
+        <path d="M9 1v4m6-4v4M9 19v4m6-4v4M1 9h4m14 0h4M1 15h4m14 0h4" /></svg></ui-stat-card
+    ><ui-stat-card label="Active" [value]="counts().active" tone="success" [loading]="hardwareLoading()"
+      ><svg stat-card-icon viewBox="0 0 24 24"><path d="m6 12 4 4 8-9" /></svg></ui-stat-card
+    ><ui-stat-card label="Faulty" [value]="counts().faulty" tone="danger" [loading]="hardwareLoading()"
       ><svg stat-card-icon viewBox="0 0 24 24">
         <path d="M12 4 3 20h18L12 4Z" />
-        <path d="M12 9v5m0 3h.01" /></svg></app-stat-card
-    ><app-stat-card label="In Stock" [value]="counts().stock" tone="neutral" [loading]="hardwareLoading()"
+        <path d="M12 9v5m0 3h.01" /></svg></ui-stat-card
+    ><ui-stat-card label="In Stock" [value]="counts().stock" tone="neutral" [loading]="hardwareLoading()"
       ><svg stat-card-icon viewBox="0 0 24 24">
-        <path d="m4 7 8-4 8 4-8 4-8-4Zm0 0v10l8 4 8-4V7M12 11v10" /></svg></app-stat-card
-    ><app-stat-card label="Unassigned" [value]="counts().unassigned" tone="warning" [loading]="hardwareLoading()"
+        <path d="m4 7 8-4 8 4-8 4-8-4Zm0 0v10l8 4 8-4V7M12 11v10" /></svg></ui-stat-card
+    ><ui-stat-card label="Unassigned" [value]="counts().unassigned" tone="warning" [loading]="hardwareLoading()"
       ><svg stat-card-icon viewBox="0 0 24 24">
         <path d="M5 9a10 10 0 0 1 14 0M8 12a6 6 0 0 1 8 0m-5 4a2 2 0 0 1 2 0M3 3l18 18" /></svg
-    ></app-stat-card>
+    ></ui-stat-card>
   </section>
   <shared-filter-bar
     ariaLabel="Device filters"
@@ -74,6 +69,10 @@
       [showPrimaryAction]="false"
       [minTableWidth]="1320"
       [pagination]="{ totalItems: hardwareTotal(), pageSize: hardwareLimit, page: hardwareOffset() / hardwareLimit + 1, loading: hardwareLoading() }"
+      [rowsClickable]="true"
+      [selectedRowId]="viewedId()"
+      (rowSelected)="openDevice($event)"
+      (rowAction)="deviceAction($event)"
       (pageChange)="goToHardwarePage($event)"
       (cellSelected)="openVehicle($event.row)"
       ><ng-template tableCell="device" let-row
@@ -291,3 +290,23 @@
   (cancelled)="formOpen.set(false)"
   (created)="register($event)"
 />
+<ui-drawer [open]="!!viewedDevice()" label="Device details" (closed)="viewedId.set(null)">
+  @if (shownDevice(); as device) {
+    <div drawer-header class="ui-drawer-title">
+      <h2>{{ device.device_type_name || 'Device' }}</h2>
+      <p>{{ device.device_id || 'No device ID' }}</p>
+      <span class="ui-chip" [attr.data-tone]="deviceTone(device.status)"><i></i>{{ device.status || 'Unknown' }}</span>
+    </div>
+  }
+  @if (shownDevice(); as device) {
+    <dl class="ui-facts">
+      <div><dt>Device type</dt><dd>{{ device.device_type_name || '—' }}</dd></div>
+      <div><dt>IMEI / Device ID</dt><dd>{{ device.device_id || '—' }}</dd></div>
+      <div><dt>SIM (MSISDN)</dt><dd>{{ device.sim_msisdn || '—' }}</dd></div>
+      <div><dt>Status</dt><dd>{{ device.status || '—' }}</dd></div>
+      <div><dt>Customer</dt><dd>{{ device.customer_name || '—' }}</dd></div>
+      <div><dt>Reporting frequency</dt><dd>{{ device.frequency ?? '—' }}</dd></div>
+      <div><dt>Inventory ID</dt><dd>{{ device.inventory_id ?? '—' }}</dd></div>
+    </dl>
+  }
+</ui-drawer>

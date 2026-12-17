@@ -21,9 +21,9 @@
       <ui-skeleton width="100%" height="0.5rem" radius="9999px" />
       <div class="fleet-status-skeleton-grid">
         @for (item of fleetStatusTiles(); track item.key) {
-          <app-stat-card [label]="item.label" value="" [tone]="statusCardTone(item.key)" [loading]="true">
+          <ui-stat-card [label]="item.label" value="" [tone]="statusCardTone(item.key)" [loading]="true">
             <ng-container ngProjectAs="[stat-card-icon]" [ngTemplateOutlet]="statusIcon" [ngTemplateOutletContext]="{ $implicit: item.key }" />
-          </app-stat-card>
+          </ui-stat-card>
         }
       </div>
     </div>
@@ -38,7 +38,7 @@
   </div>
   <div class="fleet-status-grid">
     @for (item of fleetStatusTiles(); track item.key) {
-      <app-stat-card
+      <ui-stat-card
         [label]="item.label"
         [value]="item.value ?? '—'"
         [tone]="statusCardTone(item.key)"
@@ -49,7 +49,7 @@
         (keydown.enter)="openTodaysViolations(item)"
       >
         <ng-container ngProjectAs="[stat-card-icon]" [ngTemplateOutlet]="statusIcon" [ngTemplateOutletContext]="{ $implicit: item.key }" />
-      </app-stat-card>
+      </ui-stat-card>
     }
   </div>
   }

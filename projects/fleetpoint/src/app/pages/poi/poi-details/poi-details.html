@@ -1,4 +1,4 @@
-<app-drawer [open]="open()" width="30rem" label="POI details" (closed)="closed.emit()">
+<ui-drawer [open]="open()" width="30rem" label="POI details" (closed)="closed.emit()">
   @if (poi(); as item) {
     <div drawer-header class="details-heading">
       <span class="type-icon" [attr.data-type]="item.type">
@@ -137,4 +137,4 @@
       <button type="button" class="shared-button-primary" (click)="edit.emit(item.source)">Edit POI</button>
     </div>
   }
-</app-drawer>
+</ui-drawer>

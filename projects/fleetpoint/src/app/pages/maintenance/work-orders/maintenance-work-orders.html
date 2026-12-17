@@ -8,22 +8,22 @@
   (filterChange)="selectFilter($event)"
   (cleared)="clearFilters()"
 />
-<section class="work-orders-workspace" [class.details-open]="selectedOrder()">
-  <div class="work-orders-list">
-    @if(!loaded()){<ui-data-table-skeleton title="Work Orders" [columns]="columns.length" [columnLabels]="columnLabels" [rows]="6" [showToolbar]="false" [minTableWidth]="1380"/>}@else{
-    <shared-data-table class="work-orders-table" title="Work Orders" [subtitle]="subtitle()" [columns]="columns" [rows]="rows()" [actions]="actions" [clientSideSearch]="false" [showExport]="false" [showSearch]="false" [showPrimaryAction]="false" [minTableWidth]="shownOrder()?1180:1380" [rowsClickable]="true" [selectedRowId]="selectedOrder()?workOrderId(selectedOrder()!):null" [pagination]="pagination()" (pageChange)="changePage($event)" (rowSelected)="selectOrder($event)" (rowAction)="rowAction($event)"/>}
-  </div>
-  <aside class="work-order-details" [style.--drawer-height.px]="drawerHeight()" [attr.aria-hidden]="!selectedOrder()" [inert]="!selectedOrder()">
-    @if(shownOrder();as order){
-      <header><h2>{{workOrderId(order)}}</h2><button type="button" aria-label="Close work order details" (click)="closeDetails()">×</button></header>
-      <div class="details-scroll">
-        <section class="workflow"><h3>Workflow</h3><div class="workflow-track">@for(step of workflowSteps;track step){<i [class.complete]="step<=workflowStep(order)" [class.rejected]="statusLabel(order)==='Rejected'&&step===workflowStep(order)"></i>}</div><strong>{{order.maintenance_status_name??statusLabel(order)}}</strong></section>
-        <dl class="facts"><div><dt>Vehicle</dt><dd>{{vehicle(order)}}</dd></div><div><dt>Title</dt><dd>{{text(order.name)}}</dd></div><div><dt>Service</dt><dd>{{serviceName(order)}}</dd></div><div><dt>Priority</dt><dd>{{notAvailable}}</dd></div><div><dt>Workshop</dt><dd>{{text(order.workshop_name)}}</dd></div><div><dt>Admin Approval</dt><dd>{{approval(order)}}</dd></div><div><dt>Driver</dt><dd>{{text(order.driver_name)}}</dd></div><div><dt>Est. Cost</dt><dd>{{cost(order.estimated_cost)}}</dd></div><div><dt>Actual Cost</dt><dd>{{cost(order.actual_cost)}}</dd></div><div><dt>Next Service</dt><dd>{{displayDate(order.next_maintenance_date)}}</dd></div><div><dt>Started</dt><dd>{{displayDate(order.maintenance_start_date)}}</dd></div><div><dt>Ended</dt><dd>{{displayDate(order.maintenance_end_date)}}</dd></div><div><dt>Raised</dt><dd>{{displayDate(order.created_at)}}</dd></div></dl>
-        <section class="description"><h3>Description</h3><p>{{text(order.description)}}</p></section>
-        <section class="parts"><h3>Parts Required</h3><p class="empty">No parts recorded for this work order.</p></section>
-        @if(order.invoice_pdf){<a class="invoice" [href]="order.invoice_pdf" target="_blank" rel="noopener">View invoice (PDF)</a>}
-        <section class="timeline"><h3>Timeline</h3>@for(item of timeline(order);track item.status){<div><i></i><span><strong>{{item.status}} <time>{{item.time}}</time></strong><p>{{item.detail}}</p></span></div>}@empty{<p class="empty">{{notAvailable}}</p>}</section>
-      </div>
-    }
-  </aside>
-</section>
+@if(!loaded()){<ui-data-table-skeleton title="Work Orders" [columns]="columns.length" [columnLabels]="columnLabels" [rows]="6" [showToolbar]="false" [minTableWidth]="1380"/>}@else{
+<shared-data-table class="work-orders-table" title="Work Orders" [subtitle]="subtitle()" [columns]="columns" [rows]="rows()" [actions]="actions" [clientSideSearch]="false" [showExport]="false" [showSearch]="false" [showPrimaryAction]="false" [minTableWidth]="1380" [rowsClickable]="true" [selectedRowId]="selectedOrder()?workOrderId(selectedOrder()!):null" [pagination]="pagination()" (pageChange)="changePage($event)" (rowSelected)="selectOrder($event)" (rowAction)="rowAction($event)"/>}
+<ui-drawer [open]="!!selectedOrder()" width="32rem" label="Work order details" (closed)="closeDetails()">
+  @if(shownOrder();as order){
+    <div drawer-header class="ui-drawer-title"><h2>{{workOrderId(order)}}</h2><p>{{text(order.name)}} · {{text(order.vehicle_name)}}</p><span class="ui-chip" [attr.data-tone]="statusTone(order)"><i></i>{{order.maintenance_status_name??statusLabel(order)}}</span></div>
+  }
+  @if(shownOrder();as order){
+    <div class="work-order-drawer">
+      <section class="workflow"><h3 class="ui-eyebrow">Workflow</h3><div class="workflow-track">@for(step of workflowSteps;track step){<i [class.complete]="step<=workflowStep(order)" [class.rejected]="statusLabel(order)==='Rejected'&&step===workflowStep(order)"></i>}</div><strong>{{order.maintenance_status_name??statusLabel(order)}}</strong></section>
+      <dl class="ui-facts work-order-facts"><div class="wide"><dt>Vehicle</dt><dd>{{vehicle(order)}}</dd></div><div class="wide"><dt>Title</dt><dd>{{text(order.name)}}</dd></div><div><dt>Service</dt><dd>{{serviceName(order)}}</dd></div><div><dt>Priority</dt><dd>{{notAvailable}}</dd></div><div><dt>Workshop</dt><dd>{{text(order.workshop_name)}}</dd></div><div><dt>Admin Approval</dt><dd>{{approval(order)}}</dd></div><div><dt>Driver</dt><dd>{{text(order.driver_name)}}</dd></div><div><dt>Est. Cost</dt><dd>{{cost(order.estimated_cost)}}</dd></div><div><dt>Actual Cost</dt><dd>{{cost(order.actual_cost)}}</dd></div><div><dt>Next Service</dt><dd>{{displayDate(order.next_maintenance_date)}}</dd></div><div><dt>Started</dt><dd>{{displayDate(order.maintenance_start_date)}}</dd></div><div><dt>Ended</dt><dd>{{displayDate(order.maintenance_end_date)}}</dd></div><div><dt>Raised</dt><dd>{{displayDate(order.created_at)}}</dd></div></dl>
+      <section class="description"><h3>Description</h3><p>{{text(order.description)}}</p></section>
+      <section class="parts"><h3 class="ui-eyebrow">Parts Required</h3><p class="empty">No parts recorded for this work order.</p></section>
+      <section class="timeline"><h3 class="ui-eyebrow">Timeline</h3>@for(item of timeline(order);track item.status){<div><i></i><span><strong>{{item.status}} <time>{{item.time}}</time></strong><p>{{item.detail}}</p></span></div>}@empty{<p class="empty">{{notAvailable}}</p>}</section>
+    </div>
+  }
+  @if(shownOrder()?.invoice_pdf;as invoice){
+    <div drawer-footer class="work-order-actions"><a class="ui-btn ui-btn-secondary" [href]="invoice" target="_blank" rel="noopener">View invoice (PDF)</a></div>
+  }
+</ui-drawer>

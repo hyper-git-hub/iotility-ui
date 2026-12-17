@@ -1,9 +1,8 @@
 import { Component, DestroyRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { DateTimePicker, Dropdown, DropdownOption } from '@iotility/shared-ui';
+import { DateTimePicker, Dropdown, DropdownOption, Modal } from '@iotility/shared-ui';
 import { catchError, forkJoin, of } from 'rxjs';
-import { Modal } from '../../../shared/modal/modal';
 import { FormFlowService } from '../../../shared/services/form-flow.service';
 import {
   DOCUMENT_STATUS,

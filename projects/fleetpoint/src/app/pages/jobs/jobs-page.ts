@@ -1,5 +1,5 @@
 
-import { ExportFormat, ExportMenu, Skeleton, lingerWhileClosing } from '@iotility/shared-ui';
+import { Drawer, ExportFormat, ExportMenu, PageHeader, Skeleton, lingerWhileClosing, StatCard } from '@iotility/shared-ui';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -26,7 +26,6 @@ import {
   JobsSummary,
 } from '../../shared/services/jobs-api.service';
 import { ExportRunnerService } from '../../shared/services/export-runner.service';
-import { StatCard } from '../../shared/stat-card/stat-card';
 import { JobForm } from './job-form/job-form';
 import { JobRecord, JobStatus, NOT_AVAILABLE, toJobRecord } from './jobs.data';
 
@@ -57,7 +56,7 @@ function localDay(date = new Date()): string {
 
 @Component({
   selector: 'app-jobs-page',
-  imports: [DataTable, ExportMenu, DataTableSkeleton, FilterBar, JobForm, Skeleton, StatCard],
+  imports: [DataTable, Drawer, ExportMenu, DataTableSkeleton, FilterBar, JobForm, PageHeader, Skeleton, StatCard],
   templateUrl: './jobs-page.html',
   styleUrl: './jobs-page.css',
 })
@@ -341,6 +340,12 @@ export class JobsPage {
     this.selectedJob.set(this.dispatchJobs().find((job) => job.id === jobId) ?? null);
   }
   protected closeJobDetails(): void { this.selectedJob.set(null); }
+  protected statusTone(status: JobStatus): string {
+    return { Pending: 'warning', Assigned: 'info', 'In Progress': 'brand', Completed: 'success', Failed: 'danger' }[status];
+  }
+  protected openJobVehicle(job: JobRecord): void {
+    if (job.vehicleId) void this.router.navigate(['/fleetpoint/vehicles', job.vehicleId]);
+  }
   protected openVehicle(row: TableRow): void {
     const job = this.jobs().find((item) => item.id === String(row['id']));
     if (job?.vehicleId) void this.router.navigate(['/fleetpoint/vehicles', job.vehicleId]);

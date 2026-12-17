@@ -1,6 +1,6 @@
 import { Component, OnChanges, SimpleChanges, computed, input, output, signal, inject, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Dropdown, DropdownOption } from '@iotility/shared-ui';
+import { Dropdown, DropdownOption, Modal } from '@iotility/shared-ui';
 import { finalize } from 'rxjs';
 import {
   FleetInventoryApiService,
@@ -8,7 +8,6 @@ import {
 } from '../../../shared/services/fleet-inventory-api.service';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
 import { FormFlowService } from '../../../shared/services/form-flow.service';
-import { Modal } from '../../../shared/modal/modal';
 
 @Component({
   selector: 'app-fleet-form',

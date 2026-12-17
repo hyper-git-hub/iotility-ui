@@ -1,26 +1,20 @@
 <section class="jobs-page">
-  <header class="jobs-heading smooth-reveal">
-    <div>
-      <h1>Jobs</h1>
-      <p>{{ headline() }}</p>
+  <ui-page-header class="smooth-reveal" title="Jobs" [subtitle]="headline()">
+    <div page-actions class="view-switch" aria-label="Job view">
+      <button type="button" [class.active]="activeView() === 'list'" (click)="selectView('list')"><span class="color-icon size-4" style="--icon: url('/assets/fleetpoint/icons/list-dots.svg')" aria-hidden="true"></span>List</button>
+      <button type="button" [class.active]="activeView() === 'dispatch'" (click)="selectView('dispatch')"><span class="color-icon size-4" style="--icon: url('/assets/fleetpoint/icons/calendar.svg')" aria-hidden="true"></span>Dispatch</button>
     </div>
-    <div class="heading-actions">
-      <div class="view-switch" aria-label="Job view">
-        <button type="button" [class.active]="activeView() === 'list'" (click)="selectView('list')"><span class="color-icon size-4" style="--icon: url('/assets/fleetpoint/icons/list-dots.svg')" aria-hidden="true"></span>List</button>
-        <button type="button" [class.active]="activeView() === 'dispatch'" (click)="selectView('dispatch')"><span class="color-icon size-4" style="--icon: url('/assets/fleetpoint/icons/calendar.svg')" aria-hidden="true"></span>Dispatch</button>
-      </div>
-      <shared-export-menu [exporting]="exporting()" [disabled]="!hasJobs()" (exportFormat)="export($event)" />
-      <button type="button" class="add-job" (click)="openJobForm()"><span class="color-icon size-4" style="--icon: url('/assets/fleetpoint/icons/plus.svg')" aria-hidden="true"></span>Create Job</button>
-    </div>
-  </header>
+    <shared-export-menu page-actions [exporting]="exporting()" [disabled]="!hasJobs()" (exportFormat)="export($event)" />
+    <button page-actions type="button" class="ui-btn ui-btn-primary" (click)="openJobForm()"><span class="color-icon" style="--icon: url('/assets/fleetpoint/icons/plus.svg')" aria-hidden="true"></span>Create Job</button>
+  </ui-page-header>
 
   <section class="jobs-stats smooth-reveal" aria-label="Job summary">
-    <app-stat-card label="Total Jobs" [value]="total()" tone="neutral" [compact]="true" [loading]="!loaded()"><svg stat-card-icon viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5v-1h6v1M8.5 9h7M8.5 13h7M8.5 17H13"/></svg></app-stat-card>
-    <app-stat-card label="Pending" [value]="pending()" tone="warning" [compact]="true" [loading]="!loaded()"><svg stat-card-icon viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2M7 3.8 4.5 6M17 3.8 19.5 6"/></svg></app-stat-card>
-    <app-stat-card label="In Progress" [value]="inProgress()" tone="info" [compact]="true" [loading]="!loaded()"><svg stat-card-icon viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8.5 12h6.5m-2.5-2.5L15 12l-2.5 2.5"/></svg></app-stat-card>
-    <app-stat-card label="Completed" [value]="completed()" tone="success" [compact]="true" [loading]="!loaded()"><svg stat-card-icon viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.3 2.3 4.8-5"/></svg></app-stat-card>
-    <app-stat-card label="Failed" [value]="failed()" tone="danger" [compact]="true" [loading]="!loaded()"><svg stat-card-icon viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m9.5 9.5 5 5m0-5-5 5"/></svg></app-stat-card>
-    <app-stat-card label="High Priority" [value]="highPriority()" tone="priority" [compact]="true" [loading]="!loaded()"><svg stat-card-icon viewBox="0 0 24 24"><path d="M10.2 4.7 3.5 17a2 2 0 0 0 1.8 3h13.4a2 2 0 0 0 1.8-3L13.8 4.7a2 2 0 0 0-3.6 0Z"/><path d="M12 9v4.5M12 17h.01"/></svg></app-stat-card>
+    <ui-stat-card label="Total Jobs" [value]="total()" tone="neutral" [compact]="true" [loading]="!loaded()"><svg stat-card-icon viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5v-1h6v1M8.5 9h7M8.5 13h7M8.5 17H13"/></svg></ui-stat-card>
+    <ui-stat-card label="Pending" [value]="pending()" tone="warning" [compact]="true" [loading]="!loaded()"><svg stat-card-icon viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2M7 3.8 4.5 6M17 3.8 19.5 6"/></svg></ui-stat-card>
+    <ui-stat-card label="In Progress" [value]="inProgress()" tone="info" [compact]="true" [loading]="!loaded()"><svg stat-card-icon viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8.5 12h6.5m-2.5-2.5L15 12l-2.5 2.5"/></svg></ui-stat-card>
+    <ui-stat-card label="Completed" [value]="completed()" tone="success" [compact]="true" [loading]="!loaded()"><svg stat-card-icon viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.3 2.3 4.8-5"/></svg></ui-stat-card>
+    <ui-stat-card label="Failed" [value]="failed()" tone="danger" [compact]="true" [loading]="!loaded()"><svg stat-card-icon viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m9.5 9.5 5 5m0-5-5 5"/></svg></ui-stat-card>
+    <ui-stat-card label="High Priority" [value]="highPriority()" tone="priority" [compact]="true" [loading]="!loaded()"><svg stat-card-icon viewBox="0 0 24 24"><path d="M10.2 4.7 3.5 17a2 2 0 0 0 1.8 3h13.4a2 2 0 0 0 1.8-3L13.8 4.7a2 2 0 0 0-3.6 0Z"/><path d="M12 9v4.5M12 17h.01"/></svg></ui-stat-card>
   </section>
 
   @if (activeView() === 'list') {
@@ -40,7 +34,7 @@
       <button type="button" class="apply-filter" (click)="applyFilters()">Apply filters</button>
     </div>
   </shared-filter-bar>
-  <section class="jobs-workspace view-enter smooth-reveal" [class.details-open]="selectedJob()">
+  <section class="jobs-workspace view-enter smooth-reveal">
     <div class="jobs-list-column">
     @if (!loaded()) {
     <ui-data-table-skeleton
@@ -79,43 +73,9 @@
     />
     }
     </div>
-
-    <aside class="job-details" [attr.aria-hidden]="!selectedJob()" [inert]="!selectedJob()">
-      @if (shownJob(); as job) {
-        <header><h2>Job Details</h2><button type="button" aria-label="Close job details" (click)="closeJobDetails()">×</button></header>
-        <div class="job-details-content">
-          <section class="job-summary">
-            <h3>{{ job.name }}</h3>
-            <div><span class="status" [class]="'status status-' + job.status.toLowerCase().replaceAll(' ', '-')">{{ job.status }}</span><span class="priority" [class.high]="job.priority === 'High'">{{ job.priority }} priority</span></div>
-          </section>
-          <dl class="job-facts">
-            <div><dt>Driver</dt><dd>{{ job.driver }}</dd></div>
-            <div><dt>Vehicle</dt><dd>{{ job.vehicle }}</dd></div>
-            <div><dt>Type</dt><dd>{{ job.type }}</dd></div>
-            <div><dt>Distance</dt><dd>{{ job.distance }}</dd></div>
-            <div><dt>Est. Time</dt><dd>{{ job.estimatedTime }}</dd></div>
-            <div><dt>Scheduled</dt><dd>{{ job.scheduled }}</dd></div>
-            <div><dt>Started</dt><dd>{{ job.started }}</dd></div>
-            <div><dt>Completed</dt><dd>{{ job.completed }}</dd></div>
-          </dl>
-          <section class="job-locations">
-            <div><i class="pickup-dot"></i><span><strong>Pickup</strong><small>{{ job.pickup }}</small></span></div>
-            <div><i class="dropoff-dot"></i><span><strong>Dropoff</strong><small>{{ job.dropoff }}</small></span></div>
-          </section>
-          <section class="job-tasks">
-            <h4>Tasks ({{ job.tasks }})</h4>
-            @for (task of job.taskList; track $index; let index = $index) {
-              <div [class.complete]="task.done"><i>{{ task.done ? '✓' : index + 1 }}</i><span>{{ task.label }}</span></div>
-            }
-          </section>
-          <section class="job-notes"><strong>Notes</strong><p>{{ job.notes }}</p></section>
-          <footer>Created by {{ job.createdBy }} · {{ job.createdAt }}</footer>
-        </div>
-      }
-    </aside>
   </section>
   } @else {
-    <section class="jobs-workspace dispatch-workspace view-enter smooth-reveal" [class.details-open]="selectedJob()">
+    <section class="jobs-workspace dispatch-workspace view-enter smooth-reveal">
     <section class="dispatch-card">
       <header>
         <div><h2>Dispatch Calendar — Today</h2><span>{{ today }}</span></div>
@@ -143,24 +103,50 @@
       </div>
       <footer>💡 Click any job block to see details · Click an empty slot to create a job</footer>
     </section>
-    <aside class="job-details" [attr.aria-hidden]="!selectedJob()" [inert]="!selectedJob()">
-      @if (shownJob(); as job) {
-        <header><h2>Job Details</h2><button type="button" aria-label="Close job details" (click)="closeJobDetails()">×</button></header>
-        <div class="job-details-content">
-          <section class="job-summary"><h3>{{ job.name }}</h3><div><span class="status" [class]="'status status-' + job.status.toLowerCase().replaceAll(' ', '-')">{{ job.status }}</span><span class="priority" [class.high]="job.priority === 'High'">{{ job.priority }} priority</span></div></section>
-          <dl class="job-facts">
-            <div><dt>Driver</dt><dd>{{ job.driver }}</dd></div><div><dt>Vehicle</dt><dd>{{ job.vehicle }}</dd></div><div><dt>Type</dt><dd>{{ job.type }}</dd></div>
-            <div><dt>Distance</dt><dd>{{ job.distance }}</dd></div><div><dt>Est. Time</dt><dd>{{ job.estimatedTime }}</dd></div>
-            <div><dt>Scheduled</dt><dd>{{ job.scheduled }}</dd></div><div><dt>Started</dt><dd>{{ job.started }}</dd></div><div><dt>Completed</dt><dd>{{ job.completed }}</dd></div>
-          </dl>
-          <section class="job-locations"><div><i class="pickup-dot"></i><span><strong>Pickup</strong><small>{{ job.pickup }}</small></span></div><div><i class="dropoff-dot"></i><span><strong>Dropoff</strong><small>{{ job.dropoff }}</small></span></div></section>
-          <section class="job-tasks"><h4>Tasks ({{ job.tasks }})</h4>@for (task of job.taskList; track $index; let index = $index) { <div [class.complete]="task.done"><i>{{ task.done ? '✓' : index + 1 }}</i><span>{{ task.label }}</span></div> }</section>
-          <section class="job-notes"><strong>Notes</strong><p>{{ job.notes }}</p></section>
-          <footer>Created by {{ job.createdBy }} · {{ job.createdAt }}</footer>
-        </div>
-      }
-    </aside>
     </section>
   }
   <app-job-form [open]="jobFormOpen()" (cancelled)="closeJobForm()" (created)="createJob()" />
 </section>
+
+<ui-drawer [open]="!!selectedJob()" label="Job details" (closed)="closeJobDetails()">
+  @if (shownJob(); as job) {
+    <div drawer-header class="ui-drawer-title">
+      <h2>{{ job.name }}</h2>
+      <p>Created by {{ job.createdBy }} · {{ job.createdAt }}</p>
+      <div class="job-drawer-chips">
+        <span class="ui-chip" [attr.data-tone]="statusTone(job.status)"><i></i>{{ job.status }}</span>
+        <span class="ui-chip" [attr.data-tone]="job.priority === 'High' ? 'danger' : 'info'"><i></i>{{ job.priority }} priority</span>
+      </div>
+    </div>
+  }
+  @if (shownJob(); as job) {
+    <div class="job-drawer-body">
+      <dl class="ui-facts job-drawer-facts">
+        <div><dt>Driver</dt><dd>{{ job.driver }}</dd></div>
+        <div><dt>Vehicle</dt><dd>{{ job.vehicle }}</dd></div>
+        <div><dt>Type</dt><dd>{{ job.type }}</dd></div>
+        <div><dt>Distance</dt><dd>{{ job.distance }}</dd></div>
+        <div><dt>Est. Time</dt><dd>{{ job.estimatedTime }}</dd></div>
+        <div><dt>Scheduled</dt><dd>{{ job.scheduled }}</dd></div>
+        <div><dt>Started</dt><dd>{{ job.started }}</dd></div>
+        <div><dt>Completed</dt><dd>{{ job.completed }}</dd></div>
+      </dl>
+      <section class="job-locations">
+        <div><i class="pickup-dot"></i><span><strong>Pickup</strong><small>{{ job.pickup }}</small></span></div>
+        <div><i class="dropoff-dot"></i><span><strong>Dropoff</strong><small>{{ job.dropoff }}</small></span></div>
+      </section>
+      <section class="job-tasks">
+        <h4>Tasks ({{ job.tasks }})</h4>
+        @for (task of job.taskList; track $index; let index = $index) {
+          <div [class.complete]="task.done"><i>{{ task.done ? '✓' : index + 1 }}</i><span>{{ task.label }}</span></div>
+        }
+      </section>
+      <section class="job-notes"><strong>Notes</strong><p>{{ job.notes }}</p></section>
+    </div>
+  }
+  @if (shownJob(); as job) {
+    <div drawer-footer class="job-drawer-actions">
+      <button type="button" class="ui-btn ui-btn-primary" [disabled]="!job.vehicleId" (click)="openJobVehicle(job)">View Vehicle</button>
+    </div>
+  }
+</ui-drawer>

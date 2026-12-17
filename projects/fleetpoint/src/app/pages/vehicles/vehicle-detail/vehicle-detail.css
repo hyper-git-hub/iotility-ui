@@ -14,7 +14,7 @@
     width: 100%;
     max-width: 1920px;
     margin: 0 auto;
-    padding: 20px 20px 40px;
+    padding: var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom);
     color: var(--color-ink);
     background: var(--color-canvas)
 }
@@ -22,75 +22,6 @@
 :host-context(.dark) .vehicle-detail-page {
     color: #fff;
     background: var(--color-dark-canvas)
-}
-
-.detail-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-width: 0
-}
-
-.heading-copy {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0
-}
-
-.heading-copy>button {
-    display: grid;
-    place-items: center;
-    flex: 0 0 auto;
-    width: 36px;
-    height: 36px;
-    border: 1px solid var(--color-line);
-    border-radius: 10px;
-    color: var(--color-muted);
-    background: #fff;
-    transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease, scale var(--duration-press) var(--ease-out)
-}
-
-.heading-copy>button:hover {
-    color: var(--color-brand-600);
-    border-color: var(--color-brand-400)
-}
-
-:host-context(.dark) .heading-copy>button {
-    border-color: var(--color-dark-line);
-    background: var(--color-dark-surface)
-}
-
-.heading-copy p {
-    margin: 0 0 3px;
-    color: var(--color-muted);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: .11em;
-    text-transform: uppercase
-}
-
-.heading-copy h1 {
-    margin: 0;
-    font-size: 26px;
-    line-height: 1.1;
-    font-weight: 750;
-    letter-spacing: -.03em
-}
-
-.heading-copy div>span {
-    display: block;
-    margin-top: 5px;
-    color: var(--color-muted);
-    font-size: 12px
-}
-
-.heading-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 0 0 auto
 }
 
 .secondary-action,
@@ -405,11 +336,6 @@ app-vehicle-hud ::ng-deep .vehicle-hud {
 
 .status-value.online:before {
     background: var(--color-success)
-}
-
-.heading-copy ui-skeleton {
-    display: inline-flex;
-    vertical-align: middle
 }
 
 .map-panel {
@@ -752,25 +678,6 @@ app-vehicle-hud ::ng-deep .vehicle-hud {
 @media(max-width:700px) {
     .vehicle-detail-page {
         gap: 12px;
-        padding: 12px 12px 28px
-    }
-
-    .detail-heading {
-        align-items: flex-start;
-        flex-direction: column
-    }
-
-    .heading-actions {
-        width: 100%
-    }
-
-    .heading-actions .secondary-action,
-    .heading-actions .primary-action {
-        flex: 1
-    }
-
-    .heading-copy h1 {
-        font-size: 22px
     }
 
     .metric-grid {
@@ -797,7 +704,6 @@ app-vehicle-hud ::ng-deep .vehicle-hud {
 
 @media(prefers-reduced-motion:reduce) {
 
-    .heading-copy>button,
     .secondary-action,
     .primary-action {
         transition: none

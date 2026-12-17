@@ -1,10 +1,11 @@
 import { Component, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { BlockingLoader } from '@iotility/shared-ui';
+import { BlockingLoader, PAGE_TRAIL } from '@iotility/shared-ui';
 import { FormFlowService } from '../shared/services/form-flow.service';
 import { FullscreenUiService } from '../shared/services/fullscreen-ui.service';
 import { FleetpointHeader } from './header/fleetpoint-header';
 import { FleetpointSidebar } from './sidebar/fleetpoint-sidebar';
+import { fleetpointTrail } from './page-trail';
 
 /** Must match the sidebar's own width transition (--sidebar-motion in fleetpoint-sidebar.css). */
 const SIDEBAR_MOTION_MS = 260;
@@ -15,6 +16,8 @@ const SIDEBAR_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)';
   imports: [BlockingLoader, FleetpointHeader, FleetpointSidebar, RouterOutlet],
   templateUrl: './fleetpoint-layout.html',
   styleUrl: './fleetpoint-layout.css',
+  // Every page's ui-page-header builds its breadcrumb from the sidebar menu.
+  providers: [{ provide: PAGE_TRAIL, useValue: fleetpointTrail }],
 })
 export class FleetpointLayout {
   private readonly fullscreenUi = inject(FullscreenUiService);

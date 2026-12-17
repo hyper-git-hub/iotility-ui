@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Skeleton, SmoothHeight, Tooltip, lingerWhileClosing } from '@iotility/shared-ui';
+import { lingerWhileClosing, PageHeader, Skeleton, SmoothHeight, StatCard, Tooltip } from '@iotility/shared-ui';
 import { Subscription, catchError, debounceTime, distinctUntilChanged, forkJoin, map, of } from 'rxjs';
 import { FeedbackDialogBridgeService } from '../../shared/services/feedback-dialog-bridge.service';
 import {
@@ -18,7 +18,6 @@ import {
 import { NOT_AVAILABLE, text } from '../maintenance/maintenance.data';
 import { FleetMap, MapZoneOverlay, TrackedVehicle, VehicleStatus } from '../../shared/fleet-map/fleet-map';
 import { escapeHtml } from '../../shared/maps/maplibre';
-import { StatCard } from '../../shared/stat-card/stat-card';
 import { PoiDetails, PoiDetailsData } from './poi-details/poi-details';
 import { PoiForm } from './poi-form/poi-form';
 
@@ -217,7 +216,7 @@ const ICONS: Record<string, string[]> = {
 
 @Component({
   selector: 'app-poi-page',
-  imports: [FleetMap, PoiDetails, PoiForm, Skeleton, SmoothHeight, StatCard, Tooltip],
+  imports: [FleetMap, PageHeader, PoiDetails, PoiForm, Skeleton, SmoothHeight, StatCard, Tooltip],
   templateUrl: './poi-page.html',
   styleUrl: './poi-page.css',
 })

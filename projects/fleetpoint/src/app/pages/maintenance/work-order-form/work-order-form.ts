@@ -1,9 +1,8 @@
 import { Component, DestroyRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DateTimePicker, Dropdown, DropdownOption } from '@iotility/shared-ui';
+import { DateTimePicker, Dropdown, DropdownOption, Modal } from '@iotility/shared-ui';
 import { FleetVehicleOption, MaintenanceApiService } from '../../../shared/services/maintenance-api.service';
-import { Modal } from '../../../shared/modal/modal';
 import { FormFlowService } from '../../../shared/services/form-flow.service';
 
 /** New work orders start as "Pending by Workshop", as in hypernym-fms-fe. */
