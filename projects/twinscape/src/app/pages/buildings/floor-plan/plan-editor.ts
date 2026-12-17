@@ -4,7 +4,7 @@ import { FoundRoom } from '../workspace/plan-walls';
 import { FloorPlanStore } from '../workspace/sb-plan-store';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { usualCapacity } from '../workspace/sb.floor-plans';
-import { Floor } from '../workspace/sb.model';
+import { Floor, RoomKind } from '../workspace/sb.model';
 import {
   FloorPlan,
   PlanDeviceType,
@@ -61,6 +61,9 @@ export class PlanEditor {
   private readonly steps = computed(() => this.history()[this.store.floorId()] ?? NO_HISTORY);
   readonly canUndo = computed(() => this.canEdit() && this.steps().past.length > 0);
   readonly canRedo = computed(() => this.canEdit() && this.steps().future.length > 0);
+
+  /** What a new room is until someone sets its type. */
+  readonly newRoomKind = computed<RoomKind>(() => (this.store.site().residential ? 'living' : 'office'));
 
   readonly room = computed(() => {
     const selection = this.selection();
@@ -200,7 +203,7 @@ export class PlanEditor {
 
   /** Rooms read from the plan image replace the ones on the floor, as one step to undo. */
   useFoundRooms(found: readonly FoundRoom[]): void {
-    const rooms = found.map(({ shape, cut }, index) => ({ id: this.newRoomId(), name: `Room ${index + 1}`, kind: 'office' as const, capacity: usualCapacity('office', shape), shape, cut }));
+    const rooms = found.map(({ shape, corners }, index) => ({ id: this.newRoomId(), name: `Room ${index + 1}`, kind: this.newRoomKind(), capacity: usualCapacity(this.newRoomKind(), shape), shape, corners }));
     this.commit(replaceRooms(this.plan(), rooms));
     this.selection.set(null);
   }

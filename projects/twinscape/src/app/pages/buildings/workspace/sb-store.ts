@@ -828,7 +828,7 @@ export class SmartBuildingStore {
 /** A building from the Add building form; its ground floor counts as one of its floors. */
 function siteOf(building: Building): BuildingSite {
   const timeZone = building.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return { slug: building.slug, name: building.name, short: building.name, floors: building.floors - 1, timeZone, zoneLabel: zoneOffset(timeZone), commissioning: true };
+  return { slug: building.slug, name: building.name, short: building.name, floors: building.floors - 1, timeZone, zoneLabel: zoneOffset(timeZone), commissioning: true, residential: building.type === 'residential' };
 }
 
 function readUserName(): string {

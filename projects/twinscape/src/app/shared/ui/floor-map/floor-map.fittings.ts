@@ -42,6 +42,8 @@ const DRAW: Record<FittingKind, (w: number, h: number) => string> = {
   bath: (w, h) => rect(0, 0, w, h) + rect(4, 4, w - 8, h - 8, 9) + ellipse(w / 2, h - 11, 2),
   bed: (w, h) => rect(0, 0, w, h, 3) + rect(w * 0.08, h * 0.06, w * 0.38, h * 0.2, 3) + rect(w * 0.54, h * 0.06, w * 0.38, h * 0.2, 3) + `M0 ${n(h * 0.34)}H${n(w)}M${n(w * 0.7)} ${n(h * 0.34)}L${n(w)} ${n(h * 0.52)}`,
   rack: (w, h) => rect(0, 0, w, h) + Array.from({ length: Math.max(1, Math.floor(h / 6)) }, (_, i) => `M3 ${n(i * 6 + 4)}H${n(w - 3)}`).join(''),
+  washer: (w, h) => rect(0, 0, w, h, 2) + ellipse(w / 2, h * 0.56, Math.min(w, h) * 0.3) + `M0 ${n(h * 0.18)}H${n(w)}`,
+  car: (w, h) => rect(0, 0, w, h, w * 0.28) + rect(w * 0.14, h * 0.26, w * 0.72, h * 0.16, 4) + rect(w * 0.18, h * 0.74, w * 0.64, h * 0.1, 3) + `M${n(w * 0.14)} ${n(h * 0.42)}V${n(h * 0.74)}M${n(w * 0.86)} ${n(h * 0.42)}V${n(h * 0.74)}`,
   stairs: (w, h) => rect(0, 0, w, h) + Array.from({ length: Math.max(1, Math.floor(h / 8) - 1) }, (_, i) => `M0 ${n((i + 1) * 8)}H${n(w)}`).join('') + `M${n(w / 2)} ${n(h - 4)}V5l-4 5m4 -5l4 5`,
   lift: (w, h) => rect(0, 0, w, h) + `M0 0L${n(w)} ${n(h)}M${n(w)} 0L0 ${n(h)}`,
 };
@@ -101,6 +103,7 @@ const FURNISH: Readonly<Record<string, (box: FloorRect) => FloorMapFitting[]>> =
     return [...centred('desk', desk, 74, 62), ...centred('sofa', sofa, 54, 34)];
   },
   meeting: (box) => centred('table', box, 110, 72),
+  dining: (box) => centred('table', box, 96, 72),
   boardroom: (box) => centred('table', box, 170, 84),
   'open-plan': (box) => grid('desk', box, 46, 42, 16, 12),
   focus: (box) => grid('desk', box, 40, 38, 10, 10),
@@ -121,6 +124,17 @@ const FURNISH: Readonly<Record<string, (box: FloorRect) => FloorMapFitting[]>> =
     const bed = centred('bed', { ...box, x: box.x + 34, w: box.w - 68 }, 120, 140);
     const table = (x: number): FloorMapFitting => ({ kind: 'side-table', x, y: bed[0].y, w: 24, h: 24 });
     return bed.length ? [...bed, table(bed[0].x - 30), table(bed[0].x + bed[0].w + 6)] : [];
+  },
+  wardrobe: (box) => {
+    const rail = { ...box, h: Math.min(22, box.h * 0.4) };
+    return [{ kind: 'counter', ...rail }, ...(box.h > 64 ? [{ kind: 'counter' as const, ...rail, y: box.y + box.h - rail.h }] : [])];
+  },
+  laundry: (box) => grid('washer', { ...box, w: Math.min(box.w, 76), h: Math.min(box.h, 34) }, 32, 34, 6, 6),
+  storage: (box) => grid('rack', box, 20, Math.max(18, Math.min(64, box.h)), 14, 8),
+  balcony: (box) => centred('table', box, 48, 60),
+  garage: (box) => {
+    const length = Math.min(136, box.h);
+    return grid('car', box, length * 0.5, length, 18, 12);
   },
   server: (box) => grid('rack', box, 20, Math.max(18, Math.min(64, box.h)), 8, 8),
   core: (box) => {

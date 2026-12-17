@@ -1,4 +1,4 @@
-import { DeviceType, RoomCut, RoomKind, RoomShape } from './sb.model';
+import { DeviceType, RoomCorner, RoomKind, RoomShape } from './sb.model';
 
 /**
  * What the floor plan editor edits: the rooms and devices of one floor, without any live state.
@@ -21,8 +21,8 @@ export interface PlannedRoom {
   readonly kind: RoomKind;
   readonly capacity: number;
   readonly shape: RoomShape;
-  /** Missing corner of an L-shaped room. */
-  readonly cut?: RoomCut;
+  /** Corner points in order, from the shape's top left. A room without them is a plain rectangle. */
+  readonly corners?: readonly PlanPoint[];
 }
 
 export interface PlannedDevice {
@@ -56,48 +56,81 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 // ── Shapes ────────────────────────────────────────────────────────────────────────────────────────
 
-/** The room's floor as upright rectangles: one, or two for an L-shape. */
-export function roomRects({ shape, cut }: Pick<PlannedRoom, 'shape' | 'cut'>): RoomShape[] {
-  if (!cut) return [shape];
-  const { x, y, w, h } = shape;
-  const north = cut.corner[0] === 'n';
-  const west = cut.corner[1] === 'w';
-  return [
-    { x: west ? x + cut.w : x, y: north ? y : y + h - cut.h, w: w - cut.w, h: cut.h },
-    { x, y: north ? y + cut.h : y, w, h: h - cut.h },
-  ];
-}
+type Outlined = Pick<PlannedRoom, 'shape' | 'corners'>;
 
 /** Corner points in order, for drawing and for the floor map. */
-export function roomOutline({ shape, cut }: Pick<PlannedRoom, 'shape' | 'cut'>): PlanPoint[] {
-  const { x, y, w, h } = shape;
-  const nw = { x, y };
-  const ne = { x: x + w, y };
-  const se = { x: x + w, y: y + h };
-  const sw = { x, y: y + h };
-  if (!cut) return [nw, ne, se, sw];
-  const inner = cutCorner(shape, cut);
-  switch (cut.corner) {
-    case 'nw':
-      return [{ x: inner.x, y }, ne, se, sw, { x, y: inner.y }, inner];
-    case 'ne':
-      return [nw, { x: inner.x, y }, inner, { x: x + w, y: inner.y }, se, sw];
-    case 'se':
-      return [nw, ne, { x: x + w, y: inner.y }, inner, { x: inner.x, y: y + h }, sw];
-    case 'sw':
-      return [nw, ne, se, { x: inner.x, y: y + h }, inner, { x, y: inner.y }];
-  }
+export function roomOutline({ shape: { x, y, w, h }, corners }: Outlined): PlanPoint[] {
+  if (corners) return corners.map((corner) => ({ x: x + corner.x, y: y + corner.y }));
+  return [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
 }
 
-/** The inner corner of an L-shape. */
-export function cutCorner({ x, y, w, h }: RoomShape, cut: RoomCut): PlanPoint {
-  return { x: cut.corner[1] === 'w' ? x + cut.w : x + w - cut.w, y: cut.corner[0] === 'n' ? y + cut.h : y + h - cut.h };
+/** The room's floor as upright rectangles: one, or more when it has extra corners. */
+export function roomRects(room: Outlined): RoomShape[] {
+  if (!room.corners) return [room.shape];
+  const points = roomOutline(room);
+  const sides = points.map((from, at) => ({ from, to: points[(at + 1) % points.length] })).filter(({ from, to }) => from.x === to.x);
+  const levels = [...new Set(points.map((point) => point.y))].sort((a, b) => a - b);
+  return levels.slice(1).flatMap((bottom, index) => {
+    const y = levels[index];
+    const edges = sides.filter(({ from, to }) => Math.min(from.y, to.y) <= y && Math.max(from.y, to.y) >= bottom).map(({ from }) => from.x).sort((a, b) => a - b);
+    return edges.flatMap((x, at) => (at % 2 ? [] : [{ x, y, w: edges[at + 1] - x, h: bottom - y }]));
+  });
 }
 
-/** A cut always leaves both arms of the L wide enough to be a room. */
-export function fitCut(shape: RoomShape, cut: RoomCut): RoomCut {
-  const fit = (size: number, length: number) => Math.round(clamp(size, length * 0.15, length * 0.85));
-  return { corner: cut.corner, w: fit(cut.w, shape.w), h: fit(cut.h, shape.h) };
+/** A room from its corner points; points along a straight wall are left out. */
+export function fromOutline(points: readonly PlanPoint[]): Outlined {
+  const near = (at: number) => points[(at + points.length) % points.length];
+  const turns = points.filter(({ x, y }, at) => !((near(at - 1).x === x && near(at + 1).x === x) || (near(at - 1).y === y && near(at + 1).y === y)));
+  const x = Math.min(...turns.map((point) => point.x));
+  const y = Math.min(...turns.map((point) => point.y));
+  const shape = { x, y, w: Math.max(...turns.map((point) => point.x)) - x, h: Math.max(...turns.map((point) => point.y)) - y };
+  return turns.length > 4 ? { shape, corners: turns.map((point) => ({ x: point.x - x, y: point.y - y })) } : { shape, corners: undefined };
+}
+
+/** Stretches a room, with all its corners, into another box. */
+export function stretchRoom({ shape, corners }: Outlined, next: RoomShape): Outlined {
+  return { shape: next, corners: corners?.map(({ x, y }) => ({ x: Math.round((x * next.w) / shape.w), y: Math.round((y * next.h) / shape.h) })) };
+}
+
+/** Moves one corner with the two walls that meet there; null when the walls would cross or the room gets too small. */
+export function moveCorner(room: Outlined, index: number, to: PlanPoint): Outlined | null {
+  const points = roomOutline(room);
+  const from = points[index];
+  const before = (index + points.length - 1) % points.length;
+  const after = (index + 1) % points.length;
+  const moved = points.map((point, at) => {
+    if (at === index) return to;
+    if (at !== before && at !== after) return point;
+    return point.x === from.x ? { ...point, x: to.x } : { ...point, y: to.y };
+  });
+  const next = fromOutline(moved);
+  return next.shape.w >= MIN_ROOM_W && next.shape.h >= MIN_ROOM_H && !crosses(moved) ? next : null;
+}
+
+/** Do walls that are not neighbours touch? */
+function crosses(points: readonly PlanPoint[]): boolean {
+  const walls = points.map((from, at) => {
+    const to = points[(at + 1) % points.length];
+    return { x0: Math.min(from.x, to.x), x1: Math.max(from.x, to.x), y0: Math.min(from.y, to.y), y1: Math.max(from.y, to.y) };
+  });
+  return walls.some((a, at) => walls.some((b, other) => other > at + 1 && !(at === 0 && other === walls.length - 1) && a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1));
+}
+
+/** An L-shape: the box with a part of one corner left out. */
+export function lShape({ w, h }: RoomShape, corner: RoomCorner, out = { w: w * 0.4, h: h * 0.4 }): PlanPoint[] {
+  const [west, north] = [corner[1] === 'w', corner[0] === 'n'];
+  const inner = { x: Math.round(west ? out.w : w - out.w), y: Math.round(north ? out.h : h - out.h) };
+  const end = { x: west ? 0 : w, y: north ? 0 : h };
+  const box = { nw: { x: 0, y: 0 }, ne: { x: w, y: 0 }, se: { x: w, y: h }, sw: { x: 0, y: h } };
+  const step = [{ x: end.x, y: inner.y }, inner, { x: inner.x, y: end.y }];
+  return (['nw', 'ne', 'se', 'sw'] as const).flatMap((id) => (id !== corner ? [box[id]] : corner === 'nw' || corner === 'se' ? step : step.reverse()));
+}
+
+/** The corner an L-shaped room misses. */
+export function missingCorner({ shape: { w, h }, corners }: Outlined): RoomCorner | null {
+  if (corners?.length !== 6) return null;
+  const has = (x: number, y: number) => corners.some((corner) => corner.x === x && corner.y === y);
+  return !has(0, 0) ? 'nw' : !has(w, 0) ? 'ne' : !has(0, h) ? 'sw' : !has(w, h) ? 'se' : null;
 }
 
 const touches = (a: RoomShape, b: RoomShape) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -231,7 +264,7 @@ export const coresOf = (plan: FloorPlan) => plan.rooms.filter((room) => room.kin
 
 /** Stairs and lifts run straight up, so every floor should have them in the same place. */
 export function coresAlign(a: FloorPlan, b: FloorPlan): boolean {
-  const footprint = (plan: FloorPlan) => JSON.stringify(coresOf(plan).map(({ shape, cut }) => [shape.x, shape.y, shape.w, shape.h, cut?.corner, cut?.w, cut?.h]).sort());
+  const footprint = (plan: FloorPlan) => JSON.stringify(coresOf(plan).map((core) => roomOutline(core).map(({ x, y }) => [x, y])).sort());
   return footprint(a) === footprint(b);
 }
 
@@ -241,7 +274,7 @@ export function matchCores(plan: FloorPlan, reference: FloorPlan, roomId: () => 
   const rooms = plan.rooms.flatMap((room) => {
     if (room.kind !== 'core') return [room];
     const core = cores.shift();
-    return core ? [{ ...room, shape: core.shape, cut: core.cut }] : [];
+    return core ? [{ ...room, shape: core.shape, corners: core.corners }] : [];
   });
   return rehome({ ...plan, rooms: [...rooms, ...cores.map((core) => ({ ...core, id: roomId() }))] });
 }

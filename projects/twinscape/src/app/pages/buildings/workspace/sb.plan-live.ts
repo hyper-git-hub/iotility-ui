@@ -10,7 +10,7 @@ const LIGHTING: ReadonlySet<string> = new Set(['light', 'color-light', 'switch']
 /** The plan of a floor that is already live, so an existing floor can be edited like a drawn one. */
 export function planOfFloor(rooms: readonly Room[], devices: readonly Device[]): FloorPlan {
   return {
-    rooms: rooms.map(({ id, name, kind, capacity, shape, cut }) => ({ id, name, kind, capacity, shape, ...(cut && { cut }) })),
+    rooms: rooms.map(({ id, name, kind, capacity, shape, corners }) => ({ id, name, kind, capacity, shape, ...(corners && { corners }) })),
     devices: devices.map((device) => ({
       id: device.id,
       name: device.name,
@@ -79,9 +79,9 @@ function countSource(devices: readonly PlannedDevice[]): CountSource {
 
 /** People are counted only where a camera or counter hangs, so moving one moves the count with it. */
 export function liveRoom(planned: PlannedRoom, floor: Floor, devices: readonly PlannedDevice[], current: Room | undefined, now: number): Room {
-  const { id, name, kind, capacity, shape, cut } = planned;
+  const { id, name, kind, capacity, shape, corners } = planned;
   const source = countSource(devices.filter((device) => device.roomId === id));
-  const place = { name, kind, capacity, shape, cut, source, automation: COUNTED.has(kind) && kind !== 'lobby' };
+  const place = { name, kind, capacity, shape, corners, source, automation: COUNTED.has(kind) && kind !== 'lobby' };
   if (current && current.source === source) return { ...current, ...place };
   const counted = source !== 'none';
   return {

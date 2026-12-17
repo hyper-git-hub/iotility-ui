@@ -19,7 +19,20 @@ export interface Floor {
   readonly level: number;
 }
 
+export type HomeRoomKind =
+  | 'living'
+  | 'dining'
+  | 'kitchen'
+  | 'bedroom'
+  | 'bathroom'
+  | 'wardrobe'
+  | 'laundry'
+  | 'storage'
+  | 'balcony'
+  | 'garage';
+
 export type RoomKind =
+  | HomeRoomKind
   | 'office'
   | 'meeting'
   | 'open-plan'
@@ -40,12 +53,7 @@ export interface RoomShape {
   readonly h: number;
 }
 
-/** The corner missing from an L-shaped room, e.g. the north-west one. */
-export interface RoomCut {
-  readonly corner: 'nw' | 'ne' | 'sw' | 'se';
-  readonly w: number;
-  readonly h: number;
-}
+export type RoomCorner = 'nw' | 'ne' | 'sw' | 'se';
 
 /** Where a room's people count comes from. */
 export type CountSource = 'camera' | 'sensor' | 'none';
@@ -59,7 +67,8 @@ export interface Room {
   readonly name: string;
   readonly kind: RoomKind;
   readonly shape: RoomShape;
-  readonly cut?: RoomCut;
+  /** Corner points from the shape's top left, unless the room is a plain rectangle. */
+  readonly corners?: readonly { readonly x: number; readonly y: number }[];
   readonly capacity: number;
   readonly source: CountSource;
   /** Site-approved for lighting automation. */

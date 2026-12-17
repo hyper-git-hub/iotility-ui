@@ -1,4 +1,4 @@
-import { AlertSeverity, CommandOutcome, Device, Role, RunOutcome } from './sb.model';
+import { AlertSeverity, CommandOutcome, Device, Role, RoomKind, RunOutcome } from './sb.model';
 
 const MIN = 60_000;
 
@@ -61,6 +61,30 @@ export const SEVERITY_LABEL: Record<AlertSeverity, string> = {
   high: 'High',
   medium: 'Medium',
   low: 'Low',
+};
+
+export const ROOM_KIND_LABEL: Record<RoomKind, string> = {
+  living: 'Living room',
+  dining: 'Dining room',
+  kitchen: 'Kitchen',
+  bedroom: 'Bedroom',
+  bathroom: 'Bathroom',
+  wardrobe: 'Walk-in closet',
+  laundry: 'Laundry',
+  storage: 'Storage',
+  balcony: 'Balcony or terrace',
+  garage: 'Garage',
+  office: 'Office',
+  meeting: 'Meeting room',
+  'open-plan': 'Open plan',
+  boardroom: 'Boardroom',
+  focus: 'Focus room',
+  lobby: 'Lobby',
+  pantry: 'Pantry',
+  restroom: 'Restroom',
+  server: 'Server room',
+  core: 'Stairs & lifts',
+  corridor: 'Corridor',
 };
 
 export const ROLE_LABEL: Record<Role, string> = {

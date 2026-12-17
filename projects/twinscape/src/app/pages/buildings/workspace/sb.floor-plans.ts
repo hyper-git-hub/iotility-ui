@@ -1,4 +1,4 @@
-import { RoomKind, RoomShape } from './sb.model';
+import { HomeRoomKind, RoomKind, RoomShape } from './sb.model';
 
 /**
  * Demo floor plans: every floor gets its own structure, rooms and proportions in a 1000 × 560 box,
@@ -14,9 +14,12 @@ export interface RoomTemplate {
   readonly capacity: number;
 }
 
+/** The demo buildings are offices; homes are only drawn in the editor. */
+type WorkRoomKind = Exclude<RoomKind, HomeRoomKind>;
+
 interface RoomSpec {
   readonly name: string;
-  readonly kind: RoomKind;
+  readonly kind: WorkRoomKind;
 }
 
 interface Placed extends RoomSpec {
@@ -44,22 +47,47 @@ const COLUMN = 300;
 /** Rooms shallower than this need more width for their label and devices. */
 const SHALLOW = 185;
 
-/** Per kind: narrowest deep room, narrowest shallow room, share of spare width, floor area per person. */
-const SIZE: Readonly<Record<RoomKind, { readonly deep: number; readonly shallow: number; readonly grow: number; readonly area: number }>> = {
-  'open-plan': { deep: 230, shallow: 260, grow: 5, area: 1800 },
-  lobby: { deep: 160, shallow: 200, grow: 2.5, area: 3600 },
-  boardroom: { deep: 150, shallow: 208, grow: 1.6, area: 2400 },
-  office: { deep: 132, shallow: 175, grow: 1.2, area: 9300 },
-  meeting: { deep: 124, shallow: 208, grow: 1, area: 3440 },
-  pantry: { deep: 104, shallow: 208, grow: 0.8, area: 2300 },
-  focus: { deep: 96, shallow: 140, grow: 0.5, area: 5300 },
-  restroom: { deep: 96, shallow: 120, grow: 0.5, area: 3700 },
-  server: { deep: 76, shallow: 110, grow: 0.4, area: 8000 },
-  core: { deep: 68, shallow: 90, grow: 0.3, area: 0 },
-  corridor: { deep: 0, shallow: 0, grow: 0, area: 2500 },
+/** Per kind: narrowest deep room, narrowest shallow room, share of spare width. */
+const SIZE: Readonly<Record<WorkRoomKind, { readonly deep: number; readonly shallow: number; readonly grow: number }>> = {
+  'open-plan': { deep: 230, shallow: 260, grow: 5 },
+  lobby: { deep: 160, shallow: 200, grow: 2.5 },
+  boardroom: { deep: 150, shallow: 208, grow: 1.6 },
+  office: { deep: 132, shallow: 175, grow: 1.2 },
+  meeting: { deep: 124, shallow: 208, grow: 1 },
+  pantry: { deep: 104, shallow: 208, grow: 0.8 },
+  focus: { deep: 96, shallow: 140, grow: 0.5 },
+  restroom: { deep: 96, shallow: 120, grow: 0.5 },
+  server: { deep: 76, shallow: 110, grow: 0.4 },
+  core: { deep: 68, shallow: 90, grow: 0.3 },
+  corridor: { deep: 0, shallow: 0, grow: 0 },
 };
 
-const room = (kind: RoomKind, name: string): RoomSpec => ({ kind, name });
+/** Floor area per person, in plan units; 0 for rooms nobody stays in. */
+const AREA: Readonly<Record<RoomKind, number>> = {
+  'open-plan': 1800,
+  lobby: 3600,
+  boardroom: 2400,
+  office: 9300,
+  meeting: 3440,
+  pantry: 2300,
+  focus: 5300,
+  restroom: 3700,
+  server: 8000,
+  core: 0,
+  corridor: 2500,
+  living: 4500,
+  dining: 3600,
+  kitchen: 7000,
+  bedroom: 24000,
+  bathroom: 24000,
+  wardrobe: 0,
+  laundry: 0,
+  storage: 0,
+  balcony: 5000,
+  garage: 0,
+};
+
+const room = (kind: WorkRoomKind, name: string): RoomSpec => ({ kind, name });
 
 const SERVICES: readonly RoomSpec[] = [room('pantry', 'Pantry'), room('restroom', 'Restrooms'), room('server', 'Server Room')];
 
@@ -132,12 +160,12 @@ const STRUCTURES: readonly ((rand: () => number) => Structure)[] = [
 
 /** How many people a room of this kind and size usually holds. */
 export function usualCapacity(kind: RoomKind, { w, h }: RoomShape): number {
-  const { area } = SIZE[kind];
+  const area = AREA[kind];
   return area ? Math.max(2, Math.round((w * h) / area)) : 0;
 }
 
 /** Space a room needs along a band: width in a row, height in a column. */
-function need(kind: RoomKind, band: RoomShape): number {
+function need(kind: WorkRoomKind, band: RoomShape): number {
   if (band.h > COLUMN) return SIZE[kind].shallow <= band.w ? 150 : Infinity;
   return band.h < SHALLOW ? SIZE[kind].shallow : SIZE[kind].deep;
 }
@@ -190,7 +218,7 @@ export function floorPlanFor(level: number, rand: () => number, southCore: boole
   for (const { band, specs } of bands) placed.push(...divide(band, shuffled(specs, rand), rand));
 
   const flipX = rand() < 0.5;
-  const seen = new Map<RoomKind, number>();
+  const seen = new Map<WorkRoomKind, number>();
   return placed
     .map((entry) => {
       const { x, y, w, h } = entry.shape;

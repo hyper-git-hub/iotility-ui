@@ -68,12 +68,12 @@
 .guide { @apply pointer-events-none; stroke: #f0592d; }
 .handle { fill: transparent; stroke: transparent; pointer-events: all; }
 .handle-dot { @apply pointer-events-none; fill: #fff; stroke: var(--color-brand-600); }
-.handle-dot.cut { fill: var(--color-brand-600); }
+.handle-dot.corner { fill: var(--color-brand-600); }
 [data-handle='n'], [data-handle='s'] { cursor: ns-resize; }
 [data-handle='e'], [data-handle='w'] { cursor: ew-resize; }
 [data-handle='nw'], [data-handle='se'] { cursor: nwse-resize; }
 [data-handle='ne'], [data-handle='sw'] { cursor: nesw-resize; }
-[data-handle='cut'] { cursor: move; }
+[data-handle^='corner-'] { cursor: move; }
 
 .zoom {
   @apply absolute bottom-3 right-3 flex items-center gap-0.5 rounded-full border border-line bg-white/90 px-1.5 py-1 shadow-sm backdrop-blur dark:border-dark-line dark:bg-dark-surface/90;

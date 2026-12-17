@@ -43,7 +43,7 @@
           <button type="button" class="fpb-tool" [class.active]="tool() === 'room'" [attr.aria-pressed]="tool() === 'room'" (click)="setTool('room')" title="Draw a room — R"><ts-icon name="edit" /><span>Draw room</span></button>
           <button type="button" class="fpb-tool" [class.active]="tool() === 'erase'" [attr.aria-pressed]="tool() === 'erase'" (click)="setTool('erase')" title="Erase — E"><ts-icon name="trash" /><span>Erase</span></button>
           <span class="fpb-sep" aria-hidden="true"></span>
-          <button type="button" class="fpb-tool" (click)="pickImage()" title="Upload a plan image to trace"><ts-icon name="upload" /><span>Image</span></button>
+          <button type="button" class="fpb-tool" (click)="pickImage()" title="Upload a plan image or PDF to trace"><ts-icon name="upload" /><span>Image or PDF</span></button>
           @if (image()) {
             <button type="button" class="fpb-tool" [disabled]="finding()" (click)="findRooms()" title="Draw the rooms from the walls on the image"><ts-icon name="target" /><span>Find rooms</span></button>
           }
@@ -62,8 +62,10 @@
           <div class="ui-empty"><strong>Nothing to preview</strong><p>Draw a room first.</p></div>
         }
       } @else {
-        <app-plan-canvas [image]="image()" [view3d]="view() === '3d'" [(tool)]="tool" [(placing)]="placing" (fileDropped)="useImage($event)" />
-        @if (finding()) {
+        <app-plan-canvas [image]="image()" [view3d]="view() === '3d'" [(tool)]="tool" [(placing)]="placing" (fileDropped)="useFile($event)" />
+        @if (readingPdf()) {
+          <p class="fpb-hint" role="status">Reading the PDF…</p>
+        } @else if (finding()) {
           <p class="fpb-hint" role="status">Finding rooms on the image…</p>
         } @else if (placing()) {
           <p class="fpb-hint" role="status">{{ placingLabel() }}<button type="button" (click)="placing.set(null)">Done</button></p>
@@ -75,7 +77,7 @@
             <strong>Start {{ store.floor().label }}</strong>
             <p>Trace an architect's drawing, or draw the rooms yourself.</p>
             <div>
-              <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="pickImage()"><ts-icon name="upload" />Upload plan image</button>
+              <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="pickImage()"><ts-icon name="upload" />Upload image or PDF</button>
               <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="setTool('room')"><ts-icon name="edit" />Draw rooms</button>
             </div>
             @if (copySources().length) {
@@ -91,7 +93,7 @@
         }
       }
     </div>
-    <input #fileInput type="file" accept="image/*" class="sr-only" (change)="onPick($event)" tabindex="-1" aria-hidden="true" />
+    <input #fileInput type="file" accept="image/*,application/pdf,.pdf" class="sr-only" (change)="onPick($event)" tabindex="-1" aria-hidden="true" />
   </section>
 
   <aside class="ui-card fpb-panel" aria-label="Plan details">
@@ -131,7 +133,11 @@
               <label class="ui-field">
                 <span>Type</span>
                 <select class="ui-control" [value]="room.kind" (change)="setKind($event)">
-                  @for (kind of kinds; track kind) { <option [value]="kind" [selected]="kind === room.kind">{{ kindLabel[kind] }}</option> }
+                  @for (group of kindGroups(); track group.label) {
+                    <optgroup [label]="group.label">
+                      @for (kind of group.kinds; track kind) { <option [value]="kind" [selected]="kind === room.kind">{{ kindLabel[kind] }}</option> }
+                    </optgroup>
+                  }
                 </select>
               </label>
               <label class="ui-field"><span>Capacity</span><input class="ui-control" type="number" inputmode="numeric" min="0" [value]="room.capacity" (change)="setCapacity($event)" /></label>
@@ -139,19 +145,22 @@
             <div class="ui-field">
               <span id="fpb-shape">Shape</span>
               <div class="fpb-shapes" role="group" aria-labelledby="fpb-shape">
-                <button type="button" [class.active]="!room.cut" [attr.aria-pressed]="!room.cut" aria-label="Rectangle" title="Rectangle" (click)="setCut(null)"><i></i></button>
+                <button type="button" [class.active]="!room.corners" [attr.aria-pressed]="!room.corners" aria-label="Rectangle" title="Rectangle" (click)="setShape(null)"><i></i></button>
                 @for (corner of corners; track corner.id) {
-                  <button type="button" [class.active]="room.cut?.corner === corner.id" [attr.aria-pressed]="room.cut?.corner === corner.id" [attr.aria-label]="'L-shape, ' + corner.label + ' corner cut out'" [title]="'L-shape · ' + corner.label + ' cut out'" (click)="setCut(corner.id)"><i [attr.data-cut]="corner.id"></i></button>
+                  <button type="button" [class.active]="missingCorner() === corner.id" [attr.aria-pressed]="missingCorner() === corner.id" [attr.aria-label]="'L-shape, ' + corner.label + ' corner cut out'" [title]="'L-shape · ' + corner.label + ' cut out'" (click)="setShape(corner.id)"><i [attr.data-cut]="corner.id"></i></button>
                 }
               </div>
-              @if (room.cut) { <small class="ui-hint">Drag the solid handle to change the cut-out.</small> }
+              @if (room.corners) { <small class="ui-hint">Drag a solid handle to move that corner.</small> }
             </div>
             <button type="button" class="ui-btn ui-btn-danger ui-btn-sm" (click)="deleteRoom(room.id)"><ts-icon name="trash" />Delete room</button>
           </fieldset>
         </section>
       } @else {
         <section class="fpb-block">
-          <p class="ui-eyebrow">Rooms</p>
+          <header class="fpb-block-head">
+            <p class="ui-eyebrow">Rooms</p>
+            @if (editor.canEdit() && editor.plan().rooms.length) { <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="deleteAllRooms()"><ts-icon name="trash" />Delete all</button> }
+          </header>
           <ul class="fpb-list">
             @for (room of editor.plan().rooms; track room.id) {
               <li><button type="button" (click)="editor.selection.set({ kind: 'room', id: room.id })"><strong>{{ room.name }}</strong><small>{{ kindLabel[room.kind] }}@if (room.capacity) { · {{ count(room.capacity, 'person', 'people') }} }</small></button></li>
@@ -175,7 +184,7 @@
               <label class="fpb-range"><span>Visibility</span><input type="range" min="10" max="100" [value]="scan.opacity * 100" (input)="setOpacity($event)" (change)="setOpacity($event)" /></label>
               <p class="ui-hint">Only a guide for drawing. It isn't shown on the map.</p>
             } @else {
-              <button type="button" class="fpb-drop" (click)="pickImage()"><ts-icon name="upload" /><strong>Drop or choose an image</strong><span>PNG, JPG or SVG · up to 8 MB</span></button>
+              <button type="button" class="fpb-drop" (click)="pickImage()"><ts-icon name="upload" /><strong>Drop or choose a plan</strong><span>PDF, PNG, JPG or SVG</span></button>
             }
           </section>
         }
@@ -228,7 +237,10 @@
         }
         @if (unplaced().length) {
           <section class="fpb-block">
-            <p class="ui-eyebrow">Not on the plan yet · {{ unplaced().length }}</p>
+            <header class="fpb-block-head">
+              <p class="ui-eyebrow">Not on the plan yet · {{ unplaced().length }}</p>
+              @if (editor.canEdit()) { <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" aria-label="Delete all devices that are not on the plan" (click)="deleteDevices(unplaced())"><ts-icon name="trash" />Delete all</button> }
+            </header>
             <ul class="fpb-list">
               @for (device of unplaced(); track device.id) {
                 <li class="fpb-tray" draggable="true" (dragstart)="dragDevice($event, { id: device.id })">
@@ -240,7 +252,10 @@
           </section>
         }
         <section class="fpb-block">
-          <p class="ui-eyebrow">On this floor</p>
+          <header class="fpb-block-head">
+            <p class="ui-eyebrow">On this floor</p>
+            @if (editor.canEdit() && placed().length) { <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" aria-label="Delete all devices on this floor" (click)="deleteDevices(placed())"><ts-icon name="trash" />Delete all</button> }
+          </header>
           <ul class="fpb-list">
             @for (device of placed(); track device.id) {
               <li><button type="button" (click)="editor.selection.set({ kind: 'device', id: device.id })"><svg [tsFloorDeviceIcon]="device.type" width="18" height="18"></svg><strong>{{ device.name }}</strong><small>{{ device.place }}</small></button></li>
@@ -256,3 +271,4 @@
 
 <app-copy-floor-dialog [open]="dialog() === 'copy'" (closed)="dialog.set(null)" (copied)="onCopied($event)" />
 <app-versions-dialog [open]="dialog() === 'versions'" (closed)="dialog.set(null)" (restored)="restore($event)" />
+<app-pdf-page-dialog [pdf]="choosingPage()" [floor]="store.floor().label" (closed)="closePdf()" (picked)="usePage($event)" />

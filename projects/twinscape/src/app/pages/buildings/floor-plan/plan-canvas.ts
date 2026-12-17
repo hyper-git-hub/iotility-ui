@@ -17,8 +17,7 @@ import {
   PlanPoint,
   SnapLines,
   addRoom,
-  cutCorner,
-  fitCut,
+  moveCorner,
   moveRoom,
   placeDevice,
   removeRoom,
@@ -26,6 +25,7 @@ import {
   snapEdge,
   snapLines,
   snapSpan,
+  stretchRoom,
   updateRoom,
 } from '../workspace/sb.plans';
 import { PlanEditor } from './plan-editor';
@@ -35,7 +35,8 @@ export type PlanTool = 'select' | 'room' | 'erase';
 export type Placing = { readonly type: PlanDeviceType } | { readonly id: string };
 export const DEVICE_DRAG = 'application/x-twinscape-device';
 
-type Handle = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw' | 'cut';
+type EdgeHandle = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw';
+type Handle = EdgeHandle | `corner-${number}`;
 type Drag =
   | { readonly mode: 'pan'; readonly from: PlanPoint; readonly view: View }
   | { readonly mode: 'draw'; readonly from: PlanPoint; readonly lines: SnapLines }
@@ -139,7 +140,7 @@ export class PlanCanvas {
     const room = this.editor.room();
     if (!room || !this.editor.canEdit() || this.view3d() || this.tool() !== 'select') return [];
     const { x, y, w, h } = room.shape;
-    const at: Record<Exclude<Handle, 'cut'>, PlanPoint> = {
+    const at: Record<EdgeHandle, PlanPoint> = {
       nw: { x, y },
       n: { x: x + w / 2, y },
       ne: { x: x + w, y },
@@ -149,8 +150,10 @@ export class PlanCanvas {
       sw: { x, y: y + h },
       w: { x, y: y + h / 2 },
     };
-    const corners = (Object.keys(at) as (keyof typeof at)[]).map((id) => ({ id: id as Handle, ...at[id] }));
-    return room.cut ? [...corners, { id: 'cut' as Handle, ...cutCorner(room.shape, room.cut) }] : corners;
+    const box = (Object.keys(at) as EdgeHandle[]).map((id) => ({ id: id as Handle, isCorner: false, ...at[id] }));
+    if (!room.corners) return box;
+    // The box around such a room only offers its sides; its own corners move one by one.
+    return [...box.filter(({ id }) => id.length === 1), ...roomOutline(room).map((point, index) => ({ id: `corner-${index}` as Handle, isCorner: true, ...point }))];
   });
 
   protected readonly cursor = computed(() => {
@@ -272,15 +275,14 @@ export class PlanCanvas {
       case 'resize': {
         const room = drag.plan.rooms.find((entry) => entry.id === drag.id);
         if (!room) return;
-        if (drag.handle === 'cut' && room.cut) {
-          const { x, y, w, h } = room.shape;
-          const { corner } = room.cut;
-          const at = { x: snapEdge(point.x, drag.lines.x, reach), y: snapEdge(point.y, drag.lines.y, reach) };
-          const cut = fitCut(room.shape, { corner, w: corner[1] === 'w' ? at.x - x : x + w - at.x, h: corner[0] === 'n' ? at.y - y : y + h - at.y });
-          return this.editor.preview(updateRoom(drag.plan, drag.id, { cut }));
+        if (drag.handle.startsWith('corner-')) {
+          const to = { x: snapEdge(point.x, drag.lines.x, reach), y: snapEdge(point.y, drag.lines.y, reach) };
+          const next = moveCorner(room, Number(drag.handle.slice(7)), { x: Math.max(0, Math.min(PLAN_W, to.x)), y: Math.max(0, Math.min(PLAN_H, to.y)) });
+          if (next) this.editor.preview(updateRoom(drag.plan, drag.id, next));
+          return;
         }
         const shape = this.resized(room.shape, drag.handle, point, drag.lines, reach);
-        this.editor.preview(updateRoom(drag.plan, drag.id, { shape, cut: room.cut && fitCut(shape, room.cut) }));
+        this.editor.preview(updateRoom(drag.plan, drag.id, stretchRoom(room, shape)));
         return this.showGuides(drag.lines, shape);
       }
       case 'device':
@@ -348,9 +350,10 @@ export class PlanCanvas {
     const plan = this.editor.plan();
     const id = this.editor.newRoomId();
     const names = new Set(plan.rooms.map((room) => room.name));
+    const kind = this.editor.newRoomKind();
     let number = 1;
     while (names.has(`Room ${number}`)) number++;
-    this.editor.commit(addRoom(plan, { id, name: `Room ${number}`, kind: 'office', capacity: usualCapacity('office', shape), shape }));
+    this.editor.commit(addRoom(plan, { id, name: `Room ${number}`, kind, capacity: usualCapacity(kind, shape), shape }));
     this.editor.selection.set({ kind: 'room', id });
   }
 

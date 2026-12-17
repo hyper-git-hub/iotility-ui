@@ -1,5 +1,5 @@
-import { RoomCut, RoomShape } from './sb.model';
-import { MIN_ROOM_H, MIN_ROOM_W, fitCut, roomRects } from './sb.plans';
+import { RoomShape } from './sb.model';
+import { MIN_ROOM_H, MIN_ROOM_W, PlanPoint, fromOutline } from './sb.plans';
 
 /**
  * Finds the rooms on a plan image. Walls are the thick strokes; furniture, text and dimension lines
@@ -17,7 +17,8 @@ export interface GrayImage {
 
 export interface FoundRoom {
   readonly shape: RoomShape;
-  readonly cut?: RoomCut;
+  /** Corner points from the shape's top left, unless the room is a plain rectangle. */
+  readonly corners?: readonly PlanPoint[];
 }
 
 interface Box {
@@ -34,15 +35,9 @@ interface Blob extends Box {
   readonly area: number;
 }
 
-interface Piece extends Box {
-  readonly cut?: { readonly corner: RoomCut['corner']; readonly x: number; readonly y: number };
-  /** Share of the box that the drawing agrees with. */
-  readonly fit: number;
-}
-
 interface Attempt {
   readonly score: number;
-  readonly pieces: readonly Piece[];
+  readonly rooms: readonly FoundRoom[];
   readonly wall: number;
 }
 
@@ -56,53 +51,65 @@ type Mask = Uint8Array;
 
 /** Sizes below are for a drawing this large; others are scaled. */
 const BASE = 1000;
-/** Lines of one or two pixels are more often furniture than walls, so those settings have to do clearly better. */
 const WALLS = [1, 2, 3, 4, 5, 6, 8];
 const WIDE_DOOR = 65;
 const NARROW_DOOR = 35;
+const WIDE_OPENING = 90;
+/** Two lines this close together are the faces of one wall, or a window in it. */
+const HOLLOW = 8;
+const SOLID = 5;
 const MAX_WINDOW = 0.35;
+/** Below this share of the floor a space is more likely a piece of furniture than a room. */
+const SMALL_SHARE = 0.02;
+/** A crossed box's side is a front, not a wall, up to this share of its thickest side. */
+const THIN_SIDE = 0.65;
+const MAX_SIDE = 0.03;
+/** A shorter side is a door recess, a pillar or furniture. */
+const STRAIGHT = 28;
 const MIN_CONTRAST = 24;
-const CORNERS: readonly RoomCut['corner'][] = ['nw', 'ne', 'sw', 'se'];
+
 
 /** Rooms in the image's own pixels, in reading order. */
 export function findRooms(image: GrayImage): FoundRoom[] {
-  const ink = inkOf(image);
   const { w, h } = image;
   const scale = Math.max(w, h) / BASE;
-  const thick = thickness(ink, w, h);
-  let best: Attempt = { score: 0, pieces: [], wall: 1 };
+  const { ink, faint } = inkOf(image);
+  const thick = wallThickness(withoutCrossedBoxes(ink, w, h, scale), w, h, scale);
+  let best: Attempt = { score: 0, rooms: [], wall: 1 };
   const attempt = (wall: number, door: number): void => {
-    const walls = withoutSpecks(Uint8Array.from(thick, (size) => (size >= wall ? 1 : 0)), w, h, 18 * scale);
-    const depth = { least: usualThickness(walls, thick) * 0.44, most: Math.max(wall * 3, 12 * scale) };
-    const closed = closeOpenings(walls, ink, w, h, door * scale, depth);
-    const pieces = piecesOf(withoutSpecks(closed, w, h, 45 * scale), w, h, scale);
-    const trust = wall >= 3 * scale ? 1 : wall >= 2 * scale ? 0.85 : 0.7;
-    const score = scoreOf(pieces, w * h) * trust;
-    if (score > best.score) best = { score, pieces, wall };
+    const drawn = atLeast(thick, wall);
+    const usual = usualThickness(withoutSpecks(drawn, w, h, 60 * scale), thick);
+    const walls = withoutFurniture(drawn, w, h, scale, usual);
+    const closed = closeOpenings(walls, faint, w, h, door * scale, { least: usual * 0.44, most: Math.max(wall * 3, 12 * scale) });
+    const { rooms, score } = roomsBetween(withoutSpecks(closed, w, h, 45 * scale), w, h, scale, usual * 2 + 8 * scale);
+    // Thin lines are more often furniture than walls, so they have to do clearly better.
+    const trust = Math.min(1, 0.7 + (0.06 * wall) / scale);
+    if (score * trust > best.score) best = { score: score * trust, rooms, wall };
   };
   for (const wall of new Set(WALLS.map((size) => Math.max(1, Math.round(size * scale))))) attempt(wall, WIDE_DOOR);
-  attempt(best.wall, NARROW_DOOR);
-  return toRooms(best.pieces, (best.wall * 2 + 8) * scale);
-}
-
-/** Prefers rooms that cover the building and look like rooms over shapes forced onto the drawing. */
-function scoreOf(pieces: readonly Piece[], total: number): number {
-  const covered = pieces.reduce((sum, piece) => sum + boxArea(piece) * piece.fit ** 3, 0) / total;
-  return covered * (1 + 0.08 * Math.min(pieces.length, 12));
+  for (const door of [NARROW_DOOR, WIDE_OPENING]) attempt(best.wall, door);
+  return inReadingOrder(best.rooms);
 }
 
 // ── Pixels ────────────────────────────────────────────────────────────────────────────────────────
 
 /** What is drawn, whether dark on light paper or light on a blueprint, even where the paper is shaded. */
-function inkOf({ w, h, data }: GrayImage): Mask {
+function inkOf({ w, h, data }: GrayImage): { readonly ink: Mask; /** With thin grey lines, such as windows, too. */ readonly faint: Mask } {
   const sums = integral(data, w, h);
   const reach = Math.round(Math.max(w, h) / 14);
   const contrast = new Float32Array(w * h);
   let lean = 0;
   for (let y = 0; y < h; y++) {
+    const top = Math.max(0, y - reach);
+    const bottom = Math.min(h, y + reach + 1);
+    const rows = bottom - top;
+    const y0 = top * (w + 1);
+    const y1 = bottom * (w + 1);
     for (let x = 0; x < w; x++) {
-      const box = { x0: Math.max(0, x - reach), y0: Math.max(0, y - reach), x1: Math.min(w, x + reach + 1), y1: Math.min(h, y + reach + 1) };
-      const value = data[y * w + x] - sumIn(sums, w, box) / boxArea(box);
+      const x0 = Math.max(0, x - reach);
+      const x1 = Math.min(w, x + reach + 1);
+      const sum = sums[y1 + x1] - sums[y0 + x1] - sums[y1 + x0] + sums[y0 + x0];
+      const value = data[y * w + x] - sum / ((x1 - x0) * rows);
       contrast[y * w + x] = value;
       lean += value ** 3;
     }
@@ -111,7 +118,12 @@ function inkOf({ w, h, data }: GrayImage): Mask {
   const levels = new Uint32Array(256);
   for (const value of contrast) levels[Math.max(0, Math.min(255, Math.round(value * sign)))]++;
   const limit = Math.max(MIN_CONTRAST, split(levels));
-  return Uint8Array.from(contrast, (value) => (value * sign > limit ? 1 : 0));
+  const above = (least: number): Mask => {
+    const mask = new Uint8Array(w * h);
+    for (let at = 0; at < mask.length; at++) if (contrast[at] * sign > least) mask[at] = 1;
+    return mask;
+  };
+  return { ink: above(limit), faint: above(MIN_CONTRAST) };
 }
 
 /** Otsu's threshold: the level that separates paper from ink best. */
@@ -144,7 +156,6 @@ function integral(data: ArrayLike<number>, w: number, h: number): Float64Array {
   return sums;
 }
 
-const sumIn = (sums: Float64Array, w: number, { x0, y0, x1, y1 }: Box) => sums[y1 * (w + 1) + x1] - sums[y0 * (w + 1) + x1] - sums[y1 * (w + 1) + x0] + sums[y0 * (w + 1) + x0];
 const boxArea = ({ x0, y0, x1, y1 }: Box) => (x1 - x0) * (y1 - y0);
 
 /** Length of the run of ink through each pixel, along a row. */
@@ -167,20 +178,50 @@ function thickness(ink: Mask, w: number, h: number): Uint16Array {
   return across.map((length, index) => Math.min(length, down[index]));
 }
 
+/** Thickness of what is drawn. Where walls are mostly drawn as two lines, those count as one solid wall. */
+function wallThickness(ink: Mask, w: number, h: number, scale: number): Uint16Array {
+  const thick = thickness(ink, w, h);
+  const gaps = thickness(ink.map((value) => 1 - value), w, h);
+  const between = withoutSpecks(gaps.map((gap) => (gap > 0 && gap <= HOLLOW * scale ? 1 : 0)), w, h, 30 * scale);
+  const solid = withoutSpecks(atLeast(thick, SOLID * scale), w, h, 60 * scale);
+  const isHollow = count(between) > count(solid);
+  return isHollow ? thickness(ink.map((value, at) => value | between[at]), w, h) : thick;
+}
+
+const count = (mask: ArrayLike<number>) => {
+  let held = 0;
+  for (let at = 0; at < mask.length; at++) held += mask[at];
+  return held;
+};
+
+/** Drops chairs, tables and letters: loose shapes that are neither long nor as slim as a piece of wall. */
+function withoutFurniture(mask: Mask, w: number, h: number, scale: number, wall: number): Mask {
+  return keepBlobs(mask, w, h, ({ x0, y0, x1, y1 }) => {
+    const [long, short] = [Math.max(x1 - x0, y1 - y0), Math.min(x1 - x0, y1 - y0)];
+    return long >= 100 * scale || (long >= 36 * scale && short <= wall * 2);
+  });
+}
+
+function atLeast(thick: Uint16Array, wall: number): Mask {
+  const mask = new Uint8Array(thick.length);
+  for (let at = 0; at < thick.length; at++) if (thick[at] >= wall) mask[at] = 1;
+  return mask;
+}
+
 /** The median over all wall pixels. */
 function usualThickness(walls: Mask, thick: Uint16Array): number {
   const sizes = thick.filter((_, at) => walls[at] === 1).sort();
   return sizes[sizes.length >> 1] ?? 1;
 }
 
-function transpose<T extends Uint8Array | Uint16Array>(data: T, w: number, h: number): T {
+function transpose<T extends Uint8Array | Uint16Array | Int32Array>(data: T, w: number, h: number): T {
   const turned = data.slice() as T;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) turned[x * h + y] = data[y * w + x];
   return turned;
 }
 
 /** Connected areas of `value`, with each pixel's area in `labels`. */
-function blobsOf(mask: Mask, value: 0 | 1, w: number, h: number): { readonly labels: Int32Array; readonly blobs: Blob[] } {
+function blobsOf(mask: ArrayLike<number>, value: 0 | 1, w: number, h: number): { readonly labels: Int32Array; readonly blobs: Blob[] } {
   const labels = new Int32Array(w * h).fill(-1);
   const blobs: Blob[] = [];
   const queue = new Int32Array(w * h);
@@ -212,14 +253,92 @@ function blobsOf(mask: Mask, value: 0 | 1, w: number, h: number): { readonly lab
 }
 
 /** Drops letters, symbols and loose furniture. */
-function withoutSpecks(mask: Mask, w: number, h: number, span: number): Mask {
-  const { labels, blobs } = blobsOf(mask, 1, w, h);
-  return mask.map((value, at) => {
-    if (!value) return 0;
-    const { x0, y0, x1, y1 } = blobs[labels[at]];
-    return Math.max(x1 - x0, y1 - y0) >= span ? 1 : 0;
-  });
+function withoutSpecks(mask: ArrayLike<number>, w: number, h: number, span: number): Mask {
+  return keepBlobs(mask, w, h, ({ x0, y0, x1, y1 }) => Math.max(x1 - x0, y1 - y0) >= span);
 }
+
+function keepBlobs(mask: ArrayLike<number>, w: number, h: number, keep: (blob: Blob) => boolean): Mask {
+  const { labels, blobs } = blobsOf(mask, 1, w, h);
+  const kept = blobs.map(keep);
+  const result = new Uint8Array(w * h);
+  for (let at = 0; at < result.length; at++) if (labels[at] >= 0 && kept[labels[at]]) result[at] = 1;
+  return result;
+}
+
+// ── Crossed boxes ─────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A box with both diagonals drawn is a built-in closet, or a lift or shaft. The cross goes, and so do
+ * sides drawn clearly thinner than the thickest one, so a closet becomes part of the room it stands
+ * in. A lift has walls all around and stays a space of its own.
+ */
+function withoutCrossedBoxes(ink: Mask, w: number, h: number, scale: number): Mask {
+  const cleared = ink.slice();
+  const clear = ({ x0, y0, x1, y1 }: Box) => {
+    for (let y = Math.max(0, y0); y < Math.min(h, y1); y++) cleared.fill(0, y * w + Math.max(0, x0), y * w + Math.min(w, x1));
+  };
+  for (const box of crossedBoxes(ink, w, h, scale)) {
+    const { x0, y0, x1, y1 } = box;
+    clear(box);
+    const top = sideThickness(ink, w, (x) => y0 * w + x, -w, x0, x1);
+    const bottom = sideThickness(ink, w, (x) => (y1 - 1) * w + x, w, x0, x1);
+    const left = sideThickness(ink, w, (y) => y * w + x0, -1, y0, y1);
+    const right = sideThickness(ink, w, (y) => y * w + x1 - 1, 1, y0, y1);
+    const thin = Math.max(top, bottom, left, right) * THIN_SIDE;
+    if (top <= thin) clear({ x0, y0: y0 - top - 1, x1, y1: y0 });
+    if (bottom <= thin) clear({ x0, y0: y1, x1, y1: y1 + bottom + 1 });
+    if (left <= thin) clear({ x0: x0 - left - 1, y0, x1: x0, y1 });
+    if (right <= thin) clear({ x0: x1, y0, x1: x1 + right + 1, y1 });
+  }
+  return cleared;
+}
+
+/** Median depth of the line just outside a box's side; `out` steps one pixel away from the box. */
+function sideThickness(ink: Mask, w: number, at: (along: number) => number, out: number, from: number, to: number): number {
+  const depths: number[] = [];
+  for (let along = from; along < to; along++) {
+    let pixel = at(along) + out;
+    let depth = 0;
+    while (depth < w * MAX_SIDE && ink[pixel]) {
+      depth++;
+      pixel += out;
+    }
+    depths.push(depth);
+  }
+  return depths.sort((a, b) => a - b)[depths.length >> 1];
+}
+
+/** The diagonals leave four triangles that each fill half of their own box and together fill the whole. */
+function crossedBoxes(ink: Mask, w: number, h: number, scale: number): Box[] {
+  const slack = 8 * scale;
+  const triangles = blobsOf(ink, 0, w, h).blobs.filter((blob) => {
+    const fill = blob.area / boxArea(blob);
+    return fill > 0.38 && fill < 0.66 && blob.area > 40 * scale * scale && Math.max(blob.x1 - blob.x0, blob.y1 - blob.y0) < w * 0.3;
+  });
+  // Lines eat the sharp corners, so the tips stop a little short of the centre.
+  const tip = 16 * scale;
+  const boxes = triangles.flatMap((top): Box[] => {
+    const x = (top.x0 + top.x1) / 2;
+    const bottom = triangles.find((other) => Math.abs(other.x0 - top.x0) <= slack && Math.abs(other.x1 - top.x1) <= slack && other.y0 > top.y0 && Math.abs(other.y0 - top.y1) <= tip);
+    if (!bottom) return [];
+    const y = (top.y1 + bottom.y0) / 2;
+    const level = (other: Blob) => other !== top && other !== bottom && Math.abs((other.y0 + other.y1) / 2 - y) <= slack;
+    const left = triangles.find((other) => level(other) && other.x0 < x && Math.abs(x - other.x1) <= tip);
+    const right = triangles.find((other) => level(other) && other.x1 > x && Math.abs(other.x0 - x) <= tip);
+    return left && right ? [[bottom, left, right].reduce<Box>(around, top)] : [];
+  });
+  // Closets side by side share one front.
+  return boxes.reduce<Box[]>((merged, box) => {
+    const row = merged.find((other) => {
+      const beside = Math.abs(other.y0 - box.y0) <= slack && Math.abs(other.y1 - box.y1) <= slack && Math.max(other.x0, box.x0) - Math.min(other.x1, box.x1) <= slack * 1.5;
+      const stacked = Math.abs(other.x0 - box.x0) <= slack && Math.abs(other.x1 - box.x1) <= slack && Math.max(other.y0, box.y0) - Math.min(other.y1, box.y1) <= slack * 1.5;
+      return beside || stacked;
+    });
+    return row ? [...merged.filter((other) => other !== row), around(row, box)] : [...merged, box];
+  }, []);
+}
+
+const around = (a: Box, b: Box): Box => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) });
 
 // ── Openings ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -280,116 +399,56 @@ function isDrawn({ x0, y0, x1, y1 }: Box, ink: Mask, w: number): boolean {
 
 // ── Rooms ─────────────────────────────────────────────────────────────────────────────────────────
 
-function piecesOf(walls: Mask, w: number, h: number, scale: number): Piece[] {
+/**
+ * Walls have a thickness and are never quite straight, so rooms are not read from the pixels one by
+ * one. The straight walls of all rooms give one set of lines, the lines divide the plan into tiles,
+ * and every tile goes to the space that fills it. Neighbours therefore share their walls exactly.
+ */
+function roomsBetween(walls: Mask, w: number, h: number, scale: number, reach: number): { readonly rooms: FoundRoom[]; readonly score: number } {
   const { labels, blobs } = blobsOf(walls, 0, w, h);
   const least = { w: MIN_ROOM_W * scale * 0.75, h: MIN_ROOM_H * scale * 0.75 };
   const spaces = blobs.filter((blob) => blob.x0 > 0 && blob.y0 > 0 && blob.x1 < w && blob.y1 < h && blob.x1 - blob.x0 >= least.w && blob.y1 - blob.y0 >= least.h && blob.area >= least.w * least.h);
-  const inside = spaces.filter((blob) => !surrounds(blob, spaces));
-  return largestGroup(inside.flatMap((blob) => fitSpace(blob, labels, w, least)), 16 * scale);
+  const inside = largestGroup(spaces.filter((blob) => !surrounds(blob, spaces)), 16 * scale);
+  if (!inside.length) return { rooms: [], score: 0 };
+  const whole = healed(labels, w, h, 10 * scale);
+  const turned = transpose(whole, w, h);
+  const xs = linesOf(inside.flatMap((blob) => straightEdges(whole, w, blob, scale)), reach);
+  const ys = linesOf(inside.flatMap((blob) => straightEdges(turned, h, { ...blob, x0: blob.y0, x1: blob.y1, y0: blob.x0, y1: blob.x1 }, scale)), reach);
+  const tiles = tilesOf(whole, walls, w, inside, xs, ys);
+  const found = inside.flatMap((_, index) => partsOf(tiles.owner, tiles.across, index).map((part) => ({ index, part })));
+  const rooms: FoundRoom[] = [];
+  const sizes: number[] = [];
+  let explained = 0;
+  for (const { index, part } of found) {
+    const room = fromOutline(part.outline.map(({ x, y }) => ({ x: xs[x], y: ys[y] })));
+    if (room.shape.w < least.w || room.shape.h < least.h) continue;
+    const own = part.tiles.reduce((sum, tile) => sum + tiles.filled[tile * inside.length + index], 0);
+    const open = part.tiles.reduce((sum, tile) => sum + tiles.open[tile], 0);
+    rooms.push(room);
+    sizes.push(own);
+    explained += own * (own / open) ** 3;
+  }
+  const total = sizes.reduce((sum, size) => sum + size, 0);
+  const sizeable = sizes.filter((size) => size >= total * SMALL_SHARE).length;
+  // Many small spaces mean furniture was taken for walls.
+  const score = rooms.length ? (explained / (w * h)) * (1 + 0.08 * Math.min(sizeable, 12)) * (sizeable / rooms.length) ** 0.5 : 0;
+  return { rooms, score };
 }
 
 /** The paper between a sheet's border and the building. */
 function surrounds(blob: Blob, others: readonly Blob[]): boolean {
   if (blob.area > boxArea(blob) * 0.6) return false;
   const held = others.filter((other) => other !== blob && other.x0 >= blob.x0 && other.y0 >= blob.y0 && other.x1 <= blob.x1 && other.y1 <= blob.y1);
-  return held.length > 0 && held.length >= (others.length - 1) / 2;
-}
-
-/** A space as a rectangle, an L, or, when it is neither, as several rectangles. */
-function fitSpace(blob: Blob, labels: Int32Array, w: number, least: { readonly w: number; readonly h: number }): Piece[] {
-  const bw = blob.x1 - blob.x0;
-  const bh = blob.y1 - blob.y0;
-  const space = new Uint8Array(bw * bh);
-  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) if (labels[(y + blob.y0) * w + x + blob.x0] === blob.id) space[y * bw + x] = 1;
-  const sums = integral(space, bw, bh);
-  const box = trimmed(sums, bw, bh);
-  const place = (piece: Piece): Piece => ({
-    fit: piece.fit,
-    x0: piece.x0 + blob.x0,
-    y0: piece.y0 + blob.y0,
-    x1: piece.x1 + blob.x0,
-    y1: piece.y1 + blob.y0,
-    cut: piece.cut && { corner: piece.cut.corner, x: piece.cut.x + blob.x0, y: piece.cut.y + blob.y0 },
-  });
-  const fill = sumIn(sums, bw, box) / boxArea(box);
-  if (fill >= 0.9) return [place({ ...box, fit: fill })];
-  const corner = bestCut(sums, bw, box);
-  if (corner.fit >= 0.9) return [place(corner)];
-  return rectangles(space, bw, bh, least).map(place);
-}
-
-/** Leaves out door recesses and other slivers along the edges. */
-function trimmed(sums: Float64Array, w: number, h: number): Box {
-  let [x0, y0, x1, y1] = [0, 0, w, h];
-  const sliver = (box: Box, across: number) => sumIn(sums, w, box) < across * 0.14;
-  while (y1 - y0 > 2 && sliver({ x0, y0, x1, y1: y0 + 1 }, x1 - x0)) y0++;
-  while (y1 - y0 > 2 && sliver({ x0, y0: y1 - 1, x1, y1 }, x1 - x0)) y1--;
-  while (x1 - x0 > 2 && sliver({ x0, y0, x1: x0 + 1, y1 }, y1 - y0)) x0++;
-  while (x1 - x0 > 2 && sliver({ x0: x1 - 1, y0, x1, y1 }, y1 - y0)) x1--;
-  return { x0, y0, x1, y1 };
-}
-
-function bestCut(sums: Float64Array, w: number, box: Box): Piece {
-  const total = boxArea(box);
-  const filled = sumIn(sums, w, box);
-  const bw = box.x1 - box.x0;
-  const bh = box.y1 - box.y0;
-  let best: Piece = { ...box, fit: filled / total };
-  for (const corner of CORNERS) {
-    for (let cw = Math.ceil(bw * 0.15); cw <= bw * 0.85; cw += 2) {
-      for (let ch = Math.ceil(bh * 0.15); ch <= bh * 0.85; ch += 2) {
-        const west = corner[1] === 'w';
-        const north = corner[0] === 'n';
-        const x = west ? box.x0 + cw : box.x1 - cw;
-        const y = north ? box.y0 + ch : box.y1 - ch;
-        const gone = { x0: west ? box.x0 : x, y0: north ? box.y0 : y, x1: west ? x : box.x1, y1: north ? y : box.y1 };
-        const fit = (filled + boxArea(gone) - 2 * sumIn(sums, w, gone)) / total;
-        if (fit > best.fit) best = { ...box, cut: { corner, x, y }, fit };
-      }
-    }
-  }
-  return best;
-}
-
-/** Takes the largest free rectangle until only leftovers remain. */
-function rectangles(space: Mask, w: number, h: number, least: { readonly w: number; readonly h: number }): Piece[] {
-  const pieces: Piece[] = [];
-  const left = space.slice();
-  const enough = space.reduce((sum, value) => sum + value, 0) * 0.07;
-  while (pieces.length < 6) {
-    const box = largestRectangle(left, w, h, least);
-    if (!box || boxArea(box) < enough) break;
-    pieces.push({ ...box, fit: 0.85 });
-    for (let y = box.y0; y < box.y1; y++) left.fill(0, y * w + box.x0, y * w + box.x1);
-  }
-  return pieces;
-}
-
-function largestRectangle(space: Mask, w: number, h: number, least: { readonly w: number; readonly h: number }): Box | null {
-  const heights = new Uint16Array(w + 1);
-  let best: Box | null = null;
-  for (let y = 0; y < h; y++) {
-    const stack: number[] = [];
-    for (let x = 0; x <= w; x++) {
-      if (x < w) heights[x] = space[y * w + x] ? heights[x] + 1 : 0;
-      while (stack.length && heights[stack[stack.length - 1]] >= heights[x]) {
-        const tall = heights[stack.pop() as number];
-        const x0 = stack.length ? stack[stack.length - 1] + 1 : 0;
-        if (tall >= least.h && x - x0 >= least.w && (!best || tall * (x - x0) > boxArea(best))) best = { x0, x1: x, y0: y + 1 - tall, y1: y + 1 };
-      }
-      stack.push(x);
-    }
-  }
-  return best;
+  return held.length > 0 && held.length >= (others.length - 1) * 0.8;
 }
 
 /** Rooms share walls, so boxes away from the rest are legends or title blocks. */
-function largestGroup(pieces: readonly Piece[], reach: number): Piece[] {
-  const left = new Set(pieces);
-  let best: { readonly area: number; readonly group: Piece[] } = { area: 0, group: [] };
-  for (const piece of pieces) {
-    if (!left.delete(piece)) continue;
-    const group = [piece];
+function largestGroup(spaces: readonly Blob[], reach: number): Blob[] {
+  const left = new Set(spaces);
+  let best: { readonly area: number; readonly group: Blob[] } = { area: 0, group: [] };
+  for (const space of spaces) {
+    if (!left.delete(space)) continue;
+    const group = [space];
     for (const member of group) {
       for (const other of left) {
         if (other.x0 - reach > member.x1 || other.x1 + reach < member.x0 || other.y0 - reach > member.y1 || other.y1 + reach < member.y0) continue;
@@ -403,69 +462,200 @@ function largestGroup(pieces: readonly Piece[], reach: number): Piece[] {
   return best.group;
 }
 
-// ── Tidying up ────────────────────────────────────────────────────────────────────────────────────
-
-function toRooms(pieces: readonly Piece[], wall: number): FoundRoom[] {
-  const x = aligner(pieces.flatMap((piece) => [piece.x0, piece.x1, ...(piece.cut ? [piece.cut.x] : [])]), wall);
-  const y = aligner(pieces.flatMap((piece) => [piece.y0, piece.y1, ...(piece.cut ? [piece.cut.y] : [])]), wall);
-  const rooms = pieces
-    .map((piece): FoundRoom => {
-      const shape = { x: x(piece.x0), y: y(piece.y0), w: x(piece.x1) - x(piece.x0), h: y(piece.y1) - y(piece.y0) };
-      if (!piece.cut) return { shape };
-      const { corner } = piece.cut;
-      const cut = { corner, w: Math.abs(x(piece.cut.x) - (corner[1] === 'w' ? shape.x : shape.x + shape.w)), h: Math.abs(y(piece.cut.y) - (corner[0] === 'n' ? shape.y : shape.y + shape.h)) };
-      return { shape, cut: fitCut(shape, cut) };
-    })
-    .filter(({ shape }) => shape.w > 0 && shape.h > 0);
-  return inReadingOrder(withoutOverlaps(rooms));
-}
-
-/** Both faces of a wall, and walls that are in line, land on one shared line. */
-function aligner(edges: readonly number[], reach: number): (edge: number) => number {
-  const lines = new Map<number, number>();
-  const sorted = [...new Set(edges)].sort((a, b) => a - b);
-  for (let start = 0; start < sorted.length; ) {
-    const group = sorted.slice(start).filter((edge) => edge - sorted[start] <= reach);
-    const line = Math.round((group[0] + group[group.length - 1]) / 2);
-    for (const edge of group) lines.set(edge, line);
-    start += group.length;
-  }
-  return (edge) => lines.get(edge) ?? edge;
-}
-
-/** Where two rooms still overlap, the plain one gives way. */
-function withoutOverlaps(rooms: readonly FoundRoom[]): FoundRoom[] {
-  const kept: FoundRoom[] = [];
-  const firstKept = (room: FoundRoom) => (room.cut ? 0 : 1);
-  for (const room of [...rooms].sort((a, b) => firstKept(a) - firstKept(b) || b.shape.w * b.shape.h - a.shape.w * a.shape.h)) {
-    let { shape } = room;
-    const blocked = kept.flatMap(roomRects);
-    if (room.cut) {
-      if (!roomRects(room).some((rect) => blocked.some((other) => overlap(rect, other)))) kept.push(room);
-      else kept.push(...roomRects(room).filter((rect) => !blocked.some((other) => overlap(rect, other))).map((rect) => ({ shape: rect })));
-      continue;
+/** Spaces without the thin lines drawn in them. */
+function healed(labels: Int32Array, w: number, h: number, widest: number): Int32Array {
+  const whole = labels.slice();
+  const heal = (from: number, step: number, length: number): void => {
+    let last = -1;
+    for (let at = 0; at < length; at++) {
+      const label = labels[from + at * step];
+      if (label < 0) continue;
+      if (last >= 0 && at - last > 1 && at - last <= widest + 1 && labels[from + last * step] === label) {
+        for (let gap = last + 1; gap < at; gap++) whole[from + gap * step] = label;
+      }
+      last = at;
     }
-    for (const other of blocked) if (overlap(shape, other)) shape = trimAway(shape, other);
-    if (shape.w * shape.h >= room.shape.w * room.shape.h * 0.4) kept.push({ shape });
+  };
+  for (let y = 0; y < h; y++) heal(y * w, 1, w);
+  for (let x = 0; x < w; x++) heal(x, w, h);
+  return whole;
+}
+
+/** Where a space has a long enough straight side that runs down the image. */
+function straightEdges(labels: Int32Array, w: number, { id, x0, y0, x1, y1 }: Blob, scale: number): number[] {
+  const lengths = new Uint32Array(x1 - x0 + 5);
+  for (let y = y0; y < y1; y++) {
+    let was = false;
+    for (let x = x0; x <= x1; x++) {
+      const is = x < x1 && labels[y * w + x] === id;
+      if (is !== was) lengths[x - x0 + 2]++;
+      was = is;
+    }
   }
-  return kept;
+  // A side that is not quite straight is spread over a few pixels.
+  const around = (at: number) => lengths[at - 2] + lengths[at - 1] + lengths[at] + lengths[at + 1] + lengths[at + 2];
+  const sides: { readonly at: number; readonly length: number }[] = [];
+  for (let at = 2; at < lengths.length - 2; at++) if (around(at) >= STRAIGHT * scale) sides.push({ at, length: around(at) });
+  const picked: number[] = [];
+  for (const { at } of sides.sort((a, b) => b.length - a.length)) if (!picked.some((other) => Math.abs(other - at) < 12 * scale)) picked.push(at);
+  return picked.map((at) => at - 2 + x0);
 }
 
-const overlap = (a: RoomShape, b: RoomShape) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-
-/** The largest part of a box that stays clear of another. */
-function trimAway({ x, y, w, h }: RoomShape, other: RoomShape): RoomShape {
-  const parts: RoomShape[] = [
-    { x, y, w: other.x - x, h },
-    { x: other.x + other.w, y, w: x + w - other.x - other.w, h },
-    { x, y, w, h: other.y - y },
-    { x, y: other.y + other.h, w, h: y + h - other.y - other.h },
-  ];
-  const size = (part: RoomShape) => (part.w > 0 && part.h > 0 ? part.w * part.h : 0);
-  const largest = parts.reduce((best, part) => (size(part) > size(best) ? part : best));
-  return size(largest) ? largest : { x, y, w: 0, h: 0 };
+/** Both faces of a wall, and walls that are in line, become one line. */
+function linesOf(edges: readonly number[], reach: number): number[] {
+  const sorted = [...new Set(edges)].sort((a, b) => a - b);
+  const lines: number[] = [];
+  for (let start = 0; start < sorted.length; ) {
+    let end = start;
+    while (end + 1 < sorted.length && sorted[end + 1] - sorted[start] <= reach) end++;
+    lines.push(Math.round((sorted[start] + sorted[end]) / 2));
+    start = end + 1;
+  }
+  return lines;
 }
 
+interface Tiles {
+  readonly across: number;
+  /** Which space a tile belongs to, or -1. */
+  readonly owner: Int32Array;
+  /** Pixels per tile and space. */
+  readonly filled: Uint32Array;
+  /** Pixels per tile that are not wall. */
+  readonly open: Uint32Array;
+}
+
+function tilesOf(labels: Int32Array, walls: Mask, w: number, spaces: readonly Blob[], xs: readonly number[], ys: readonly number[]): Tiles {
+  const across = Math.max(0, xs.length - 1);
+  const count = across * Math.max(0, ys.length - 1);
+  const filled = new Uint32Array(count * spaces.length);
+  const open = new Uint32Array(count);
+  /** Pixels per tile that are in none of the spaces, such as the yard or a closet. */
+  const other = new Uint32Array(count);
+  const owner = new Int32Array(count).fill(-1);
+  const indexOf = new Map(spaces.map((space, index) => [space.id, index]));
+  for (let tile = 0; tile < count; tile++) {
+    const [column, row] = [tile % across, Math.floor(tile / across)];
+    for (let y = ys[row]; y < ys[row + 1]; y++) {
+      for (let x = xs[column]; x < xs[column + 1]; x++) {
+        const label = labels[y * w + x];
+        if (label < 0 && walls[y * w + x]) continue;
+        open[tile]++;
+        const index = indexOf.get(label);
+        if (index === undefined) other[tile]++;
+        else filled[tile * spaces.length + index]++;
+      }
+    }
+    const size = (xs[column + 1] - xs[column]) * (ys[row + 1] - ys[row]);
+    let most = size * 0.4;
+    for (let index = 0; index < spaces.length; index++) {
+      const pixels = filled[tile * spaces.length + index];
+      if (pixels > most) [most, owner[tile]] = [pixels, index];
+    }
+  }
+  return { across, owner: withSolidTiles(owner, other, xs, ys), filled, open };
+}
+
+/** Tiles that are mostly a wall or a counter go to the space they share the longest side with. */
+function withSolidTiles(owner: Int32Array, other: Uint32Array, xs: readonly number[], ys: readonly number[]): Int32Array {
+  const across = xs.length - 1;
+  const result = owner.slice();
+  for (let tile = 0; tile < owner.length; tile++) {
+    const [column, row] = [tile % across, Math.floor(tile / across)];
+    const [wide, tall] = [xs[column + 1] - xs[column], ys[row + 1] - ys[row]];
+    if (owner[tile] >= 0 || other[tile] > wide * tall * 0.5) continue;
+    const sides = new Map<number, number>();
+    const add = (next: number, length: number) => {
+      const space = owner[next] ?? -1;
+      if (space >= 0) sides.set(space, (sides.get(space) ?? 0) + length);
+    };
+    if (column > 0) add(tile - 1, tall);
+    if (column < across - 1) add(tile + 1, tall);
+    add(tile - across, wide);
+    add(tile + across, wide);
+    const [longest] = [...sides].sort((a, b) => b[1] - a[1]);
+    if (longest) result[tile] = longest[0];
+  }
+  return result;
+}
+
+interface Part {
+  readonly tiles: readonly number[];
+  /** Corners in tile lines. */
+  readonly outline: readonly PlanPoint[];
+}
+
+/** The tiles of one space as connected parts without holes. */
+function partsOf(owner: Int32Array, across: number, index: number): Part[] {
+  const queue = [[...owner.keys()].filter((tile) => owner[tile] === index)];
+  const parts: Part[] = [];
+  for (let tiles = queue.pop(); tiles; tiles = queue.pop()) {
+    const [first, ...rest] = connected(tiles, across);
+    if (!first) continue;
+    queue.push(...rest);
+    const [outline, ...holes] = outlinesOf(first, across);
+    // A room around another one is split, because an outline cannot have a hole.
+    const hole = holes.find((points) => owner[points[0].y * across + points[0].x] >= 0 && owner[points[0].y * across + points[0].x] !== index);
+    if (hole) {
+      const edge = Math.min(...hole.map((point) => point.x));
+      queue.push(first.filter((tile) => tile % across <= edge), first.filter((tile) => tile % across > edge));
+    } else {
+      parts.push({ tiles: first, outline });
+    }
+  }
+  return parts;
+}
+
+/** Groups of tiles that touch, largest first. */
+function connected(tiles: readonly number[], across: number): number[][] {
+  const left = new Set(tiles);
+  const groups: number[][] = [];
+  for (const tile of tiles) {
+    if (!left.delete(tile)) continue;
+    const group = [tile];
+    for (const member of group) {
+      const column = member % across;
+      for (const next of [column > 0 ? member - 1 : -1, column < across - 1 ? member + 1 : -1, member - across, member + across]) if (left.delete(next)) group.push(next);
+    }
+    groups.push(group);
+  }
+  return groups.sort((a, b) => b.length - a.length);
+}
+
+/** The outer outline of a group of tiles, followed by its holes. */
+function outlinesOf(tiles: readonly number[], across: number): PlanPoint[][] {
+  const held = new Set(tiles);
+  const has = (x: number, y: number) => x >= 0 && x < across && held.has(y * across + x);
+  /** Sides with the group on their right, by where they start. */
+  const sides = new Map<string, { readonly from: PlanPoint; readonly dx: number; readonly dy: number }[]>();
+  const add = (x: number, y: number, dx: number, dy: number) => sides.set(`${x},${y}`, [...(sides.get(`${x},${y}`) ?? []), { from: { x, y }, dx, dy }]);
+  for (const tile of tiles) {
+    const [x, y] = [tile % across, Math.floor(tile / across)];
+    if (!has(x, y - 1)) add(x, y, 1, 0);
+    if (!has(x + 1, y)) add(x + 1, y, 0, 1);
+    if (!has(x, y + 1)) add(x + 1, y + 1, -1, 0);
+    if (!has(x - 1, y)) add(x, y + 1, 0, -1);
+  }
+  const loops: PlanPoint[][] = [];
+  for (const list of sides.values()) {
+    while (list.length) {
+      const corners: PlanPoint[] = [];
+      let side = list.pop();
+      while (side) {
+        const { from, dx, dy }: { readonly from: PlanPoint; readonly dx: number; readonly dy: number } = side;
+        corners.push(from);
+        const next = sides.get(`${from.x + dx},${from.y + dy}`) ?? [];
+        // Where two tiles only touch at a corner, turning right stays on the same one.
+        const right = next.findIndex((entry) => entry.dx === -dy && entry.dy === dx);
+        side = next.splice(right >= 0 ? right : 0, 1)[0];
+      }
+      loops.push(corners);
+    }
+  }
+  const reach = (points: readonly PlanPoint[]) => Math.max(...points.map((point) => point.x)) - Math.min(...points.map((point) => point.x));
+  return loops.sort((a, b) => reach(b) - reach(a));
+}
+
+/** Row by row, so numbered rooms are easy to find. */
 function inReadingOrder(rooms: readonly FoundRoom[]): FoundRoom[] {
   const left = [...rooms].sort((a, b) => a.shape.y - b.shape.y);
   const ordered: FoundRoom[] = [];

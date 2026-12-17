@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { TsFloorDeviceIcon } from '../../../shared/ui/floor-map/floor-device-icon';
 import { FLOOR_DEVICE_TYPES } from '../../../shared/ui/floor-map/floor-map.devices';
 import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
@@ -7,36 +7,34 @@ import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
 import { Segmented, Toaster } from '@iotility/shared-ui';
 import { planToFloorMap } from '../workspace/sb-floor-map';
 import { WorkspaceLinks } from '../workspace/sb-links';
+import { LockedPdfError, PlanPdf, isPdf, openPlanPdf } from '../workspace/plan-pdf';
 import { FloorPlanStore, PlanImage, readPlanImage, readPlanRooms } from '../workspace/sb-plan-store';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { usualCapacity } from '../workspace/sb.floor-plans';
-import { count } from '../workspace/sb.format';
-import { RoomCut, RoomKind } from '../workspace/sb.model';
-import { PlanDeviceType, fitCut, isMeter, isUnplaced, removeRoom, updateDevice, updateRoom } from '../workspace/sb.plans';
+import { ROOM_KIND_LABEL, count } from '../workspace/sb.format';
+import { RoomCorner, RoomKind } from '../workspace/sb.model';
+import { PlanDeviceType, isMeter, isUnplaced, lShape, missingCorner, removeRoom, replaceRooms, updateDevice, updateRoom } from '../workspace/sb.plans';
 import { CopyFloorDialog } from './copy-floor-dialog';
 import { DEVICE_DRAG, Placing, PlanCanvas, PlanTool } from './plan-canvas';
+import { PdfPageDialog } from './pdf-page-dialog';
 import { FloorStatus, PlanEditor, planDeviceLabel } from './plan-editor';
 import { VersionsDialog } from './versions-dialog';
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+/** Only one page is kept, as an image, so a PDF may be larger. */
+const MAX_PDF_BYTES = 40 * 1024 * 1024;
 
 type PlanView = 'draw' | 'preview' | '3d';
 type Panel = 'rooms' | 'devices';
 type Dialog = 'copy' | 'versions' | null;
 
-const KIND_LABEL: Record<RoomKind, string> = {
-  office: 'Office',
-  meeting: 'Meeting room',
-  'open-plan': 'Open plan',
-  lobby: 'Lobby',
-  pantry: 'Pantry',
-  restroom: 'Restroom',
-  server: 'Server room',
-  core: 'Stairs & lifts',
-  focus: 'Focus room',
-  boardroom: 'Boardroom',
-  corridor: 'Corridor',
-};
+interface KindGroup {
+  readonly label: string;
+  readonly kinds: readonly RoomKind[];
+}
+const HOME_ROOMS: KindGroup = { label: 'Home', kinds: ['living', 'dining', 'kitchen', 'bedroom', 'bathroom', 'wardrobe', 'laundry', 'balcony', 'garage'] };
+const WORK_ROOMS: KindGroup = { label: 'Workplace', kinds: ['office', 'meeting', 'open-plan', 'boardroom', 'focus', 'lobby', 'pantry', 'restroom', 'server'] };
+const SHARED_ROOMS: KindGroup = { label: 'Any building', kinds: ['corridor', 'core', 'storage'] };
 const STATUS_LABEL: Record<FloorStatus, string> = { empty: 'No plan', draft: 'Draft', live: 'Published' };
 const DEVICE_TYPES = Object.keys(FLOOR_DEVICE_TYPES) as PlanDeviceType[];
 /** A device list may name a type by its key or by the label shown here. */
@@ -49,7 +47,7 @@ const TYPE_BY_NAME: Readonly<Record<string, PlanDeviceType>> = Object.fromEntrie
  */
 @Component({
   selector: 'app-floor-plan-builder-page',
-  imports: [TsPageHeader, Segmented, TsIcon, TsFloorMap, TsFloorDeviceIcon, PlanCanvas, CopyFloorDialog, VersionsDialog],
+  imports: [TsPageHeader, Segmented, TsIcon, TsFloorMap, TsFloorDeviceIcon, PlanCanvas, CopyFloorDialog, VersionsDialog, PdfPageDialog],
   templateUrl: './floor-plan-builder-page.html',
   styleUrl: './floor-plan-builder-page.css',
   providers: [PlanEditor],
@@ -67,10 +65,11 @@ export class FloorPlanBuilderPage {
   protected readonly count = count;
   protected readonly planDeviceLabel = planDeviceLabel;
   protected readonly statusLabel = STATUS_LABEL;
-  protected readonly kindLabel = KIND_LABEL;
-  protected readonly kinds = Object.keys(KIND_LABEL) as RoomKind[];
+  protected readonly kindLabel = ROOM_KIND_LABEL;
+  /** What the building is used for comes first. */
+  protected readonly kindGroups = computed(() => (this.store.site().residential ? [HOME_ROOMS, WORK_ROOMS, SHARED_ROOMS] : [WORK_ROOMS, HOME_ROOMS, SHARED_ROOMS]));
   protected readonly deviceTypes = DEVICE_TYPES;
-  protected readonly corners: readonly { readonly id: RoomCut['corner']; readonly label: string }[] = [
+  protected readonly corners: readonly { readonly id: RoomCorner; readonly label: string }[] = [
     { id: 'nw', label: 'Top left' },
     { id: 'ne', label: 'Top right' },
     { id: 'sw', label: 'Bottom left' },
@@ -93,11 +92,19 @@ export class FloorPlanBuilderPage {
   protected readonly dialog = signal<Dialog>(null);
   protected readonly image = signal<PlanImage | null>(null);
   protected readonly finding = signal(false);
+  /** The PDF whose page is being picked. */
+  protected readonly pdf = signal<PlanPdf | null>(null);
+  protected readonly readingPdf = signal(false);
+  protected readonly choosingPage = computed(() => ((this.pdf()?.pages ?? 0) > 1 ? this.pdf() : null));
   protected readonly importIssues = signal<readonly string[]>([]);
 
   protected readonly floors = computed(() => this.store.siteFloors().map((floor) => ({ ...floor, status: this.editor.statusOf(floor.id) })));
   protected readonly copySources = computed(() => this.floors().filter((floor) => floor.id !== this.store.floorId() && floor.status !== 'empty'));
   protected readonly blank = computed(() => !this.image() && !this.editor.plan().rooms.length && this.tool() === 'select');
+  protected readonly missingCorner = computed(() => {
+    const room = this.editor.room();
+    return room && missingCorner(room);
+  });
   protected readonly preview = computed(() => planToFloorMap(this.store.floor(), this.editor.plan()));
   protected readonly unplaced = computed(() => this.editor.plan().devices.filter(isUnplaced));
   protected readonly placed = computed(() => {
@@ -115,6 +122,7 @@ export class FloorPlanBuilderPage {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.closePdf());
     effect(() => {
       const floorId = this.store.floorId();
       untracked(() => {
@@ -176,11 +184,9 @@ export class FloorPlanBuilderPage {
     this.patchRoom({ capacity: Math.max(0, Math.round(Number(value(event)) || 0)) });
   }
 
-  protected setCut(corner: RoomCut['corner'] | null): void {
+  protected setShape(corner: RoomCorner | null): void {
     const room = this.editor.room();
-    if (!room) return;
-    const { w, h } = room.cut ?? { w: room.shape.w * 0.4, h: room.shape.h * 0.4 };
-    this.patchRoom({ cut: corner ? fitCut(room.shape, { corner, w, h }) : undefined });
+    if (room) this.patchRoom({ corners: corner ? lShape(room.shape, corner) : undefined });
   }
 
   private patchRoom(patch: Parameters<typeof updateRoom>[2]): void {
@@ -191,6 +197,15 @@ export class FloorPlanBuilderPage {
   protected deleteRoom(id: string): void {
     this.editor.commit(removeRoom(this.editor.plan(), id));
     this.editor.selection.set(null);
+  }
+
+  protected deleteAllRooms(): void {
+    const plan = this.editor.plan();
+    this.editor.commit(replaceRooms(plan, []));
+    this.editor.selection.set(null);
+    this.placing.set(null);
+    const kept = plan.devices.length ? ' The devices stay in the Devices list.' : '';
+    this.toast.info(`${count(plan.rooms.length, 'room')} deleted`, `Undo brings them back.${kept}`);
   }
 
   // ── Devices ────────────────────────────────────────────────────────────────────────────────────
@@ -242,8 +257,19 @@ export class FloorPlanBuilderPage {
   }
 
   protected deleteDevice(id: string): void {
+    this.dropDevices([id]);
+  }
+
+  protected deleteDevices(devices: readonly { readonly id: string }[]): void {
+    this.dropDevices(devices.map((device) => device.id));
+    this.placing.set(null);
+    this.toast.info(`${count(devices.length, 'device')} deleted`, 'Undo brings them back.');
+  }
+
+  private dropDevices(ids: readonly string[]): void {
     const plan = this.editor.plan();
-    this.editor.commit({ ...plan, devices: plan.devices.filter((device) => device.id !== id) });
+    const dropped = new Set(ids);
+    this.editor.commit({ ...plan, devices: plan.devices.filter((device) => !dropped.has(device.id)) });
     this.editor.selection.set(null);
   }
 
@@ -280,28 +306,72 @@ export class FloorPlanBuilderPage {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (file) void this.useImage(file);
+    if (file) void this.useFile(file);
   }
 
-  protected async useImage(file: File): Promise<void> {
+  protected async useFile(file: File): Promise<void> {
+    if (isPdf(file)) return this.openPdf(file);
     if (!file.type.startsWith('image/')) {
-      this.toast.warning('Unsupported file', 'Choose a PNG, JPG or SVG floor plan.');
+      this.toast.warning('Unsupported file', 'Choose a PDF, PNG, JPG or SVG floor plan.');
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
       this.toast.warning('Image too large', 'Pick an image under 8 MB.');
       return;
     }
+    await this.useImage(() => readPlanImage(file));
+  }
+
+  private async openPdf(file: File): Promise<void> {
+    if (this.readingPdf()) return;
+    if (file.size > MAX_PDF_BYTES) {
+      this.toast.warning('PDF too large', 'Pick a PDF under 40 MB.');
+      return;
+    }
+    const floorId = this.store.floorId();
+    this.readingPdf.set(true);
+    try {
+      const pdf = await openPlanPdf(file);
+      if (floorId !== this.store.floorId()) return void pdf.close();
+      this.closePdf();
+      this.pdf.set(pdf);
+    } catch (error) {
+      if (error instanceof LockedPdfError) this.toast.warning('PDF is locked', 'Save a copy without a password, then upload that.');
+      else this.toast.warning('Could not read the PDF', 'Try another file, or export the plan as an image.');
+    } finally {
+      this.readingPdf.set(false);
+    }
+    if (this.pdf()?.pages === 1) await this.usePage(1);
+  }
+
+  protected async usePage(page: number): Promise<void> {
+    const pdf = this.pdf();
+    if (!pdf) return;
+    this.pdf.set(null);
+    this.readingPdf.set(true);
+    try {
+      await this.useImage(() => pdf.image(page).finally(() => this.readingPdf.set(false)));
+    } finally {
+      void pdf.close();
+    }
+  }
+
+  protected closePdf(): void {
+    void this.pdf()?.close();
+    this.pdf.set(null);
+  }
+
+  private async useImage(read: () => Promise<PlanImage>): Promise<void> {
     const floorId = this.store.floorId();
     try {
-      const image = await readPlanImage(file);
+      const image = await read();
       this.plans.saveImage(floorId, image);
       if (floorId !== this.store.floorId()) return;
       this.image.set(image);
       this.setTool('select');
       if (this.editor.plan().rooms.length) this.toast.success('Plan image added', 'Press Find rooms to replace the current rooms with the ones on the image.');
     } catch {
-      this.toast.warning('Could not read the image', 'Try another file.');
+      this.toast.warning('Could not read the plan', 'Try another file.');
       return;
     }
     if (!this.editor.plan().rooms.length) await this.findRooms();
@@ -361,9 +431,11 @@ export class FloorPlanBuilderPage {
   }
 
   protected discard(): void {
+    const hadImage = !!this.image();
     this.editor.discard();
     this.editor.selection.set(null);
-    this.toast.info('Draft discarded', 'Undo brings it back.');
+    this.clearImage();
+    this.toast.info('Draft discarded', hadImage ? 'The plan image is removed too. Undo brings back the rooms and devices.' : 'Undo brings it back.');
   }
 
   protected restore(versionId: string): void {

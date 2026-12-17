@@ -31,6 +31,8 @@ export default withNativeFederation({
     'rxjs/fetch',
     'rxjs/testing',
     'rxjs/webSocket',
+    // Bundled with the editor and loaded when someone opens a PDF.
+    'pdfjs-dist',
     // Add further packages you don't need at runtime
   ],
 

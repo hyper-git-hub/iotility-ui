@@ -6,22 +6,8 @@ import { TsLightColor } from '../../../shared/ui/light-color/light-color';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { WorkspaceLinks } from '../workspace/sb-links';
 import { CommandOutcome, Device, Room } from '../workspace/sb.model';
-import { OUTCOME_LABEL, SEVERITY_LABEL, ago, airBand, deviceReadingText, duration, mmss, until } from '../workspace/sb.format';
+import { OUTCOME_LABEL, ROOM_KIND_LABEL, SEVERITY_LABEL, ago, airBand, deviceReadingText, duration, mmss, until } from '../workspace/sb.format';
 import { deviceTypeLabel } from '../workspace/sb.seed';
-
-const ROOM_KIND: Record<Room['kind'], string> = {
-  office: 'Private office',
-  meeting: 'Meeting room',
-  'open-plan': 'Open-plan workspace',
-  lobby: 'Lobby',
-  pantry: 'Pantry',
-  restroom: 'Restrooms',
-  server: 'Server room',
-  core: 'Core & stairs',
-  focus: 'Focus pods',
-  boardroom: 'Board room',
-  corridor: 'Corridor',
-};
 
 /**
  * Everything about one room: live count with its freshness, comfort readings, the lights and
@@ -41,7 +27,7 @@ export class RoomPanel {
 
   protected readonly store = inject(SmartBuildingStore);
   protected readonly links = inject(WorkspaceLinks);
-  protected readonly kindLabel = ROOM_KIND;
+  protected readonly kindLabel = ROOM_KIND_LABEL;
   protected readonly typeLabel = deviceTypeLabel;
   protected readonly reading = deviceReadingText;
   protected readonly outcomeLabel = OUTCOME_LABEL;

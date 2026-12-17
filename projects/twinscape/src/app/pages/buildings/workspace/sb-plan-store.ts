@@ -1,7 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Toaster } from '@iotility/shared-ui';
 import { FoundRoom, findRooms } from './plan-walls';
-import { FloorPlan, PLAN_H, PLAN_W, fitCut } from './sb.plans';
+import { RoomCorner } from './sb.model';
+import { FloorPlan, PLAN_H, PLAN_W, PlannedRoom, fromOutline, lShape, roomOutline } from './sb.plans';
 
 export interface PlanVersion {
   readonly id: string;
@@ -26,7 +27,7 @@ export interface PlanImage {
 const PLANS_KEY = 'twinscape:floor-plans';
 const IMAGE_KEY = 'twinscape:plan-image:';
 const MAX_VERSIONS = 6;
-const MAX_IMAGE_SIDE = 1600;
+export const MAX_IMAGE_SIDE = 1600;
 /** Enough to tell walls from thin lines, and small enough to search in a moment. */
 const SEARCH_SIDE = 1000;
 const NO_RECORD: PlanRecord = { versions: [] };
@@ -94,9 +95,16 @@ export class FloorPlanStore {
   }
 }
 
+/** Plans saved before rooms had corner points hold an L-shape as the size of its missing corner. */
+function withCorners(_key: string, value: unknown): unknown {
+  if (!value || typeof value !== 'object' || !('cut' in value)) return value;
+  const { cut, ...room } = value as PlannedRoom & { readonly cut: { readonly corner: RoomCorner; readonly w: number; readonly h: number } };
+  return { ...room, corners: lShape(room.shape, cut.corner, cut) };
+}
+
 function load(): Record<string, PlanRecord> {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(PLANS_KEY) ?? '{}');
+    const parsed: unknown = JSON.parse(localStorage.getItem(PLANS_KEY) ?? '{}', withCorners);
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, PlanRecord>) : {};
   } catch {
     return {};
@@ -122,11 +130,13 @@ export async function readPlanImage(file: File): Promise<PlanImage> {
     context.fillStyle = '#fff';
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(picture, 0, 0, canvas.width, canvas.height);
-    return { src: canvas.toDataURL('image/webp', 0.82), name: file.name, opacity: 0.7 };
+    return toPlanImage(canvas, file.name);
   } finally {
     URL.revokeObjectURL(url);
   }
 }
+
+export const toPlanImage = (canvas: HTMLCanvasElement, name: string): PlanImage => ({ src: canvas.toDataURL('image/webp', 0.82), name, opacity: 0.7 });
 
 /** Rooms found on a plan image, placed the way the editor shows the image: whole and centred on the sheet. */
 export async function readPlanRooms({ src }: PlanImage): Promise<FoundRoom[]> {
@@ -148,8 +158,5 @@ export async function readPlanRooms({ src }: PlanImage): Promise<FoundRoom[]> {
   const scale = Math.min(PLAN_W / w, PLAN_H / h);
   const x = (edge: number) => Math.round((PLAN_W - w * scale) / 2 + edge * scale);
   const y = (edge: number) => Math.round((PLAN_H - h * scale) / 2 + edge * scale);
-  return findRooms({ w, h, data: gray }).map((room) => {
-    const shape = { x: x(room.shape.x), y: y(room.shape.y), w: x(room.shape.x + room.shape.w) - x(room.shape.x), h: y(room.shape.y + room.shape.h) - y(room.shape.y) };
-    return { shape, cut: room.cut && fitCut(shape, { ...room.cut, w: room.cut.w * scale, h: room.cut.h * scale }) };
-  });
+  return findRooms({ w, h, data: gray }).map((room) => fromOutline(roomOutline(room).map((point) => ({ x: x(point.x), y: y(point.y) }))));
 }

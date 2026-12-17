@@ -1,4 +1,4 @@
-import { FloorPlan, PlannedRoom, checkPlan, copyPlan, coresAlign, isUnplaced, matchCores, moveRoom, parseDeviceList, placeDevice, removeRoom, roomAt, roomOutline, roomRects, snapEdge, snapSpan, updateRoom } from './sb.plans';
+import { FloorPlan, PlannedRoom, checkPlan, copyPlan, coresAlign, isUnplaced, lShape, matchCores, missingCorner, moveCorner, moveRoom, parseDeviceList, placeDevice, removeRoom, roomAt, roomOutline, roomRects, snapEdge, snapSpan, stretchRoom, updateRoom } from './sb.plans';
 
 const room = (id: string, x: number, y: number, w: number, h: number, extra: Partial<PlannedRoom> = {}): PlannedRoom => ({ id, name: id, kind: 'office', capacity: 4, shape: { x, y, w, h }, ...extra });
 const plan = (rooms: PlannedRoom[], devices: FloorPlan['devices'] = []): FloorPlan => ({ rooms, devices });
@@ -9,19 +9,29 @@ const counter = () => {
 };
 
 describe('floor plans', () => {
-  it('cuts each corner out of an L-shaped room', () => {
+  it('leaves each corner out of an L-shaped room', () => {
+    const shape = { x: 0, y: 0, w: 100, h: 100 };
     for (const corner of ['nw', 'ne', 'sw', 'se'] as const) {
-      const shaped = room('a', 0, 0, 100, 100, { cut: { corner, w: 40, h: 30 } });
+      const shaped = room('a', 0, 0, 100, 100, { corners: lShape(shape, corner, { w: 40, h: 30 }) });
       expect(roomRects(shaped).reduce((total, { w, h }) => total + w * h, 0)).withContext(corner).toBe(8800);
-      expect(roomOutline(shaped).length).withContext(corner).toBe(6);
+      expect(missingCorner(shaped)).withContext(corner).toBe(corner);
       const gone = { x: corner[1] === 'w' ? 10 : 90, y: corner[0] === 'n' ? 10 : 90 };
       expect(roomAt(plan([shaped]), gone)).withContext(corner).toBeUndefined();
       expect(roomAt(plan([shaped]), { x: 50, y: 50 })?.id).withContext(corner).toBe('a');
     }
   });
 
+  it('moves one corner of a room, but never across another wall', () => {
+    const shaped = room('a', 10, 20, 200, 200, { corners: lShape({ x: 10, y: 20, w: 200, h: 200 }, 'se', { w: 80, h: 60 }) });
+    const inner = roomOutline(shaped).findIndex(({ x, y }) => x === 130 && y === 160);
+    const moved = moveCorner(shaped, inner, { x: 150, y: 120 });
+    expect(moved && roomRects(moved).reduce((total, { w, h }) => total + w * h, 0)).toBe(40000 - 60 * 100);
+    expect(moveCorner(shaped, inner, { x: 0, y: 120 })).toBeNull();
+    expect(roomOutline(stretchRoom(shaped, { x: 0, y: 0, w: 100, h: 100 }))).toContain({ x: 60, y: 70 });
+  });
+
   it('lets a room fill the missing corner of an L without calling it an overlap', () => {
-    const shaped = room('a', 0, 0, 100, 100, { cut: { corner: 'ne', w: 40, h: 30 } });
+    const shaped = room('a', 0, 0, 100, 100, { corners: lShape({ x: 0, y: 0, w: 100, h: 100 }, 'ne', { w: 40, h: 30 }) });
     expect(checkPlan(plan([shaped, room('b', 60, 0, 40, 30)]))).toEqual([]);
     expect(checkPlan(plan([shaped, room('b', 50, 0, 50, 30)]))[0].level).toBe('error');
   });

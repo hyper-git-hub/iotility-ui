@@ -19,7 +19,7 @@ const NAME_LINE = 14;
 
 /** Ways through a floor: doors open onto these first. Lower is preferred. */
 const CIRCULATION: Readonly<Record<string, number>> = { corridor: 0, hall: 0, lobby: 1, living: 1 };
-const WINDOWLESS: ReadonlySet<string> = new Set(['core', 'server', 'restroom']);
+const WINDOWLESS: ReadonlySet<string> = new Set(['core', 'server', 'restroom', 'wardrobe', 'storage']);
 
 type Side = 'top' | 'bottom' | 'left' | 'right';
 

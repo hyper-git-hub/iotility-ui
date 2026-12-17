@@ -121,6 +121,16 @@
 								"glob": "mapbox-gl-rtl-text.js",
 								"input": "node_modules/@mapbox/mapbox-gl-rtl-text/dist",
 								"output": "assets/fleetpoint/vendor"
+							},
+							{
+								"glob": "pdf.worker.min.mjs",
+								"input": "node_modules/pdfjs-dist/legacy/build",
+								"output": "assets/twinscape/pdf"
+							},
+							{
+								"glob": "{cmaps,standard_fonts,wasm}/**/*",
+								"input": "node_modules/pdfjs-dist",
+								"output": "assets/twinscape/pdf"
 							}
 						],
 						"styles": [
@@ -435,6 +445,16 @@
 								"glob": "mapbox-gl-rtl-text.js",
 								"input": "node_modules/@mapbox/mapbox-gl-rtl-text/dist",
 								"output": "assets/fleetpoint/vendor"
+							},
+							{
+								"glob": "pdf.worker.min.mjs",
+								"input": "node_modules/pdfjs-dist/legacy/build",
+								"output": "assets/twinscape/pdf"
+							},
+							{
+								"glob": "{cmaps,standard_fonts,wasm}/**/*",
+								"input": "node_modules/pdfjs-dist",
+								"output": "assets/twinscape/pdf"
 							}
 						],
 						"styles": [

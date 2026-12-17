@@ -49,6 +49,8 @@ export interface BuildingSite {
   readonly zoneLabel: string;
   /** Just added: its meters and counters have no history to report yet. */
   readonly commissioning?: boolean;
+  /** A home, so the floor plan editor offers house rooms first. */
+  readonly residential?: boolean;
 }
 
 export const SITES: readonly BuildingSite[] = [
@@ -93,7 +95,7 @@ export function floorsFor(site: BuildingSite): Floor[] {
 }
 
 /** Rooms where people are counted and automation can act. */
-export const COUNTED: ReadonlySet<RoomKind> = new Set(['office', 'meeting', 'open-plan', 'lobby', 'pantry', 'focus', 'boardroom']);
+export const COUNTED: ReadonlySet<RoomKind> = new Set(['office', 'meeting', 'open-plan', 'lobby', 'pantry', 'focus', 'boardroom', 'living', 'dining', 'kitchen', 'bedroom']);
 
 /** Rough working-day occupancy curve by local hour (0–1). */
 export function dayCurve(hour: number): number {

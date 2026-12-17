@@ -88,6 +88,8 @@ export type FittingKind =
   | 'bath'
   | 'bed'
   | 'rack'
+  | 'washer'
+  | 'car'
   | 'stairs'
   | 'lift';
 
