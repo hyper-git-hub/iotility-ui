@@ -58,10 +58,15 @@
 .run-edit textarea {
   @apply resize-none;
 }
-.cancel-run {
-  @apply text-danger;
+/* Footer: Cancel Run on its own at the left (it ends the run), Close and Save Changes on the
+   right. Each keeps its natural width and one line, instead of the global equal-width split. */
+.form-actions > button {
+  @apply flex-none whitespace-nowrap;
 }
-/* Tunes the shared modal so the date picker isn't clipped (see shared/modal/modal.css). */
+.cancel-run {
+  @apply mr-auto border-danger/30 text-danger hover:border-danger hover:bg-danger/5 hover:text-danger dark:border-danger/40 dark:text-danger;
+}
+/* Tunes the shared modal so the date picker isn't clipped (see shared-ui modal.css). */
 :host {
   --modal-overflow: visible;
   --modal-content-overflow: visible;
