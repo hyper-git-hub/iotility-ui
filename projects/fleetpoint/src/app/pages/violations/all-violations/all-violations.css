@@ -414,19 +414,6 @@ tbody tr.critical td:first-child {
 .footage-link {
   @apply mt-2 inline-flex text-[10px] font-semibold text-brand-600 transition-colors hover:text-brand-700 dark:text-brand-300;
 }
-.map-progress {
-  @apply ml-1 not-italic text-muted dark:text-brand-300;
-}
-/* Map size switch (2K / 5K): a compact segmented control beside the count. */
-.map-limit {
-  @apply ml-auto mr-3 flex rounded-lg bg-canvas p-0.5 dark:bg-dark-canvas;
-}
-.map-limit button {
-  @apply h-6 cursor-pointer rounded-md px-2 text-[10px] font-semibold text-muted transition-colors hover:text-ink dark:text-brand-300 dark:hover:text-white;
-}
-.map-limit button.active {
-  @apply bg-white text-brand-600 shadow-sm dark:bg-dark-surface dark:text-white;
-}
 /* Map point picked outside the loaded page: its details are fetched on click. */
 .violation-details .detail-state {
   @apply flex items-center gap-2;

@@ -781,7 +781,7 @@ export class TripReplayPage implements OnInit, OnDestroy {
       .flatMap((record, index): TripReplayEvent[] => {
         const lat = Number(record.latitude);
         const lng = Number(record.longitude);
-        const label = record.name || record.violation_type || 'Violation';
+        const label = record.violation_name || record.violation_type || 'Violation';
         const positionIndex = this.nearestPosition(positions, lat, lng);
         const bucket = `${label}|${positionIndex}`;
         if (seen.has(bucket)) return [];
@@ -797,7 +797,7 @@ export class TripReplayPage implements OnInit, OnDestroy {
             type: 'violation' as const,
             positionIndex,
             detail: `${record.description || label}${speed ? ` · ${speed} km/h` : ''}${when}`,
-            icon: this.violationIcon(record.violation_type || record.name || ''),
+            icon: this.violationIcon(record.violation_type || ''),
           },
         ];
       });

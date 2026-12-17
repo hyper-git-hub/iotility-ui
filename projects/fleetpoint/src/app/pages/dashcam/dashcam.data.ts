@@ -178,10 +178,6 @@ function eventFootage(record: DashcamViolationRecord): DashcamFootage[] {
   return record.file_name ? [{ camera: 'Front', url: DASHCAM_MEDIA_URL + record.file_name }] : [];
 }
 
-function routeName(record: DashcamViolationRecord): string | null | undefined {
-  if (record.route_name) return record.route_name;
-  return typeof record.route === 'string' ? record.route : record.route?.name;
-}
 
 export function toDashcamEvent(
   record: DashcamViolationRecord,
@@ -207,7 +203,7 @@ export function toDashcamEvent(
     vehicle: text(record.vehicle_name),
     fleet: text(record.fleet_name),
     job: text(record.job_name),
-    route: text(routeName(record)),
+    route: text(record.route_name),
     location: text(record.location),
     speed: num(record.speed),
     scoreImpact: num(record.score_impact),

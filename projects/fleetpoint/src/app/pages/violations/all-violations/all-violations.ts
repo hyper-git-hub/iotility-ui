@@ -1,7 +1,7 @@
-import { Component, OnDestroy, OnInit, computed, effect, signal, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, signal, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import { catchError, finalize, Observable, of, Subscription, switchMap, throwError, timeout } from 'rxjs';
+import { catchError, finalize, Observable, of, Subscription, switchMap, throwError } from 'rxjs';
 import {
   DataTable,
   DataTableSkeleton,
@@ -12,7 +12,6 @@ import {
   FilterChangeEvent,
   FilterDropdown,
   Skeleton,
-  Tooltip,
   TableColumn,
   TableRow,
 } from '@iotility/shared-ui';
@@ -64,11 +63,9 @@ export interface ViolationDisplay {
   type: string;
   /** Alert title from the API, e.g. "Speed Violation Alert". */
   title: string;
-  /** Title Case; the row's `category`, else derived from the type (VIOLATION_TYPE_MAP). */
+  /** Title Case category, severity and source from the row. */
   category: string;
-  /** Title Case; the row's `severity`, else derived from type and speed. */
   severity: string;
-  /** Title Case; the row's `source`, else DashCam when the event carries footage, otherwise Telematics. */
   source: string;
   driver: string;
   vehicle: string;
@@ -104,27 +101,6 @@ export interface ViolationDisplay {
   partial?: boolean;
 }
 
-const VIOLATION_TYPE_MAP: Record<string, { label: string; category: string; severity: string }> = {
-  Speed: { label: 'Speed', category: 'Speeding', severity: 'Critical' },
-  HarshBraking: { label: 'Harsh Braking', category: 'Behaviour', severity: 'Medium' },
-  HarshAcceleration: { label: 'Harsh Acceleration', category: 'Behaviour', severity: 'Medium' },
-  SharpTurn: { label: 'Sharp Turning', category: 'Behaviour', severity: 'Medium' },
-  Idle: { label: 'Idle', category: 'Behaviour', severity: 'Low' },
-  TerritoryViolation: { label: 'Territory Violation', category: 'Geozone', severity: 'High' },
-  RoadDeparture: { label: 'Road Departure', category: 'Safety', severity: 'High' },
-  ForwardCollision: { label: 'Forward Collision', category: 'Safety', severity: 'Critical' },
-  Geozone: { label: 'Geozone', category: 'Geozone', severity: 'High' },
-  InZone: { label: 'In Zone', category: 'Geozone', severity: 'High' },
-  OutOfZone: { label: 'Out of Zone', category: 'Geozone', severity: 'High' },
-};
-
-/** Filter values used when GET /violation/types fails (option ids are the API's lowercase values). */
-const STATIC_CATEGORIES = ['speeding', 'behaviour', 'safety', 'compliance', 'geozone'];
-const STATIC_SEVERITIES = ['critical', 'high', 'medium', 'low'];
-const STATIC_SOURCES = ['telematics', 'dashcam', 'manual'];
-const STATIC_REVIEW_STATUSES = ['pending', 'acknowledged', 'confirmed', 'false_positive'];
-/** How long the first list load waits for the type catalogue before using the static options. */
-const TYPES_WAIT_MS = 5000;
 type FilterControl = 'category' | 'severity' | 'source' | 'review';
 
 function filterOptions(allLabel: string, values: string[]): DropdownOption[] {
@@ -134,19 +110,6 @@ function filterOptions(allLabel: string, values: string[]): DropdownOption[] {
 
 /** One page of the list per request. */
 const PAGE_SIZE = 25;
-/** The map loads its own, larger set in the background: batches of 250, one request at a time. */
-const MAP_BATCH_SIZE = 250;
-/** The user picks how many the map holds (remembered per browser); more fills slower, never laggier. */
-const MAP_LIMIT_OPTIONS = [2000, 5000];
-const MAP_LIMIT_STORAGE_KEY = 'fleetpoint:violation-map-limit';
-function storedMapLimit(): number {
-  try {
-    const stored = Number(localStorage.getItem(MAP_LIMIT_STORAGE_KEY));
-    return MAP_LIMIT_OPTIONS.includes(stored) ? stored : MAP_LIMIT_OPTIONS[0];
-  } catch {
-    return MAP_LIMIT_OPTIONS[0];
-  }
-}
 /** Recently visited pages are kept briefly so paging back is instant, without keeping stale data around. */
 const PAGE_CACHE_SIZE = 8;
 const PAGE_CACHE_TTL_MS = 60_000;
@@ -158,7 +121,7 @@ interface CachedPage {
 
 @Component({
   selector: 'app-all-violations',
-  imports: [DataTable, DataTableBottomPanel, DataTableCellTemplate, DataTableSkeleton, FilterBar, Skeleton, Tooltip, ViolationMap],
+  imports: [DataTable, DataTableBottomPanel, DataTableCellTemplate, DataTableSkeleton, FilterBar, Skeleton, ViolationMap],
   templateUrl: './all-violations.html',
   styleUrl: './all-violations.css',
 })
@@ -176,24 +139,16 @@ export class AllViolations implements OnInit, OnDestroy {
   protected readonly severity = signal('all');
   protected readonly source = signal('all');
   protected readonly review = signal('all');
-  protected readonly categoryOptions = signal(filterOptions('All Categories', STATIC_CATEGORIES));
-  protected readonly severityOptions = signal(filterOptions('All Severity', STATIC_SEVERITIES));
-  protected readonly sourceOptions = signal(filterOptions('All Sources', STATIC_SOURCES));
-  protected readonly reviewOptions = signal(filterOptions('All Statuses', STATIC_REVIEW_STATUSES));
-  /**
-   * True once GET /violation/types answered, i.e. the backend has the violations push: category,
-   * severity, source and review status are then sent as list/map/summary filters. Otherwise category
-   * maps to violation_type ids and severity/source narrow the loaded page (the pre-push behaviour).
-   */
-  protected readonly serverFilters = signal(false);
+  /** Option lists from GET /violation/types. */
+  protected readonly categoryOptions = signal(filterOptions('All Categories', []));
+  protected readonly severityOptions = signal(filterOptions('All Severity', []));
+  protected readonly sourceOptions = signal(filterOptions('All Sources', []));
+  protected readonly reviewOptions = signal(filterOptions('All Statuses', []));
   protected readonly filterDropdowns = computed<FilterDropdown[]>(() => [
     { id: 'category', ariaLabel: 'Filter by category', options: this.categoryOptions(), selected: this.category(), placeholder: 'All Categories' },
     { id: 'severity', ariaLabel: 'Filter by severity', options: this.severityOptions(), selected: this.severity(), placeholder: 'All Severity' },
     { id: 'source', ariaLabel: 'Filter by source', options: this.sourceOptions(), selected: this.source(), placeholder: 'All Sources' },
-    // Review status only exists on rows from the new backend, so it is offered only then.
-    ...(this.serverFilters()
-      ? [{ id: 'review', ariaLabel: 'Filter by review status', options: this.reviewOptions(), selected: this.review(), placeholder: 'All Statuses' }]
-      : []),
+    { id: 'review', ariaLabel: 'Filter by review status', options: this.reviewOptions(), selected: this.review(), placeholder: 'All Statuses' },
   ]);
   protected readonly columns: TableColumn[] = [
     { key: 'type', label: 'Violation' },
@@ -207,43 +162,21 @@ export class AllViolations implements OnInit, OnDestroy {
   ];
   /** The table skeleton's headings, so loading keeps the real column titles. */
   protected readonly columnLabels = this.columns.map((column) => column.label);
-  /**
-   * Fallback only (no server filters): the same narrowing for the list page and the map set. With
-   * server filters every row and point already matches, and map points have no text to search.
-   */
-  private readonly matchesFilters = computed(() => {
-    if (this.serverFilters()) return () => true;
-    const query = this.search().toLowerCase();
-    const category = this.category();
-    const severity = this.severity();
-    const source = this.source();
-    return (item: ViolationDisplay) =>
-      (category === 'all' || violationKey(item.category) === category) &&
-      (severity === 'all' || violationKey(item.severity) === severity) &&
-      (source === 'all' || violationKey(item.source) === source) &&
-      (!query || `${item.type} ${item.driver} ${item.vehicle} ${item.location}`.toLowerCase().includes(query));
-  });
-  protected readonly filtered = computed(() => this.violations().filter(this.matchesFilters()));
-  /** Background-loaded violations for the map (independent of the list page). */
+  /** Every matching point from GET /violation/map (independent of the list page). */
   private readonly mapPoints = signal<ViolationDisplay[]>([]);
   protected readonly mapLoading = signal(false);
-  /** True when the map holds every matching point from GET /violation/map (no limit control). */
-  protected readonly mapFromServer = signal(false);
-  protected readonly mapLimitOptions = MAP_LIMIT_OPTIONS;
-  protected readonly mapLimit = signal(storedMapLimit());
-  /** How many the map aims to show: everything matching, up to the chosen limit (paged fallback). */
-  protected readonly mapTarget = computed(() => Math.min(this.totalCount(), this.mapLimit()));
+  /** Total matching when the server capped the map points, else null. */
+  protected readonly mapCappedTotal = signal<number | null>(null);
   /** Loading state of the details of a map point picked outside the loaded page. */
   protected readonly detailState = signal<'idle' | 'loading' | 'error'>('idle');
   /** Which camera of the selected violation's footage is shown. */
   protected readonly mediaIndex = signal(0);
   /** Map set + the current list page, so a selected row is always on the map. */
   protected readonly mapViolations = computed(() => {
-    const matches = this.matchesFilters();
     const points = this.mapPoints();
     const ids = new Set(points.map((point) => point.id));
     const extra = this.violations().filter((row) => !ids.has(row.id));
-    return (extra.length ? [...points, ...extra] : points).filter(matches);
+    return extra.length ? [...points, ...extra] : points;
   });
   protected readonly notAvailable = NOT_AVAILABLE;
   protected readonly paginationConfig = computed(() => ({
@@ -252,8 +185,8 @@ export class AllViolations implements OnInit, OnDestroy {
     page: this.page(),
     loading: this.loading(),
   }));
-  // Same objects as filtered(): no per-update copies, so the table keeps unchanged rows in place.
-  protected readonly rows = computed(() => this.filtered() as unknown as TableRow[]);
+  // Same objects as violations(): no per-update copies, so the table keeps unchanged rows in place.
+  protected readonly rows = computed(() => this.violations() as unknown as TableRow[]);
 
   private readonly filters: ViolationFilters = {
     offset: 0,
@@ -276,8 +209,6 @@ export class AllViolations implements OnInit, OnDestroy {
   private readonly pageCache = new Map<string, CachedPage>();
   private mapSubscription?: Subscription;
   private mapSequence = 0;
-  /** GET /violation/map failed on this visit: keep using the paged map instead of retrying it. */
-  private mapRouteFailed = false;
   private typesSubscription?: Subscription;
   private detailSubscription?: Subscription;
   /** Full records fetched for map points, so re-selecting one is instant (cleared on reload). */
@@ -295,21 +226,7 @@ export class AllViolations implements OnInit, OnDestroy {
     private readonly sanitizer: DomSanitizer,
     private readonly route: ActivatedRoute,
     private readonly router: Router,
-  ) {
-    // Cards describe the whole filtered range. The API only returns the total for it; counting the
-    // other figures from the 25 loaded rows would contradict that total, so they show '—' until the
-    // backend provides range-wide numbers.
-    effect(() => {
-      this.api.setPageSummary({
-        total: this.totalCount(),
-        critical: NOT_AVAILABLE,
-        pending: NOT_AVAILABLE,
-        finesPending: NOT_AVAILABLE,
-        totalFines: NOT_AVAILABLE,
-        scoreImpact: NOT_AVAILABLE,
-      });
-    });
-  }
+  ) {}
 
   ngOnInit(): void {
     // Page and filters live in the URL, so refresh, back/forward and shared links land on the same view.
@@ -324,14 +241,10 @@ export class AllViolations implements OnInit, OnDestroy {
       this.filters.search_text = search;
     }
     const page = Math.max(1, Number(params.get('page')) || 1);
-    // The option lists (and whether the new server filters exist) come from the type catalogue, so the
-    // first load waits for it; it is cached for the session, and a failure falls back to static options.
+    // The option lists come from the type catalogue (cached for the session), so the first load waits
+    // for it; if it fails the list still loads, with no filter options.
     this.loading.set(true);
-    this.api.pageSummaryLoading.set(true);
-    this.typesSubscription = this.api.getTypes().pipe(
-      timeout(TYPES_WAIT_MS),
-      catchError(() => of(null)),
-    ).subscribe((catalog) => {
+    this.typesSubscription = this.api.getTypes().pipe(catchError(() => of(null))).subscribe((catalog) => {
       this.applyCatalog(catalog);
       // Old links carry Title Case values ("DashCam"); the option ids are the API's lowercase ones.
       const restore = (control: FilterControl, value: string | null) => {
@@ -341,7 +254,7 @@ export class AllViolations implements OnInit, OnDestroy {
       restore('category', params.get('category'));
       restore('severity', params.get('severity'));
       restore('source', params.get('source'));
-      if (this.serverFilters()) restore('review', params.get('review'));
+      restore('review', params.get('review'));
       this.applyFilterParams();
       this.selectDateRange(range, page);
     });
@@ -356,7 +269,6 @@ export class AllViolations implements OnInit, OnDestroy {
     this.requestSubscription?.unsubscribe();
     this.mapSequence++;
     this.mapSubscription?.unsubscribe();
-    this.api.pageSummaryLoading.set(false);
     this.api.exportFilters.set(null);
   }
 
@@ -371,14 +283,7 @@ export class AllViolations implements OnInit, OnDestroy {
     const control = event.id as FilterControl;
     this.signalFor(control).set(event.option.id);
     this.applyFilterParams();
-    // Without server filters only category is an API filter (as violation_type ids); severity and
-    // source narrow the loaded page, so no request is needed for them.
-    if (this.serverFilters() || control === 'category') {
-      this.reloadViolations();
-    } else {
-      this.select(null);
-      this.syncUrl();
-    }
+    this.reloadViolations();
   }
 
   protected changePage(page: number): void {
@@ -408,7 +313,7 @@ export class AllViolations implements OnInit, OnDestroy {
           this.detailState.set('error');
           return;
         }
-        const full = this.mapRecord(record, 0);
+        const full = this.mapRecord(record);
         // Keep the point's id and position so the map selection and popup stay on the same dot.
         full.id = item.id;
         if (!Number.isFinite(full.latitude) || !Number.isFinite(full.longitude)) {
@@ -483,7 +388,7 @@ export class AllViolations implements OnInit, OnDestroy {
       .subscribe({
         next: (record) => {
           this.acting.set(null);
-          const updated = record ? { ...this.mapRecord(record, 0), id: item.id, latitude: item.latitude, longitude: item.longitude } : item;
+          const updated = record ? { ...this.mapRecord(record), id: item.id, latitude: item.latitude, longitude: item.longitude } : item;
           this.replaceViolation(updated);
           this.api.summaryChanged.update((tick) => tick + 1);
           if (action === 'confirmed' && updated.fine == null) {
@@ -650,26 +555,19 @@ export class AllViolations implements OnInit, OnDestroy {
     if (cached && Date.now() - cached.at < PAGE_CACHE_TTL_MS) {
       this.applyPage(cached.count, cached.rows);
       this.loading.set(false);
-      this.api.pageSummaryLoading.set(false);
       return;
     }
     this.loading.set(true);
-    // Card values are filter-driven, so they show skeletons until the response lands.
-    this.api.pageSummaryLoading.set(true);
     this.requestSubscription = this.api.getViolations(filters).pipe(
       finalize(() => {
-        if (requestSequence !== this.requestSequence) return;
-        this.loading.set(false);
-        this.api.pageSummaryLoading.set(false);
+        if (requestSequence === this.requestSequence) this.loading.set(false);
       }),
     ).subscribe({
       next: (response: { data?: { count: number; data: ApiViolation[] } }) => {
         if (requestSequence !== this.requestSequence) return;
         const data = response.data?.data ?? [];
         const count = response.data?.count ?? data.length;
-        const rows = data.map((record: ApiViolation, index: number) =>
-          this.mapRecord(record, filters.offset + index),
-        );
+        const rows = data.map((record: ApiViolation) => this.mapRecord(record));
         this.pageCache.delete(key);
         this.pageCache.set(key, { count, rows, at: Date.now() });
         if (this.pageCache.size > PAGE_CACHE_SIZE) this.pageCache.delete(this.pageCache.keys().next().value!);
@@ -698,85 +596,24 @@ export class AllViolations implements OnInit, OnDestroy {
     this.loadMapPoints();
   }
 
-  /** User's choice of how many violations the paged map holds; raising it resumes, lowering it trims. */
-  protected setMapLimit(limit: number): void {
-    if (limit === this.mapLimit() || this.mapFromServer()) return;
-    this.mapLimit.set(limit);
-    try {
-      localStorage.setItem(MAP_LIMIT_STORAGE_KEY, String(limit));
-    } catch {
-      /* storage unavailable: the choice just won't persist */
-    }
-    const loaded = this.mapPoints().length;
-    if (loaded > limit) {
-      this.mapSequence++;
-      this.mapSubscription?.unsubscribe();
-      this.mapLoading.set(false);
-      this.mapPoints.update((points) => points.slice(0, limit));
-    } else if (!this.mapLoading() && loaded < this.mapTarget()) {
-      this.loadPagedMapPoints(loaded);
-    }
-  }
-
-  /**
-   * Every matching point in one call (GET /violation/map, same scope as the list). If that route
-   * fails, the map falls back to paging the list (loadPagedMapPoints) for the rest of this visit.
-   */
+  /** Every matching point in one call (GET /violation/map, same scope as the list). */
   private loadMapPoints(): void {
-    if (this.mapRouteFailed) {
-      this.loadPagedMapPoints();
-      return;
-    }
     const sequence = ++this.mapSequence;
     this.mapSubscription?.unsubscribe();
     this.mapPoints.set([]);
+    this.mapCappedTotal.set(null);
     this.mapLoading.set(true);
     this.mapSubscription = this.api.getMapPoints(this.scope()).subscribe({
-      next: ({ points }) => {
+      next: ({ count, truncated, points }) => {
         if (sequence !== this.mapSequence) return;
-        this.mapFromServer.set(true);
         this.mapPoints.set(points.map((point) => this.pointRecord(point)));
+        this.mapCappedTotal.set(truncated ? count : null);
         this.mapLoading.set(false);
       },
       error: () => {
-        if (sequence !== this.mapSequence) return;
-        this.mapRouteFailed = true;
-        this.mapFromServer.set(false);
-        this.loadPagedMapPoints();
+        if (sequence === this.mapSequence) this.mapLoading.set(false);
       },
     });
-  }
-
-  /**
-   * Fallback: fills the map with the latest violations for the current API filters, independent of
-   * the list page: batches of MAP_BATCH_SIZE, one request at a time, appended as they land, stopping
-   * at the chosen map limit or the end of the data. A filter change (or leaving the page) cancels it.
-   * `from` > 0 continues an existing set (the limit was raised) instead of starting over.
-   */
-  private loadPagedMapPoints(from = 0): void {
-    const sequence = ++this.mapSequence;
-    this.mapSubscription?.unsubscribe();
-    if (from === 0) this.mapPoints.set([]);
-    this.mapLoading.set(true);
-    const base: ViolationFilters = { ...this.filters, limit: MAP_BATCH_SIZE };
-    const next = (offset: number) => {
-      this.mapSubscription = this.api.getViolations({ ...base, offset }).subscribe({
-        next: (response: { data?: { count: number; data: ApiViolation[] } }) => {
-          if (sequence !== this.mapSequence) return;
-          const data = response.data?.data ?? [];
-          const total = Math.min(response.data?.count ?? 0, this.mapLimit());
-          const batch = data.map((record, index) => this.mapRecord(record, offset + index));
-          this.mapPoints.update((points) => [...points, ...batch]);
-          const loaded = offset + data.length;
-          if (data.length === MAP_BATCH_SIZE && loaded < total) next(loaded);
-          else this.mapLoading.set(false);
-        },
-        error: () => {
-          if (sequence === this.mapSequence) this.mapLoading.set(false);
-        },
-      });
-    };
-    next(from);
   }
 
   /** Mirrors page + filters into the URL (replaceUrl: no history entry per change). */
@@ -804,33 +641,22 @@ export class AllViolations implements OnInit, OnDestroy {
     return scope;
   }
 
-  /** Option lists from the type catalogue; null (types failed) keeps the static ones and the old filtering. */
+  /** Option lists from the type catalogue (null when it failed to load: no options). */
   private applyCatalog(catalog: ViolationTypeCatalog | null): void {
-    this.serverFilters.set(!!catalog);
     if (!catalog) return;
-    const or = (values: string[], fallback: string[]) => (values.length ? values : fallback);
-    this.categoryOptions.set(filterOptions('All Categories', or(catalog.categories, STATIC_CATEGORIES)));
-    this.severityOptions.set(filterOptions('All Severity', or(catalog.severities, STATIC_SEVERITIES)));
-    this.sourceOptions.set(filterOptions('All Sources', or(catalog.sources, STATIC_SOURCES)));
-    this.reviewOptions.set(filterOptions('All Statuses', or(catalog.reviewStatuses, STATIC_REVIEW_STATUSES)));
+    this.categoryOptions.set(filterOptions('All Categories', catalog.categories));
+    this.severityOptions.set(filterOptions('All Severity', catalog.severities));
+    this.sourceOptions.set(filterOptions('All Sources', catalog.sources));
+    this.reviewOptions.set(filterOptions('All Statuses', catalog.reviewStatuses));
   }
 
-  /** Writes the dropdown selections into the request filters (server filters, or the old category ids). */
+  /** Writes the dropdown selections into the request filters. */
   private applyFilterParams(): void {
     const param = (value: string) => (value === 'all' ? '' : value);
-    if (this.serverFilters()) {
-      this.filters.violation_type = '';
-      this.filters.category = param(this.category());
-      this.filters.severity = param(this.severity());
-      this.filters.source = param(this.source());
-      this.filters.review_status = param(this.review());
-    } else {
-      this.filters.violation_type = this.violationTypeFilter(this.category());
-      this.filters.category = '';
-      this.filters.severity = '';
-      this.filters.source = '';
-      this.filters.review_status = '';
-    }
+    this.filters.category = param(this.category());
+    this.filters.severity = param(this.severity());
+    this.filters.source = param(this.source());
+    this.filters.review_status = param(this.review());
   }
 
   private signalFor(control: FilterControl) {
@@ -844,12 +670,6 @@ export class AllViolations implements OnInit, OnDestroy {
       source: this.sourceOptions,
       review: this.reviewOptions,
     }[control];
-  }
-
-  /** Fallback when the server has no `category` filter: the category's violation_type ids. */
-  private violationTypeFilter(category: string): string {
-    // IDs used by hypernym-fms-fe/development for /api/common/violation.
-    return ({ speeding: '1', behaviour: '21,22,23', geozone: '36' } as Record<string, string>)[category] ?? '';
   }
 
   /** A map point before its details are loaded. */
@@ -889,32 +709,17 @@ export class AllViolations implements OnInit, OnDestroy {
     };
   }
 
-  private mapRecord(record: ApiViolation, index: number): ViolationDisplay {
-    const typeKey = this.typeKey(record.violation_type);
-    const mapping = VIOLATION_TYPE_MAP[typeKey] ?? {
-      label: this.displayType(record.violation_type),
-      category: 'Behaviour',
-      severity: 'Medium',
-    };
-    const isSpeed = typeKey === 'Speed';
+  private mapRecord(record: ApiViolation): ViolationDisplay {
+    const type = record.violation_name?.trim() || this.displayType(record.violation_type);
     const speedKph = Number(record.speed) || 0;
     // The API sends threshold on every type, but it is a speed limit: only meaningful for Speed.
-    const thresholdKph = isSpeed ? Number(record.threshold ?? record.speed_threshold) || 0 : 0;
-    const isCritical = isSpeed && thresholdKph > 0 && speedKph > thresholdKph * 1.25;
-    // New row fields win; rows from servers without them keep the type-based derivation.
-    const severity = record.severity ? violationLabel(record.severity) : isCritical ? 'Critical' : mapping.severity;
+    const thresholdKph = this.typeKey(record.violation_type) === 'Speed' ? Number(record.threshold) || 0 : 0;
     const media = (record.media ?? []).filter((item) => !!item?.url);
-    const source = record.source
-      ? violationLabel(record.source)
-      : record.playback_url || media.length ? 'DashCam' : 'Telematics';
     const reviewStatus = record.review_status ? violationKey(record.review_status) : '';
     const fine = this.amount(record.fine_amount);
-    const fineStatus = record.fine_status && record.fine_status !== 'none' ? violationLabel(record.fine_status) : NOT_AVAILABLE;
+    const hasFine = fine != null && fine > 0;
+    const fineStatus = record.fine_status && record.fine_status !== 'none' ? record.fine_status : '';
     const scoreImpact = this.amount(record.score_impact);
-    const route =
-      record.route_name ||
-      (typeof record.route === 'string' ? record.route : record.route?.name) ||
-      NOT_AVAILABLE;
     const isExceeded = thresholdKph > 0 && speedKph > thresholdKph;
     const speedDisplay = !speedKph
       ? NOT_AVAILABLE
@@ -924,17 +729,17 @@ export class AllViolations implements OnInit, OnDestroy {
           ? `${speedKph} / ${thresholdKph} km/h`
           : `${speedKph} km/h`;
     return {
-      id: record.id == null ? `VIO-${String(index + 1).padStart(4, '0')}` : String(record.id),
-      type: record.violation_name?.trim() || mapping.label,
-      title: record.title?.trim() || `${mapping.label} Alert`,
-      category: record.category ? violationLabel(record.category) : mapping.category,
-      severity,
-      source,
-      driver: record.driver_name || record.name || 'Unassigned',
-      vehicle: record.vehicle_name || (record.vehicle != null ? String(record.vehicle) : NOT_AVAILABLE),
+      id: String(record.id),
+      type,
+      title: record.title?.trim() || `${type} Alert`,
+      category: record.category ? violationLabel(record.category) : NOT_AVAILABLE,
+      severity: record.severity ? violationLabel(record.severity) : NOT_AVAILABLE,
+      source: record.source ? violationLabel(record.source) : NOT_AVAILABLE,
+      driver: record.driver_name || 'Unassigned',
+      vehicle: record.vehicle_name || NOT_AVAILABLE,
       device: record.device_name || record.device_id || NOT_AVAILABLE,
       fleet: record.fleet_name || NOT_AVAILABLE,
-      route,
+      route: record.route_name || NOT_AVAILABLE,
       location: record.location || NOT_AVAILABLE,
       geozone: record.geozone_name || NOT_AVAILABLE,
       timestamp: record.event_generation_time ? this.formatDate(record.event_generation_time) : NOT_AVAILABLE,
@@ -944,15 +749,15 @@ export class AllViolations implements OnInit, OnDestroy {
       reviewStatus,
       review: reviewStatus ? violationLabel(reviewStatus) : NOT_AVAILABLE,
       fine,
-      fineDisplay: fine != null && fine > 0 ? formatViolationMoney(fine, record.currency || this.accountCurrency()) : NOT_AVAILABLE,
-      fineStatus,
-      fineStatusKey: fine != null && fine > 0 && record.fine_status && record.fine_status !== 'none' ? violationKey(record.fine_status) : '',
+      fineDisplay: hasFine ? formatViolationMoney(fine, record.currency || this.accountCurrency()) : NOT_AVAILABLE,
+      fineStatus: fineStatus ? violationLabel(fineStatus) : NOT_AVAILABLE,
+      fineStatusKey: hasFine && fineStatus ? violationKey(fineStatus) : '',
       scoreImpact: scoreImpact == null ? NOT_AVAILABLE : String(scoreImpact),
       playbackUrl: record.playback_url || null,
       media,
-      description: record.description || `${mapping.label} violation detected.`,
-      latitude: this.coordinate(record.latitude ?? record.lat),
-      longitude: this.coordinate(record.longitude ?? record.long ?? record.lng),
+      description: record.description || '',
+      latitude: this.coordinate(record.latitude),
+      longitude: this.coordinate(record.longitude),
     };
   }
 

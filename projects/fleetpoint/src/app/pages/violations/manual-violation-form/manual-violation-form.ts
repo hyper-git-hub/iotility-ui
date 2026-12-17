@@ -14,10 +14,6 @@ import {
   violationErrorText,
 } from '../../../shared/services/violations-api.service';
 
-/** Used only when GET /violation/types can't be loaded (the type is then typed in by hand). */
-const FALLBACK_CATEGORIES = ['speeding', 'behaviour', 'safety', 'compliance', 'geozone'];
-const FALLBACK_SEVERITIES: ViolationSeverity[] = ['critical', 'high', 'medium', 'low'];
-
 function titleCase(value: string): string {
   return value.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
@@ -54,11 +50,10 @@ export class ManualViolationForm {
 
   protected readonly driverOptions = signal<DropdownOption[]>([]);
   protected readonly vehicleOptions = signal<DropdownOption[]>([]);
-  /** null while loading; [] with typesFailed when the list couldn't be loaded. */
+  /** Types and the category and severity lists from GET /violation/types; types is null while loading. */
   private readonly types = signal<ViolationType[] | null>(null);
-  protected readonly typesFailed = signal(false);
   private readonly categories = signal<string[]>([]);
-  private readonly severities = signal<string[]>(FALLBACK_SEVERITIES);
+  private readonly severities = signal<string[]>([]);
 
   /** Account currency from the user profile; empty until it loads. */
   private readonly currency = this.maintenanceApi.currency;
@@ -68,7 +63,7 @@ export class ManualViolationForm {
     driver: ['', Validators.required],
     vehicle: [''],
     category: ['', Validators.required],
-    /** A type id from the list, or the typed name when the list couldn't be loaded. */
+    /** A type id from the list. */
     type: ['', Validators.required],
     severity: ['', Validators.required],
     dateTime: [nowValue(), Validators.required],
@@ -80,7 +75,7 @@ export class ManualViolationForm {
 
   private readonly category = toSignal(this.form.controls.category.valueChanges.pipe(startWith(this.form.controls.category.value)), { requireSync: true });
   protected readonly categoryOptions = computed<DropdownOption[]>(() =>
-    (this.categories().length ? this.categories() : FALLBACK_CATEGORIES).map((id) => ({ id: id.toLowerCase(), label: titleCase(id) })),
+    this.categories().map((id) => ({ id: id.toLowerCase(), label: titleCase(id) })),
   );
   protected readonly severityOptions = computed<DropdownOption[]>(() =>
     this.severities().map((id) => ({ id: id.toLowerCase(), label: titleCase(id) })),
@@ -143,10 +138,9 @@ export class ManualViolationForm {
     this.form.markAllAsTouched();
     if (this.form.invalid || this.saving()) return;
     const value = this.form.getRawValue();
-    const type = this.typesFailed() ? null : (this.types() ?? []).find((item) => String(item.id) === value.type) ?? null;
+    const type = (this.types() ?? []).find((item) => String(item.id) === value.type) ?? null;
     const body: ManualViolationBody = {
       violation_type: type ? type.id : null,
-      ...(type ? {} : { violation_name: value.type.trim() }),
       category: value.category.toLowerCase(),
       severity: value.severity.toLowerCase() as ViolationSeverity,
       driver: value.driver ? Number(value.driver) : null,
@@ -170,7 +164,7 @@ export class ManualViolationForm {
             this.failed(status === 1002 && response?.message ? response.message : violationErrorText(response, 'The violation could not be added. Please try again.'));
             return;
           }
-          void this.succeeded(type?.name ?? value.type.trim());
+          void this.succeeded(type?.name ?? 'The violation');
         },
         error: (error) => this.failed(violationErrorText(error, 'The violation could not be added. Please try again.')),
       });
@@ -219,16 +213,13 @@ export class ManualViolationForm {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (catalog) => {
-          const types = catalog.types.filter((type) => type.id && type.name);
-          this.types.set(types);
-          this.typesFailed.set(false);
+          this.types.set(catalog.types.filter((type) => type.id && type.name));
           this.categories.set([...new Set(catalog.categories.map((category) => category.toLowerCase()))]);
-          if (catalog.severities.length) this.severities.set(catalog.severities);
+          this.severities.set(catalog.severities);
         },
-        error: () => {
-          // Without the list the type is typed in and sent as violation_name.
+        error: (error) => {
           this.types.set([]);
-          this.typesFailed.set(true);
+          this.error.set(violationErrorText(error, 'Violation types could not be loaded. Close the form and try again.'));
         },
       });
   }
