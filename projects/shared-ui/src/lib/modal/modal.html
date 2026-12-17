@@ -1,0 +1,23 @@
+@if (rendered()) {
+  <div class="modal-backdrop" [class.modal-collapsed]="collapsed()" (mousedown)="closeFromBackdrop($event)">
+    <section
+      class="modal-panel"
+      [class.modal-large]="size() === 'lg'"
+      [class.modal-extra-large]="size() === 'xl'"
+      [class.modal-small]="size() === 'sm'"
+      [class.modal-busy]="busy()"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-labelledby]="labelledBy()"
+    >
+      <header class="modal-header">
+        <ng-content select="[modal-header]" />
+        <button type="button" class="modal-close" aria-label="Close dialog" (click)="closed.emit()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12" /><path d="M18 6 6 18" /></svg>
+        </button>
+      </header>
+      <div class="modal-content"><ng-content /></div>
+      <footer class="modal-footer"><ng-content select="[modal-footer]" /></footer>
+    </section>
+  </div>
+}

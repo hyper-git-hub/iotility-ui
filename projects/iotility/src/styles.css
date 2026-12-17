@@ -2,6 +2,7 @@
 @import '../../shared-ui/src/styles/theme.css';
 @import '../../shared-ui/src/styles/animations.css';
 @import '../../shared-ui/src/styles/controls.css';
+@import '../../shared-ui/src/styles/components.css';
 @import '../../shared-ui/src/styles/globals.css';
 /* FleetPoint and Twinscape run inside this shell, so their global styles ship here too. */
 @import '../../fleetpoint/src/fleetpoint-globals.css';
