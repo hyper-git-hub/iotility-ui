@@ -1,3 +1,4 @@
+import { boundsOf, clampBend, contains, flatten, rightOf, selfCrosses, sharedArea, signedArea, wallMiddle } from '../../../shared/ui/floor-map/floor-map.outline';
 import { DeviceType, RoomCorner, RoomKind, RoomShape } from './sb.model';
 
 /**
@@ -22,7 +23,7 @@ export interface PlannedRoom {
   readonly capacity: number;
   readonly shape: RoomShape;
   /** Corner points in order, from the shape's top left. A room without them is a plain rectangle. */
-  readonly corners?: readonly PlanPoint[];
+  readonly corners?: readonly RoomPoint[];
 }
 
 export interface PlannedDevice {
@@ -45,6 +46,11 @@ export interface PlanPoint {
   readonly y: number;
 }
 
+/** A room corner; `bend` curves the wall from it to the next corner (see OutlinePoint). */
+export interface RoomPoint extends PlanPoint {
+  readonly bend?: number;
+}
+
 export const EMPTY_PLAN: FloorPlan = { rooms: [], devices: [] };
 
 /** Meters serve a whole floor, so they don't need a room. */
@@ -58,62 +64,127 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 type Outlined = Pick<PlannedRoom, 'shape' | 'corners'>;
 
+/** Below this floor area a shape is a sliver, not a room. */
+const MIN_AREA = MIN_ROOM_W * MIN_ROOM_H * 0.5;
+/** Two rooms may share this much floor before they count as overlapping: what drawing by hand leaves along a shared slanted wall. */
+const OVERLAP_SLACK = 0.015;
+/** A wall bent less than this is straight. */
+const MIN_BEND = 3;
+/** How far a quarter circle bulges out, as a share of its straight length. */
+const QUARTER = (1 - Math.SQRT1_2) / Math.SQRT2;
+
 /** Corner points in order, for drawing and for the floor map. */
-export function roomOutline({ shape: { x, y, w, h }, corners }: Outlined): PlanPoint[] {
-  if (corners) return corners.map((corner) => ({ x: x + corner.x, y: y + corner.y }));
+export function roomOutline({ shape: { x, y, w, h }, corners }: Outlined): RoomPoint[] {
+  if (corners) return corners.map((corner) => ({ ...corner, x: x + corner.x, y: y + corner.y }));
   return [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
 }
 
-/** The room's floor as upright rectangles: one, or more when it has extra corners. */
-export function roomRects(room: Outlined): RoomShape[] {
-  if (!room.corners) return [room.shape];
-  const points = roomOutline(room);
-  const sides = points.map((from, at) => ({ from, to: points[(at + 1) % points.length] })).filter(({ from, to }) => from.x === to.x);
-  const levels = [...new Set(points.map((point) => point.y))].sort((a, b) => a - b);
-  return levels.slice(1).flatMap((bottom, index) => {
-    const y = levels[index];
-    const edges = sides.filter(({ from, to }) => Math.min(from.y, to.y) <= y && Math.max(from.y, to.y) >= bottom).map(({ from }) => from.x).sort((a, b) => a - b);
-    return edges.flatMap((x, at) => (at % 2 ? [] : [{ x, y, w: edges[at + 1] - x, h: bottom - y }]));
+/** The outline with its curves followed by short straight lines. */
+export const roomPolygon = (room: Outlined): PlanPoint[] => flatten(roomOutline(room));
+
+export const roomArea = (room: Outlined): number => Math.abs(signedArea(roomPolygon(room)));
+
+/** Straight walls in line with each other are one wall. */
+function withoutStraightPoints(points: readonly RoomPoint[]): RoomPoint[] {
+  const kept = points.filter((point, at) => {
+    const before = points[(at + points.length - 1) % points.length];
+    const after = points[(at + 1) % points.length];
+    if (before.bend || point.bend) return true;
+    const turn = (point.x - before.x) * (after.y - point.y) - (point.y - before.y) * (after.x - point.x);
+    return Math.abs(turn) > 0.5 * Math.hypot(after.x - before.x, after.y - before.y);
   });
+  return withoutRepeats(kept);
 }
 
-/** A room from its corner points; points along a straight wall are left out. */
-export function fromOutline(points: readonly PlanPoint[]): Outlined {
-  const near = (at: number) => points[(at + points.length) % points.length];
-  const turns = points.filter(({ x, y }, at) => !((near(at - 1).x === x && near(at + 1).x === x) || (near(at - 1).y === y && near(at + 1).y === y)));
-  const x = Math.min(...turns.map((point) => point.x));
-  const y = Math.min(...turns.map((point) => point.y));
-  const shape = { x, y, w: Math.max(...turns.map((point) => point.x)) - x, h: Math.max(...turns.map((point) => point.y)) - y };
-  return turns.length > 4 ? { shape, corners: turns.map((point) => ({ x: point.x - x, y: point.y - y })) } : { shape, corners: undefined };
+const withoutRepeats = (points: readonly RoomPoint[]) => points.filter((point, at) => at === 0 || point.x !== points[at - 1].x || point.y !== points[at - 1].y);
+
+const isBox = (points: readonly RoomPoint[]) =>
+  points.length === 4 && points.every((point, at) => !point.bend && (point.x === points[(at + 1) % 4].x || point.y === points[(at + 1) % 4].y));
+
+/**
+ * A room from its corner points. Corners on a straight wall and the corner points of a plain rectangle
+ * go, unless `keep` asks for them, so the room can be edited corner by corner.
+ */
+export function fromOutline(points: readonly RoomPoint[], keep = false): Outlined {
+  const turns = keep ? withoutRepeats(points) : withoutStraightPoints(points);
+  const bounds = boundsOf(flatten(turns));
+  const shape = { x: Math.round(bounds.x), y: Math.round(bounds.y), w: Math.round(bounds.w), h: Math.round(bounds.h) };
+  if (isBox(turns) && !keep) return { shape, corners: undefined };
+  return { shape, corners: turns.map((point) => ({ ...point, x: point.x - shape.x, y: point.y - shape.y })) };
 }
 
-/** Stretches a room, with all its corners, into another box. */
+/** Stretches a room, with all its corners and curves, into another box. */
 export function stretchRoom({ shape, corners }: Outlined, next: RoomShape): Outlined {
-  return { shape: next, corners: corners?.map(({ x, y }) => ({ x: Math.round((x * next.w) / shape.w), y: Math.round((y * next.h) / shape.h) })) };
+  const [sx, sy] = [next.w / (shape.w || 1), next.h / (shape.h || 1)];
+  const scaled = corners?.map((corner, at) => {
+    const point = { x: Math.round(corner.x * sx), y: Math.round(corner.y * sy) };
+    if (!corner.bend) return point;
+    const normal = rightOf(corner, corners[(at + 1) % corners.length]);
+    return { ...point, bend: Math.round(corner.bend * Math.hypot(normal.x * sx, normal.y * sy)) };
+  });
+  return { shape: next, corners: scaled };
 }
 
-/** Moves one corner with the two walls that meet there; null when the walls would cross or the room gets too small. */
+/** The same room with other corner points, unless the walls would cross or the room gets too small. */
+function reshaped(points: readonly RoomPoint[]): Outlined | null {
+  if (points.length < 3) return null;
+  const next = fromOutline(points, true);
+  const polygon = roomPolygon(next);
+  const ok = next.shape.w >= MIN_ROOM_H && next.shape.h >= MIN_ROOM_H && Math.abs(signedArea(polygon)) >= MIN_AREA && !selfCrosses(polygon);
+  return ok ? next : null;
+}
+
+/** Moves one corner anywhere; the walls on either side follow it at whatever angle. */
 export function moveCorner(room: Outlined, index: number, to: PlanPoint): Outlined | null {
-  const points = roomOutline(room);
-  const from = points[index];
-  const before = (index + points.length - 1) % points.length;
-  const after = (index + 1) % points.length;
-  const moved = points.map((point, at) => {
-    if (at === index) return to;
-    if (at !== before && at !== after) return point;
-    return point.x === from.x ? { ...point, x: to.x } : { ...point, y: to.y };
-  });
-  const next = fromOutline(moved);
-  return next.shape.w >= MIN_ROOM_W && next.shape.h >= MIN_ROOM_H && !crosses(moved) ? next : null;
+  return reshaped(roomOutline(room).map((point, at) => (at === index ? { ...point, x: to.x, y: to.y } : point)));
 }
 
-/** Do walls that are not neighbours touch? */
-function crosses(points: readonly PlanPoint[]): boolean {
-  const walls = points.map((from, at) => {
-    const to = points[(at + 1) % points.length];
-    return { x0: Math.min(from.x, to.x), x1: Math.max(from.x, to.x), y0: Math.min(from.y, to.y), y1: Math.max(from.y, to.y) };
-  });
-  return walls.some((a, at) => walls.some((b, other) => other > at + 1 && !(at === 0 && other === walls.length - 1) && a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1));
+/** Moves a whole wall sideways by an offset, keeping its length, angle and curve. */
+export function moveWall(room: Outlined, index: number, by: PlanPoint): Outlined | null {
+  const points = roomOutline(room);
+  const after = (index + 1) % points.length;
+  return reshaped(points.map((point, at) => (at === index || at === after ? { ...point, x: point.x + by.x, y: point.y + by.y } : point)));
+}
+
+/** Curves a wall so its middle passes through a point; close to the straight line it straightens again. */
+export function bendWall(room: Outlined, index: number, through: PlanPoint): Outlined | null {
+  const points = roomOutline(room);
+  const [from, to] = [points[index], points[(index + 1) % points.length]];
+  const normal = rightOf(from, to);
+  const offset = (through.x - (from.x + to.x) / 2) * normal.x + (through.y - (from.y + to.y) / 2) * normal.y;
+  const bend = Math.round(clampBend(from, to, offset));
+  return reshaped(points.map((point, at) => (at === index ? withBend(point, Math.abs(bend) < MIN_BEND ? 0 : bend) : point)));
+}
+
+/** A new corner in the middle of a wall; a curved wall becomes two curves through the same middle. */
+export function addCorner(room: Outlined, index: number): Outlined | null {
+  const points = roomOutline(room);
+  const [from, to] = [points[index], points[(index + 1) % points.length]];
+  const middle = wallMiddle(from, to);
+  const corner = { x: Math.round(middle.x), y: Math.round(middle.y) };
+  const bend = halfBend(from, to, corner);
+  return reshaped([...points.slice(0, index), withBend(from, bend), withBend(corner, bend), ...points.slice(index + 1)]);
+}
+
+/** Takes a corner out; its two walls become one straight wall. */
+export function removeCorner(room: Outlined, index: number): Outlined | null {
+  const points = roomOutline(room);
+  if (points.length <= 3) return null;
+  const before = (index + points.length - 1) % points.length;
+  return reshaped(points.flatMap((point, at) => (at === index ? [] : at === before ? [withBend(point, 0)] : [point])));
+}
+
+function withBend({ bend: _, ...point }: RoomPoint, bend: number): RoomPoint {
+  return bend ? { ...point, bend } : point;
+}
+
+/** Each half of a curved wall split at its middle bends the same way, on the same circle. */
+function halfBend(from: RoomPoint, to: PlanPoint, middle: PlanPoint): number {
+  const bend = clampBend(from, to, from.bend ?? 0);
+  if (!bend) return 0;
+  const radius = (bend * bend + (Math.hypot(to.x - from.x, to.y - from.y) / 2) ** 2) / (2 * Math.abs(bend));
+  const half = Math.hypot(middle.x - from.x, middle.y - from.y) / 2;
+  return Math.round(Math.sign(bend) * (radius - Math.sqrt(Math.max(0, radius * radius - half * half))));
 }
 
 /** An L-shape: the box with a part of one corner left out. */
@@ -126,23 +197,111 @@ export function lShape({ w, h }: RoomShape, corner: RoomCorner, out = { w: w * 0
   return (['nw', 'ne', 'se', 'sw'] as const).flatMap((id) => (id !== corner ? [box[id]] : corner === 'nw' || corner === 'se' ? step : step.reverse()));
 }
 
+export type RoomShapeKind = 'free' | 'triangle' | 'round' | 'arch';
+/** The side of a room's box a rounded end bulges out of. */
+export type RoomSide = 'n' | 'e' | 's' | 'w';
+
+/** Starting points for rooms that are not boxes; each is then shaped corner by corner. */
+export function shapePreset({ w, h }: RoomShape, kind: RoomShapeKind, side: RoomSide = 'n'): RoomPoint[] {
+  if (kind === 'arch') return archPreset(w, h, side);
+  if (kind === 'free') return [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
+  if (kind === 'triangle') return [{ x: Math.round(w / 2), y: 0 }, { x: w, y: h }, { x: 0, y: h }];
+  // A circle in a square box; in a longer one, straight sides with a half circle at each end.
+  // Running clockwise, outwards is to the left, so the bend is negative.
+  if (Math.abs(w - h) < 2) {
+    const r = Math.round(w / 2);
+    const ends = [{ x: r, y: 0 }, { x: w, y: r }, { x: r, y: h }, { x: 0, y: r }];
+    return ends.map((point) => ({ ...point, bend: -Math.round(Math.hypot(r, r) * QUARTER) }));
+  }
+  if (w > h) {
+    const [r, end] = [Math.round(h / 2), Math.round(w - h / 2)];
+    return [{ x: r, y: 0 }, { x: end, y: 0, bend: -r }, { x: end, y: h }, { x: r, y: h, bend: -r }];
+  }
+  const [r, end] = [Math.round(w / 2), Math.round(h - w / 2)];
+  return [{ x: w, y: r, bend: -r }, { x: w, y: end }, { x: 0, y: end, bend: -r }, { x: 0, y: r }];
+}
+
+/** A box with a half circle at one end, flatter when the box is too shallow for a whole one. Clockwise, so bends are negative. */
+function archPreset(w: number, h: number, side: RoomSide): RoomPoint[] {
+  const across = side === 'n' || side === 's' ? w : h;
+  const deep = Math.round(Math.min(across / 2, (across === w ? h : w) * 0.6));
+  const curve = { bend: -deep };
+  if (side === 'n') return [{ x: 0, y: deep, ...curve }, { x: w, y: deep }, { x: w, y: h }, { x: 0, y: h }];
+  if (side === 's') return [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h - deep, ...curve }, { x: 0, y: h - deep }];
+  if (side === 'e') return [{ x: 0, y: 0 }, { x: w - deep, y: 0, ...curve }, { x: w - deep, y: h }, { x: 0, y: h }];
+  return [{ x: deep, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: deep, y: h, ...curve }];
+}
+
+/** The side a room with one curved wall and three straight ones bulges out of, if it has that shape. */
+export function archSide(room: Outlined): RoomSide | null {
+  const points = roomOutline(room);
+  const curved = points.findIndex((point) => point.bend);
+  if (points.length !== 4 || curved < 0 || points.some((point, at) => at !== curved && point.bend)) return null;
+  const apex = wallMiddle(points[curved], points[(curved + 1) % 4]);
+  const { x, y, w, h } = room.shape;
+  const gaps: [RoomSide, number][] = [['n', apex.y - y], ['s', y + h - apex.y], ['e', x + w - apex.x], ['w', apex.x - x]];
+  return gaps.reduce((best, entry) => (entry[1] < best[1] ? entry : best))[0];
+}
+
+/** What a room looks like, for the shape buttons. */
+export function shapeKindOf(room: Outlined): RoomShapeKind | RoomCorner | 'box' {
+  const { corners } = room;
+  if (!corners) return 'box';
+  const corner = missingCorner(room);
+  if (corner) return corner;
+  if (corners.length === 3 && !corners.some((point) => point.bend)) return 'triangle';
+  if (isRound(corners)) return 'round';
+  if (archSide(room)) return 'arch';
+  return 'free';
+}
+
+/** Four quarter circles, or two half circles joined by straight walls. */
+function isRound(corners: readonly RoomPoint[]): boolean {
+  const half = (at: number) => {
+    const [from, to] = [corners[at], corners[(at + 1) % corners.length]];
+    return !!from.bend && Math.abs(Math.abs(from.bend) - Math.hypot(to.x - from.x, to.y - from.y) / 2) <= 1;
+  };
+  if (corners.length === 4 && corners.every((point) => point.bend)) return true;
+  return corners.length === 4 && ((half(0) && half(2) && !corners[1].bend && !corners[3].bend) || (half(1) && half(3) && !corners[0].bend && !corners[2].bend));
+}
+
 /** The corner an L-shaped room misses. */
 export function missingCorner({ shape: { w, h }, corners }: Outlined): RoomCorner | null {
-  if (corners?.length !== 6) return null;
+  if (corners?.length !== 6 || corners.some((corner) => corner.bend)) return null;
   const has = (x: number, y: number) => corners.some((corner) => corner.x === x && corner.y === y);
+  const square = corners.every((corner, at) => {
+    const next = corners[(at + 1) % corners.length];
+    return corner.x === next.x || corner.y === next.y;
+  });
+  if (!square) return null;
   return !has(0, 0) ? 'nw' : !has(w, 0) ? 'ne' : !has(0, h) ? 'sw' : !has(w, h) ? 'se' : null;
 }
 
-const touches = (a: RoomShape, b: RoomShape) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-const holds = (rect: RoomShape, { x, y }: PlanPoint) => x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
+const boxesTouch = (a: RoomShape, b: RoomShape) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
+/** Rooms overlap when they share real floor, not just a wall. */
 export function roomsOverlap(a: PlannedRoom, b: PlannedRoom): boolean {
-  return roomRects(a).some((one) => roomRects(b).some((other) => touches(one, other)));
+  if (!boxesTouch(a.shape, b.shape)) return false;
+  const [one, other] = [roomPolygon(a), roomPolygon(b)];
+  const smaller = Math.min(Math.abs(signedArea(one)), Math.abs(signedArea(other)));
+  return sharedArea(one, other) > Math.max(64, smaller * OVERLAP_SLACK);
 }
 
 /** The room at a point; the last drawn wins where rooms overlap. */
 export function roomAt(plan: FloorPlan, point: PlanPoint): PlannedRoom | undefined {
-  return [...plan.rooms].reverse().find((room) => roomRects(room).some((rect) => holds(rect, point)));
+  const near = ({ shape: { x, y, w, h } }: PlannedRoom) => point.x >= x - 1 && point.x <= x + w + 1 && point.y >= y - 1 && point.y <= y + h + 1;
+  return [...plan.rooms].reverse().find((room) => near(room) && (contains(roomPolygon(room), point) || onOutline(roomPolygon(room), point)));
+}
+
+/** A point on a wall itself, such as a device hung on it. */
+function onOutline(points: readonly PlanPoint[], point: PlanPoint): boolean {
+  return points.some((from, at) => {
+    const to = points[(at + 1) % points.length];
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    const along = ((point.x - from.x) * (to.x - from.x) + (point.y - from.y) * (to.y - from.y)) / (length * length || 1);
+    if (along < 0 || along > 1) return false;
+    return Math.hypot(from.x + along * (to.x - from.x) - point.x, from.y + along * (to.y - from.y) - point.y) <= 0.5;
+  });
 }
 
 // ── Snapping ──────────────────────────────────────────────────────────────────────────────────────
@@ -264,7 +423,7 @@ export const coresOf = (plan: FloorPlan) => plan.rooms.filter((room) => room.kin
 
 /** Stairs and lifts run straight up, so every floor should have them in the same place. */
 export function coresAlign(a: FloorPlan, b: FloorPlan): boolean {
-  const footprint = (plan: FloorPlan) => JSON.stringify(coresOf(plan).map((core) => roomOutline(core).map(({ x, y }) => [x, y])).sort());
+  const footprint = (plan: FloorPlan) => JSON.stringify(coresOf(plan).map((core) => roomOutline(core).map(({ x, y, bend }) => [x, y, bend ?? 0])).sort());
   return footprint(a) === footprint(b);
 }
 

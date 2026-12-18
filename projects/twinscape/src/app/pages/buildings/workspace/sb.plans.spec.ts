@@ -1,4 +1,33 @@
-import { FloorPlan, PlannedRoom, checkPlan, copyPlan, coresAlign, isUnplaced, lShape, matchCores, missingCorner, moveCorner, moveRoom, parseDeviceList, placeDevice, removeRoom, roomAt, roomOutline, roomRects, snapEdge, snapSpan, stretchRoom, updateRoom } from './sb.plans';
+import {
+  FloorPlan,
+  PlannedRoom,
+  addCorner,
+  archSide,
+  bendWall,
+  checkPlan,
+  copyPlan,
+  coresAlign,
+  isUnplaced,
+  lShape,
+  matchCores,
+  missingCorner,
+  moveCorner,
+  moveRoom,
+  moveWall,
+  parseDeviceList,
+  placeDevice,
+  removeCorner,
+  removeRoom,
+  roomArea,
+  roomAt,
+  roomOutline,
+  shapeKindOf,
+  shapePreset,
+  snapEdge,
+  snapSpan,
+  stretchRoom,
+  updateRoom,
+} from './sb.plans';
 
 const room = (id: string, x: number, y: number, w: number, h: number, extra: Partial<PlannedRoom> = {}): PlannedRoom => ({ id, name: id, kind: 'office', capacity: 4, shape: { x, y, w, h }, ...extra });
 const plan = (rooms: PlannedRoom[], devices: FloorPlan['devices'] = []): FloorPlan => ({ rooms, devices });
@@ -13,7 +42,7 @@ describe('floor plans', () => {
     const shape = { x: 0, y: 0, w: 100, h: 100 };
     for (const corner of ['nw', 'ne', 'sw', 'se'] as const) {
       const shaped = room('a', 0, 0, 100, 100, { corners: lShape(shape, corner, { w: 40, h: 30 }) });
-      expect(roomRects(shaped).reduce((total, { w, h }) => total + w * h, 0)).withContext(corner).toBe(8800);
+      expect(roomArea(shaped)).withContext(corner).toBe(8800);
       expect(missingCorner(shaped)).withContext(corner).toBe(corner);
       const gone = { x: corner[1] === 'w' ? 10 : 90, y: corner[0] === 'n' ? 10 : 90 };
       expect(roomAt(plan([shaped]), gone)).withContext(corner).toBeUndefined();
@@ -25,7 +54,8 @@ describe('floor plans', () => {
     const shaped = room('a', 10, 20, 200, 200, { corners: lShape({ x: 10, y: 20, w: 200, h: 200 }, 'se', { w: 80, h: 60 }) });
     const inner = roomOutline(shaped).findIndex(({ x, y }) => x === 130 && y === 160);
     const moved = moveCorner(shaped, inner, { x: 150, y: 120 });
-    expect(moved && roomRects(moved).reduce((total, { w, h }) => total + w * h, 0)).toBe(40000 - 60 * 100);
+    // The corner moves on its own, so the walls to it slant.
+    expect(moved && roomArea(moved)).toBe(40000 - 5800);
     expect(moveCorner(shaped, inner, { x: 0, y: 120 })).toBeNull();
     expect(roomOutline(stretchRoom(shaped, { x: 0, y: 0, w: 100, h: 100 }))).toContain({ x: 60, y: 70 });
   });
@@ -34,6 +64,54 @@ describe('floor plans', () => {
     const shaped = room('a', 0, 0, 100, 100, { corners: lShape({ x: 0, y: 0, w: 100, h: 100 }, 'ne', { w: 40, h: 30 }) });
     expect(checkPlan(plan([shaped, room('b', 60, 0, 40, 30)]))).toEqual([]);
     expect(checkPlan(plan([shaped, room('b', 50, 0, 50, 30)]))[0].level).toBe('error');
+  });
+
+  it('makes triangles and round rooms, and tells them apart', () => {
+    const box = { x: 0, y: 0, w: 200, h: 200 };
+    const triangle = room('a', 0, 0, 200, 200, { corners: shapePreset(box, 'triangle') });
+    const round = room('b', 0, 0, 200, 200, { corners: shapePreset(box, 'round') });
+    expect(roomArea(triangle)).toBe(20000);
+    expect(Math.abs(roomArea(round) - Math.PI * 100 * 100)).toBeLessThan(400);
+    expect([shapeKindOf(triangle), shapeKindOf(round), shapeKindOf(room('c', 0, 0, 50, 50))]).toEqual(['triangle', 'round', 'box']);
+    const oval = room('d', 0, 0, 300, 100, { corners: shapePreset({ x: 0, y: 0, w: 300, h: 100 }, 'round') });
+    expect(shapeKindOf(oval)).toBe('round');
+    expect(Math.abs(roomArea(oval) - (200 * 100 + Math.PI * 50 * 50))).toBeLessThan(150);
+    expect(roomAt(plan([triangle]), { x: 100, y: 150 })?.id).toBe('a');
+    expect(roomAt(plan([triangle]), { x: 10, y: 20 })).toBeUndefined();
+    expect(roomAt(plan([round]), { x: 8, y: 8 })).toBeUndefined();
+  });
+
+  it('rounds one end of a room, on any side', () => {
+    const box = { x: 0, y: 0, w: 200, h: 300 };
+    for (const side of ['n', 'e', 's', 'w'] as const) {
+      const arched = room('a', 0, 0, 200, 300, { corners: shapePreset(box, 'arch', side) });
+      expect(archSide(arched)).withContext(side).toBe(side);
+      expect(shapeKindOf(arched)).withContext(side).toBe('arch');
+    }
+    const north = room('a', 0, 0, 200, 300, { corners: shapePreset(box, 'arch', 'n') });
+    expect(Math.abs(roomArea(north) - (200 * 200 + (Math.PI * 100 * 100) / 2))).toBeLessThan(150);
+  });
+
+  it('adds, moves, curves and removes the corners of any room', () => {
+    const start = room('a', 0, 0, 200, 100, { corners: shapePreset({ x: 0, y: 0, w: 200, h: 100 }, 'free') });
+    const five = addCorner(start, 0);
+    expect(five && roomOutline(five)[1]).toEqual({ x: 100, y: 0 });
+    const peaked = five && moveCorner(five, 1, { x: 100, y: -60 });
+    expect(peaked && roomArea(peaked)).toBe(20000 + 6000);
+    expect(peaked && removeCorner(peaked, 1)?.corners?.length).toBe(4);
+    const pushed = moveWall(start, 1, { x: 40, y: 0 });
+    expect(pushed?.shape).toEqual({ x: 0, y: 0, w: 240, h: 100 });
+    const curved = bendWall(start, 1, { x: 250, y: 50 });
+    expect(curved?.shape.w).toBe(250);
+    expect(curved && bendWall(curved, 1, { x: 201, y: 50 })?.corners?.some((corner) => corner.bend)).toBeFalse();
+    expect(removeCorner(room('t', 0, 0, 100, 100, { corners: shapePreset({ x: 0, y: 0, w: 100, h: 100 }, 'triangle') }), 0)).toBeNull();
+  });
+
+  it('lets rooms share a slanted wall without calling it an overlap', () => {
+    const upper = room('a', 0, 0, 200, 200, { corners: [{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 0, y: 200 }] });
+    const lower = room('b', 0, 0, 200, 200, { corners: [{ x: 200, y: 0 }, { x: 200, y: 200 }, { x: 0, y: 200 }] });
+    expect(checkPlan(plan([upper, lower]))).toEqual([]);
+    expect(checkPlan(plan([upper, room('c', 0, 0, 80, 80)]))[0].level).toBe('error');
   });
 
   it('snaps to walls in reach and to the grid elsewhere', () => {

@@ -145,12 +145,11 @@
             <div class="ui-field">
               <span id="fpb-shape">Shape</span>
               <div class="fpb-shapes" role="group" aria-labelledby="fpb-shape">
-                <button type="button" [class.active]="!room.corners" [attr.aria-pressed]="!room.corners" aria-label="Rectangle" title="Rectangle" (click)="setShape(null)"><i></i></button>
-                @for (corner of corners; track corner.id) {
-                  <button type="button" [class.active]="missingCorner() === corner.id" [attr.aria-pressed]="missingCorner() === corner.id" [attr.aria-label]="'L-shape, ' + corner.label + ' corner cut out'" [title]="'L-shape · ' + corner.label + ' cut out'" (click)="setShape(corner.id)"><i [attr.data-cut]="corner.id"></i></button>
+                @for (shape of shapes; track shape.id) {
+                  <button type="button" [class.active]="shapeKind() === shape.id" [attr.aria-pressed]="shapeKind() === shape.id" [attr.aria-label]="shape.label" [title]="shape.label" (click)="setShape(shape.id)"><i [attr.data-shape]="shape.id"></i></button>
                 }
               </div>
-              @if (room.corners) { <small class="ui-hint">Drag a solid handle to move that corner.</small> }
+              @if (room.corners) { <small class="ui-hint">Drag a corner or a wall to reshape. Hold Alt while dragging a wall to curve it. Double-click a wall to add a corner, or a corner to remove it.</small> }
             </div>
             <button type="button" class="ui-btn ui-btn-danger ui-btn-sm" (click)="deleteRoom(room.id)"><ts-icon name="trash" />Delete room</button>
           </fieldset>

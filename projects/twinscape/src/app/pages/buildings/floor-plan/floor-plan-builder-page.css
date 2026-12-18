@@ -83,14 +83,18 @@
 .fpb-fields { @apply flex min-w-0 flex-col gap-3; }
 .fpb-row { @apply grid grid-cols-[minmax(0,1fr)_5.5rem] gap-3; }
 
-.fpb-shapes { @apply flex gap-1.5; }
+.fpb-shapes { @apply flex flex-wrap gap-1.5; }
 .fpb-shapes button { @apply grid size-9 place-items-center rounded-lg border border-line dark:border-dark-line; }
 .fpb-shapes button.active { @apply border-brand-500 bg-brand-50 dark:bg-brand-500/15; }
 .fpb-shapes i { @apply block size-4 bg-brand-600 dark:bg-brand-400; }
-.fpb-shapes [data-cut='nw'] { clip-path: polygon(50% 0, 100% 0, 100% 100%, 0 100%, 0 50%, 50% 50%); }
-.fpb-shapes [data-cut='ne'] { clip-path: polygon(0 0, 50% 0, 50% 50%, 100% 50%, 100% 100%, 0 100%); }
-.fpb-shapes [data-cut='sw'] { clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 100%, 50% 50%, 0 50%); }
-.fpb-shapes [data-cut='se'] { clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 50%, 50% 100%, 0 100%); }
+.fpb-shapes [data-shape='nw'] { clip-path: polygon(50% 0, 100% 0, 100% 100%, 0 100%, 0 50%, 50% 50%); }
+.fpb-shapes [data-shape='ne'] { clip-path: polygon(0 0, 50% 0, 50% 50%, 100% 50%, 100% 100%, 0 100%); }
+.fpb-shapes [data-shape='sw'] { clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 100%, 50% 50%, 0 50%); }
+.fpb-shapes [data-shape='se'] { clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 50%, 50% 100%, 0 100%); }
+.fpb-shapes [data-shape='triangle'] { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.fpb-shapes [data-shape='round'] { @apply rounded-full; }
+.fpb-shapes [data-shape='arch'] { @apply rounded-t-full; }
+.fpb-shapes [data-shape='free'] { clip-path: polygon(20% 0, 100% 25%, 80% 100%, 0 70%); }
 
 .fpb-list { @apply flex flex-col; }
 .fpb-list li { @apply flex items-center; }

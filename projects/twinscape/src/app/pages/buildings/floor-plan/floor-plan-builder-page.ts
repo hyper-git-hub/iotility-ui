@@ -13,7 +13,7 @@ import { SmartBuildingStore } from '../workspace/sb-store';
 import { usualCapacity } from '../workspace/sb.floor-plans';
 import { ROOM_KIND_LABEL, count } from '../workspace/sb.format';
 import { RoomCorner, RoomKind } from '../workspace/sb.model';
-import { PlanDeviceType, isMeter, isUnplaced, lShape, missingCorner, removeRoom, replaceRooms, updateDevice, updateRoom } from '../workspace/sb.plans';
+import { PlanDeviceType, RoomShapeKind, RoomSide, archSide, isMeter, isUnplaced, lShape, removeRoom, replaceRooms, shapeKindOf, shapePreset, updateDevice, updateRoom } from '../workspace/sb.plans';
 import { CopyFloorDialog } from './copy-floor-dialog';
 import { DEVICE_DRAG, Placing, PlanCanvas, PlanTool } from './plan-canvas';
 import { PdfPageDialog } from './pdf-page-dialog';
@@ -45,6 +45,12 @@ const TYPE_BY_NAME: Readonly<Record<string, PlanDeviceType>> = Object.fromEntrie
  * it as it will look on the map, publish. A published floor is edited the same way: changes stay a
  * draft, so people keep seeing the last published plan until the new one is right.
  */
+/** The shape buttons: a rectangle, an L with one corner cut out, or a starting shape for any other outline. */
+type RoomShapeChoice = 'box' | RoomCorner | RoomShapeKind;
+
+/** A rounded end turns clockwise each time it is picked again. */
+const nextArchSide = (side: RoomSide | null): RoomSide => (side ? ({ n: 'e', e: 's', s: 'w', w: 'n' } as const)[side] : 'n');
+
 @Component({
   selector: 'app-floor-plan-builder-page',
   imports: [TsPageHeader, Segmented, TsIcon, TsFloorMap, TsFloorDeviceIcon, PlanCanvas, CopyFloorDialog, VersionsDialog, PdfPageDialog],
@@ -69,11 +75,16 @@ export class FloorPlanBuilderPage {
   /** What the building is used for comes first. */
   protected readonly kindGroups = computed(() => (this.store.site().residential ? [HOME_ROOMS, WORK_ROOMS, SHARED_ROOMS] : [WORK_ROOMS, HOME_ROOMS, SHARED_ROOMS]));
   protected readonly deviceTypes = DEVICE_TYPES;
-  protected readonly corners: readonly { readonly id: RoomCorner; readonly label: string }[] = [
-    { id: 'nw', label: 'Top left' },
-    { id: 'ne', label: 'Top right' },
-    { id: 'sw', label: 'Bottom left' },
-    { id: 'se', label: 'Bottom right' },
+  protected readonly shapes: readonly { readonly id: RoomShapeChoice; readonly label: string }[] = [
+    { id: 'box', label: 'Rectangle' },
+    { id: 'nw', label: 'L-shape, top left cut out' },
+    { id: 'ne', label: 'L-shape, top right cut out' },
+    { id: 'sw', label: 'L-shape, bottom left cut out' },
+    { id: 'se', label: 'L-shape, bottom right cut out' },
+    { id: 'triangle', label: 'Triangle' },
+    { id: 'round', label: 'Round' },
+    { id: 'arch', label: 'Rounded end: click again to turn it' },
+    { id: 'free', label: 'Free shape: move every corner and wall' },
   ];
   protected readonly viewOptions = [
     { id: 'draw', label: 'Draw', icon: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z' },
@@ -101,9 +112,9 @@ export class FloorPlanBuilderPage {
   protected readonly floors = computed(() => this.store.siteFloors().map((floor) => ({ ...floor, status: this.editor.statusOf(floor.id) })));
   protected readonly copySources = computed(() => this.floors().filter((floor) => floor.id !== this.store.floorId() && floor.status !== 'empty'));
   protected readonly blank = computed(() => !this.image() && !this.editor.plan().rooms.length && this.tool() === 'select');
-  protected readonly missingCorner = computed(() => {
+  protected readonly shapeKind = computed(() => {
     const room = this.editor.room();
-    return room && missingCorner(room);
+    return room && shapeKindOf(room);
   });
   protected readonly preview = computed(() => planToFloorMap(this.store.floor(), this.editor.plan()));
   protected readonly unplaced = computed(() => this.editor.plan().devices.filter(isUnplaced));
@@ -184,9 +195,12 @@ export class FloorPlanBuilderPage {
     this.patchRoom({ capacity: Math.max(0, Math.round(Number(value(event)) || 0)) });
   }
 
-  protected setShape(corner: RoomCorner | null): void {
+  protected setShape(kind: RoomShapeChoice): void {
     const room = this.editor.room();
-    if (room) this.patchRoom({ corners: corner ? lShape(room.shape, corner) : undefined });
+    // A room already shaped by hand keeps its corners when asked to be a free shape.
+    if (!room || (kind === 'free' && room.corners)) return;
+    const corners = kind === 'box' ? undefined : kind.length === 2 ? lShape(room.shape, kind as RoomCorner) : shapePreset(room.shape, kind as RoomShapeKind, nextArchSide(archSide(room)));
+    this.patchRoom({ corners });
   }
 
   private patchRoom(patch: Parameters<typeof updateRoom>[2]): void {

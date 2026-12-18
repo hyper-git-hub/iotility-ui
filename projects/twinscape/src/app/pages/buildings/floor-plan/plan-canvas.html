@@ -88,7 +88,7 @@
       @for (handle of handles(); track handle.id) {
         <!-- A wide invisible ring makes the handle easy to grab with a finger. -->
         <circle class="handle" [attr.data-handle]="handle.id" [attr.cx]="handle.x" [attr.cy]="handle.y" [attr.r]="px() * 5" [attr.stroke-width]="px() * 14" />
-        <circle class="handle-dot" [class.corner]="handle.isCorner" [attr.cx]="handle.x" [attr.cy]="handle.y" [attr.r]="px() * 5" [attr.stroke-width]="px() * 2" />
+        <circle class="handle-dot" [class.corner]="handle.kind === 'corner'" [attr.cx]="handle.x" [attr.cy]="handle.y" [attr.r]="px() * (handle.kind === 'wall' ? 4 : 5)" [attr.stroke-width]="px() * 2" />
       }
     </svg>
   </div>

@@ -32,8 +32,11 @@ export interface FloorMapRoom {
   readonly name: string;
   /** Picks the furniture, e.g. 'meeting' or 'bedroom'. Unknown kinds are drawn empty. */
   readonly kind: string;
-  /** A rectangle, or the corner points of any other shape in order. */
-  readonly outline: FloorRect | readonly FloorPoint[];
+  /**
+   * A rectangle, or the corner points of any other shape in order. A corner's `bend` curves the wall
+   * to the next corner: how far its middle stands to the right of the straight line, y pointing down.
+   */
+  readonly outline: FloorRect | readonly (FloorPoint & { readonly bend?: number })[];
   /** Letter in the room's badge; assigned A, B, C… when missing. */
   readonly code?: string;
 }

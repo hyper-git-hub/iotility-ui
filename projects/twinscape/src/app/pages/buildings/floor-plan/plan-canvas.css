@@ -74,6 +74,7 @@
 [data-handle='nw'], [data-handle='se'] { cursor: nwse-resize; }
 [data-handle='ne'], [data-handle='sw'] { cursor: nesw-resize; }
 [data-handle^='corner-'] { cursor: move; }
+[data-handle^='wall-'] { cursor: grab; }
 
 .zoom {
   @apply absolute bottom-3 right-3 flex items-center gap-0.5 rounded-full border border-line bg-white/90 px-1.5 py-1 shadow-sm backdrop-blur dark:border-dark-line dark:bg-dark-surface/90;

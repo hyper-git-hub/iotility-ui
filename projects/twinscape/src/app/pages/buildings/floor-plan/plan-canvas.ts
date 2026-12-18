@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRe
 import { TsIcon } from '../../../shared/ui/icon';
 import { TsFloorDeviceIcon } from '../../../shared/ui/floor-map/floor-device-icon';
 import { buildFloorScene } from '../../../shared/ui/floor-map/floor-map.layout';
+import { outlinePath, wallMiddle } from '../../../shared/ui/floor-map/floor-map.outline';
 import { PlanImage } from '../workspace/sb-plan-store';
 import { planToFloorMap } from '../workspace/sb-floor-map';
 import { usualCapacity } from '../workspace/sb.floor-plans';
@@ -15,11 +16,16 @@ import {
   PLAN_W,
   PlanDeviceType,
   PlanPoint,
+  PlannedRoom,
   SnapLines,
+  addCorner,
   addRoom,
+  bendWall,
   moveCorner,
   moveRoom,
+  moveWall,
   placeDevice,
+  removeCorner,
   removeRoom,
   roomOutline,
   snapEdge,
@@ -36,12 +42,12 @@ export type Placing = { readonly type: PlanDeviceType } | { readonly id: string 
 export const DEVICE_DRAG = 'application/x-twinscape-device';
 
 type EdgeHandle = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw';
-type Handle = EdgeHandle | `corner-${number}`;
+type Handle = EdgeHandle | `corner-${number}` | `wall-${number}`;
 type Drag =
   | { readonly mode: 'pan'; readonly from: PlanPoint; readonly view: View }
   | { readonly mode: 'draw'; readonly from: PlanPoint; readonly lines: SnapLines }
   | { readonly mode: 'move'; readonly id: string; readonly offset: PlanPoint; readonly plan: FloorPlan; readonly lines: SnapLines }
-  | { readonly mode: 'resize'; readonly id: string; readonly handle: Handle; readonly plan: FloorPlan; readonly lines: SnapLines }
+  | { readonly mode: 'resize'; readonly id: string; readonly handle: Handle; readonly from: PlanPoint; readonly plan: FloorPlan; readonly lines: SnapLines }
   | { readonly mode: 'device'; readonly id: string; readonly plan: FloorPlan };
 
 interface View {
@@ -56,6 +62,8 @@ const SNAP_PX = 8;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 5;
 const CHIP = 24;
+/** Two presses on the same handle within this many milliseconds add or remove a corner. */
+const DOUBLE_PRESS_MS = 350;
 
 /**
  * The drawing surface of the floor plan editor: draw, move and resize rooms over a scanned plan,
@@ -89,6 +97,7 @@ export class PlanCanvas {
   protected readonly guides = signal<SnapLines>({ x: [], y: [] });
   protected readonly dropping = signal(false);
   private drag: Drag | null = null;
+  private lastPress: { readonly handle: Handle; readonly at: number } | null = null;
 
   private readonly fitted = computed<View>(() => {
     const { w, h } = this.size();
@@ -118,7 +127,7 @@ export class PlanCanvas {
       return {
         id: room.id,
         name: room.name,
-        path: `M${roomOutline(room).map(({ x, y }) => `${x} ${y}`).join('L')}z`,
+        path: outlinePath(roomOutline(room)),
         // The editor has no letter badges, so names move up to the wall.
         lines: (label?.lines ?? []).map((line) => (label?.badge && label.anchor === 'start' ? { ...line, x: label.badge.x - 12 } : line)),
         anchor: label?.anchor ?? 'start',
@@ -150,10 +159,11 @@ export class PlanCanvas {
       sw: { x, y: y + h },
       w: { x, y: y + h / 2 },
     };
-    const box = (Object.keys(at) as EdgeHandle[]).map((id) => ({ id: id as Handle, isCorner: false, ...at[id] }));
-    if (!room.corners) return box;
-    // The box around such a room only offers its sides; its own corners move one by one.
-    return [...box.filter(({ id }) => id.length === 1), ...roomOutline(room).map((point, index) => ({ id: `corner-${index}` as Handle, isCorner: true, ...point }))];
+    if (!room.corners) return (Object.keys(at) as EdgeHandle[]).map((id) => ({ id: id as Handle, kind: 'box', ...at[id] }));
+    // Any other shape is changed wall by wall and corner by corner.
+    const points = roomOutline(room);
+    const walls = points.map((point, index) => ({ id: `wall-${index}` as Handle, kind: 'wall', ...wallMiddle(point, points[(index + 1) % points.length]) }));
+    return [...walls, ...points.map((point, index) => ({ id: `corner-${index}` as Handle, kind: 'corner', x: point.x, y: point.y }))];
   });
 
   protected readonly cursor = computed(() => {
@@ -229,7 +239,10 @@ export class PlanCanvas {
     if (this.editor.canEdit()) {
       const handle = target.getAttribute('data-handle') as Handle | null;
       const room = this.editor.room();
-      if (handle && room) return this.startDrag(event, { mode: 'resize', id: room.id, handle, plan, lines: snapLines(plan, room.id) });
+      if (handle && room) {
+        if (this.pressedTwice(handle)) return this.addOrRemoveCorner(handle);
+        return this.startDrag(event, { mode: 'resize', id: room.id, handle, from: point, plan, lines: snapLines(plan, room.id) });
+      }
       if (this.placing()) return this.drop(point);
       if (this.tool() === 'erase') return this.erase(roomId, deviceId);
       if (this.tool() === 'room') return this.startDrag(event, { mode: 'draw', from: point, lines: snapLines(plan) });
@@ -275,9 +288,8 @@ export class PlanCanvas {
       case 'resize': {
         const room = drag.plan.rooms.find((entry) => entry.id === drag.id);
         if (!room) return;
-        if (drag.handle.startsWith('corner-')) {
-          const to = { x: snapEdge(point.x, drag.lines.x, reach), y: snapEdge(point.y, drag.lines.y, reach) };
-          const next = moveCorner(room, Number(drag.handle.slice(7)), { x: Math.max(0, Math.min(PLAN_W, to.x)), y: Math.max(0, Math.min(PLAN_H, to.y)) });
+        if (drag.handle.startsWith('corner-') || drag.handle.startsWith('wall-')) {
+          const next = this.reshaped(room, drag, point, event.altKey, reach);
           if (next) this.editor.preview(updateRoom(drag.plan, drag.id, next));
           return;
         }
@@ -316,6 +328,39 @@ export class PlanCanvas {
     this.drag = null;
     this.draft.set(null);
     this.guides.set({ x: [], y: [] });
+  }
+
+  /** A corner moves to the pointer; a wall moves along with it, or curves through it while Alt is held. */
+  private reshaped(room: PlannedRoom, drag: Extract<Drag, { mode: 'resize' }>, point: PlanPoint, curve: boolean, reach: number): ReturnType<typeof moveCorner> {
+    const index = Number(drag.handle.split('-')[1]);
+    const snapped = (at: PlanPoint) => ({ x: Math.round(within(snapEdge(at.x, drag.lines.x, reach), PLAN_W)), y: Math.round(within(snapEdge(at.y, drag.lines.y, reach), PLAN_H)) });
+    if (drag.handle.startsWith('corner-')) {
+      const to = snapped(point);
+      this.guides.set({ x: drag.lines.x.filter((at) => at === to.x), y: drag.lines.y.filter((at) => at === to.y) });
+      return moveCorner(room, index, to);
+    }
+    this.guides.set({ x: [], y: [] });
+    if (curve) return bendWall(room, index, point);
+    // The wall's first corner snaps to the walls around, and the whole wall follows it.
+    const start = roomOutline(room)[index];
+    const to = snapped({ x: start.x + point.x - drag.from.x, y: start.y + point.y - drag.from.y });
+    return moveWall(room, index, { x: to.x - start.x, y: to.y - start.y });
+  }
+
+  private pressedTwice(handle: Handle): boolean {
+    const now = Date.now();
+    const twice = this.lastPress?.handle === handle && now - this.lastPress.at < DOUBLE_PRESS_MS;
+    this.lastPress = twice ? null : { handle, at: now };
+    return twice;
+  }
+
+  /** A double press on a wall puts a corner in its middle; on a corner it takes the corner out. */
+  private addOrRemoveCorner(handle: Handle): void {
+    const room = this.editor.room();
+    if (!room) return;
+    const index = Number(handle.split('-')[1]);
+    const next = handle.startsWith('wall-') ? addCorner(room, index) : handle.startsWith('corner-') ? removeCorner(room, index) : null;
+    if (next) this.editor.commit(updateRoom(this.editor.plan(), room.id, next));
   }
 
   private resized({ x, y, w, h }: RoomShape, handle: Handle, point: PlanPoint, lines: SnapLines, reach: number): RoomShape {

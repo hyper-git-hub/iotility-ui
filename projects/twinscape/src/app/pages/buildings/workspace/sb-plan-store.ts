@@ -158,5 +158,7 @@ export async function readPlanRooms({ src }: PlanImage): Promise<FoundRoom[]> {
   const scale = Math.min(PLAN_W / w, PLAN_H / h);
   const x = (edge: number) => Math.round((PLAN_W - w * scale) / 2 + edge * scale);
   const y = (edge: number) => Math.round((PLAN_H - h * scale) / 2 + edge * scale);
-  return findRooms({ w, h, data: gray }).map((room) => fromOutline(roomOutline(room).map((point) => ({ x: x(point.x), y: y(point.y) }))));
+  return findRooms({ w, h, data: gray }).map((room) =>
+    fromOutline(roomOutline(room).map((point) => ({ x: x(point.x), y: y(point.y), ...(point.bend && { bend: Math.round(point.bend * scale) }) }))),
+  );
 }

@@ -1,5 +1,5 @@
 import { GrayImage, findRooms } from './plan-walls';
-import { missingCorner, roomRects } from './sb.plans';
+import { missingCorner, roomArea } from './sb.plans';
 
 type Line = readonly [x0: number, y0: number, x1: number, y1: number];
 
@@ -37,6 +37,20 @@ function cross(x0: number, y0: number, x1: number, y1: number): Line[] {
   }).flat();
 }
 
+/** A wall of some thickness through any points, drawn as small squares. */
+function wall(points: readonly (readonly [number, number])[], thick = 8): Line[] {
+  return points.slice(1).flatMap(([x1, y1], index) => {
+    const [x0, y0] = points[index];
+    const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
+    return Array.from({ length: steps + 1 }, (_, step): Line => {
+      const [x, y] = [Math.round(x0 + ((x1 - x0) * step) / steps - thick / 2), Math.round(y0 + ((y1 - y0) * step) / steps - thick / 2)];
+      return [x, y, x + thick, y + thick];
+    });
+  });
+}
+
+const ring = (cx: number, cy: number, r: number) => Array.from({ length: 361 }, (_, step) => [cx + r * Math.cos((step * Math.PI) / 180), cy + r * Math.sin((step * Math.PI) / 180)] as const);
+
 describe('rooms on a plan image', () => {
   for (const [name, paper, ink] of [['dark lines on white', 255, 40], ['light lines on a blueprint', 90, 240]] as const) {
     it(`finds the rooms between ${name}`, () => {
@@ -55,7 +69,39 @@ describe('rooms on a plan image', () => {
     const rooms = findRooms(drawing(255, 40, [[100, 80, 900, 88], [100, 80, 108, 488], [100, 480, 508, 488], [500, 280, 508, 488], [500, 280, 900, 288], [892, 80, 900, 288]]));
     expect(rooms.length).toBe(1);
     expect(missingCorner(rooms[0])).toBe('se');
-    expect(roomRects(rooms[0]).length).toBe(2);
+    expect(rooms[0].corners?.length).toBe(6);
+  });
+
+  it('follows slanted walls, as in a triangular building', () => {
+    const rooms = findRooms(drawing(255, 40, wall([[500, 60], [900, 500], [100, 500], [500, 60]])));
+    expect(rooms.length).toBe(1);
+    expect(rooms[0].corners?.length).toBe(3);
+    // The walls' middles enclose 800 × 440 / 2.
+    expect(Math.abs(roomArea(rooms[0]) - 176000) / 176000).toBeLessThan(0.03);
+  });
+
+  it('follows a round wall with curves, not steps', () => {
+    const rooms = findRooms(drawing(255, 40, wall(ring(500, 280, 200))));
+    expect(rooms.length).toBe(1);
+    expect(rooms[0].corners?.every((corner) => corner.bend)).toBeTrue();
+    expect(Math.abs(roomArea(rooms[0]) - Math.PI * 200 * 200) / (Math.PI * 200 * 200)).toBeLessThan(0.06);
+  });
+
+  it('reads a hall with a round end and a door in its curve as one room', () => {
+    const arc = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, step) => [500 + 200 * Math.cos(((from + step) * Math.PI) / 180), 260 + 200 * Math.sin(((from + step) * Math.PI) / 180)] as const);
+    const hall = [...wall([[300, 260], [300, 500], [700, 500], [700, 260]]), ...wall(arc(180, 300)), ...wall(arc(318, 360))];
+    const rooms = findRooms(drawing(255, 40, hall));
+    expect(rooms.length).toBe(1);
+    expect(rooms[0].corners?.some((corner) => corner.bend)).toBeTrue();
+    expect(Math.abs(roomArea(rooms[0]) - (400 * 240 + (Math.PI * 200 * 200) / 2)) / 160000).toBeLessThan(0.06);
+  });
+
+  it('keeps upright walls on shared lines next to a slanted one', () => {
+    const rooms = findRooms(drawing(255, 40, [...wall([[100, 80], [900, 80], [900, 480], [100, 480], [100, 80]]), ...wall([[500, 80], [500, 480]]), ...wall([[500, 280], [900, 480]])]));
+    expect(rooms.length).toBe(3);
+    const box = rooms.find((room) => !room.corners);
+    expect(box).withContext('the left room stays a rectangle').toBeDefined();
+    expect(rooms.filter((room) => room.corners?.length === 3 || room.corners?.length === 4).length).toBe(2);
   });
 
   it('keeps a room that wraps around its neighbours in one piece', () => {

@@ -1,6 +1,7 @@
 import { FloorMapData, FloorMapDevice, FloorMapOpening, FloorMapRoom, FloorPoint, FloorRect } from './floor-map.model';
 import { isFloorLight } from './floor-map.devices';
 import { drawFitting, furnish } from './floor-map.fittings';
+import { OutlinePoint, boundsOf, contains, flatten, outlinePath } from './floor-map.outline';
 
 /** Every floor is scaled into this box, so walls, icons and text keep one size whatever the source unit. */
 const FIT_W = 1000;
@@ -11,6 +12,8 @@ export const FLOOR_MARGIN = 44;
 const WALL_GAP = 12;
 export const CHIP = 26;
 const CHIP_PITCH = 32;
+/** How finely free floor is searched for device places in rooms that are not boxes. */
+const SPOT_STEP = 8;
 const PAD = 14;
 const DOOR = 30;
 const DOOR_ZONE = 34;
@@ -72,27 +75,41 @@ export interface FloorScene {
 
 const r1 = (value: number) => Math.round(value * 10) / 10;
 
-function corners(outline: FloorMapRoom['outline']): readonly FloorPoint[] {
+/** Slanted and curved walls are followed on a grid this fine when looking for free floor. */
+const AREA_STEPS = 28;
+
+function corners(outline: FloorMapRoom['outline']): readonly OutlinePoint[] {
   if (!('w' in outline)) return outline;
   const { x, y, w, h } = outline;
   return [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
 }
 
-function contains(points: readonly FloorPoint[], { x, y }: FloorPoint): boolean {
-  let inside = false;
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const a = points[i];
-    const b = points[j];
-    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
-  }
-  return inside;
+const isSquare = (points: readonly OutlinePoint[]) => points.every((point, at) => {
+  const next = points[(at + 1) % points.length];
+  return !point.bend && (point.x === next.x || point.y === next.y);
+});
+
+/** Lines through the room to look for free floor between: its own corners, or an even grid when its walls slant or curve. */
+function gridOf(points: readonly OutlinePoint[]): { readonly xs: number[]; readonly ys: number[] } {
+  const along = (values: readonly number[]) => [...new Set(values)].sort((a, b) => a - b);
+  if (isSquare(points)) return { xs: along(points.map((point) => point.x)), ys: along(points.map((point) => point.y)) };
+  const flat = flatten(points);
+  const steps = (values: readonly number[]) => {
+    const [low, high] = [Math.min(...values), Math.max(...values)];
+    return Array.from({ length: AREA_STEPS + 1 }, (_, index) => low + ((high - low) * index) / AREA_STEPS);
+  };
+  return { xs: steps(flat.map((point) => point.x)), ys: steps(flat.map((point) => point.y)) };
 }
 
 /** Largest upright rectangle inside a room: where its label, furniture and devices go. */
-function usableArea(points: readonly FloorPoint[]): FloorRect {
-  const xs = [...new Set(points.map((point) => point.x))].sort((a, b) => a - b);
-  const ys = [...new Set(points.map((point) => point.y))].sort((a, b) => a - b);
-  const filled = (col: number, row: number) => contains(points, { x: (xs[col] + xs[col + 1]) / 2, y: (ys[row] + ys[row + 1]) / 2 });
+function usableArea(outline: readonly OutlinePoint[]): FloorRect {
+  const points = flatten(outline);
+  const { xs, ys } = gridOf(outline);
+  // A cell counts when its middle and all four corners are on the floor, so slanted walls never cut through it.
+  const inside = (x: number, y: number) => contains(points, { x, y });
+  const filled = (col: number, row: number) =>
+    inside((xs[col] + xs[col + 1]) / 2, (ys[row] + ys[row + 1]) / 2) &&
+    (isSquare(outline) || [xs[col], xs[col + 1]].every((x) => [ys[row], ys[row + 1]].every((y) => inside(x, y))));
   let best: FloorRect = { x: xs[0], y: ys[0], w: 0, h: 0 };
   for (let left = 0; left < xs.length - 1; left++) {
     for (let top = 0; top < ys.length - 1; top++) {
@@ -110,9 +127,11 @@ function usableArea(points: readonly FloorPoint[]): FloorRect {
   return best;
 }
 
-function edgesOf(roomId: string, points: readonly FloorPoint[]): Edge[] {
+/** The straight, upright walls of a room; slanted and curved walls take no doors or windows. */
+function edgesOf(roomId: string, points: readonly OutlinePoint[]): Edge[] {
   return points.flatMap((a, index): Edge[] => {
     const b = points[(index + 1) % points.length];
+    if (a.bend) return [];
     if (a.y === b.y && a.x !== b.x) return [{ roomId, horizontal: true, at: a.y, from: Math.min(a.x, b.x), to: Math.max(a.x, b.x) }];
     if (a.x === b.x && a.y !== b.y) return [{ roomId, horizontal: false, at: a.x, from: Math.min(a.y, b.y), to: Math.max(a.y, b.y) }];
     return [];
@@ -123,7 +142,7 @@ function edgesOf(roomId: string, points: readonly FloorPoint[]): Edge[] {
  * Closes the wall-thick gap between rooms: edges that face each other across one wall move onto its
  * centre line. Only facing edges move, so walls that merely line up elsewhere on the floor stay put.
  */
-function joinWalls(outlines: ReadonlyMap<string, readonly FloorPoint[]>): Map<string, readonly FloorPoint[]> {
+function joinWalls(outlines: ReadonlyMap<string, readonly OutlinePoint[]>): Map<string, readonly OutlinePoint[]> {
   const edges = [...outlines].flatMap(([id, points]) => edgesOf(id, points));
   const centre = new Map<Edge, number>();
   for (const first of edges) {
@@ -143,7 +162,7 @@ function joinWalls(outlines: ReadonlyMap<string, readonly FloorPoint[]>): Map<st
     const edge = edges.find((item) => item.roomId === id && item.horizontal === horizontal && item.at === at && item.from <= along && item.to >= along);
     return (edge && centre.get(edge)) ?? at;
   };
-  return new Map([...outlines].map(([id, points]) => [id, points.map(({ x, y }) => ({ x: moved(id, false, x, y), y: moved(id, true, y, x) }))]));
+  return new Map([...outlines].map(([id, points]) => [id, points.map((point) => ({ ...point, x: moved(id, false, point.x, point.y), y: moved(id, true, point.y, point.x) }))]));
 }
 
 function shared(a: Edge, b: Edge): Span | null {
@@ -159,9 +178,9 @@ interface PlacedOpening extends FloorMapOpening {
   readonly side?: Side;
 }
 
-function sideOf(edge: Edge, points: readonly FloorPoint[]): Side {
+function sideOf(edge: Edge, outline: readonly OutlinePoint[]): Side {
   const middle = (edge.from + edge.to) / 2;
-  const after = contains(points, edge.horizontal ? { x: middle, y: edge.at + 1 } : { x: edge.at + 1, y: middle });
+  const after = contains(flatten(outline), edge.horizontal ? { x: middle, y: edge.at + 1 } : { x: edge.at + 1, y: middle });
   if (edge.horizontal) return after ? 'top' : 'bottom';
   return after ? 'left' : 'right';
 }
@@ -178,7 +197,7 @@ function passages(own: readonly Edge[], others: readonly Edge[]): PlacedOpening[
 }
 
 /** One door per room, onto a corridor where there is one, otherwise the neighbour sharing most wall. */
-function deriveDoors(rooms: readonly FloorMapRoom[], outlines: ReadonlyMap<string, readonly FloorPoint[]>, edges: readonly Edge[]): PlacedOpening[] {
+function deriveDoors(rooms: readonly FloorMapRoom[], outlines: ReadonlyMap<string, readonly OutlinePoint[]>, edges: readonly Edge[]): PlacedOpening[] {
   const kinds = new Map(rooms.map((room) => [room.id, room.kind]));
   const rank = (id: string) => CIRCULATION[kinds.get(id) ?? ''] ?? 2;
   const joined = new Set<string>();
@@ -253,13 +272,13 @@ function swing(hinge: FloorPoint, latch: FloorPoint, inward: FloorPoint): { leaf
 }
 
 /** Unit vector from an opening into the room it belongs to. */
-function inwardOf(opening: FloorMapOpening, outline: readonly FloorPoint[] | undefined): FloorPoint {
+function inwardOf(opening: FloorMapOpening, outline: readonly OutlinePoint[] | undefined): FloorPoint {
   const dx = opening.to.x - opening.from.x;
   const dy = opening.to.y - opening.from.y;
   const length = Math.hypot(dx, dy) || 1;
   const normal = { x: -dy / length, y: dx / length };
   const probe = { x: (opening.from.x + opening.to.x) / 2 + normal.x * 2, y: (opening.from.y + opening.to.y) / 2 + normal.y * 2 };
-  return outline && !contains(outline, probe) ? { x: -normal.x, y: -normal.y } : normal;
+  return outline && !contains(flatten(outline), probe) ? { x: -normal.x, y: -normal.y } : normal;
 }
 
 function wrapName(name: string, maxChars: number): string[] {
@@ -315,8 +334,9 @@ function layoutStrip(room: FloorMapRoom, area: FloorRect, devices: readonly Floo
 }
 
 /** Devices line the wall opposite the door, the label sits next to them, furniture takes the rest. */
-function layoutRoom(room: FloorMapRoom, area: FloorRect, devices: readonly FloorMapDevice[], doorSide: Side | undefined): RoomLayout {
-  if (area.h < 100) return layoutStrip(room, area, devices);
+function layoutRoom(room: FloorMapRoom, area: FloorRect, devices: readonly FloorMapDevice[], doorSide: Side | undefined, shaped: boolean): RoomLayout {
+  // The free part of a triangle or a round room is small but not a corridor, so its label stays on top of its devices.
+  if (area.h < 100 && (!shaped || area.w > area.h * 2.5)) return layoutStrip(room, area, devices);
   const doorX = doorSide === 'left' || doorSide === 'right' ? DOOR_ZONE - PAD : 0;
   const inner: FloorRect = { x: area.x + PAD + (doorSide === 'left' ? doorX : 0), y: area.y + PAD, w: area.w - PAD * 2 - doorX, h: area.h - PAD * 2 };
   const mounted = devices.filter((device) => !isLight(device));
@@ -364,6 +384,50 @@ function layoutRoom(room: FloorMapRoom, area: FloorRect, devices: readonly Floor
   };
 }
 
+/**
+ * A room with slanted or curved walls: the label goes in its largest upright box, and the devices
+ * spread over the rest of the floor, as close to the label as there is room.
+ */
+function layoutShaped(room: FloorMapRoom, area: FloorRect, devices: readonly FloorMapDevice[], outline: readonly OutlinePoint[], doorSide: Side | undefined): RoomLayout {
+  const label = layoutRoom(room, area, [], doorSide, true);
+  if (!devices.length) return label;
+  const taken = labelBox(label);
+  const anchor = { x: area.x + area.w / 2, y: label.free.y };
+  const away = (point: FloorPoint) => Math.hypot(point.x - anchor.x, point.y - anchor.y);
+  const chosen: FloorPoint[] = [];
+  for (const spot of spotsInside(flatten(outline), taken).sort((a, b) => away(a) - away(b))) {
+    if (chosen.length === devices.length) break;
+    if (chosen.every((other) => Math.hypot(other.x - spot.x, other.y - spot.y) >= CHIP_PITCH)) chosen.push(spot);
+  }
+  // A room too small for all its devices still shows the rest the usual way.
+  const fallback = layoutRoom(room, area, devices, doorSide, true).places;
+  return { ...label, places: devices.map((_, index) => chosen[index] ?? fallback[index]), free: { ...label.free, h: 0 } };
+}
+
+/** Where a room's badge and name are drawn. */
+function labelBox({ badge, lines, anchor, free }: RoomLayout): FloorRect {
+  const longest = Math.max(...lines.map((line) => line.text.length)) * GLYPH;
+  const x = lines[0]?.x ?? free.x;
+  const [left, right] = anchor === 'middle' ? [x - longest / 2, x + longest / 2] : [badge ? badge.x - 12 : x, x + longest];
+  const top = (badge?.y ?? lines[0]?.y ?? free.y) - 14;
+  return { x: left, y: top, w: right - left, h: free.y - top };
+}
+
+/** Places a device chip could go, a few units apart, clear of the walls and of a taken box. */
+function spotsInside(polygon: readonly FloorPoint[], taken: FloorRect): FloorPoint[] {
+  const { x, y, w, h } = boundsOf(polygon);
+  const clear = CHIP / 2 + 6;
+  const ring = Array.from({ length: 8 }, (_, step) => ({ x: Math.cos((step * Math.PI) / 4) * clear, y: Math.sin((step * Math.PI) / 4) * clear }));
+  const spots: FloorPoint[] = [];
+  for (let top = y + clear; top <= y + h - clear; top += SPOT_STEP) {
+    for (let left = x + clear; left <= x + w - clear; left += SPOT_STEP) {
+      const inTaken = left + clear > taken.x && left - clear < taken.x + taken.w && top + clear > taken.y && top - clear < taken.y + taken.h;
+      if (!inTaken && contains(polygon, { x: left, y: top }) && ring.every((offset) => contains(polygon, { x: left + offset.x, y: top + offset.y }))) spots.push({ x: left, y: top });
+    }
+  }
+  return spots;
+}
+
 /** Ticked, arrowed measure lines along each side, broken where walls meet the outside. */
 function dimensionLines(points: readonly FloorPoint[]): string {
   const gap = 22;
@@ -387,7 +451,7 @@ function dimensionLines(points: readonly FloorPoint[]): string {
 
 /** Turns floor data into everything the map draws. Pure: the same data always gives the same floor. */
 export function buildFloorScene(data: FloorMapData): FloorScene {
-  const all = [...data.rooms.map((room) => room.outline), ...(data.rooms.length && data.extent ? [data.extent] : [])].flatMap(corners);
+  const all = [...data.rooms.map((room) => room.outline), ...(data.rooms.length && data.extent ? [data.extent] : [])].flatMap((outline) => flatten(corners(outline)));
   if (!all.length) {
     return { width: FIT_W, height: FIT_H / 2, rooms: [], walls: '', gaps: '', glazing: '', doorLeaves: '', doorSwings: '', furniture: [], dimensions: '', devices: new Map() };
   }
@@ -400,7 +464,8 @@ export function buildFloorScene(data: FloorMapData): FloorScene {
   const width = r1(spanX * scale);
   const height = r1(spanY * scale);
 
-  const outlines = joinWalls(new Map(data.rooms.map((room) => [room.id, corners(room.outline).map(fit)])));
+  const fitted = (point: OutlinePoint): OutlinePoint => ({ ...fit(point), ...(point.bend && { bend: r1(point.bend * scale) }) });
+  const outlines = joinWalls(new Map(data.rooms.map((room) => [room.id, corners(room.outline).map(fitted)])));
   const edges = data.rooms.flatMap((room) => edgesOf(room.id, outlines.get(room.id) ?? []));
 
   const openings: PlacedOpening[] = data.openings
@@ -423,7 +488,8 @@ export function buildFloorScene(data: FloorMapData): FloorScene {
     const outline = outlines.get(room.id) ?? [];
     const area = usableArea(outline);
     const placed = byRoom.get(room.id) ?? [];
-    const layout = layoutRoom(room, area, placed.filter((device) => !device.position), doorSides.get(room.id));
+    const loose = placed.filter((device) => !device.position);
+    const layout = isSquare(outline) ? layoutRoom(room, area, loose, doorSides.get(room.id), false) : layoutShaped(room, area, loose, outline, doorSides.get(room.id));
     let next = 0;
     for (const device of placed) {
       const at = device.position ? fit(device.position) : layout.places[next++];
@@ -437,7 +503,7 @@ export function buildFloorScene(data: FloorMapData): FloorScene {
       name: room.name,
       kind: room.kind,
       code: room.code ?? (layout.badge ? letter(coded++) : ''),
-      path: `M${outline.map((point) => `${r1(point.x)} ${r1(point.y)}`).join('L')}z`,
+      path: outlinePath(outline),
       badge: layout.badge,
       lines: layout.lines,
       value: layout.value,
@@ -470,7 +536,7 @@ export function buildFloorScene(data: FloorMapData): FloorScene {
     doorLeaves: swings.map((item) => item.leaf).join(''),
     doorSwings: swings.map((item) => item.arc).join(''),
     furniture,
-    dimensions: dimensionLines([...outlines.values()].flat()),
+    dimensions: dimensionLines([...outlines.values()].flatMap((outline) => flatten(outline))),
     devices,
   };
 }

@@ -67,8 +67,8 @@ export interface Room {
   readonly name: string;
   readonly kind: RoomKind;
   readonly shape: RoomShape;
-  /** Corner points from the shape's top left, unless the room is a plain rectangle. */
-  readonly corners?: readonly { readonly x: number; readonly y: number }[];
+  /** Corner points from the shape's top left, unless the room is a plain rectangle. `bend` curves the wall to the next corner. */
+  readonly corners?: readonly { readonly x: number; readonly y: number; readonly bend?: number }[];
   readonly capacity: number;
   readonly source: CountSource;
   /** Site-approved for lighting automation. */
