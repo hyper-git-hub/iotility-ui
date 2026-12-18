@@ -136,7 +136,7 @@
         </section>
 
         <div class="vw-links">
-          @if (cam.roomId) {
+          @if (cam.roomId && mapLink()) {
             <a class="ui-btn ui-btn-secondary ui-btn-sm" [routerLink]="links.to('map')" [queryParams]="{ room: cam.roomId }"><ts-icon name="map" />Show on map</a>
           }
           @if (cam.deviceId) {

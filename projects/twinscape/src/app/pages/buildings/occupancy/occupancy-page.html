@@ -124,10 +124,10 @@
       <ul class="breach-list">
         @for (alert of breaches(); track alert.id) {
           <li animate.enter="view-in">
-            <a [routerLink]="links.to('alerts')" [queryParams]="{ alert: alert.id }" class="breach ts-sev" [attr.data-severity]="alert.severity">
+            <button type="button" class="breach ts-sev" [attr.data-severity]="alert.severity" (click)="alertId.set(alert.id)">
               <span class="min-w-0 flex-1"><strong [title]="alert.title">{{ alert.title }}</strong><small>{{ store.locationLabel(alert.floorId, alert.roomId) }} · {{ ago(alert.createdAt, store.now()) }}</small></span>
               <span class="ui-chip" [attr.data-tone]="alert.status === 'resolved' ? 'success' : alert.status === 'acknowledged' ? 'info' : 'warning'">{{ alert.status === 'active' ? 'Open' : alert.status === 'acknowledged' ? 'Acknowledged' : 'Resolved' }}</span>
-            </a>
+            </button>
           </li>
         } @empty {
           <li class="ui-empty"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg><strong>No breaches</strong><p>Every room has stayed within capacity.</p></li>
@@ -137,3 +137,5 @@
     </article>
   </section>
 </div>
+
+<app-alert-drawer [alertId]="alertId()" (closed)="alertId.set(null)" />

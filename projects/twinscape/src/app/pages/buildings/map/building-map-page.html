@@ -146,7 +146,7 @@
   @if (wide()) {
     @if (selected(); as room) {
       <aside class="ui-card room-dock" animate.enter="dock-in" animate.leave="dock-out" aria-label="Room details">
-        <app-room-panel [room]="room" (closed)="select(null)" />
+        <app-room-panel [room]="room" (closed)="select(null)" (openCamera)="cameraId.set($event)" (openAlert)="alertId.set($event)" (automate)="automate(room)" />
       </aside>
     }
   }
@@ -155,7 +155,11 @@
 @if (!wide()) {
   <ui-drawer [open]="!!selected()" label="Room details" width="26rem" (closed)="select(null)">
     @if (selected(); as room) {
-      <app-room-panel [room]="room" (closed)="select(null)" />
+      <app-room-panel [room]="room" (closed)="select(null)" (openCamera)="cameraId.set($event)" (openAlert)="alertId.set($event)" (automate)="automate(room)" />
     }
   </ui-drawer>
 }
+
+<ts-camera-viewer [camera]="camera()" [cameras]="roomCameras()" [mapLink]="false" (select)="cameraId.set($event)" (closed)="cameraId.set(null)" />
+<app-alert-drawer [alertId]="alertId()" (closed)="alertId.set(null)" />
+<app-rule-editor [draft]="draft()" (closed)="draft.set(null)" (saved)="ruleSaved($event)" />

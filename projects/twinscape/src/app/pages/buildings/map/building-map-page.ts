@@ -6,13 +6,17 @@ import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { LAYER_OPTIONS, planRooms } from '../workspace/sb-plan';
 import { toFloorMap, toFloorOverlays } from '../workspace/sb-floor-map';
-import { MapLayer, Room } from '../workspace/sb.model';
+import { MapLayer, Room, Rule } from '../workspace/sb.model';
 import { ago, airBand, count, grouped } from '../workspace/sb.format';
 import { NoPlan } from '../workspace/no-plan';
 import { WorkspaceLinks } from '../workspace/sb-links';
 import { TsIcon } from '../../../shared/ui/icon';
 import { RoomPanel } from './room-panel';
-import { Drawer, Segmented } from '@iotility/shared-ui';
+import { CameraViewer } from '../cameras/camera-viewer';
+import { AlertDrawer } from '../alerts/alert-drawer';
+import { RuleDraft, RuleEditor } from '../automations/rule-editor';
+import { nextRunLabel } from '../automations/rule-schedule';
+import { Drawer, Segmented, Toaster } from '@iotility/shared-ui';
 
 type MapView = 'plan' | 'list';
 const VIEW_OPTIONS = [
@@ -28,7 +32,7 @@ const LAYERS: MapLayer[] = ['occupancy', 'lighting', 'air'];
  */
 @Component({
   selector: 'app-building-map-page',
-  imports: [TsPageHeader, TsFloorMap, Segmented, Drawer, TsIcon, NoPlan, RoomPanel],
+  imports: [TsPageHeader, TsFloorMap, Segmented, Drawer, TsIcon, NoPlan, RoomPanel, CameraViewer, AlertDrawer, RuleEditor],
   templateUrl: './building-map-page.html',
   styleUrl: './building-map-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,6 +42,7 @@ export class BuildingMapPage {
   protected readonly links = inject(WorkspaceLinks);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly toast = inject(Toaster);
 
   protected readonly layerOptions = LAYER_OPTIONS;
   protected readonly viewOptions = VIEW_OPTIONS;
@@ -55,6 +60,10 @@ export class BuildingMapPage {
   /** Phones start on the list: the plan is legible but small at 375px. */
   protected readonly view = signal<MapView>(window.matchMedia('(max-width: 639px)').matches ? 'list' : 'plan');
   protected readonly selectedId = signal<string | null>(null);
+  /** Opened from the room panel over the map, so the operator never leaves the room. */
+  protected readonly cameraId = signal<string | null>(null);
+  protected readonly alertId = signal<string | null>(null);
+  protected readonly draft = signal<RuleDraft | null>(null);
 
   /** The room panel docks beside the plan on wide screens and becomes a sheet below that. */
   private readonly wideQuery = window.matchMedia('(min-width: 1440px)');
@@ -98,6 +107,26 @@ export class BuildingMapPage {
     const id = this.selectedId();
     return id ? (this.store.roomById().get(id) ?? null) : null;
   });
+
+  protected readonly camera = computed(() => this.store.cameras().find((camera) => camera.id === this.cameraId()) ?? null);
+  /** Previous and Next step through the cameras of the room the camera watches. */
+  protected readonly roomCameras = computed(() => {
+    const roomId = this.camera()?.roomId;
+    return roomId ? this.store.cameras().filter((camera) => camera.roomId === roomId) : [];
+  });
+
+  protected automate(room: Room): void {
+    if (!this.store.canControl()) {
+      this.toast.danger('Viewers can’t create rules', 'Ask an administrator for operator access.');
+      return;
+    }
+    this.draft.set({ rule: null, roomId: room.id });
+  }
+
+  protected ruleSaved(rule: Rule): void {
+    this.draft.set(null);
+    this.toast.success('Rule created', `${rule.name} · next: ${nextRunLabel(rule, Date.now(), this.store.site().timeZone)}`);
+  }
 
   protected readonly floorMap = computed(() => toFloorMap(this.store.floor(), this.store.floorRooms(), this.store.devices()));
   protected readonly overlays = computed(() => toFloorOverlays(planRooms(this.store, this.store.floorRooms(), this.layer(), this.store.alerts()), this.layer()));
