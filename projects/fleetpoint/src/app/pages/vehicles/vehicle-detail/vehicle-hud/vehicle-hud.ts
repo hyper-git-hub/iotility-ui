@@ -456,6 +456,13 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
     Math.max(0, ...this.speedSamples().map((sample) => sample.speed)),
   );
   protected readonly hasSpeedTrend = computed(() => this.speedSamples().length > 0);
+  /** History request settled (loaded, empty or failed) for the current vehicle. */
+  private readonly trendReady = signal(false);
+  /**
+   * Draws the trend in from left to right once there is something to draw: when the history lands
+   * (or, without history, with the first live speed). A different vehicle hides it and draws it again.
+   */
+  protected readonly trendRevealed = computed(() => this.trendReady() && this.hasSpeedTrend());
   protected readonly trendEndY = computed(() => trendY(this.displayedSpeed()));
   protected readonly trendLimitY = computed(() => {
     const limit = this.speedLimit();
@@ -1058,6 +1065,7 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
     this.trendRequest?.unsubscribe();
     // A different vehicle starts a fresh line.
     this.speedSamples.set([]);
+    this.trendReady.set(false);
     this.trendRequest = this.detailApi.getSpeedTrend(id, TREND_WINDOW_MS / 60_000).subscribe({
       next: (response) => {
         const cutoff = Date.now() - TREND_WINDOW_MS;
@@ -1065,7 +1073,10 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
           .map((point) => ({ time: Date.parse(point.timestamp), speed: Number(point.speed) }))
           .filter((point) => Number.isFinite(point.time) && Number.isFinite(point.speed) && point.time >= cutoff)
           .map((point) => ({ ...point, speed: Math.max(0, point.speed) }));
-        if (!history.length) return;
+        if (!history.length) {
+          this.trendReady.set(true);
+          return;
+        }
         const step = Math.max(1, Math.ceil(history.length / (TREND_MAX_SAMPLES / 2)));
         const thinned = history.filter((_, index) => index % step === 0 || index === history.length - 1);
         // Live samples that arrived while this was loading stay; history fills in before them.
@@ -1074,9 +1085,10 @@ export class VehicleHud implements AfterViewInit, OnDestroy {
           return [...thinned.filter((point) => point.time < firstLive), ...live].slice(-TREND_MAX_SAMPLES);
         });
         this.trendNow.set(Date.now());
+        this.trendReady.set(true);
       },
       // No history (error 954, network): the trend just builds from live speeds as before.
-      error: () => undefined,
+      error: () => this.trendReady.set(true),
     });
   }
 

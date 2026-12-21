@@ -125,14 +125,18 @@
             <line class="trend-limit" x1="0" [attr.y1]="trendLimitY()" x2="320" [attr.y2]="trendLimitY()"/>
             <text x="8" [attr.y]="(trendLimitY() ?? 10) - 4">LIMIT {{ speedLimit() }}</text>
           }
-          <path class="trend-area" [attr.d]="speedTrendArea()"/>
-          <path class="trend-line" [attr.d]="speedTrendPath()"/>
-          @if (trendLimitY() !== null) {
-            <path class="trend-line over" [attr.d]="speedTrendPath()" clip-path="url(#hudTrendOver)"/>
-          }
+          <g class="trend-series" [class.revealed]="trendRevealed()">
+            <path class="trend-area" [attr.d]="speedTrendArea()"/>
+            <path class="trend-line" [attr.d]="speedTrendPath()"/>
+            @if (trendLimitY() !== null) {
+              <path class="trend-line over" [attr.d]="speedTrendPath()" clip-path="url(#hudTrendOver)"/>
+            }
+          </g>
           @if (hasSpeedTrend()) {
-            <circle class="trend-dot-ring" [class.over]="trendEndOver()" cx="318" [attr.cy]="trendEndY()" r="6"/>
-            <circle class="trend-dot" [class.over]="trendEndOver()" cx="318" [attr.cy]="trendEndY()" r="3"/>
+            <g class="trend-end" [class.revealed]="trendRevealed()">
+              <circle class="trend-dot-ring" [class.over]="trendEndOver()" cx="318" [attr.cy]="trendEndY()" r="6"/>
+              <circle class="trend-dot" [class.over]="trendEndOver()" cx="318" [attr.cy]="trendEndY()" r="3"/>
+            </g>
           }
         </svg>
         @if (trendHover(); as hover) {
