@@ -23,6 +23,7 @@ import {
   ViolationMapPoint,
   ViolationMedia,
   ViolationScope,
+  ViolationType,
   ViolationTypeCatalog,
   ReviewStatus,
   FineStatus,
@@ -31,7 +32,7 @@ import {
 } from '../../../shared/services/violations-api.service';
 import { MaintenanceApiService } from '../../../shared/services/maintenance-api.service';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
-import { formatViolationMoney, violationKey, violationLabel } from '../violations.data';
+import { formatViolationMoney, violationKey, violationLabel, violationTypeName } from '../violations.data';
 import { ViolationMap } from './violation-map';
 
 export const VIOLATION_ICON: Record<string, string> = {
@@ -213,6 +214,8 @@ export class AllViolations implements OnInit, OnDestroy {
   private detailSubscription?: Subscription;
   /** Full records fetched for map points, so re-selecting one is instant (cleared on reload). */
   private readonly detailCache = new Map<string, ViolationDisplay>();
+  /** Type catalogue, for type names (rows may send the type's key). */
+  private types: ViolationType[] = [];
 
   /** The account's currency, for fines the server sends without one. */
   private readonly accountCurrency = inject(MaintenanceApiService).currency;
@@ -644,6 +647,7 @@ export class AllViolations implements OnInit, OnDestroy {
   /** Option lists from the type catalogue (null when it failed to load: no options). */
   private applyCatalog(catalog: ViolationTypeCatalog | null): void {
     if (!catalog) return;
+    this.types = catalog.types;
     this.categoryOptions.set(filterOptions('All Categories', catalog.categories));
     this.severityOptions.set(filterOptions('All Severity', catalog.severities));
     this.sourceOptions.set(filterOptions('All Sources', catalog.sources));
@@ -710,7 +714,7 @@ export class AllViolations implements OnInit, OnDestroy {
   }
 
   private mapRecord(record: ApiViolation): ViolationDisplay {
-    const type = record.violation_name?.trim() || this.displayType(record.violation_type);
+    const type = violationTypeName(record.violation_name, this.types) || this.displayType(record.violation_type);
     const speedKph = Number(record.speed) || 0;
     // The API sends threshold on every type, but it is a speed limit: only meaningful for Speed.
     const thresholdKph = this.typeKey(record.violation_type) === 'Speed' ? Number(record.threshold) || 0 : 0;

@@ -71,6 +71,8 @@ export interface ViolationMedia {
 /** GET /common/violation/types row. */
 export interface ViolationType {
   id: number;
+  /** Lowercase key, e.g. out_zone; some rows send it (as Out_Zone) in violation_name. */
+  key: string;
   name: string;
   severity: ViolationSeverity | null;
   category: string | null;
@@ -286,6 +288,7 @@ function normaliseTypes(data: unknown): ViolationTypeCatalog {
     const row = record(item) ?? {};
     return {
       id: num(row['id']) ?? 0,
+      key: String(row['key'] ?? ''),
       name: String(row['name'] ?? ''),
       severity: (row['severity'] as ViolationSeverity) ?? null,
       category: (row['category'] as string) ?? null,

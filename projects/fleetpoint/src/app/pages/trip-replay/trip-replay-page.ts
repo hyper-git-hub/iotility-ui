@@ -16,7 +16,7 @@ import {
 import { Router } from '@angular/router';
 import { DateTimePicker, Skeleton, Tooltip } from '@iotility/shared-ui';
 import { ProgressBar } from '../../shared/progress-bar/progress-bar';
-import { catchError, finalize, forkJoin, of, throwError } from 'rxjs';
+import { catchError, finalize, forkJoin, of, tap, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RealtimeVehicleRecord } from '../../shared/services/live-tracking-api.service';
 import {
@@ -27,7 +27,8 @@ import {
   TripReplayApiService,
   TripSummary,
 } from '../../shared/services/trip-replay-api.service';
-import { ViolationRecord } from '../../shared/services/violations-api.service';
+import { ViolationRecord, ViolationType, ViolationsApiService } from '../../shared/services/violations-api.service';
+import { violationTypeName } from '../violations/violations.data';
 import { ExportRunnerService } from '../../shared/services/export-runner.service';
 import { FeedbackDialogBridgeService } from '../../shared/services/feedback-dialog-bridge.service';
 import {
@@ -238,6 +239,9 @@ export class TripReplayPage implements OnInit, OnDestroy {
   /** The vehicle and range of the trip on screen; Export Report downloads its travel history. */
   protected readonly loadedRange = signal<{ vehicleId: number; start: string; end: string } | null>(null);
   private readonly exporter = inject(ExportRunnerService);
+  private readonly violationsApi = inject(ViolationsApiService);
+  /** Type catalogue, for event names (rows may send the type's key, e.g. In_Zone). */
+  private violationTypes: ViolationType[] = [];
 
   constructor(
     private readonly api: TripReplayApiService,
@@ -361,6 +365,10 @@ export class TripReplayPage implements OnInit, OnDestroy {
         .getViolations(range, this.vehicle()?.registration ?? '')
         .pipe(catchError(() => of(null))),
       stops: this.api.getStops(range).pipe(catchError(() => of(null))),
+      types: this.violationsApi.getTypes().pipe(
+        tap((catalog) => (this.violationTypes = catalog.types)),
+        catchError(() => of(null)),
+      ),
     })
       .pipe(finalize(() => {
         this.trailLoading.set(false);
@@ -781,7 +789,7 @@ export class TripReplayPage implements OnInit, OnDestroy {
       .flatMap((record, index): TripReplayEvent[] => {
         const lat = Number(record.latitude);
         const lng = Number(record.longitude);
-        const label = record.violation_name || record.violation_type || 'Violation';
+        const label = violationTypeName(record.violation_name || record.violation_type, this.violationTypes) || 'Violation';
         const positionIndex = this.nearestPosition(positions, lat, lng);
         const bucket = `${label}|${positionIndex}`;
         if (seen.has(bucket)) return [];

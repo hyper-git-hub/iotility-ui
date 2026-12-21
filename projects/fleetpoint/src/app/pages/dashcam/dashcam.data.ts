@@ -6,6 +6,7 @@ import {
 } from '../../shared/services/dashcam-api.service';
 import { ReviewStatus, ViolationSeverity, ViolationType } from '../../shared/services/violations-api.service';
 import { NOT_AVAILABLE, text } from '../maintenance/maintenance.data';
+import { violationTypeName } from '../violations/violations.data';
 
 export { NOT_AVAILABLE };
 
@@ -194,7 +195,7 @@ export function toDashcamEvent(
     recordId: Number(record.id),
     timestamp: Number.isNaN(time) ? NOT_AVAILABLE : eventTimestamp(new Date(time)),
     time: Number.isNaN(time) ? null : time,
-    eventType: text(type),
+    eventType: text(violationTypeName(type, types)),
     category: categorySlug(record.category) ?? categorySlug(catalogType?.category) ?? VIOLATION_CATEGORIES[typeKey] ?? null,
     severity: severityOf(record.severity) ?? severityOf(catalogType?.severity),
     review: reviewOf(record.review_status),
