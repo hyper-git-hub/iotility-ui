@@ -79,6 +79,71 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'vertical/assets',
+        title: 'Twinscape | Indoor Asset Overview',
+        loadComponent: () => import('./pages/assets/overview/at-overview-page').then((module) => module.AtOverviewPage),
+      },
+      {
+        path: 'vertical/assets/registry',
+        title: 'Twinscape | Assets',
+        loadComponent: () => import('./pages/assets/registry/at-registry-page').then((module) => module.AtRegistryPage),
+      },
+      {
+        path: 'vertical/assets/map',
+        title: 'Twinscape | Live Map',
+        loadComponent: () => import('./pages/assets/map/at-map-page').then((module) => module.AtMapPage),
+      },
+      {
+        path: 'vertical/assets/custody',
+        title: 'Twinscape | Custody',
+        loadComponent: () => import('./pages/assets/custody/at-custody-page').then((module) => module.AtCustodyPage),
+      },
+      {
+        path: 'vertical/assets/maintenance',
+        title: 'Twinscape | Maintenance',
+        loadComponent: () => import('./pages/assets/maintenance/at-maintenance-page').then((module) => module.AtMaintenancePage),
+      },
+      {
+        path: 'vertical/assets/disposals',
+        title: 'Twinscape | Disposals',
+        loadComponent: () => import('./pages/assets/disposals/at-disposals-page').then((module) => module.AtDisposalsPage),
+      },
+      {
+        path: 'vertical/assets/alerts',
+        title: 'Twinscape | Asset Alerts',
+        loadComponent: () => import('./pages/assets/alerts/at-alerts-page').then((module) => module.AtAlertsPage),
+      },
+      {
+        path: 'vertical/assets/zones',
+        title: 'Twinscape | Safety Zones',
+        loadComponent: () => import('./pages/assets/zones/at-zones-page').then((module) => module.AtZonesPage),
+      },
+      {
+        path: 'vertical/assets/people',
+        title: 'Twinscape | Patients & Staff',
+        loadComponent: () => import('./pages/assets/people/at-people-page').then((module) => module.AtPeoplePage),
+      },
+      {
+        path: 'vertical/assets/clients',
+        title: 'Twinscape | Clients',
+        loadComponent: () => import('./pages/assets/clients/at-clients-page').then((module) => module.AtClientsPage),
+      },
+      {
+        path: 'vertical/assets/reports',
+        title: 'Twinscape | Asset Reports',
+        loadComponent: () => import('./pages/assets/reports/at-reports-page').then((module) => module.AtReportsPage),
+      },
+      {
+        path: 'vertical/assets/infrastructure',
+        title: 'Twinscape | Infrastructure',
+        loadComponent: () => import('./pages/assets/infrastructure/at-infrastructure-page').then((module) => module.AtInfrastructurePage),
+      },
+      {
+        path: 'vertical/assets/settings',
+        title: 'Twinscape | Asset Settings',
+        loadComponent: () => import('./pages/assets/settings/at-settings-page').then((module) => module.AtSettingsPage),
+      },
+      {
         path: 'vertical/:id',
         title: 'Twinscape',
         loadComponent: () =>

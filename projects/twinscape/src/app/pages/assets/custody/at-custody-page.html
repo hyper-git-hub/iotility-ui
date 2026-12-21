@@ -1,0 +1,103 @@
+<at-page-header title="Custody" subtitle="Who holds each asset and when it is due back. Issue, return or extend a loan here." />
+
+<div class="ui-page">
+  <section class="at-summary" aria-label="Custody summary">
+    <button type="button" (click)="setView('out')"><span class="ui-eyebrow">On loan</span><strong>{{ grouped(figures().out) }}</strong></button>
+    <button type="button" (click)="setView('out')"><span class="ui-eyebrow">Overdue</span><strong [class.text-danger]="figures().overdue">{{ grouped(figures().overdue) }}</strong></button>
+    <div><span class="ui-eyebrow">Due in 24 h</span><strong>{{ grouped(figures().dueToday) }}</strong></div>
+    <div><span class="ui-eyebrow">Holders</span><strong>{{ grouped(figures().holders) }}</strong></div>
+    <div class="at-summary-end"><ui-segmented label="Custody view" size="sm" [options]="viewOptions" [value]="view()" (valueChange)="setView($event)" /></div>
+  </section>
+
+  <div class="at-search mb-4">
+    <ts-icon name="search" />
+    <input class="ui-control" type="search" [placeholder]="view() === 'available' ? 'Search name, tag or zone…' : 'Search asset, holder or department…'" aria-label="Search custody" [value]="search()" (input)="search.set($any($event.target).value)" />
+  </div>
+
+  <section class="ui-card at-card view-in">
+    <div class="at-table-wrap">
+      @switch (view()) {
+        @case ('out') {
+          <table class="ts-table">
+            <thead><tr><th>Asset</th><th>Held by</th><th>Department</th><th>Issued</th><th>Due back</th><th class="text-right">Actions</th></tr></thead>
+            <tbody>
+              @for (asset of loans().slice(0, limit()); track asset.id) {
+                @let custody = asset.custody!;
+                <tr>
+                  <td>
+                    <button type="button" class="row-btn asset-cell" (click)="openId.set(asset.id)">
+                      <span class="asset-icon" [class.critical]="asset.critical"><ts-icon [name]="iconFor(asset)" /></span>
+                      <span class="min-w-0"><span class="asset-name block">{{ asset.name }}</span><span class="asset-sub block">{{ asset.tagId }} · now in {{ store.locationLabel(asset) }}</span></span>
+                    </button>
+                  </td>
+                  <td class="nowrap">{{ custody.holder }}<small class="block text-[11px] text-muted">{{ custody.holderRole }}</small></td>
+                  <td class="muted">{{ custody.department }}</td>
+                  <td class="nowrap muted">{{ date(custody.issuedAt) }}<small class="block text-[11px]">by {{ custody.issuedBy }}</small></td>
+                  <td class="nowrap"><span class="ui-chip" [attr.data-tone]="custody.dueAt < store.now() ? 'danger' : custody.dueAt - store.now() < 86400000 ? 'warning' : 'info'"><i></i>{{ dueLabel(custody.dueAt, store.now()) }}</span></td>
+                  <td>
+                    <div class="at-actions">
+                      @if (store.canManage()) {
+                        <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="action.set({ kind: 'extend', asset })">Extend</button>
+                        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="action.set({ kind: 'checkin', asset })">Check in</button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6"><div class="ui-empty"><strong>Nothing on loan</strong><p>Assets issued to people show here with their return date.</p></div></td></tr>
+              }
+            </tbody>
+          </table>
+        }
+        @case ('available') {
+          <table class="ts-table">
+            <thead><tr><th>Asset</th><th>Location</th><th>Owner</th><th class="text-right">Actions</th></tr></thead>
+            <tbody>
+              @for (asset of available().slice(0, limit()); track asset.id) {
+                <tr>
+                  <td>
+                    <button type="button" class="row-btn asset-cell" (click)="openId.set(asset.id)">
+                      <span class="asset-icon" [class.critical]="asset.critical"><ts-icon [name]="iconFor(asset)" /></span>
+                      <span class="min-w-0"><span class="asset-name block">{{ asset.name }}</span><span class="asset-sub block">{{ asset.tagId }}</span></span>
+                    </button>
+                  </td>
+                  <td class="nowrap">{{ store.locationLabel(asset) }}</td>
+                  <td class="muted">{{ asset.owner }}</td>
+                  <td><div class="at-actions">@if (store.canManage()) { <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="action.set({ kind: 'checkout', asset })">Check out</button> }</div></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4"><div class="ui-empty"><strong>Nothing available</strong><p>Every asset is in use, in maintenance or not located.</p></div></td></tr>
+              }
+            </tbody>
+          </table>
+        }
+        @case ('history') {
+          <table class="ts-table">
+            <thead><tr><th>When</th><th>Asset</th><th>Event</th><th>By</th></tr></thead>
+            <tbody>
+              @for (entry of history().slice(0, limit()); track entry.id) {
+                <tr>
+                  <td class="nowrap muted">{{ date(entry.at) }}</td>
+                  <td><button type="button" class="row-btn" (click)="openId.set(entry.assetId)"><span class="asset-name block">{{ assetName(entry.assetId) }}</span></button></td>
+                  <td><span class="ui-chip" [attr.data-tone]="entry.action === 'checked-out' ? 'info' : 'success'">{{ entry.action === 'checked-out' ? 'Issued' : 'Returned' }}</span> <span class="muted ml-1">{{ entry.detail }}</span></td>
+                  <td class="nowrap muted">{{ entry.actor }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4"><div class="ui-empty"><strong>No custody history</strong><p>Issues and returns are recorded here.</p></div></td></tr>
+              }
+            </tbody>
+          </table>
+        }
+      }
+    </div>
+    @if (shown()) {
+      <ts-list-foot [shown]="visibleCount()" [total]="shown()" (more)="limit.set(limit() + 30)" />
+    }
+  </section>
+  @if (!store.canManage()) {
+    <p class="at-readonly"><ts-icon name="lock" />Viewers can see custody but not issue or return assets.</p>
+  }
+</div>
+
+<at-asset-drawer [assetId]="openId()" (closed)="openId.set(null)" />
+<at-asset-dialog [action]="action()" (closed)="action.set(null)" />

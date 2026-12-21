@@ -1,0 +1,114 @@
+<ui-modal [open]="!!action()" size="md" labelledBy="at-dialog-title" (closed)="closed.emit()">
+  @if (view(); as a) {
+    <div modal-header>
+      <p class="ui-eyebrow">{{ a.asset.name }} · {{ a.asset.tagId }}</p>
+      <h2 id="at-dialog-title" class="ad-title">{{ title() }}</h2>
+    </div>
+  }
+
+  @if (view(); as a) {
+    <form class="ad-form" novalidate (submit)="$event.preventDefault(); save()">
+      @switch (a.kind) {
+        @case ('checkout') {
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="ui-field">
+              <span>Issued to <b>*</b></span>
+              <input class="ui-control" [class.invalid]="error('holder')" [value]="holder()" (input)="holder.set(value($event))" placeholder="Full name" maxlength="60" />
+              @if (error('holder')) { <small class="ui-error" role="alert">{{ error('holder') }}</small> }
+            </label>
+            <label class="ui-field">
+              <span>Role</span>
+              <input class="ui-control" [value]="holderRole()" (input)="holderRole.set(value($event))" placeholder="e.g. Staff Nurse" maxlength="40" />
+            </label>
+            <label class="ui-field">
+              <span>Department <b>*</b></span>
+              <input class="ui-control" [class.invalid]="error('department')" [value]="department()" (input)="department.set(value($event))" maxlength="40" />
+              @if (error('department')) { <small class="ui-error" role="alert">{{ error('department') }}</small> }
+            </label>
+            <label class="ui-field">
+              <span>Return by <b>*</b></span>
+              <input class="ui-control" type="datetime-local" [class.invalid]="error('due')" [value]="due()" (input)="due.set(value($event))" />
+              @if (error('due')) { <small class="ui-error" role="alert">{{ error('due') }}</small> }
+            </label>
+          </div>
+          <label class="ui-field">
+            <span>Note</span>
+            <input class="ui-control" [value]="note()" (input)="note.set(value($event))" placeholder="e.g. Bed 12, post-op" maxlength="120" />
+          </label>
+        }
+        @case ('checkin') {
+          <p class="ad-text">Returned by <strong>{{ a.asset.custody?.holder }}</strong> ({{ a.asset.custody?.department }}). What condition is it in?</p>
+          <div class="ad-choices" role="radiogroup" aria-label="Condition">
+            <button type="button" role="radio" [attr.aria-checked]="condition() === 'good'" (click)="condition.set('good')"><strong>Good</strong><small>Back to available stock</small></button>
+            <button type="button" role="radio" [attr.aria-checked]="condition() === 'needs-repair'" (click)="condition.set('needs-repair')"><strong>Needs repair</strong><small>Out of service with a repair work order</small></button>
+          </div>
+        }
+        @case ('extend') {
+          <label class="ui-field">
+            <span>New return date <b>*</b></span>
+            <input class="ui-control" type="datetime-local" [class.invalid]="error('due')" [value]="due()" (input)="due.set(value($event))" />
+            @if (error('due')) { <small class="ui-error" role="alert">{{ error('due') }}</small> }
+          </label>
+        }
+        @case ('work') {
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="ui-field">
+              <span>Type</span>
+              <select class="ui-control" [value]="workKind()" (change)="workKind.set($any(value($event)))">
+                @for (entry of workKinds; track entry[0]) { <option [value]="entry[0]">{{ entry[1] }}</option> }
+              </select>
+            </label>
+            <label class="ui-field">
+              <span>Due <b>*</b></span>
+              <input class="ui-control" type="datetime-local" [class.invalid]="error('due')" [value]="due()" (input)="due.set(value($event))" />
+              @if (error('due')) { <small class="ui-error" role="alert">{{ error('due') }}</small> }
+            </label>
+          </div>
+          <label class="ui-field">
+            <span>What needs doing <b>*</b></span>
+            <input class="ui-control" [class.invalid]="error('title')" [value]="workTitle()" (input)="workTitle.set(value($event))" placeholder="e.g. Six-monthly safety check" maxlength="80" />
+            @if (error('title')) { <small class="ui-error" role="alert">{{ error('title') }}</small> }
+          </label>
+          <label class="ui-field">
+            <span>Assigned to</span>
+            <input class="ui-control" [value]="assignee()" (input)="assignee.set(value($event))" placeholder="Technician or vendor" maxlength="60" />
+          </label>
+        }
+        @case ('complete') {
+          <p class="ad-text">{{ a.order.title }}</p>
+          <label class="ui-field">
+            <span>What was done</span>
+            <input class="ui-control" [value]="note()" (input)="note.set(value($event))" placeholder="Findings and parts used" maxlength="160" />
+          </label>
+          <label class="ui-field">
+            <span>Cost ({{ store.facility().currency }})</span>
+            <input class="ui-control" type="number" min="0" [class.invalid]="error('cost')" [value]="cost()" (input)="cost.set(value($event))" placeholder="0" />
+            @if (error('cost')) { <small class="ui-error" role="alert">{{ error('cost') }}</small> }
+          </label>
+          <p class="ui-hint">The asset returns to available stock and its next service date restarts from today.</p>
+        }
+        @case ('dispose') {
+          <label class="ui-field">
+            <span>Reason <b>*</b></span>
+            <textarea class="ui-control" rows="3" [class.invalid]="error('note')" [value]="note()" (input)="note.set(value($event))" placeholder="Why it should leave the register" maxlength="240"></textarea>
+            @if (error('note')) { <small class="ui-error" role="alert">{{ error('note') }}</small> }
+          </label>
+          <label class="ui-field">
+            <span>Method</span>
+            <select class="ui-control" [value]="method()" (change)="method.set($any(value($event)))">
+              @for (entry of methods; track entry[0]) { <option [value]="entry[0]">{{ entry[1] }}</option> }
+            </select>
+          </label>
+          <p class="ui-hint">The asset is taken out of service now. An administrator other than you approves the disposal.</p>
+        }
+      }
+    </form>
+  }
+
+  @if (view(); as a) {
+    <div modal-footer class="ad-foot">
+      <button type="button" class="ui-btn ui-btn-secondary" (click)="closed.emit()">Cancel</button>
+      <button type="button" class="ui-btn" [class.ui-btn-primary]="a.kind !== 'dispose'" [class.ui-btn-danger]="a.kind === 'dispose'" [disabled]="!store.canManage() || (submitted() && invalid())" (click)="save()">{{ title() }}</button>
+    </div>
+  }
+</ui-modal>

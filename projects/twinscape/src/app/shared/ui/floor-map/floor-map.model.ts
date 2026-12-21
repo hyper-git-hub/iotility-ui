@@ -15,6 +15,8 @@ export interface FloorMapData {
   readonly openings?: readonly FloorMapOpening[];
   /** Surveyed furniture. Left out, each room is furnished by its kind; pass [] for none. */
   readonly fittings?: readonly FloorMapFitting[];
+  /** Source units in one metre. Given, the map shows a scale bar and room areas. */
+  readonly unitsPerMetre?: number;
 }
 
 export interface FloorPoint {
@@ -55,8 +57,6 @@ export interface FloorMapDevice {
   readonly on?: boolean;
   /** 0–100 brightness, drives the glow. */
   readonly level?: number;
-  /** Hex colour a colour-changing light is set to. Its room glows in it, and it can be changed. */
-  readonly color?: string;
   readonly alarm?: boolean;
   /** Latest reading as shown to the user, e.g. "22.5°C". */
   readonly reading?: string;
@@ -96,6 +96,9 @@ export type FittingKind =
   | 'stairs'
   | 'lift';
 
+/** Sheet colour of the blueprint. */
+export type FloorMapTone = 'midnight' | 'indigo' | 'violet';
+
 /** Live data drawn over a room; kept apart from the plan so a layer change never redraws walls. */
 export interface FloorMapOverlay {
   readonly fill: string;
@@ -108,4 +111,64 @@ export interface FloorMapOverlay {
   readonly tooltip?: readonly string[];
 }
 
-export type FloorMapTone = 'midnight' | 'indigo' | 'violet';
+
+/** Ground surfaces drawn around buildings on a site plan. */
+export type FloorMapAreaKind = 'lawn' | 'road' | 'path' | 'parking' | 'sports' | 'plaza' | 'water' | 'trees';
+
+export interface FloorMapArea {
+  readonly id: string;
+  readonly kind: FloorMapAreaKind;
+  readonly outline: FloorRect | readonly FloorPoint[];
+  readonly name?: string;
+}
+
+/** How a floor reads from outside in the 3D view: its band on the facade takes this colour. */
+export type FloorMapLevelTone = 'ok' | 'busy' | 'alert' | 'idle';
+
+/** One storey of a building, ground first. */
+export interface FloorMapLevel {
+  readonly id: string;
+  /** "L3", "G". */
+  readonly short: string;
+  readonly tone: FloorMapLevelTone;
+  /** Read out and shown on hover, e.g. "Level 3 · 64% occupied · 1 open alert". */
+  readonly label: string;
+}
+
+/** A building's footprint on the site, with the live figures shown on its roof. */
+export interface FloorMapSiteBuilding {
+  readonly id: string;
+  readonly name: string;
+  /** Short code on the roof, e.g. "ENG". */
+  readonly code: string;
+  readonly outline: FloorRect;
+  /** e.g. "5 floors". */
+  readonly detail?: string;
+  readonly devices?: number;
+  readonly alerts?: number;
+  readonly offline?: number;
+  /** Storeys, ground first; they give the building its height in 3D. */
+  readonly levels?: readonly FloorMapLevel[];
+}
+
+export interface FloorMapGate extends FloorPoint {
+  readonly label: string;
+}
+
+/**
+ * A site plan (campus, compound, estate) the floor sits in. With it the map draws the boundary,
+ * grounds and every building; the floor itself is drawn inside the active building's footprint.
+ * Coordinates are the site's own; the floor keeps its own units and is scaled into the footprint.
+ */
+export interface FloorMapSite {
+  readonly id: string;
+  readonly name: string;
+  readonly extent: FloorRect;
+  /** Perimeter wall, corner points in order. */
+  readonly boundary: readonly FloorPoint[];
+  readonly gates?: readonly FloorMapGate[];
+  readonly areas?: readonly FloorMapArea[];
+  readonly buildings: readonly FloorMapSiteBuilding[];
+  /** The building whose floor `data` describes. */
+  readonly activeBuildingId: string;
+}

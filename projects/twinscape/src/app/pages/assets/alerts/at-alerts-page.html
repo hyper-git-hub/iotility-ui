@@ -1,0 +1,61 @@
+<at-page-header title="Alerts" subtitle="Zone breaches, missing tags, overdue returns, service and infrastructure. Handle each one where it happened.">
+  <button header-actions type="button" class="ui-btn ui-btn-secondary" (click)="links.go('settings')"><ts-icon name="sliders" />Alert thresholds</button>
+</at-page-header>
+
+<div class="ui-page">
+  <section class="kpis ui-stagger" aria-label="Alert summary">
+    <button type="button" class="kpi-btn" style="--i: 0" (click)="quick('open')"><ui-stat-card label="Open" [value]="counts().open" tone="danger" sub="Waiting for someone"><ts-icon stat-card-icon name="bell" /></ui-stat-card></button>
+    <button type="button" class="kpi-btn" style="--i: 1" (click)="quick('open', 'critical')"><ui-stat-card label="Critical" [value]="counts().critical" tone="priority" sub="Open, act now"><ts-icon stat-card-icon name="fire" /></ui-stat-card></button>
+    <button type="button" class="kpi-btn" style="--i: 2" (click)="quick('acknowledged')"><ui-stat-card label="Acknowledged" [value]="counts().acknowledged" tone="info" sub="Seen or snoozed"><ts-icon stat-card-icon name="user" /></ui-stat-card></button>
+    <button type="button" class="kpi-btn" style="--i: 3" (click)="quick('resolved')"><ui-stat-card label="Resolved" [value]="counts().resolved" tone="success" sub="Closed by someone"><ts-icon stat-card-icon name="check" /></ui-stat-card></button>
+  </section>
+
+  <shared-filter-bar
+    class="at-filters"
+    ariaLabel="Alert filters"
+    searchPlaceholder="Search title, detail, zone or handler…"
+    searchAriaLabel="Search alerts"
+    [search]="search()"
+    [dropdowns]="dropdowns()"
+    clearLabel="Clear"
+    (searchChange)="search.set($event)"
+    (filterChange)="filter($event)"
+    (cleared)="clear()"
+  />
+
+  <section class="ui-card at-card">
+    <ul class="alerts" role="list">
+      @for (alert of visible(); track alert.id) {
+        <li>
+          <button type="button" class="alert ts-sev" [attr.data-severity]="alert.severity" [class.handled]="alert.status !== 'open'" [class.selected]="selectedId() === alert.id" (click)="open(alert.id)">
+            <span class="cat"><ts-icon [name]="kindMeta[alert.kind].icon" /></span>
+            <span class="main">
+              <strong>{{ alert.title }}</strong>
+              <small>{{ kindMeta[alert.kind].label }} · {{ alert.detail }}</small>
+            </span>
+            <span class="sev">{{ severityMeta[alert.severity] }}</span>
+            <span class="time">{{ ago(alert.createdAt, store.now()) }}</span>
+            <span class="ui-chip" [attr.data-tone]="alert.status === 'open' ? (alert.severity === 'critical' ? 'critical' : 'danger') : alert.status === 'acknowledged' ? 'info' : 'success'"><i></i>{{ alert.status === 'open' ? 'Open' : alert.status === 'acknowledged' ? 'Acknowledged' : 'Resolved' }}</span>
+          </button>
+        </li>
+      } @empty {
+        <li class="ui-empty">
+          @if (store.alerts().length) {
+            <strong>Nothing here</strong>
+            <p>No alerts match these filters.</p>
+            <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm mt-2" (click)="clear()">Show all alerts</button>
+          } @else {
+            <strong>All clear</strong>
+            <p>No rule has fired for {{ store.facility().short }}.</p>
+          }
+        </li>
+      }
+    </ul>
+    @if (rows().length) {
+      <ts-list-foot [shown]="visible().length" [total]="rows().length" (more)="limit.set(limit() + 30)" />
+    }
+  </section>
+</div>
+
+<at-alert-drawer [alertId]="selectedId()" (closed)="open(null)" (openAsset)="openAsset($event)" />
+<at-asset-drawer [assetId]="assetId()" (closed)="assetId.set(null)" />

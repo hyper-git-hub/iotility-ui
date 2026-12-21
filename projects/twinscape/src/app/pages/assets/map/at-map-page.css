@@ -1,0 +1,46 @@
+@reference "../../../../styles.css";
+
+.map-layout { @apply grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]; }
+.map-card { @apply flex min-w-0 flex-col; }
+.map-tools { @apply flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 dark:border-dark-line; }
+.find { @apply relative flex min-w-[16rem] flex-1 items-center; }
+.find > ts-icon { @apply pointer-events-none absolute left-3 text-muted; }
+.find .ui-control { @apply w-full pl-9; }
+.find-results {
+  @apply absolute left-0 right-0 top-full z-20 mt-1 max-h-80 overflow-auto rounded-xl border border-line bg-white p-1 shadow-lg dark:border-dark-line dark:bg-dark-surface;
+}
+.find-results button { @apply flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-muted; }
+.find-results button:hover, .find-results button:focus-visible { @apply bg-canvas dark:bg-white/5; }
+.find-results strong { @apply block truncate text-[13px] font-medium text-ink dark:text-white; }
+.find-results small { @apply block truncate text-[11px] text-muted; }
+.find-none { @apply px-3 py-2 text-xs text-muted; }
+.layers { @apply flex flex-wrap gap-1.5; }
+.layer {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-muted dark:border-dark-line;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+.layer[aria-pressed='true'] { @apply border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300; }
+.map-wrap { @apply p-4; }
+.legend { @apply flex flex-wrap gap-x-5 gap-y-2 border-t border-line px-4 py-3 text-xs text-muted dark:border-dark-line; }
+.legend span { @apply inline-flex items-center gap-1.5; }
+.dot { @apply size-2.5 rounded-full; }
+.dot-asset { background: #16a34a; }
+.dot-critical { background: #e11d48; }
+.dot-person { background: #7c3aed; }
+.dot-reader { background: #0e9db8; }
+.swatch { @apply size-3 rounded-sm; }
+.swatch-alert { background: rgb(239 68 68 / 0.5); }
+
+.zone-panel { @apply flex max-h-[calc(100dvh-12rem)] min-h-[24rem] flex-col overflow-hidden xl:sticky xl:top-4; }
+.zone-body { @apply flex flex-1 flex-col gap-5 overflow-y-auto px-5 pb-5; }
+.zone-body section { @apply flex flex-col gap-2; }
+.zone-list { @apply flex flex-col gap-2; }
+.zone-list li { @apply flex items-center gap-2; }
+.zone-client { @apply flex items-center gap-2 text-xs text-muted; }
+.zone-client i { @apply size-2.5 rounded-full; }
+.zone-client strong { @apply text-ink dark:text-white; }
+.zone-alert { @apply relative flex w-full items-center gap-3 rounded-xl border border-line py-2 pl-4 pr-3 text-left text-muted dark:border-dark-line; }
+.zone-alert::before { content: ''; @apply absolute bottom-2 left-1.5 top-2 w-[3px] rounded-full; background: var(--sev); }
+.zone-alert strong { @apply block truncate text-xs font-semibold text-ink dark:text-white; }
+.zone-alert small { @apply block text-[11px] text-muted; }
+.zone-empty { @apply m-auto max-w-xs text-2xl; }

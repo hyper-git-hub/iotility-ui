@@ -1,0 +1,26 @@
+@reference "../../../../styles.css";
+
+.ad-title { @apply text-lg font-semibold text-ink dark:text-white; }
+.ad-form { @apply flex flex-col gap-4; }
+.ad-text { @apply text-sm text-ink dark:text-white; }
+.ad-foot { @apply flex justify-end gap-2; }
+.ad-choices { @apply grid gap-2 sm:grid-cols-2; }
+.ad-choices button {
+  @apply flex flex-col gap-0.5 rounded-xl border border-line p-3 text-left dark:border-dark-line;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.ad-choices button[aria-checked='true'] { @apply border-brand-500 bg-brand-50 dark:bg-brand-500/10; }
+.ad-choices strong { @apply text-sm text-ink dark:text-white; }
+.ad-choices small { @apply text-xs text-muted; }
+.ad-check { @apply flex items-center gap-3 self-end rounded-xl border border-line p-3 dark:border-dark-line; }
+.ad-check strong { @apply block text-sm text-ink dark:text-white; }
+.ad-check small { @apply block text-xs text-muted; }
+
+/* Import dialog */
+.im-drop { @apply flex items-center gap-3 rounded-xl border border-dashed border-line p-4 text-xl text-muted dark:border-dark-line; }
+.im-drop strong { @apply block truncate text-sm text-ink dark:text-white; }
+.im-drop small { @apply block text-xs text-muted; }
+.im-template { @apply inline-flex items-center gap-1.5 self-start text-xs font-medium text-brand-600 dark:text-brand-300; }
+.im-preview { @apply max-h-72 overflow-auto rounded-xl border border-line dark:border-dark-line; }
+.im-result { @apply rounded-xl bg-canvas p-4 text-sm text-ink dark:bg-white/5 dark:text-white; }
+.im-result ul { @apply mt-2 list-disc pl-5 text-xs text-muted; }

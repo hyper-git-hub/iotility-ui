@@ -32,23 +32,132 @@
 <div class="scroller">
   <div class="sheet" [style.aspect-ratio]="frame().w + ' / ' + frame().h" [style.--ratio]="frame().w / frame().h" (pointerleave)="hoverRoom.set(null)">
     @for (key of keys(); track key) {
-      <svg class="plan" animate.enter="plan-in" [attr.viewBox]="frame().x + ' ' + frame().y + ' ' + frame().w + ' ' + frame().h" role="group" [attr.aria-label]="'Floor map, ' + data().label">
+      <svg
+        class="plan"
+        animate.enter="plan-in"
+        [class.zoomed]="zoom() > 1"
+        [class.panning]="panning()"
+        [attr.viewBox]="view().x + ' ' + view().y + ' ' + view().w + ' ' + view().h"
+        role="group"
+        [attr.aria-label]="'Floor map, ' + data().label"
+        (wheel)="wheel($event)"
+        (pointerdown)="pointerDown($event)"
+        (pointermove)="pointerMove($event)"
+        (pointerup)="pointerUp($event)"
+        (pointercancel)="pointerUp($event)"
+      >
         <defs>
           <radialGradient id="ts-map-glow"><stop offset="0" stop-color="#fde68a" stop-opacity="0.85" /><stop offset="0.4" stop-color="#fbbf24" stop-opacity="0.32" /><stop offset="1" stop-color="#f59e0b" stop-opacity="0" /></radialGradient>
-          @for (color of glowColors(); track color) {
-            <radialGradient [attr.id]="'ts-map-glow-' + color.slice(1)"><stop offset="0" [attr.stop-color]="color" stop-opacity="0.95" /><stop offset="0.5" [attr.stop-color]="color" stop-opacity="0.45" /><stop offset="1" [attr.stop-color]="color" stop-opacity="0" /></radialGradient>
-          }
-          @for (room of colorRooms(); track room.id) {
-            <clipPath [attr.id]="'ts-map-clip-' + room.id"><path [attr.d]="room.path" /></clipPath>
-          }
           <pattern id="ts-map-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V9" class="hatch" /></pattern>
+          @if (projection()) {
+            <pattern id="ts-map-grid" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M60 0H0V60" class="grid" /></pattern>
+            <mask [attr.id]="uid + '-cut'"><path class="cut-walls" [attr.d]="scene().walls" /><path class="cut-gaps" [attr.d]="scene().gaps" /></mask>
+          }
+          @if (site()) {
+            <pattern id="ts-map-bays" width="56" height="180" patternUnits="userSpaceOnUse"><path d="M0 0V72M0 108V180" class="bay" /></pattern>
+            <pattern id="ts-map-trees" width="96" height="96" patternUnits="userSpaceOnUse"><circle cx="24" cy="26" r="19" class="tree" /><circle cx="72" cy="70" r="23" class="tree" /></pattern>
+          }
         </defs>
 
-        <path class="dims" [attr.d]="scene().dimensions" />
+        @if (siteShapes(); as shapes) {
+          <g class="site passive" [attr.transform]="groundTransform()">
+            <path class="ground" [attr.d]="shapes.boundary" />
+            @for (area of shapes.areas; track area.id) {
+              <path class="area" [attr.data-kind]="area.kind" [attr.d]="area.path" />
+              @if (area.kind === 'parking') { <path class="area-fill" style="fill: url(#ts-map-bays)" [attr.d]="area.path" /> }
+              @if (area.kind === 'trees') { <path class="area-fill" style="fill: url(#ts-map-trees)" [attr.d]="area.path" /> }
+              @if (area.name) { <text class="area-name" text-anchor="middle" [attr.transform]="'translate(' + area.centre.x + ' ' + area.centre.y + ') scale(' + chipScale() + ')'" y="5">{{ area.name }}</text> }
+            }
+            <path class="boundary" [class.base]="!!projection()" [attr.d]="shapes.boundary" />
+            @for (gate of site()!.gates ?? []; track gate.label) {
+              <g [attr.transform]="'translate(' + gate.x + ' ' + gate.y + ') scale(' + chipScale() + ')'">
+                <rect class="gate" x="-34" y="-9" width="68" height="18" rx="4" />
+                <text class="gate-name" text-anchor="middle" y="4">{{ gate.label }}</text>
+              </g>
+            }
+          </g>
+          @if (projection()) {
+            <g class="passive">
+              @for (layer of boundaryLayers(); track $index) {
+                <path class="boundary wall3d" [class.top]="$last" [attr.d]="shapes.boundary" [attr.transform]="layer" />
+              }
+            </g>
+            @for (block of blocks().behind; track block.building.id) {
+              <ng-container [ngTemplateOutlet]="blockTpl" [ngTemplateOutletContext]="{ $implicit: block }" />
+            }
+          } @else {
+          @for (entry of shapes.buildings; track entry.building.id) {
+            @if (entry.active) {
+              <path class="footprint" [attr.d]="entry.path" />
+              <g class="passive" [attr.transform]="'translate(' + entry.building.outline.x + ' ' + entry.building.outline.y + ') scale(' + chipScale() + ')'">
+                <rect class="tag" x="0" y="-30" [attr.width]="entry.building.name.length * 7.4 + 54" height="22" rx="6" />
+                <text class="tag-text" x="10" y="-15"><tspan class="tag-code">{{ entry.building.code }}</tspan> {{ entry.building.name }}</text>
+              </g>
+            } @else {
+              <g
+                class="roof"
+                (pointerenter)="hoverBuilding.set(entry.building)"
+                (pointerleave)="hoverBuilding.set(null)"
+                tabindex="0"
+                role="button"
+                [attr.aria-label]="entry.label + '. Open this building.'"
+                (click)="selectBuilding(entry.building, $event)"
+                (keydown.enter)="selectBuilding(entry.building, $event)"
+                (keydown.space)="selectBuilding(entry.building, $event)"
+              >
+                <title>{{ entry.label }}</title>
+                <path class="roof-top" [attr.d]="entry.path" />
+                <g [attr.transform]="'translate(' + entry.centre.x + ' ' + entry.centre.y + ') scale(' + chipScale() + ')'">
+                  <text class="roof-code" text-anchor="middle" y="-6">{{ entry.building.code }}</text>
+                  <text class="roof-name" text-anchor="middle" y="16">{{ entry.building.name }}</text>
+                  @if (entry.building.detail) { <text class="roof-detail" text-anchor="middle" y="34">{{ entry.building.detail }}</text> }
+                </g>
+                @if (entry.building.devices) {
+                  <g [attr.transform]="'translate(' + (entry.building.outline.x + entry.building.outline.w - 8) + ' ' + (entry.building.outline.y + 8) + ') scale(' + chipScale() + ')'">
+                    <circle class="cluster-ring" [class.alarm]="!!entry.building.alerts" r="17" />
+                    <circle class="chip" r="13.5" />
+                    <text class="cluster-count" text-anchor="middle" y="4.5">{{ entry.building.devices }}</text>
+                    @if (entry.building.alerts || entry.building.offline) {
+                      <circle class="state" [class.alarm]="!!entry.building.alerts" cx="11" cy="-11" r="4.5" />
+                    }
+                  </g>
+                }
+              </g>
+            }
+          }
+          }
+        }
+
+        @if (stack(); as st) {
+          @if (!site()) {
+            <rect class="ground3d" style="fill: url(#ts-map-grid)" [attr.transform]="groundTransform()" [attr.x]="-scene().width * 0.25" [attr.y]="-scene().height * 0.25" [attr.width]="scene().width * 1.5" [attr.height]="scene().height * 1.5" />
+          }
+          <g class="stack">
+            @for (band of st.bands; track band.level.id) {
+              <g class="band" tabindex="0" role="button" [attr.aria-label]="band.level.label + '. Show this floor.'" (click)="chooseLevel(band.level, $event)" (keydown.enter)="chooseLevel(band.level, $event)" (keydown.space)="chooseLevel(band.level, $event)">
+                <title>{{ band.level.label }}</title>
+                @for (face of band.faces; track $index) {
+                  <polygon class="face" [attr.data-tone]="band.level.tone" [attr.points]="face.points" [style.--shade]="face.shade" />
+                }
+              </g>
+            }
+            <path class="mullions passive" [attr.d]="st.mullions" />
+            @for (face of st.slab; track $index) {
+              <polygon class="slab" [attr.points]="face.points" [style.--shade]="face.shade" />
+            }
+            <polygon class="deck" [attr.points]="st.deck" />
+          </g>
+        }
+
+        <g class="floor-layer" [class.far]="far()" [attr.transform]="floorTransform()">
+        @if (!site()) {
+          <path class="dims" [attr.d]="scene().dimensions" />
+        }
 
         @for (room of scene().rooms; track room.id) {
           <g
             class="room"
+            [attr.data-use]="roomUse(room.kind)"
             [class.selected]="selectedRoomId() === room.id"
             [attr.tabindex]="0"
             role="button"
@@ -58,6 +167,7 @@
             (keydown.enter)="chooseRoom(room, $event)"
             (keydown.space)="chooseRoom(room, $event)"
             (pointerenter)="hoverRoom.set(room)"
+            (pointerleave)="hoverRoom.set(null)"
           >
             <path class="floor" [attr.d]="room.path" />
             @if (overlays()[room.id]; as overlay) {
@@ -74,11 +184,8 @@
           @for (piece of scene().furniture; track $index) {
             <path class="fitting" [class.dashed]="piece.dashed" [attr.d]="piece.path" [attr.transform]="'translate(' + piece.x + ' ' + piece.y + ')'" />
           }
-          @for (room of colorRooms(); track room.id) {
-            <path class="strip" animate.enter="glow-in" animate.leave="glow-out" [attr.d]="room.path" [attr.clip-path]="'url(#ts-map-clip-' + room.id + ')'" [style.stroke]="room.color" />
-          }
           @for (item of lit(); track item.device.id) {
-            <g [attr.clip-path]="item.device.color ? 'url(#ts-map-clip-' + item.device.id + ')' : null"><circle class="glow" animate.enter="glow-in" animate.leave="glow-out" [attr.cx]="item.place.x" [attr.cy]="item.place.y" [attr.r]="item.place.glow * (item.device.color ? 1.7 : 1)" [attr.fill]="item.device.color ? 'url(#ts-map-glow-' + item.device.color.slice(1) + ')' : 'url(#ts-map-glow)'" [style.--glow]="0.35 + (item.device.level ?? 100) / 155" /></g>
+            <circle class="glow" animate.enter="glow-in" animate.leave="glow-out" [attr.cx]="item.place.x" [attr.cy]="item.place.y" [attr.r]="item.place.glow" fill="url(#ts-map-glow)" [style.--glow]="0.35 + (item.device.level ?? 100) / 155" />
           }
           <path class="walls" [attr.d]="scene().walls" />
           <path class="gaps" [attr.d]="scene().gaps" />
@@ -105,44 +212,133 @@
           }
         </g>
 
-        @for (item of devices(); track item.device.id; let index = $index) {
-          <g [attr.transform]="'translate(' + item.place.x + ' ' + item.place.y + ')'">
-            <g
-              class="device"
-              animate.enter="device-in"
-              animate.leave="device-out"
-              [style.--i]="index"
-              [class.offline]="!item.device.online"
-              [class.idle]="item.device.on === false"
-              [class.open]="openDeviceId() === item.device.id"
-              tabindex="0"
-              role="button"
-              [attr.aria-label]="deviceLabel(item.device)"
-              [attr.aria-expanded]="openDeviceId() === item.device.id"
-              (click)="chooseDevice(item.device.id, $event)"
-              (keydown.enter)="chooseDevice(item.device.id, $event)"
-              (keydown.space)="chooseDevice(item.device.id, $event)"
-            >
-              <title>{{ item.device.name }}</title>
-              <rect class="chip" [attr.x]="-chip / 2" [attr.y]="-chip / 2" [attr.width]="chip" [attr.height]="chip" rx="6" />
-              <svg class="glyph" x="-8.5" y="-8.5" width="17" height="17" [tsFloorDeviceIcon]="item.device.type" />
-              @if (item.device.color && item.device.on) {
-                <circle class="hue" [attr.cx]="chip / 2 - 2" [attr.cy]="chip / 2 - 2" r="5" [style.fill]="item.device.color" />
+        </g>
+
+        @if (projection()) {
+          <g class="passive">
+            @for (layer of wallLayers(); track $index) {
+              <path class="wall3d" [class.top]="$last" [attr.d]="scene().walls" [attr.transform]="layer" [attr.mask]="'url(#' + uid + '-cut)'" />
+            }
+            @if (stack()?.ghost; as ghost) {
+              <polygon class="ghost" [attr.points]="ghost.roof" />
+              @for (post of ghost.posts; track $index) {
+                <line class="ghost" [attr.x1]="post.from.x" [attr.y1]="post.from.y" [attr.x2]="post.to.x" [attr.y2]="post.to.y" />
               }
-              @if (item.device.alarm || !item.device.online) {
-                <circle class="state" [class.alarm]="item.device.alarm" [attr.cx]="chip / 2 - 2" [attr.cy]="2 - chip / 2" r="4.5" />
-              }
-            </g>
+            }
           </g>
+          @for (block of blocks().front; track block.building.id) {
+            <ng-container [ngTemplateOutlet]="blockTpl" [ngTemplateOutletContext]="{ $implicit: block }" />
+          }
+          @for (block of allBlocks(); track block.building.id) {
+            <g [attr.transform]="'translate(' + block.pin.x + ' ' + block.pin.y + ') scale(' + chipScale() + ')'">
+              <g class="pin" (pointerenter)="hoverBuilding.set(block.building)" (pointerleave)="hoverBuilding.set(null)" tabindex="0" role="button" [attr.aria-label]="block.label + '. Open this building.'" (click)="selectBuilding(block.building, $event)" (keydown.enter)="selectBuilding(block.building, $event)" (keydown.space)="selectBuilding(block.building, $event)">
+                <title>{{ block.label }}</title>
+                <text class="pin-name" text-anchor="middle" y="-64">{{ block.building.name }}</text>
+                <text class="pin-detail" text-anchor="middle" y="-46">{{ block.building.code }}{{ block.building.devices !== undefined ? ' · ' + block.building.devices + ' devices' : '' }}</text>
+                <path class="pin-body" d="M0 0C-3 -9 -13 -15 -13 -25A13 13 0 1 1 13 -25C13 -15 3 -9 0 0Z" />
+                <circle class="pin-hole" cy="-25" r="4.5" />
+                @if (block.building.alerts || block.building.offline) {
+                  <circle class="state" [class.alarm]="!!block.building.alerts" cx="10" cy="-35" r="4.5" />
+                }
+              </g>
+            </g>
+          }
+          @if (tag3d(); as at) {
+            @let building = activeBuilding()!;
+            <g class="passive" [attr.transform]="'translate(' + at.x + ' ' + at.y + ') scale(' + chipScale() + ')'">
+              <rect class="tag" x="0" y="-30" [attr.width]="building.name.length * 7.4 + 54" height="22" rx="6" />
+              <text class="tag-text" x="10" y="-15"><tspan class="tag-code">{{ building.code }}</tspan> {{ building.name }}</text>
+            </g>
+          }
+        }
+
+        @for (cluster of clusters(); track cluster.id; let index = $index) {
+          @if (cluster.items.length === 1) {
+            @let item = cluster.items[0];
+            <g [attr.transform]="'translate(' + item.screen.x + ' ' + item.screen.y + ') scale(' + chipScale() + ')'">
+              <g
+                class="device"
+                animate.enter="device-in"
+                animate.leave="device-out"
+                [style.--i]="index"
+                [class.offline]="!item.device.online"
+                [class.idle]="item.device.on === false"
+                [class.open]="openDeviceId() === item.device.id"
+                tabindex="0"
+                role="button"
+                [attr.aria-label]="deviceLabel(item.device)"
+                [attr.aria-expanded]="openDeviceId() === item.device.id"
+                (click)="chooseDevice(item.device.id, $event)"
+                (keydown.enter)="chooseDevice(item.device.id, $event)"
+                (keydown.space)="chooseDevice(item.device.id, $event)"
+              >
+                <title>{{ item.device.name }}</title>
+                <circle class="chip" [attr.r]="chip / 2" [style.--pin]="pinColor(item.device)" />
+                <svg class="glyph" x="-7.5" y="-7.5" width="15" height="15" [tsFloorDeviceIcon]="item.device.type" />
+                @if (item.device.reading && zoom() >= 1.5) {
+                  <text class="pin-reading" text-anchor="middle" [attr.y]="chip / 2 + 11">{{ item.device.reading }}</text>
+                }
+              </g>
+            </g>
+          } @else {
+            <g [attr.transform]="'translate(' + cluster.x + ' ' + cluster.y + ') scale(' + chipScale() + ')'">
+              <g
+                class="device cluster"
+                animate.enter="device-in"
+                animate.leave="device-out"
+                [style.--i]="index"
+                tabindex="0"
+                role="button"
+                [attr.aria-label]="cluster.label + (far() ? '. Open the building.' : '. Zoom in to separate.')"
+                (click)="openCluster(cluster.items, $event)"
+                (keydown.enter)="openCluster(cluster.items, $event)"
+                (keydown.space)="openCluster(cluster.items, $event)"
+              >
+                <title>{{ cluster.label }}</title>
+                <circle class="cluster-ring" [class.alarm]="cluster.alarm" r="17" />
+                <circle class="chip" r="13.5" />
+                <text class="cluster-count" text-anchor="middle" y="4.5">{{ cluster.items.length }}</text>
+                @if (cluster.alarm || cluster.offline) {
+                  <circle class="state" [class.alarm]="cluster.alarm" cx="11" cy="-11" r="4.5" />
+                }
+              </g>
+            </g>
+          }
         }
       </svg>
     }
 
+    <div class="zoom" role="group" aria-label="Zoom">
+      <button type="button" class="zoom-btn zoom-mode" [attr.aria-pressed]="mode() === '3d'" [attr.aria-label]="mode() === '3d' ? 'Show plan from above' : 'Show in 3D'" [title]="mode() === '3d' ? 'Plan view' : '3D view'" (click)="toggleMode()">{{ mode() === '3d' ? '2D' : '3D' }}</button>
+      <button type="button" class="zoom-btn" aria-label="Zoom in" title="Zoom in (Ctrl + scroll)" [disabled]="zoom() >= maxZoom" (click)="zoomIn()"><ts-icon name="zoomIn" /></button>
+      <button type="button" class="zoom-btn zoom-level" [attr.aria-label]="'Zoom ' + zoomLabel() + ', show whole ' + (site()?.name ?? 'floor')" [title]="'Show whole ' + (site()?.name ?? 'floor')" [disabled]="whole()" (click)="resetZoom()">{{ zoomLabel() }}</button>
+      <button type="button" class="zoom-btn" aria-label="Zoom out" title="Zoom out" [disabled]="zoom() <= minZoom + 0.001" (click)="zoomOut()"><ts-icon name="zoomOut" /></button>
+      @if (activeBuilding(); as building) {
+        <button type="button" class="zoom-btn" [attr.aria-label]="'Go to ' + building.name" [title]="'Go to ' + building.name" (click)="focusBuilding()"><ts-icon name="building" /></button>
+      }
+    </div>
+
     @if (tip(); as info) {
-      <div class="tip" role="tooltip" [style.left.%]="info.left" [style.top.%]="info.top" [class.flip]="info.left > 75" [class.above]="info.top > 55">
-        <strong>{{ info.name }}</strong>
-        @for (line of info.lines; track $index) { <span>{{ line }}</span> }
+      <div class="tip" aria-hidden="true" [style.left.%]="info.left" [style.top.%]="info.top">
+        <strong>{{ info.name }}</strong>@if (info.area) { <span>{{ info.area }}</span> }
       </div>
+    }
+
+    @if (card(); as info) {
+      <aside class="card" aria-live="polite" [attr.aria-label]="info.title">
+        <strong>{{ info.title }}</strong>
+        <dl>
+          @for (row of info.rows; track row[0]) {
+            <div><dt>{{ row[0] }}</dt><dd>{{ row[1] }}</dd></div>
+          }
+        </dl>
+        @for (line of info.lines; track $index) { <p>{{ line }}</p> }
+        @if (info.hint) { <small>{{ info.hint }}</small> }
+      </aside>
+    }
+
+    @if (scaleBar(); as bar) {
+      <div class="scale" aria-hidden="true"><i [style.width.%]="bar.width"></i><span>{{ bar.label }}</span></div>
     }
 
     @if (openDevice(); as open) {
@@ -162,13 +358,26 @@
             <ui-switch size="sm" [checked]="!!open.device.on" [disabled]="!canControl() || !open.device.online" [label]="open.device.name" (checkedChange)="deviceToggled.emit({ id: open.device.id, on: $event })" />
           }
         </div>
-        @if (open.device.color && open.device.on) {
-          <ts-light-color class="mb-3" [color]="open.device.color" [label]="open.device.name + ' colour'" [disabled]="!canControl() || !open.device.online" (colorChange)="deviceColored.emit({ id: open.device.id, color: $event })" />
+        @if (deviceAction(); as action) {
+          <button type="button" class="ui-btn ui-btn-primary ui-btn-sm mb-2 w-full" (click)="openDeviceRecord(open.device.id)">{{ action }}</button>
         }
         @if (open.room; as room) {
-          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm w-full" (click)="openRoom(room.id)">Room details</button>
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm w-full" (click)="openRoom(room.id)">{{ deviceAction() ? 'Zone details' : 'Room details' }}</button>
         }
       </div>
     }
   </div>
 </div>
+
+<ng-template #blockTpl let-block>
+  <svg:g class="block" (pointerenter)="hoverBuilding.set(block.building)" (pointerleave)="hoverBuilding.set(null)" tabindex="0" role="button" [attr.aria-label]="block.label + '. Open this building.'" (click)="selectBuilding(block.building, $event)" (keydown.enter)="selectBuilding(block.building, $event)" (keydown.space)="selectBuilding(block.building, $event)">
+    <svg:title>{{ block.label }}</svg:title>
+    @for (band of block.bands; track $index) {
+      @for (face of band.faces; track $index) {
+        <svg:polygon class="face" [attr.data-tone]="band.level?.tone ?? 'idle'" [attr.points]="face.points" [style.--shade]="face.shade" />
+      }
+    }
+    <svg:path class="mullions" [attr.d]="block.mullions" />
+    <svg:polygon class="roof3d" [attr.points]="block.roof" />
+  </svg:g>
+</ng-template>

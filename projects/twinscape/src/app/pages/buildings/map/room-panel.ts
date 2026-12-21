@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { Dropdown, DropdownOption, Switch, Tooltip } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
-import { TsLightColor } from '../../../shared/ui/light-color/light-color';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { CommandOutcome, Device, Room } from '../workspace/sb.model';
 import { OUTCOME_LABEL, ROOM_KIND_LABEL, SEVERITY_LABEL, ago, airBand, deviceReadingText, duration, mmss, until } from '../workspace/sb.format';
@@ -14,7 +13,7 @@ import { deviceTypeLabel } from '../workspace/sb.seed';
  */
 @Component({
   selector: 'app-room-panel',
-  imports: [Dropdown, Tooltip, TsIcon, TsLightColor, Switch],
+  imports: [Dropdown, Tooltip, TsIcon, Switch],
   templateUrl: './room-panel.html',
   styleUrl: './room-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

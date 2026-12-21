@@ -321,7 +321,7 @@ export const ADDED_BUILDINGS = signal<readonly Building[]>(loadAdded());
 
 /** Every building the portfolio shows: the mock pair plus anything added this session. */
 export function allBuildings(): readonly Building[] {
-  return [...BUILDINGS, ...ADDED_BUILDINGS()];
+  return [...BUILDINGS, ...CAMPUS_BUILDINGS, ...ADDED_BUILDINGS()];
 }
 
 export function buildingBySlug(slug: string): Building | undefined {
@@ -352,6 +352,11 @@ export function createBuilding(draft: NewBuildingDraft): Building {
   const base = draft.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'building';
   let slug = base;
   for (let n = 2; buildingBySlug(slug); n += 1) slug = `${base}-${n}`;
+  return buildingFromDraft(slug, draft);
+}
+
+/** A portfolio entry with empty figures; the live store fills the numbers in. */
+function buildingFromDraft(slug: string, draft: NewBuildingDraft): Building {
   const units = Math.max(1, Math.round(draft.units));
   const occupied = Math.min(Math.max(0, Math.round(draft.occupied)), units);
   const floors = Math.max(1, Math.round(draft.floors));
@@ -405,3 +410,14 @@ export function createBuilding(draft: NewBuildingDraft): Building {
     energyChart: { categories: DAY_LABELS, values: DAY_LABELS.map(() => 0) },
   };
 }
+
+const CAMPUS = { address: 'Canal Bank Road, Lahore', location: 'Lahore, Pakistan', timeZone: 'Asia/Karachi', certification: 'LEED' } as const;
+
+/** Crescent University's buildings (one campus, see workspace/sb.campus.ts), after the mock pair. */
+const CAMPUS_BUILDINGS: readonly Building[] = [
+  buildingFromDraft('crescent-admin', { ...CAMPUS, name: 'Crescent University · Admin & Senate', type: 'education', floors: 3, area: 9_800, units: 64, occupied: 58 }),
+  buildingFromDraft('crescent-library', { ...CAMPUS, name: 'Crescent University · Central Library', type: 'education', floors: 4, area: 12_400, units: 40, occupied: 36 }),
+  buildingFromDraft('crescent-engineering', { ...CAMPUS, name: 'Crescent University · Engineering Block', type: 'education', floors: 5, area: 21_600, units: 120, occupied: 104 }),
+  buildingFromDraft('crescent-hostel', { ...CAMPUS, name: 'Crescent University · Student Hostel', type: 'residential', floors: 6, area: 18_200, units: 320, occupied: 296 }),
+];
+

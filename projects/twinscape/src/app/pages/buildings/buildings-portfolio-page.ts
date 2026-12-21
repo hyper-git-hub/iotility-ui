@@ -19,7 +19,7 @@ const SORTS: DropdownOption[] = [
   { id: 'people', label: 'People inside' },
   { id: 'occupancy', label: 'Units occupied' },
 ];
-const TYPE_LABEL: Record<string, string> = { mixed: 'Mixed use', commercial: 'Commercial', residential: 'Residential' };
+const TYPE_LABEL: Record<string, string> = { mixed: 'Mixed use', commercial: 'Commercial', residential: 'Residential', education: 'Education' };
 const VENDOR_STATE: Record<BuildingVendor['tone'], string> = { green: 'Connected', amber: 'Degraded', gray: 'Not connected' };
 
 /**

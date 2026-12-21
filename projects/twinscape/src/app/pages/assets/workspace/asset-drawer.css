@@ -1,0 +1,27 @@
+@reference "../../../../styles.css";
+
+.dr-head { @apply flex items-center gap-3; }
+.dr-title { @apply truncate text-lg font-semibold text-ink dark:text-white; }
+.asset-icon { @apply grid size-10 shrink-0 place-items-center rounded-xl bg-canvas text-lg text-muted dark:bg-white/5; }
+.asset-icon.critical { @apply text-danger; }
+.dr-body { @apply flex flex-col gap-4; }
+.dr-chips { @apply flex flex-wrap gap-2; }
+.dr-alert {
+  @apply relative flex items-center gap-3 rounded-xl border border-line py-2.5 pl-4 pr-3 text-ink no-underline dark:border-dark-line dark:text-white;
+}
+.dr-alert::before { content: ''; @apply absolute bottom-2 left-1.5 top-2 w-[3px] rounded-full; background: var(--sev); }
+.dr-alert strong { @apply block truncate text-xs font-semibold; }
+.dr-alert small { @apply block truncate text-[11px] text-muted; }
+.ui-facts small { @apply block text-[11px] text-muted; }
+.dr-link { @apply mt-1 inline-flex items-center gap-1 text-xs font-medium text-brand-600 no-underline dark:text-brand-300; }
+.dr-trail { @apply flex flex-col; }
+.dr-trail li { @apply relative flex gap-3 pb-4 pl-1; }
+.dr-trail li:not(:last-child)::after { content: ''; @apply absolute bottom-0 left-[8px] top-4 w-px bg-line dark:bg-dark-line; }
+.dr-trail .dot { @apply mt-1.5 size-2.5 shrink-0 rounded-full border-2 border-brand-500 bg-white dark:bg-dark-surface; }
+.dr-trail p { @apply flex flex-wrap items-center gap-1.5 text-[13px] text-ink dark:text-white; }
+.dr-trail p ts-icon { @apply text-xs text-muted; }
+.dr-trail time { @apply text-[11px] text-muted; }
+.dr-trail blockquote { @apply mt-1 border-l-2 border-line pl-2 text-xs text-muted dark:border-dark-line; }
+.dr-empty { @apply text-xs text-muted; }
+.dr-foot { @apply flex w-full flex-wrap items-center gap-2; }
+.dr-readonly { @apply flex items-center gap-2 text-xs text-muted; }

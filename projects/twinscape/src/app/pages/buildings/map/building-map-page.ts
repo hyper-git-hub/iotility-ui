@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
-import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
+import { FloorMapMode, TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { LAYER_OPTIONS, planRooms } from '../workspace/sb-plan';
-import { toFloorMap, toFloorOverlays } from '../workspace/sb-floor-map';
+import { CampusFigures, toFloorMap, toFloorMapLevels, toFloorMapSite, toFloorOverlays } from '../workspace/sb-floor-map';
 import { MapLayer, Room, Rule } from '../workspace/sb.model';
 import { ago, airBand, count, grouped } from '../workspace/sb.format';
 import { NoPlan } from '../workspace/no-plan';
@@ -128,7 +128,17 @@ export class BuildingMapPage {
     this.toast.success('Rule created', `${rule.name} · next: ${nextRunLabel(rule, Date.now(), this.store.site().timeZone)}`);
   }
 
+  /** The building's storeys for the 3D view when it stands alone (a site gives its own). */
+  protected readonly levels = computed(() => toFloorMapLevels(this.store.portfolio().find((entry) => entry.site.slug === this.store.buildingSlug())?.floors ?? []));
+  protected readonly mapMode = signal<FloorMapMode>('2d');
   protected readonly floorMap = computed(() => toFloorMap(this.store.floor(), this.store.floorRooms(), this.store.devices()));
+  /** The campus around this building, with every building's live device and alert counts. */
+  protected readonly site = computed(() => {
+    const figures = new Map<string, CampusFigures>(
+      this.store.portfolio().map((entry) => [entry.site.slug, { name: entry.site.short, floors: entry.floors.length, levels: toFloorMapLevels(entry.floors), devices: entry.devices, offline: entry.devices - entry.online, alerts: entry.alerts }]),
+    );
+    return toFloorMapSite(this.store.buildingSlug(), figures);
+  });
   protected readonly overlays = computed(() => toFloorOverlays(planRooms(this.store, this.store.floorRooms(), this.layer(), this.store.alerts()), this.layer()));
 
   /** Elevation rail: every floor, top down, with its live head-count against capacity. */

@@ -34,7 +34,7 @@
   >
     <!-- One hover pill glides between rows, like the dropdown options. -->
     <span class="nav-hover" aria-hidden="true"></span>
-    @for (section of nav().sections; track section.title) {
+    @for (section of sections(); track section.title) {
       <section>
         <p>{{ section.title }}</p>
         @for (item of section.items; track item.route) {

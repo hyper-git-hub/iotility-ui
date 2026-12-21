@@ -1,0 +1,80 @@
+<at-page-header title="Patients & Staff" subtitle="Wristbands and badges on the floor. Patients outside their safe area raise an alert at once." />
+
+<div class="ui-page">
+  @if (store.kind() !== 'hospital') {
+    <div class="ui-card ui-empty py-16">
+      <ts-icon name="user" />
+      <strong>People tracking is for hospitals</strong>
+      <p>{{ store.facility().name }} tracks stock and equipment only. Switch facility in the header to see patients and staff.</p>
+    </div>
+  } @else {
+    <section class="at-summary" aria-label="People summary">
+      <div><span class="ui-eyebrow">Patients tagged</span><strong>{{ grouped(figures().patients) }}</strong></div>
+      <div><span class="ui-eyebrow">Staff on shift</span><strong>{{ grouped(figures().staff) }}</strong></div>
+      <div><span class="ui-eyebrow">Outside safe area</span><strong [class.text-danger]="figures().outside">{{ grouped(figures().outside) }}</strong></div>
+      <div><span class="ui-eyebrow">Band battery low</span><strong [class.text-warning]="figures().lowBand">{{ grouped(figures().lowBand) }}</strong></div>
+      <div class="at-summary-end"><ui-segmented label="Who" size="sm" [options]="roleOptions" [value]="role()" (valueChange)="setRole($event)" /></div>
+    </section>
+
+    <section class="ui-card at-card">
+      <div class="at-table-wrap">
+        <table class="ts-table">
+          <thead><tr><th>Name</th><th>Role</th><th>Now in</th><th>Allowed</th><th>Last seen</th><th class="text-right">Band</th></tr></thead>
+          <tbody>
+            @for (person of rows(); track person.id) {
+              <tr [class.selected]="openId() === person.id">
+                <td>
+                  <button type="button" class="row-btn asset-cell" (click)="open(person.id)">
+                    <span class="asset-icon" [class.critical]="hasAlert(person)"><ts-icon name="user" /></span>
+                    <span class="min-w-0"><span class="asset-name block">{{ person.name }}</span><span class="asset-sub block font-mono">{{ person.tagId }}</span></span>
+                  </button>
+                </td>
+                <td class="nowrap"><span class="ui-chip" [attr.data-tone]="person.role === 'patient' ? 'brand' : 'info'">{{ person.role === 'patient' ? 'Patient' : 'Staff' }}</span><small class="block text-[11px] text-muted">{{ person.detail }}</small></td>
+                <td class="nowrap" [class.text-danger]="outside(person)">{{ store.zoneName(person.zoneId) }}@if (outside(person)) { <small class="block text-[11px]">Outside safe area</small> }</td>
+                <td class="muted max-w-[14rem]">{{ allowed(person) }}</td>
+                <td class="nowrap muted">{{ ago(person.lastSeenAt, store.now()) }}</td>
+                <td class="num text-right" [class.text-danger]="person.battery <= store.thresholds().batteryLowPct">{{ person.battery }}%</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6"><div class="ui-empty"><strong>No one tagged</strong><p>Issue a wristband or badge to see people here.</p></div></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>
+
+<ui-drawer [open]="!!person()" label="Person details" width="26rem" (closed)="open(null)">
+  @if (person(); as p) {
+    <div drawer-header class="dr-head">
+      <span class="asset-icon" [class.critical]="!!personAlert()"><ts-icon name="user" /></span>
+      <div class="min-w-0">
+        <p class="ui-eyebrow">{{ p.role === 'patient' ? 'Patient' : 'Staff' }} · <span class="font-mono">{{ p.tagId }}</span></p>
+        <h2 class="dr-title">{{ p.name }}</h2>
+      </div>
+    </div>
+  }
+  @if (person(); as p) {
+    <div class="dr-body">
+      @if (personAlert(); as alert) {
+        <button type="button" class="dr-alert ts-sev text-left" [attr.data-severity]="alert.severity" (click)="links.go('alerts', { alert: alert.id })">
+          <ts-icon name="bell" />
+          <span class="min-w-0 flex-1"><strong>{{ alert.title }}</strong><small>{{ alert.detail }}</small></span>
+        </button>
+      }
+      <dl class="ui-facts">
+        <div><dt>Now in</dt><dd>{{ store.zoneName(p.zoneId) }}<small>seen {{ ago(p.lastSeenAt, store.now()) }}</small></dd></div>
+        <div><dt>{{ p.role === 'patient' ? 'Ward / condition' : 'Department' }}</dt><dd>{{ p.detail }}</dd></div>
+        <div><dt>Safe area</dt><dd>{{ allowed(p) }}</dd></div>
+        @if (p.contact) { <div><dt>Contact</dt><dd>{{ p.contact }}</dd></div> }
+        <div><dt>Band battery</dt><dd [class.text-danger]="p.battery <= store.thresholds().batteryLowPct">{{ p.battery }}%</dd></div>
+      </dl>
+    </div>
+  }
+  @if (person(); as p) {
+    <div drawer-footer class="dr-foot">
+      <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="links.go('map', { zone: p.zoneId })"><ts-icon name="map" />Show on map</button>
+    </div>
+  }
+</ui-drawer>

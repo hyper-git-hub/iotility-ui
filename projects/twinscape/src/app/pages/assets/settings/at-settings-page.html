@@ -1,0 +1,63 @@
+<at-page-header title="Settings" subtitle="Alert thresholds, facility profile and what each role can do." />
+
+<div class="ui-page">
+  <section class="at-grid">
+    <article class="ui-card at-card">
+      <header class="ui-card-head">
+        <div>
+          <h2 class="ui-card-title">Alert thresholds</h2>
+          <p class="ui-card-sub">Apply to {{ store.facility().name }} as soon as they are saved</p>
+        </div>
+      </header>
+      <form class="st-form" novalidate (submit)="$event.preventDefault(); save()">
+        <fieldset class="st-fields" [disabled]="!store.isAdmin()">
+          @for (field of fields(); track field.key) {
+            <label class="ui-field">
+              <span>{{ field.label }}</span>
+              <div class="st-input">
+                <input class="ui-control" type="number" inputmode="numeric" [min]="field.min" [max]="field.max" [value]="draft()[field.key]" (input)="set(field.key, $any($event.target).value)" [attr.aria-invalid]="!!errors()[field.key]" />
+                <span>{{ field.unit }}</span>
+              </div>
+              @if (errors()[field.key]; as error) { <small class="ui-error" role="alert">{{ error }}</small> } @else { <small class="ui-hint">{{ field.hint }}</small> }
+            </label>
+          }
+        </fieldset>
+        <footer class="st-foot">
+          @if (!store.isAdmin()) {
+            <p class="flex items-center gap-2 text-xs text-muted"><ts-icon name="lock" />Only administrators change thresholds.</p>
+          } @else {
+            <button type="button" class="ui-btn ui-btn-ghost" [disabled]="!dirty()" (click)="reset()">Discard</button>
+            <button type="submit" class="ui-btn ui-btn-primary" [disabled]="!dirty() || invalid()">Save thresholds</button>
+          }
+        </footer>
+      </form>
+    </article>
+
+    <div class="flex flex-col gap-5">
+      <article class="ui-card at-card">
+        <header class="ui-card-head"><div><h2 class="ui-card-title">Facility</h2><p class="ui-card-sub">{{ store.facility().kind === 'hospital' ? 'Hospital' : 'Warehouse' }}</p></div></header>
+        <dl class="ui-facts px-5 pb-5">
+          <div><dt>Name</dt><dd>{{ store.facility().name }}</dd></div>
+          <div><dt>Address</dt><dd>{{ store.facility().address }}</dd></div>
+          <div><dt>Time zone</dt><dd>{{ store.facility().timeZone }}</dd></div>
+          <div><dt>Currency</dt><dd>{{ store.facility().currency }}</dd></div>
+          <div><dt>Floors · zones</dt><dd>{{ store.floors().length }} · {{ store.zones().length }}</dd></div>
+          <div><dt>Readers</dt><dd>{{ store.readers().length }}</dd></div>
+        </dl>
+      </article>
+
+      <article class="ui-card at-card">
+        <header class="ui-card-head"><div><h2 class="ui-card-title">Roles</h2><p class="ui-card-sub">You are signed in as {{ store.userName() }}</p></div></header>
+        <ul class="at-list">
+          @for (role of roles; track role[0]) {
+            <li>
+              <span class="min-w-0 flex-1"><strong>{{ role[1].label }}</strong><small class="whitespace-normal">{{ role[1].description }}</small></span>
+              @if (store.role() === role[0]) { <span class="ui-chip" data-tone="brand">Current</span> }
+            </li>
+          }
+        </ul>
+        <p class="px-5 pb-4 text-[11px] text-muted">Disposals need a second administrator: the requester can't approve their own.</p>
+      </article>
+    </div>
+  </section>
+</div>

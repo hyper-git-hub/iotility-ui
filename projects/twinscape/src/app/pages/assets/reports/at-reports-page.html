@@ -1,0 +1,30 @@
+<at-page-header title="Reports" subtitle="How assets are used and what is going wrong. Every register and log downloads as CSV." />
+
+<div class="ui-page">
+  <section class="at-grid-even mb-5">
+    <ui-chart-card title="Utilisation by category" subtitle="Share of each category in use now" [height]="300">
+      <ui-bar-chart [categories]="utilisation().categories" [series]="utilisation().series" [horizontal]="true" />
+    </ui-chart-card>
+    <ui-chart-card title="Open alerts by type" subtitle="Open and acknowledged" [height]="300">
+      @if (alertMix().length) {
+        <ui-donut-chart [slices]="alertMix()" centerLabel="Alerts" />
+      } @else {
+        <div class="ui-empty h-full"><strong>No open alerts</strong></div>
+      }
+    </ui-chart-card>
+  </section>
+
+  <section class="reports ui-stagger" aria-label="Downloads">
+    @for (report of reports(); track report.id; let i = $index) {
+      <article class="ui-card report" [style.--i]="i">
+        <span class="report-icon"><ts-icon [name]="report.icon" /></span>
+        <div class="min-w-0 flex-1">
+          <h2 class="report-title">{{ report.title }}</h2>
+          <p class="report-sub">{{ report.description }}</p>
+          <p class="report-rows">{{ report.rows().toLocaleString() }} rows · {{ store.facility().short }}</p>
+        </div>
+        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [attr.aria-label]="'Download ' + report.title" (click)="download(report)"><ts-icon name="download" />CSV</button>
+      </article>
+    }
+  </section>
+</div>

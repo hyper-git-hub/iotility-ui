@@ -21,6 +21,10 @@ export const FLOOR_DEVICE_TYPES: Readonly<Record<string, FloorDeviceType>> = {
   'electricity-meter': { label: 'Electricity meters', icon: line(ICON.meter), color: '#0e9db8' },
   'water-meter': { label: 'Water meters', icon: line(ICON.drop), color: '#1d9ccc' },
   'gas-meter': { label: 'Gas meters', icon: line(ICON.flame), color: '#6366f1' },
+  asset: { label: 'Assets', icon: line(ICON.target), color: '#16a34a' },
+  'asset-critical': { label: 'Critical equipment', icon: line(ICON.bolt), color: '#e11d48' },
+  person: { label: 'Tagged people', icon: line(ICON.user), color: '#7c3aed' },
+  reader: { label: 'Readers', icon: line(ICON.sensor), color: '#0e9db8' },
 };
 
 const OTHER: FloorDeviceType = { label: 'Other devices', icon: line(ICON.chip), color: '#64748b' };

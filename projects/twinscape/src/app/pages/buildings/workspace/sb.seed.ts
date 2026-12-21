@@ -16,6 +16,7 @@ import {
 } from './sb.model';
 import { LIGHT_COLORS } from '../../../shared/ui/light-color/light-color';
 import { floorPlanFor } from './sb.floor-plans';
+import { campusOf } from './sb.campus';
 
 /**
  * Deterministic dummy data for the demo. Everything is generated from a seed so a reload shows the
@@ -70,12 +71,19 @@ export const SITES: readonly BuildingSite[] = [
     timeZone: 'Asia/Qatar',
     zoneLabel: 'AST · UTC+3',
   },
+  // Crescent University: four buildings inside one campus wall (see sb.campus.ts).
+  { slug: 'crescent-admin', name: 'Crescent University · Admin & Senate', short: 'Admin & Senate', floors: 2, timeZone: 'Asia/Karachi', zoneLabel: 'PKT · UTC+5' },
+  { slug: 'crescent-library', name: 'Crescent University · Central Library', short: 'Central Library', floors: 3, timeZone: 'Asia/Karachi', zoneLabel: 'PKT · UTC+5' },
+  { slug: 'crescent-engineering', name: 'Crescent University · Engineering Block', short: 'Engineering Block', floors: 4, timeZone: 'Asia/Karachi', zoneLabel: 'PKT · UTC+5' },
+  { slug: 'crescent-hostel', name: 'Crescent University · Student Hostel', short: 'Student Hostel', floors: 5, timeZone: 'Asia/Karachi', zoneLabel: 'PKT · UTC+5' },
 ];
 
 /** Short building code that starts its device, camera and alert IDs, e.g. "NMT-0001". */
 export function siteCode({ slug, name }: Pick<BuildingSite, 'slug' | 'name'>): string {
   if (slug === 'nakheel-a') return 'NMT';
   if (slug === 'retaj-al-rayyan') return 'RAR';
+  const onCampus = campusOf(slug)?.buildings.find((building) => building.slug === slug);
+  if (onCampus) return onCampus.code;
   const words = name.toUpperCase().match(/[A-Z0-9]+/g) ?? ['SITE'];
   return (words.length > 1 ? words.map((word) => word[0]).join('') : words[0]).slice(0, 3);
 }

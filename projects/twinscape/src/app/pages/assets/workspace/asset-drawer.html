@@ -1,0 +1,146 @@
+<ui-drawer [open]="!!asset()" label="Asset details" width="30rem" (closed)="closed.emit()">
+  @if (asset(); as a) {
+    <div drawer-header class="dr-head">
+      <span class="asset-icon" [class.critical]="a.critical"><ts-icon [name]="meta()!.icon" /></span>
+      <div class="min-w-0">
+        <p class="ui-eyebrow">{{ meta()!.label }} · <span class="font-mono">{{ a.tagId }}</span></p>
+        <h2 class="dr-title">{{ a.name }}</h2>
+      </div>
+    </div>
+  }
+
+  @if (asset(); as a) {
+    <div class="dr-body">
+      <div class="dr-chips">
+        <span class="ui-chip" [attr.data-tone]="lifecycle[a.lifecycle].tone"><i></i>{{ lifecycle[a.lifecycle].label }}</span>
+        @if (a.lifecycle !== 'retired') {
+          <span class="ui-chip" [attr.data-tone]="connectivityMeta[state()].tone"><i></i>{{ connectivityMeta[state()].label }} {{ ago(a.lastSeenAt, store.now()) }}</span>
+        }
+        @if (a.critical) { <span class="ui-chip" data-tone="critical">Critical</span> }
+      </div>
+
+      @for (alert of alerts(); track alert.id) {
+        <a class="dr-alert ts-sev" [attr.data-severity]="alert.severity" [routerLink]="links.to('alerts')" [queryParams]="{ alert: alert.id }">
+          <ts-icon name="bell" /><span class="min-w-0 flex-1"><strong>{{ alert.title }}</strong><small>{{ alert.detail }}</small></span>
+        </a>
+      }
+
+      <dl class="ui-facts">
+        <div>
+          <dt>Location</dt>
+          <dd>
+            {{ store.locationLabel(a) }}
+            <small>{{ tech().label }} · {{ tech().accuracy }}@if (a.zoneId !== a.homeZoneId) { · home: {{ store.zoneName(a.homeZoneId) }} }</small>
+            @if (mapLink()) {
+              <a class="dr-link" [routerLink]="links.to('map')" [queryParams]="{ asset: a.id }"><ts-icon name="map" />Show on map</a>
+            }
+          </dd>
+        </div>
+        @if (a.custody; as c) {
+          <div>
+            <dt>Checked out to</dt>
+            <dd>
+              {{ c.holder }} <small>{{ c.holderRole }} · {{ c.department }} · by {{ c.issuedBy }}</small>
+              <small [class.text-danger]="c.dueAt < store.now()">Return {{ dueLabel(c.dueAt, store.now()).toLowerCase() }} · {{ stampOf(c.dueAt) }}</small>
+              @if (c.note) { <small>{{ c.note }}</small> }
+            </dd>
+          </div>
+        }
+        <div><dt>{{ store.kind() === 'warehouse' ? 'Owner' : 'Department' }}</dt><dd>{{ a.owner }}</dd></div>
+        @if (a.wms; as w) {
+          <div>
+            <dt>WMS record</dt>
+            <dd>
+              <span class="font-mono">{{ w.code }}</span> · {{ store.zoneName(w.zoneId) }}
+              <small [class.text-warning]="w.zoneId !== a.zoneId">{{ w.zoneId !== a.zoneId ? 'Does not match where the tag is seen' : 'Matches the tag' }} · synced {{ ago(w.syncedAt, store.now()) }}</small>
+            </dd>
+          </div>
+        }
+        <div><dt>Make &amp; model</dt><dd>{{ a.manufacturer }} {{ a.model }} <small class="font-mono">SN {{ a.serial }}</small></dd></div>
+        @if (a.battery !== null) {
+          <div><dt>Tag battery</dt><dd [class.text-danger]="a.battery <= store.thresholds().batteryLowPct">{{ a.battery }}%</dd></div>
+        }
+        @if (facts(); as f) {
+          <div><dt>Value</dt><dd>{{ f.value }} <small>Book value {{ f.book }} · bought {{ f.purchased }}</small></dd></div>
+          <div><dt>Warranty</dt><dd [class.text-muted]="f.warrantyEnded">{{ f.warranty }}</dd></div>
+          <div><dt>Service</dt><dd [class.text-danger]="f.serviceOverdue">{{ f.service }}</dd></div>
+        }
+      </dl>
+
+      <ui-segmented label="History" size="sm" [options]="tabs" [value]="tab()" (valueChange)="tab.set($any($event))" />
+
+      @switch (tab()) {
+        @case ('movement') {
+          <ol class="dr-trail">
+            @for (move of movements(); track move.id) {
+              <li><span class="dot" aria-hidden="true"></span><div><p>{{ store.zoneName(move.fromZoneId) }} <ts-icon name="arrow" /> <strong>{{ store.zoneName(move.toZoneId) }}</strong></p><time>{{ stampOf(move.at) }}</time></div></li>
+            } @empty {
+              <li class="dr-empty">No zone changes recorded{{ tech().live ? '' : ' · ' + tech().label + ' tags are only read at gates and scans' }}.</li>
+            }
+          </ol>
+        }
+        @case ('maintenance') {
+          <ol class="dr-trail">
+            @for (order of orders(); track order.id) {
+              <li>
+                <span class="dot" aria-hidden="true"></span>
+                <div>
+                  <p><strong>{{ order.title }}</strong> <span class="ui-chip" [attr.data-tone]="workStatus[order.status].tone">{{ workStatus[order.status].label }}</span></p>
+                  <time>{{ workKind[order.kind] }} · {{ order.assignee }} · {{ order.completedAt ? 'done ' + stampOf(order.completedAt) : 'due ' + stampOf(order.dueAt) }}</time>
+                  @if (order.note) { <blockquote>{{ order.note }}</blockquote> }
+                </div>
+              </li>
+            } @empty {
+              <li class="dr-empty">No work orders yet.</li>
+            }
+          </ol>
+        }
+        @case ('audit') {
+          <ol class="dr-trail">
+            @for (entry of audit(); track entry.id) {
+              <li><span class="dot" aria-hidden="true"></span><div><p><strong>{{ entry.detail }}</strong></p><time>{{ entry.actor }} · {{ stampOf(entry.at) }}</time></div></li>
+            }
+          </ol>
+        }
+      }
+    </div>
+  }
+
+  @if (asset(); as a) {
+    <div drawer-footer class="dr-foot">
+      @if (!store.canManage()) {
+        <p class="dr-readonly"><ts-icon name="lock" />Viewers can find assets and read their history, but not change them.</p>
+      } @else if (a.lifecycle === 'retired') {
+        <p class="dr-readonly"><ts-icon name="check" />Retired. The record and its history stay in the register.</p>
+      } @else if (a.lifecycle === 'pending_disposal') {
+        <a class="ui-btn ui-btn-secondary" [routerLink]="links.to('disposals')"><ts-icon name="trash" />Awaiting disposal approval</a>
+      } @else {
+        @if (a.custody) {
+          <button type="button" class="ui-btn ui-btn-primary" (click)="run('checkin')"><ts-icon name="undo" />Check in</button>
+          <button type="button" class="ui-btn ui-btn-secondary" (click)="run('extend')"><ts-icon name="calendar" />Return date</button>
+        } @else if (a.lifecycle === 'maintenance') {
+          @if (openOrder(); as order) {
+            <button type="button" class="ui-btn ui-btn-primary" (click)="complete()"><ts-icon name="check" />{{ order.status === 'scheduled' ? 'Start work' : 'Complete work' }}</button>
+          } @else {
+            <button type="button" class="ui-btn ui-btn-primary" (click)="run('work')"><ts-icon name="sliders" />Create work order</button>
+          }
+        } @else {
+          <button type="button" class="ui-btn ui-btn-primary" (click)="run('checkout')"><ts-icon name="user" />Check out</button>
+          <button type="button" class="ui-btn ui-btn-secondary" (click)="run('work')"><ts-icon name="sliders" />Maintenance</button>
+        }
+        @if (awayFromHome()) {
+          <button type="button" class="ui-btn ui-btn-secondary" (click)="returnHome()"><ts-icon name="target" />Returned home</button>
+        }
+        <span class="flex-1"></span>
+        <button type="button" class="ui-icon-btn" aria-label="Print label" title="Print label" (click)="print()"><ts-icon name="copy" /></button>
+        <button type="button" class="ui-icon-btn" aria-label="Edit asset" title="Edit" (click)="editing.set(a)"><ts-icon name="edit" /></button>
+        @if (!a.custody) {
+          <button type="button" class="ui-icon-btn danger" aria-label="Request disposal" title="Request disposal" (click)="run('dispose')"><ts-icon name="trash" /></button>
+        }
+      }
+    </div>
+  }
+</ui-drawer>
+
+<at-asset-dialog [action]="action()" (closed)="action.set(null)" />
+<at-asset-editor [asset]="editing()" (closed)="editing.set(undefined)" />

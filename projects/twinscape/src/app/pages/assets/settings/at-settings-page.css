@@ -1,0 +1,8 @@
+@reference "../../../../styles.css";
+
+.st-form { @apply flex flex-col; }
+.st-fields { @apply m-0 grid gap-x-5 gap-y-4 border-0 px-5 pb-5 sm:grid-cols-2; }
+.st-input { @apply relative flex items-center; }
+.st-input .ui-control { @apply w-full pr-14; }
+.st-input span { @apply pointer-events-none absolute right-3 text-xs text-muted; }
+.st-foot { @apply flex items-center justify-end gap-2 border-t border-line px-5 py-3 dark:border-dark-line; }

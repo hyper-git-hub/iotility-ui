@@ -85,7 +85,7 @@
       <ul class="rp-devices">
         @for (device of lights(); track device.id) {
           <li>
-            <span class="rp-bulb" [class.on]="device.state.on" [style.--bulb]="device.state.color" aria-hidden="true"><ts-icon [name]="device.type === 'switch' ? 'switch' : 'bulb'" /></span>
+            <span class="rp-bulb" [class.on]="device.state.on" aria-hidden="true"><ts-icon [name]="device.type === 'switch' ? 'switch' : 'bulb'" /></span>
             <div class="min-w-0 flex-1">
               <p class="rp-dev-name">{{ device.name }}</p>
               <p class="rp-dev-sub">
@@ -103,9 +103,6 @@
               </p>
               @if (device.control === 'dimmer' && device.state.on) {
                 <input class="rp-dim" type="range" min="10" max="100" step="10" [value]="device.state.level ?? 80" [disabled]="!store.canControl() || device.connectivity === 'offline'" (change)="dim(device, $event)" [attr.aria-label]="device.name + ' brightness'" />
-              }
-              @if (device.state.color && device.state.on) {
-                <ts-light-color class="mt-2" [color]="device.state.color" [label]="device.name + ' colour'" [disabled]="!store.canControl() || device.connectivity === 'offline'" (colorChange)="store.setColor(device.id, $event)" />
               }
             </div>
             <ui-switch [checked]="!!device.state.on" [disabled]="!store.canControl()" [label]="device.name" (checkedChange)="toggleLight(device, $event)" />

@@ -1,0 +1,63 @@
+<ui-modal [open]="rule() !== undefined" size="lg" labelledBy="sz-title" (closed)="closed.emit()">
+  <div modal-header>
+    <p class="ui-eyebrow">{{ rule() ? 'Edit rule' : 'New rule' }} · {{ store.facility().short }}</p>
+    <h2 id="sz-title" class="ad-title">{{ name() || 'Safety zone' }}</h2>
+  </div>
+
+  <form class="ad-form" novalidate (submit)="$event.preventDefault(); save()">
+    <label class="ui-field">
+      <span>Name <b>*</b></span>
+      <input class="ui-control" maxlength="60" placeholder="e.g. Infusion pumps stay in ICU" [value]="name()" (input)="name.set($any($event.target).value)" />
+      @if (error('name')) { <small class="ui-error" role="alert">{{ error('name') }}</small> }
+    </label>
+
+    <div class="ui-field">
+      <span>Rule</span>
+      <div class="ad-choices" role="radiogroup" aria-label="Rule">
+        <button type="button" role="radio" [attr.aria-checked]="kind() === 'keep-in'" (click)="kind.set('keep-in')"><strong>Keep in</strong><small>Alert when a tag leaves these zones</small></button>
+        <button type="button" role="radio" [attr.aria-checked]="kind() === 'keep-out'" (click)="kind.set('keep-out')"><strong>Keep out</strong><small>Alert when a tag enters these zones</small></button>
+      </div>
+    </div>
+
+    @if (store.kind() === 'hospital') {
+      <div class="ui-field">
+        <span>Applies to</span>
+        <div class="ad-choices" role="radiogroup" aria-label="Applies to">
+          <button type="button" role="radio" [attr.aria-checked]="appliesTo() === 'assets'" (click)="appliesTo.set('assets')"><strong>Assets</strong><small>Equipment tags, optionally by category</small></button>
+          <button type="button" role="radio" [attr.aria-checked]="appliesTo() === 'people'" (click)="appliesTo.set('people'); kind.set('keep-out')"><strong>People</strong><small>Patient wristbands (keep-out only)</small></button>
+        </div>
+      </div>
+    }
+
+    <fieldset class="ui-field">
+      <legend>Zones <b>*</b></legend>
+      <div class="sz-grid">
+        @for (zone of store.zones(); track zone.id) {
+          <label class="sz-option"><input type="checkbox" class="ui-checkbox" [checked]="zoneIds().has(zone.id)" (change)="toggle('zones', zone.id)" />{{ zone.name }}</label>
+        }
+      </div>
+      @if (error('zones')) { <small class="ui-error" role="alert">{{ error('zones') }}</small> }
+    </fieldset>
+
+    @if (appliesTo() === 'assets') {
+      <fieldset class="ui-field">
+        <legend>Categories <small class="text-muted">(none picked = every asset)</small></legend>
+        <div class="sz-grid">
+          @for (entry of categoryList(); track entry[0]) {
+            <label class="sz-option"><input type="checkbox" class="ui-checkbox" [checked]="categories().has(entry[0])" (change)="toggle('categories', entry[0])" />{{ entry[1].label }}</label>
+          }
+        </div>
+      </fieldset>
+    }
+
+    <label class="ad-check self-start">
+      <input type="checkbox" class="ui-checkbox" [checked]="active()" (change)="active.set(!active())" />
+      <span><strong>Active</strong><small>Inactive rules are kept but raise no alerts.</small></span>
+    </label>
+  </form>
+
+  <div modal-footer class="ad-foot">
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="closed.emit()">Cancel</button>
+    <button type="button" class="ui-btn ui-btn-primary" [disabled]="!store.canManage() || (submitted() && invalid())" (click)="save()">{{ rule() ? 'Save rule' : 'Create rule' }}</button>
+  </div>
+</ui-modal>

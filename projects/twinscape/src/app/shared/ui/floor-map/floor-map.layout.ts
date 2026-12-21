@@ -51,6 +51,10 @@ export interface SceneRoom {
   readonly value: FloorPoint & { readonly maxChars: number };
   readonly anchor: 'start' | 'middle';
   readonly marker: FloorPoint;
+  /** The room's outer bounds, for zooming to it. */
+  readonly bounds: FloorRect;
+  /** Floor area in source units² (curves followed). */
+  readonly area: number;
 }
 
 export interface SceneDevice extends FloorPoint {
@@ -71,6 +75,8 @@ export interface FloorScene {
   readonly furniture: readonly { readonly path: string; readonly x: number; readonly y: number; readonly dashed: boolean }[];
   readonly dimensions: string;
   readonly devices: ReadonlyMap<string, SceneDevice>;
+  /** Drawing units per source unit: how far the data was scaled to fit. */
+  readonly scale: number;
 }
 
 const r1 = (value: number) => Math.round(value * 10) / 10;
@@ -453,7 +459,7 @@ function dimensionLines(points: readonly FloorPoint[]): string {
 export function buildFloorScene(data: FloorMapData): FloorScene {
   const all = [...data.rooms.map((room) => room.outline), ...(data.rooms.length && data.extent ? [data.extent] : [])].flatMap((outline) => flatten(corners(outline)));
   if (!all.length) {
-    return { width: FIT_W, height: FIT_H / 2, rooms: [], walls: '', gaps: '', glazing: '', doorLeaves: '', doorSwings: '', furniture: [], dimensions: '', devices: new Map() };
+    return { width: FIT_W, height: FIT_H / 2, rooms: [], walls: '', gaps: '', glazing: '', doorLeaves: '', doorSwings: '', furniture: [], dimensions: '', devices: new Map(), scale: 1 };
   }
   const minX = Math.min(...all.map((point) => point.x));
   const minY = Math.min(...all.map((point) => point.y));
@@ -509,6 +515,8 @@ export function buildFloorScene(data: FloorMapData): FloorScene {
       value: layout.value,
       anchor: layout.anchor,
       marker: { x: r1(area.x + area.w - 15), y: r1(area.y + 15) },
+      bounds: boundsOf(flatten(outline)),
+      area: polygonArea(flatten(outline)) / (scale * scale),
     };
   });
   for (const piece of data.fittings ?? []) {
@@ -538,5 +546,16 @@ export function buildFloorScene(data: FloorMapData): FloorScene {
     furniture,
     dimensions: dimensionLines([...outlines.values()].flatMap((outline) => flatten(outline))),
     devices,
+    scale,
   };
+}
+
+/** Shoelace area of a closed ring. */
+function polygonArea(points: readonly FloorPoint[]): number {
+  let twice = 0;
+  points.forEach((point, at) => {
+    const next = points[(at + 1) % points.length];
+    twice += point.x * next.y - next.x * point.y;
+  });
+  return Math.abs(twice) / 2;
 }

@@ -1,0 +1,78 @@
+<at-page-header title="Disposals" subtitle="Retire assets with a request, an approval by another administrator and a recorded outcome." />
+
+<div class="ui-page">
+  <section class="at-summary" aria-label="Disposal summary">
+    <div><span class="ui-eyebrow">Awaiting approval</span><strong [class.text-warning]="figures().pending">{{ grouped(figures().pending) }}</strong></div>
+    <div><span class="ui-eyebrow">Approved, not done</span><strong>{{ grouped(figures().approved) }}</strong></div>
+    <div><span class="ui-eyebrow">Completed</span><strong>{{ grouped(figures().completed) }}</strong></div>
+    <div><span class="ui-eyebrow">Recovered</span><strong>{{ figures().recovered }}</strong></div>
+    <div><span class="ui-eyebrow">Book value written off</span><strong>{{ figures().writtenOff }}</strong></div>
+  </section>
+
+  <section class="ui-card at-card">
+    <div class="at-table-wrap">
+      <table class="ts-table">
+        <thead><tr><th>Asset</th><th>Reason</th><th>Method</th><th>Requested</th><th class="text-right">Book value</th><th>Status</th><th class="text-right">Actions</th></tr></thead>
+        <tbody>
+          @for (item of rows(); track item.id) {
+            @let target = asset(item);
+            <tr>
+              <td>
+                @if (target) {
+                  <button type="button" class="row-btn asset-cell" (click)="openId.set(target.id)">
+                    <span class="asset-icon" [class.critical]="target.critical"><ts-icon [name]="iconFor(target)" /></span>
+                    <span class="min-w-0"><span class="asset-name block">{{ target.name }}</span><span class="asset-sub block">{{ target.tagId }} · bought {{ date(target.purchasedAt) }}</span></span>
+                  </button>
+                }
+              </td>
+              <td class="max-w-[16rem]">{{ item.reason }}</td>
+              <td class="nowrap muted">{{ method[item.method] }}</td>
+              <td class="nowrap muted">{{ date(item.requestedAt) }}<small class="block text-[11px]">by {{ item.requestedBy }}</small></td>
+              <td class="num text-right nowrap">{{ target ? book(target) : '—' }}</td>
+              <td class="nowrap">
+                <span class="ui-chip" [attr.data-tone]="status[item.status].tone"><i></i>{{ status[item.status].label }}</span>
+                @if (item.decidedBy) { <small class="block text-[11px] text-muted">by {{ item.decidedBy }}</small> }
+                @if (item.status === 'completed' && item.recovered !== undefined) { <small class="block text-[11px] text-muted">{{ store.facility().currency }} {{ grouped(item.recovered) }} recovered</small> }
+              </td>
+              <td>
+                <div class="at-actions">
+                  @if (item.status === 'requested') {
+                    @let reason = blockedReason(item);
+                    <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" [disabled]="!!reason" [title]="reason" (click)="decide(item, false)">Reject</button>
+                    <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="!!reason" [title]="reason" (click)="decide(item, true)">Approve</button>
+                  } @else if (item.status === 'approved' && store.canManage()) {
+                    <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="startComplete(item)">Record outcome</button>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7"><div class="ui-empty"><strong>No disposals</strong><p>Request one from an asset's record when it reaches end of life.</p></div></td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <p class="at-readonly"><ts-icon name="shield" />Separation of duties: the person who requests a disposal can't approve it.</p>
+</div>
+
+<at-asset-drawer [assetId]="openId()" (closed)="openId.set(null)" />
+
+<ui-modal [open]="!!completing()" size="sm" labelledBy="dp-title" (closed)="completing.set(null)">
+  <div modal-header>
+    <p class="ui-eyebrow">Record outcome</p>
+    <h2 id="dp-title" class="ad-title">{{ completing() ? asset(completing()!)?.name : '' }}</h2>
+  </div>
+  <form class="ad-form" novalidate (submit)="$event.preventDefault(); complete()">
+    <label class="ui-field">
+      <span>Amount recovered ({{ store.facility().currency }}) <b>*</b></span>
+      <input class="ui-control" type="number" min="0" step="1" inputmode="numeric" [value]="recovered()" (input)="recovered.set($any($event.target).value)" />
+      @if (recovered() !== '' && recoveredError()) { <small class="ui-error" role="alert">{{ recoveredError() }}</small> }
+    </label>
+    <p class="ui-hint">The asset is retired, its tag is released for reuse and it leaves the active register.</p>
+  </form>
+  <div modal-footer class="ad-foot">
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="completing.set(null)">Cancel</button>
+    <button type="button" class="ui-btn ui-btn-primary" [disabled]="!!recoveredError()" (click)="complete()">Retire asset</button>
+  </div>
+</ui-modal>

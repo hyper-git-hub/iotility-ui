@@ -1,12 +1,15 @@
 import { ICON } from '../../shared/ui/icons';
 import { VerticalId } from '../../shared/verticals/vertical.model';
+import { FacilityKind } from '../../pages/assets/workspace/at.model';
 
 export interface VerticalNavItem {
   readonly label: string;
   /** Workspace route (absolute, without the /twinscape prefix). */
   readonly route: string;
-  /** Live count shown beside the label; read from the smart-building store. */
-  readonly badge?: 'alerts';
+  /** Live count shown beside the label: open building alerts, or open asset-tracking alerts. */
+  readonly badge?: 'alerts' | 'asset-alerts';
+  /** Shown only while a facility of this kind is selected (clinical vs client modules). */
+  readonly facility?: FacilityKind;
   /** SVG path data drawn with `currentColor`. */
   readonly icon: string;
   /** Match the route exactly (the portfolio root would otherwise stay active everywhere). */
@@ -109,8 +112,40 @@ export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
     backIcon: CHEVRON_LEFT_ICON,
     sections: [
       {
-        title: 'Overview',
-        items: [{ label: 'Indoor Asset Tracking', route: '/vertical/assets', icon: OVERVIEW_ICON }],
+        title: 'Monitor',
+        items: [
+          { label: 'Overview', route: '/vertical/assets', icon: OVERVIEW_ICON, exact: true },
+          { label: 'Live Map', route: '/vertical/assets/map', icon: FLOOR_PLAN_ICON },
+          { label: 'Assets', route: '/vertical/assets/registry', icon: ICON.target },
+        ],
+      },
+      {
+        title: 'Operate',
+        items: [
+          { label: 'Custody', route: '/vertical/assets/custody', icon: ICON.user },
+          { label: 'Alerts', route: '/vertical/assets/alerts', icon: ALARMS_ICON, badge: 'asset-alerts' },
+          { label: 'Safety Zones', route: '/vertical/assets/zones', icon: ICON.shield },
+          { label: 'Patients & Staff', route: '/vertical/assets/people', icon: OCCUPANCY_ICON, facility: 'hospital' },
+          { label: 'Clients', route: '/vertical/assets/clients', icon: ICON.building, facility: 'warehouse' },
+        ],
+      },
+      {
+        title: 'Lifecycle',
+        items: [
+          { label: 'Maintenance', route: '/vertical/assets/maintenance', icon: ICON.sliders },
+          { label: 'Disposals', route: '/vertical/assets/disposals', icon: ICON.trash },
+        ],
+      },
+      {
+        title: 'Insights',
+        items: [{ label: 'Reports', route: '/vertical/assets/reports', icon: UTILITIES_ICON }],
+      },
+      {
+        title: 'Admin',
+        items: [
+          { label: 'Infrastructure', route: '/vertical/assets/infrastructure', icon: DEVICES_ICON },
+          { label: 'Settings', route: '/vertical/assets/settings', icon: SETTINGS_ICON },
+        ],
       },
     ],
   },

@@ -1,0 +1,64 @@
+<ui-modal [open]="open()" size="lg" labelledBy="at-import-title" (closed)="close()">
+  <div modal-header>
+    <p class="ui-eyebrow">Bulk register · {{ store.facility().short }}</p>
+    <h2 id="at-import-title" class="ad-title">Import assets from CSV</h2>
+  </div>
+
+  <div class="ad-form">
+    <div class="im-drop">
+      <ts-icon name="upload" />
+      <div class="min-w-0 flex-1">
+        <strong>{{ fileName() || 'Choose a CSV file' }}</strong>
+        <small>One row per asset. Zone and category accept a name or id; tags must be new.</small>
+      </div>
+      <label class="ui-btn ui-btn-secondary ui-btn-sm">
+        Browse
+        <input type="file" accept=".csv,text/csv" class="sr-only" (change)="pick($event)" />
+      </label>
+    </div>
+    <button type="button" class="im-template" (click)="template()"><ts-icon name="download" />Download the template</button>
+
+    @if (readError()) {
+      <p class="ui-error" role="alert">{{ readError() }}</p>
+    }
+
+    @if (rows().length) {
+      <p class="ad-text"><strong>{{ valid().length }}</strong> ready to add@if (invalid().length) {, <strong class="text-danger">{{ invalid().length }}</strong> will be skipped}.</p>
+      <div class="im-preview">
+        <table class="ts-table">
+          <thead><tr><th>Name</th><th>Tag</th><th>Zone</th><th>Check</th></tr></thead>
+          <tbody>
+            @for (row of rows(); track $index) {
+              <tr>
+                <td>{{ row.draft.name || '—' }}</td>
+                <td class="nowrap">{{ row.draft.tagId || '—' }}</td>
+                <td>{{ store.zoneName(row.draft.homeZoneId) }}</td>
+                <td>
+                  @if (row.problem) { <span class="ui-chip" data-tone="danger">{{ row.problem }}</span> } @else { <span class="ui-chip" data-tone="success">Ready</span> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (result(); as done) {
+      <div class="im-result" role="status">
+        <strong>{{ done.added }} added, {{ done.skipped.length }} skipped</strong>
+        @if (done.skipped.length) {
+          <ul>
+            @for (reason of done.skipped; track $index) { <li>{{ reason }}</li> }
+          </ul>
+        }
+      </div>
+    }
+  </div>
+
+  <div modal-footer class="ad-foot">
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="close()">{{ result() ? 'Done' : 'Cancel' }}</button>
+    @if (!result()) {
+      <button type="button" class="ui-btn ui-btn-primary" [disabled]="!valid().length || !store.canManage()" (click)="confirm()">Add {{ valid().length || '' }} assets</button>
+    }
+  </div>
+</ui-modal>

@@ -241,7 +241,7 @@ export interface ManualOverride {
   readonly expiresAt: number;
 }
 
-export type AuditCategory = 'command' | 'rule' | 'alert' | 'permission' | 'settings';
+export type AuditCategory = 'command' | 'rule' | 'alert' | 'permission' | 'settings' | 'tenancy';
 
 export interface AuditEntry {
   readonly id: string;

@@ -95,6 +95,7 @@ export class SettingsPage {
     { id: 'alert', label: 'Alerts' },
     { id: 'permission', label: 'Permissions' },
     { id: 'settings', label: 'Settings' },
+    { id: 'tenancy', label: 'Tenancy' },
   ];
 
   protected readonly prefsDirty = computed(() => JSON.stringify(this.prefs()) !== JSON.stringify(this.store.prefs()));

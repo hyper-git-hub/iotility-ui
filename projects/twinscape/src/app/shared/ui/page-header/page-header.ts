@@ -2,6 +2,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 import { Breadcrumb, Dropdown, DropdownOption, PageHeader, Segmented } from '@iotility/shared-ui';
 import { SmartBuildingStore } from '../../../pages/buildings/workspace/sb-store';
+import { campusOf } from '../../../pages/buildings/workspace/sb.campus';
 import { PeriodId, Role } from '../../../pages/buildings/workspace/sb.model';
 import { PERIODS } from '../../../pages/buildings/workspace/sb.utilities';
 import { ROLE_LABEL, clock, count } from '../../../pages/buildings/workspace/sb.format';
@@ -30,9 +31,29 @@ export class TsPageHeader {
   protected readonly store = inject(SmartBuildingStore);
   private readonly router = inject(Router);
 
-  protected readonly buildingOptions = computed<DropdownOption[]>(() =>
-    this.store.sites().map((site) => ({ id: site.slug, label: site.name, description: `${count(site.floors + 1, 'floor')} · ${site.zoneLabel}` })),
-  );
+  /**
+   * Buildings in portfolio order; a campus is one entry heading its own buildings, the way the map
+   * nests them: campus, then buildings, then floors.
+   */
+  protected readonly buildingOptions = computed<DropdownOption[]>(() => {
+    const options: DropdownOption[] = [];
+    const listed = new Set<string>();
+    for (const site of this.store.sites()) {
+      const campus = campusOf(site.slug);
+      if (!campus) {
+        options.push({ id: site.slug, label: site.name, description: `${count(site.floors + 1, 'floor')} · ${site.zoneLabel}` });
+        continue;
+      }
+      if (listed.has(campus.id)) continue;
+      listed.add(campus.id);
+      const members = this.store.sites().filter((entry) => campusOf(entry.slug)?.id === campus.id);
+      options.push({ id: `campus:${campus.id}`, label: campus.name, description: `Campus · ${count(members.length, 'building')}`, disabled: true });
+      for (const member of members) {
+        options.push({ id: member.slug, label: `└  ${member.short}`, description: `${campus.name} · ${count(member.floors + 1, 'floor')}` });
+      }
+    }
+    return options;
+  });
   protected readonly floorOptions = computed<DropdownOption[]>(() =>
     this.store
       .siteFloors()

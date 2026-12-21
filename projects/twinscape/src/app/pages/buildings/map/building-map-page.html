@@ -64,9 +64,13 @@
           [overlays]="overlays()"
           [selectedRoomId]="selectedId()"
           [canControl]="store.canControl()"
+          [site]="site()"
+          [levels]="levels()"
+          [(mode)]="mapMode"
+          (buildingSelected)="store.setBuilding($event)"
+          (levelSelected)="store.setFloor($event)"
           (roomSelected)="select($event)"
           (deviceToggled)="toggleDevice($event)"
-          (deviceColored)="store.setColor($event.id, $event.color)"
         />
       </div>
     } @else {

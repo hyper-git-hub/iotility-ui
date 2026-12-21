@@ -1,0 +1,10 @@
+@reference "../../../../styles.css";
+
+.kpis { @apply mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-6; }
+.plan-card { @apply overflow-hidden; }
+.plan-wrap { @apply px-4 pb-4; }
+.attn {
+  @apply relative flex w-full items-center gap-3 rounded-xl py-1 pl-3 text-left;
+}
+.attn::before { content: ''; @apply absolute bottom-1 left-0 top-1 w-[3px] rounded-full; background: var(--sev); }
+.attn-icon { @apply grid size-8 shrink-0 place-items-center rounded-lg bg-canvas text-muted dark:bg-white/5; }

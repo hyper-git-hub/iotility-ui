@@ -4,6 +4,7 @@ import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Logo, TabIndicator, Tooltip } from '@iotility/shared-ui';
 import { VerticalNavItem, navFor } from './menu.config';
 import { SmartBuildingStore } from '../../pages/buildings/workspace/sb-store';
+import { AssetStore } from '../../pages/assets/workspace/at-store';
 
 interface HostDialogRequest {
   handled: boolean;
@@ -32,7 +33,15 @@ export class VerticalSidebar {
 
   readonly verticalId = input.required<string>();
 
+  private readonly assets = inject(AssetStore);
   protected readonly nav = computed(() => navFor(this.verticalId()));
+  /** Sections with only the items the selected facility uses; a section left empty is dropped. */
+  protected readonly sections = computed(() => {
+    const kind = this.assets.kind();
+    return this.nav()
+      .sections.map((section) => ({ ...section, items: section.items.filter((item) => !item.facility || item.facility === kind) }))
+      .filter((section) => section.items.length > 0);
+  });
   /** Read by the layout to keep the sidebar slot's width in step with the collapse. */
   readonly collapsed = signal(VerticalSidebar.restoreCollapsed());
   private readonly store = inject(SmartBuildingStore);
@@ -44,8 +53,9 @@ export class VerticalSidebar {
 
   /** Live count for items that carry one (open alerts). */
   protected badgeFor(item: VerticalNavItem): number | null {
-    if (item.badge !== 'alerts') return null;
-    return this.store.summary().alerts || null;
+    if (item.badge === 'alerts') return this.store.summary().alerts || null;
+    if (item.badge === 'asset-alerts') return this.assets.summary().alerts || null;
+    return null;
   }
 
   protected toggleCollapsed(): void {

@@ -1,6 +1,5 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { secureStorage, Toaster } from '@iotility/shared-ui';
-import { lightColorName } from '../../../shared/ui/light-color/light-color';
 import {
   Alert,
   AlertThreshold,
@@ -197,6 +196,8 @@ export class SmartBuildingStore {
       const siteAlerts = alerts.filter((alert) => alert.buildingSlug === site.slug);
       const alertsByFloor = new Map<string, number>();
       for (const alert of siteAlerts) alertsByFloor.set(alert.floorId, (alertsByFloor.get(alert.floorId) ?? 0) + 1);
+      const urgentByFloor = new Map<string, number>();
+      for (const alert of siteAlerts) if (alert.severity === 'critical' || alert.severity === 'high') urgentByFloor.set(alert.floorId, (urgentByFloor.get(alert.floorId) ?? 0) + 1);
       const siteDevices = devices.filter((device) => device.buildingSlug === site.slug);
       const siteCameras = cameras.filter((camera) => camera.buildingSlug === site.slug).map((camera) => this.withDevice(camera, deviceById));
       let people = 0;
@@ -209,7 +210,7 @@ export class SmartBuildingStore {
         site,
         floors: (this.floors()[site.slug] ?? []).map((floor) => {
           const entry = byFloor.get(floor.id);
-          return { floor, people: entry?.people ?? 0, share: entry?.capacity ? entry.people / entry.capacity : null, alerts: alertsByFloor.get(floor.id) ?? 0 };
+          return { floor, people: entry?.people ?? 0, share: entry?.capacity ? entry.people / entry.capacity : null, alerts: alertsByFloor.get(floor.id) ?? 0, urgent: urgentByFloor.get(floor.id) ?? 0 };
         }),
         people,
         capacity,
@@ -402,11 +403,6 @@ export class SmartBuildingStore {
   setLevel(deviceId: string, level: number): CommandRun | null {
     const device = this.deviceById().get(deviceId);
     return this.sendCommand(`${device?.name ?? 'Light'} → ${level}%`, [deviceId], (current) => ({ ...current.state, on: level > 0, level }));
-  }
-
-  setColor(deviceId: string, color: string): CommandRun | null {
-    const device = this.deviceById().get(deviceId);
-    return this.sendCommand(`${device?.name ?? 'Light'} → ${lightColorName(color)}`, [deviceId], (current) => ({ ...current.state, color }));
   }
 
   setSetpoint(deviceIds: readonly string[], setpoint: number, label: string): CommandRun | null {

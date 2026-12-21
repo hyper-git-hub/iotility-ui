@@ -1,0 +1,122 @@
+<at-page-header title="Live Map" subtitle="Tags, people and readers where they are now. Select a zone to see what is in it." [showFloor]="true" />
+
+<div class="ui-page">
+  <section class="map-layout">
+    <article class="ui-card map-card">
+      <header class="map-tools">
+        <div class="find" role="search">
+          <ts-icon name="search" />
+          <input class="ui-control" type="search" placeholder="Find an asset by name, tag or serial…" aria-label="Find an asset" [value]="find()" (input)="find.set($any($event.target).value)" />
+          @if (matches().length) {
+            <ul class="find-results" role="listbox" aria-label="Matching assets">
+              @for (asset of matches(); track asset.id) {
+                <li>
+                  <button type="button" role="option" [attr.aria-selected]="false" (click)="locate(asset.id)">
+                    <ts-icon [name]="iconFor(asset)" />
+                    <span class="min-w-0 flex-1"><strong>{{ asset.name }}</strong><small>{{ asset.tagId }} · {{ store.locationLabel(asset) }}</small></span>
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else if (find().trim().length >= 2) {
+            <p class="find-results find-none">No asset matches “{{ find() }}”.</p>
+          }
+        </div>
+        <div class="layers" role="group" aria-label="Map layers">
+          @for (option of layerOptions(); track option.id) {
+            <button type="button" class="layer" [attr.aria-pressed]="layers().has(option.id)" (click)="toggleLayer(option.id)">
+              <ts-icon [name]="layers().has(option.id) ? 'check' : 'plus'" />{{ option.label }}
+            </button>
+          }
+        </div>
+      </header>
+      <div class="map-wrap">
+        <ts-floor-map [data]="plan()" [overlays]="overlays()" [selectedRoomId]="zone()?.id ?? null" [canControl]="false" deviceAction="Details" (deviceOpened)="openDevice($event)" (roomSelected)="selectZone($event)" />
+      </div>
+      <footer class="legend" aria-label="Legend">
+        <span><i class="dot dot-asset"></i>Asset</span>
+        <span><i class="dot dot-critical"></i>Critical asset</span>
+        @if (store.kind() === 'hospital') { <span><i class="dot dot-person"></i>Person</span> }
+        <span><i class="dot dot-reader"></i>Reader</span>
+        <span><i class="swatch swatch-alert"></i>Zone needs attention</span>
+      </footer>
+    </article>
+
+    <aside class="ui-card zone-panel" aria-live="polite">
+      @if (zoneDetail(); as detail) {
+        <header class="ui-card-head">
+          <div class="min-w-0">
+            <p class="ui-eyebrow">{{ store.floor().label }}</p>
+            <h2 class="ui-card-title truncate">{{ detail.zone.name }}</h2>
+            <p class="ui-card-sub">{{ detail.assets.length }} assets here · {{ detail.away }} of its own elsewhere</p>
+          </div>
+          <button type="button" class="ui-icon-btn" aria-label="Close zone" (click)="selectZone(null)"><ts-icon name="x" /></button>
+        </header>
+        <div class="zone-body">
+          @if (detail.client; as client) {
+            <p class="zone-client"><i [style.background]="client.color"></i>Leased to <strong>{{ client.name }}</strong></p>
+          }
+          @if (detail.alerts.length) {
+            <section>
+              <h3 class="ui-eyebrow">Needs attention</h3>
+              @for (alert of detail.alerts; track alert.id) {
+                <button type="button" class="zone-alert ts-sev" [attr.data-severity]="alert.severity" (click)="links.go('alerts', { alert: alert.id })">
+                  <ts-icon [name]="alertKind[alert.kind].icon" />
+                  <span class="min-w-0 flex-1"><strong>{{ alert.title }}</strong><small>{{ severity[alert.severity] }} · {{ ago(alert.createdAt, store.now()) }}</small></span>
+                </button>
+              }
+            </section>
+          }
+          <section>
+            <h3 class="ui-eyebrow">Assets</h3>
+            <ul class="zone-list">
+              @for (asset of detail.assets; track asset.id) {
+                @let state = store.connectivity(asset);
+                <li>
+                  <button type="button" class="row-btn asset-cell min-w-0 flex-1" (click)="locate(asset.id)">
+                    <span class="asset-icon" [class.critical]="asset.critical"><ts-icon [name]="iconFor(asset)" /></span>
+                    <span class="min-w-0"><span class="asset-name block">{{ asset.name }}</span><span class="asset-sub block">{{ lifecycle[asset.lifecycle].label }} · seen {{ ago(asset.lastSeenAt, store.now()) }}</span></span>
+                  </button>
+                  @if (state !== 'online') { <span class="ui-chip" [attr.data-tone]="connectivityMeta[state].tone">{{ connectivityMeta[state].label }}</span> }
+                </li>
+              } @empty {
+                <li class="muted text-xs">No assets in this zone.</li>
+              }
+            </ul>
+          </section>
+          @if (detail.people.length) {
+            <section>
+              <h3 class="ui-eyebrow">People</h3>
+              <ul class="zone-list">
+                @for (person of detail.people; track person.id) {
+                  <li><button type="button" class="row-btn min-w-0 flex-1" (click)="links.go('people', { person: person.id })"><strong class="asset-name block">{{ person.name }}</strong><small class="asset-sub block">{{ person.role === 'patient' ? 'Patient' : 'Staff' }} · {{ person.detail }}</small></button></li>
+                }
+              </ul>
+            </section>
+          }
+          <section>
+            <h3 class="ui-eyebrow">Coverage</h3>
+            <ul class="zone-list">
+              @for (reader of detail.readers; track reader.id) {
+                <li><span class="min-w-0 flex-1"><strong class="block truncate text-[13px] text-ink dark:text-white">{{ reader.name }}</strong><small class="asset-sub block">{{ reader.tech.toUpperCase() }} · heartbeat {{ ago(reader.lastHeartbeatAt, store.now()) }}</small></span><span class="ui-chip" [attr.data-tone]="reader.online ? 'success' : 'danger'"><i></i>{{ reader.online ? 'Online' : 'Offline' }}</span></li>
+              } @empty {
+                <li class="text-xs text-warning">No reader covers this zone: positions here come from nearby readers.</li>
+              }
+              @for (rule of detail.rules; track rule.id) {
+                <li><ts-icon name="shield" class="text-muted" /><span class="min-w-0 flex-1 text-[13px]">{{ rule.name }} <small class="asset-sub block">{{ rule.rule === 'keep-in' ? 'Keep-in' : 'Keep-out' }} · {{ rule.appliesTo }}</small></span></li>
+              }
+            </ul>
+          </section>
+        </div>
+      } @else {
+        <div class="ui-empty zone-empty">
+          <ts-icon name="map" />
+          <strong>Select a zone</strong>
+          <p>Click a zone on the map to see its assets, people, readers and rules, or find an asset above.</p>
+        </div>
+      }
+    </aside>
+  </section>
+</div>
+
+<at-asset-drawer [assetId]="openId()" [mapLink]="false" (closed)="closeAsset()" />

@@ -1,0 +1,9 @@
+@reference "../../../../styles.css";
+
+.clients { @apply grid gap-5 lg:grid-cols-2; }
+.client { @apply relative flex flex-col overflow-hidden; }
+.client::before { content: ''; @apply absolute inset-x-0 top-0 h-1; background: var(--client); }
+.client-facts { @apply px-5 pb-4; }
+.client-issues { @apply border-t border-line dark:border-dark-line; }
+.client-foot { @apply mt-auto flex justify-end border-t border-line px-3 py-2 dark:border-dark-line; }
+.ui-card-sub a { @apply text-brand-600 no-underline hover:underline dark:text-brand-300; }
