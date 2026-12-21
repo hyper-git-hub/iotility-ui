@@ -42,15 +42,8 @@ const HEAT_SOURCE_ID = 'violations-heat';
 const HEAT_LAYER = 'violation-heat';
 /** Heat counts serious violations more than minor ones. */
 const SEVERITY_WEIGHT: Record<string, number> = { Critical: 1, High: 0.75, Medium: 0.5, Low: 0.3 };
-export type ViolationMapMode = 'clusters' | 'heat';
-const MAP_MODE_STORAGE_KEY = 'fleetpoint:violation-map-mode';
-function storedMapMode(): ViolationMapMode {
-  try {
-    return localStorage.getItem(MAP_MODE_STORAGE_KEY) === 'heat' ? 'heat' : 'clusters';
-  } catch {
-    return 'clusters';
-  }
-}
+/** Plain dots by default; Clusters or Heat only while the user has one switched on. */
+export type ViolationMapMode = 'points' | 'clusters' | 'heat';
 
 @Component({
   selector: 'app-violation-map',
@@ -115,8 +108,8 @@ export class ViolationMap implements AfterViewInit, OnDestroy {
   readonly detailState = input<'idle' | 'loading' | 'error'>('idle');
   readonly violationSelected = output<ViolationDisplay>();
   protected readonly isFullscreen = signal(false);
-  /** Clusters (counts, drill-down) or Heat (density glow, fading into dots when zoomed in). */
-  protected readonly mode = signal<ViolationMapMode>(storedMapMode());
+  /** Dots (default), Clusters (counts, drill-down) or Heat (density glow, fading into dots when zoomed in). */
+  protected readonly mode = signal<ViolationMapMode>('points');
 
   private readonly zone = inject(NgZone);
   private readonly mapElement = viewChild.required<ElementRef<HTMLElement>>('map');
@@ -153,23 +146,21 @@ export class ViolationMap implements AfterViewInit, OnDestroy {
     });
   }
 
+  /** Turns Clusters or Heat on; clicking the one that is on goes back to plain dots. */
   protected setMode(mode: ViolationMapMode): void {
-    this.mode.set(mode);
-    try {
-      localStorage.setItem(MAP_MODE_STORAGE_KEY, mode);
-    } catch {
-      /* storage unavailable: the choice just won't persist */
-    }
+    this.mode.set(this.mode() === mode ? 'points' : mode);
   }
 
-  /** Shows one view's layers and hides the other's; dots stay available close up in both. */
+  /** Clusters only in Clusters mode (the source stops merging points otherwise), heat only in Heat. */
   private applyMode(mode: ViolationMapMode): void {
     const map = this.instance;
     if (!map?.getLayer(HEAT_LAYER)) return;
     const heat = mode === 'heat';
+    const clusters = mode === 'clusters';
+    map.getSource<GeoJSONSource>(SOURCE_ID)?.setClusterOptions({ cluster: clusters, clusterRadius: 50, clusterMaxZoom: CLUSTER_MAX_ZOOM });
     map.setLayoutProperty(HEAT_LAYER, 'visibility', heat ? 'visible' : 'none');
     for (const layer of [CLUSTER_LAYER, CLUSTER_COUNT_LAYER])
-      map.setLayoutProperty(layer, 'visibility', heat ? 'none' : 'visible');
+      map.setLayoutProperty(layer, 'visibility', clusters ? 'visible' : 'none');
     // In heat mode the individual dots fade in only as the glow fades out (zoomed in to street level).
     const dotOpacity: ExpressionSpecification | number = heat
       ? ['interpolate', ['linear'], ['zoom'], 11.5, 0, 13, 1]
@@ -252,8 +243,9 @@ export class ViolationMap implements AfterViewInit, OnDestroy {
       type: 'geojson',
       data: { type: 'FeatureCollection', features: [] },
       promoteId: 'id',
-      // Thousands of points stay readable: nearby violations merge into counted bubbles until zoomed in.
-      cluster: true,
+      // Clusters mode merges nearby violations into counted bubbles until zoomed in; applyMode turns it
+      // on and off, and the default dots view leaves it off.
+      cluster: false,
       clusterRadius: 50,
       clusterMaxZoom: CLUSTER_MAX_ZOOM,
       // Per-category counts summed inside each cluster, for the donut ring.
@@ -304,6 +296,7 @@ export class ViolationMap implements AfterViewInit, OnDestroy {
       source: SOURCE_ID,
       filter: ['has', 'point_count'],
       layout: {
+        visibility: 'none',
         'icon-image': iconId,
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
@@ -315,6 +308,7 @@ export class ViolationMap implements AfterViewInit, OnDestroy {
       source: SOURCE_ID,
       filter: ['has', 'point_count'],
       layout: {
+        visibility: 'none',
         'text-field': ['get', 'point_count_abbreviated'],
         'text-font': ['Noto Sans Bold'],
         'text-size': ['step', ['get', 'point_count'], 11, 100, 12, 250, 13],
