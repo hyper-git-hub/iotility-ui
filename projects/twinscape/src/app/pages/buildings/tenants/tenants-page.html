@@ -1,0 +1,124 @@
+<ts-page-header title="Tenants" subtitle="Units, leases and rent. Overdue rent and leases ending soon come first; open one to take a payment, renew or record notice.">
+  @if (store.canControl()) {
+    <button header-actions type="button" class="ui-btn ui-btn-primary" [disabled]="!tenancy.summary().vacant" (click)="letUnitId.set(null)"><ts-icon name="plus" />New lease</button>
+  }
+</ts-page-header>
+
+<div class="ui-page">
+  @let summary = tenancy.summary();
+  <section class="kpis ui-stagger" aria-label="Tenancy summary">
+    <button type="button" class="kpi-btn" style="--i: 0" (click)="quick('let')">
+      <ui-stat-card label="Occupancy" [value]="summary.occupancyPct + '%'" tone="info" [sub]="summary.occupied + ' of ' + summary.units + ' units let'"><ts-icon stat-card-icon name="building" /></ui-stat-card>
+    </button>
+    <button type="button" class="kpi-btn" style="--i: 1" (click)="quick('overdue')">
+      <ui-stat-card label="Rent overdue" [value]="summary.overdue" tone="danger" [sub]="tenancy.format(summary.arrears) + ' in arrears'"><ts-icon stat-card-icon name="bell" /></ui-stat-card>
+    </button>
+    <button type="button" class="kpi-btn" style="--i: 2" (click)="quick('expiring')">
+      <ui-stat-card label="Ending in 90 days" [value]="summary.expiring" tone="priority" sub="Renew or re-let"><ts-icon stat-card-icon name="calendar" /></ui-stat-card>
+    </button>
+    <button type="button" class="kpi-btn" style="--i: 3" (click)="quick('vacant')">
+      <ui-stat-card label="Rent roll" [value]="tenancy.format(summary.annualRent)" tone="success" [sub]="summary.vacant + ' vacant units'"><ts-icon stat-card-icon name="history" /></ui-stat-card>
+    </button>
+  </section>
+
+  <shared-filter-bar
+    class="filters"
+    ariaLabel="Tenant filters"
+    searchPlaceholder="Search unit, tenant, company or email…"
+    searchAriaLabel="Search tenants"
+    [search]="search()"
+    [dropdowns]="dropdowns()"
+    clearLabel="Clear"
+    (searchChange)="search.set($event)"
+    (filterChange)="filter($event)"
+    (cleared)="clear()"
+  />
+
+  <section class="ui-card list @container">
+    <table class="ts-table">
+      <caption class="sr-only">Units at {{ store.site().name }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">Unit</th>
+          <th scope="col">Tenant</th>
+          <th scope="col" class="wide">Lease</th>
+          <th scope="col" class="num">Rent</th>
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of visible(); track row.unit.id) {
+          <tr
+            class="row"
+            [class.overdue]="row.standing === 'overdue'"
+            [class.soon]="row.standing !== 'overdue' && row.lease && row.expiring"
+            [class.selected]="row.lease && selectedId() === row.lease.id"
+            tabindex="0"
+            (click)="open(row)"
+            (keydown.enter)="open(row)"
+          >
+            <td>
+              <strong class="unit">{{ row.unit.number }}</strong>
+              <small>{{ row.floorLabel }} · {{ useLabel[row.unit.use] }} · {{ row.unit.area }} m²</small>
+            </td>
+            <td>
+              @if (row.lease; as lease) {
+                <strong class="tenant">{{ lease.tenant.company ?? lease.tenant.name }}</strong>
+                <small>{{ lease.tenant.company ? lease.tenant.name : lease.tenant.email }}</small>
+              } @else {
+                <span class="text-muted">Vacant</span>
+                @if (store.canControl()) { <small class="let-link">Let this unit</small> }
+              }
+            </td>
+            <td class="wide">
+              @if (row.lease; as lease) {
+                <span>Until {{ date(lease.endsAt) }}</span>
+                <small [class.text-danger]="row.expiring">{{ expiryLabel(row) }}{{ lease.autoRenew ? ' · auto-renews' : '' }}</small>
+              }
+            </td>
+            <td class="num">
+              @if (row.lease; as lease) {
+                <span>{{ tenancy.format(lease.annualRent) }}</span>
+                <small>{{ frequencyLabel[lease.frequency] }} · per year</small>
+              }
+            </td>
+            <td>
+              @if (row.lease; as lease) {
+                @switch (row.standing) {
+                  @case ('overdue') { <span class="ui-chip" data-tone="danger"><i></i>{{ tenancy.format(row.outstanding) }} overdue</span> }
+                  @case ('due') { <span class="ui-chip" data-tone="warning"><i></i>Due {{ date(row.nextDue!.dueAt) }}</span> }
+                  @default { <span class="ui-chip" data-tone="success"><i></i>Paid up</span> }
+                }
+                @if (lease.status === 'notice') { <small class="text-danger">Notice given</small> }
+              } @else {
+                <span class="ui-chip"><i></i>Vacant</span>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5">
+              <div class="ui-empty">
+                <svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                @if (tenancy.units().length) {
+                  <strong>Nothing here</strong>
+                  <p>No units match these filters.</p>
+                  <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm mt-2" (click)="clear()">Show all units</button>
+                } @else {
+                  <strong>No lettable units yet</strong>
+                  <p>{{ store.site().short }} has no units in its register. They appear here once floors are fitted out.</p>
+                }
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (rows().length) {
+      <ts-list-foot [shown]="visible().length" [total]="rows().length" (more)="limit.set(limit() + 30)" />
+    }
+  </section>
+</div>
+
+<app-lease-drawer [leaseId]="selectedId()" (closed)="openLease(null)" />
+<app-lease-dialog [unitId]="letUnitId()" (closed)="letUnitId.set(undefined)" (created)="letUnitId.set(undefined); openLease($event)" />

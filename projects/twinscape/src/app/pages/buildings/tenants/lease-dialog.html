@@ -1,0 +1,78 @@
+<ui-modal [open]="unitId() !== undefined" size="lg" labelledBy="lease-title" (closed)="closed.emit()">
+  <div modal-header>
+    <p class="ui-eyebrow">Tenants</p>
+    <h2 id="lease-title" class="lw-title">New lease</h2>
+  </div>
+
+  <form class="lw-form" novalidate (submit)="$event.preventDefault(); save()">
+    <label class="ui-field">
+      <span>Unit <b>*</b></span>
+      <select class="ui-control" [class.invalid]="errors().unit" [value]="unit()" (change)="chooseUnit(textOf($event))">
+        @for (option of unitOptions(); track option.id) {
+          <option [value]="option.id" [selected]="option.id === unit()">{{ option.label }}</option>
+        }
+      </select>
+      @if (errors().unit) { <small class="ui-error" role="alert">{{ errors().unit }}</small> }
+    </label>
+
+    <p class="lw-section">Tenant</p>
+    <div class="lw-grid">
+      <label class="ui-field">
+        <span>Contact name <b>*</b></span>
+        <input class="ui-control" [class.invalid]="errors().name" [value]="name()" (input)="name.set(textOf($event))" autocomplete="off" />
+        @if (errors().name) { <small class="ui-error" role="alert">{{ errors().name }}</small> }
+      </label>
+      <label class="ui-field">
+        <span>Company</span>
+        <input class="ui-control" [value]="company()" (input)="company.set(textOf($event))" placeholder="Leave empty for a person" autocomplete="off" />
+      </label>
+      <label class="ui-field">
+        <span>Email <b>*</b></span>
+        <input class="ui-control" type="email" [class.invalid]="errors().email" [value]="email()" (input)="email.set(textOf($event))" autocomplete="off" />
+        @if (errors().email) { <small class="ui-error" role="alert">{{ errors().email }}</small> }
+      </label>
+      <label class="ui-field">
+        <span>Phone</span>
+        <input class="ui-control" type="tel" [value]="phone()" (input)="phone.set(textOf($event))" autocomplete="off" />
+      </label>
+    </div>
+
+    <p class="lw-section">Terms</p>
+    <div class="lw-grid">
+      <label class="ui-field">
+        <span>Starts <b>*</b></span>
+        <input class="ui-control" type="date" [class.invalid]="errors().start" [value]="start()" (input)="start.set(textOf($event))" />
+        @if (errors().start) { <small class="ui-error" role="alert">{{ errors().start }}</small> }
+      </label>
+      <label class="ui-field">
+        <span>Term (months) <b>*</b></span>
+        <input class="ui-control" type="number" min="1" max="120" [class.invalid]="errors().term" [value]="months()" (input)="months.set(numberOf($event))" />
+        @if (errors().term) { <small class="ui-error" role="alert">{{ errors().term }}</small> }
+      </label>
+      <label class="ui-field">
+        <span>Rent a year ({{ tenancy.currency() }}) <b>*</b></span>
+        <input class="ui-control" type="number" min="0" step="100" [class.invalid]="errors().rent" [value]="rent()" (input)="rent.set(numberOf($event))" />
+        @if (errors().rent) { <small class="ui-error" role="alert">{{ errors().rent }}</small> } @else { <small class="ui-hint">Suggested from the unit's size and use.</small> }
+      </label>
+      <label class="ui-field">
+        <span>Deposit ({{ tenancy.currency() }})</span>
+        <input class="ui-control" type="number" min="0" step="100" [value]="deposit()" (input)="deposit.set(numberOf($event))" />
+      </label>
+      <div class="ui-field">
+        <span>Paid</span>
+        <ui-segmented label="Payment frequency" size="sm" [options]="frequencyOptions" [value]="frequency()" (valueChange)="frequency.set($any($event))" />
+      </div>
+      <label class="ui-field">
+        <span>Notice period (days)</span>
+        <input class="ui-control" type="number" min="0" [value]="noticeDays()" (input)="noticeDays.set(numberOf($event))" />
+      </label>
+    </div>
+    <ui-switch label="Renew automatically unless notice is given" [(checked)]="autoRenew" />
+    <button type="submit" hidden></button>
+  </form>
+
+  <div modal-footer class="flex w-full justify-end gap-2">
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="closed.emit()">Cancel</button>
+    <button type="button" class="ui-btn ui-btn-primary" [disabled]="!vacant().length" (click)="save()"><ts-icon name="check" />Create lease</button>
+  </div>
+</ui-modal>

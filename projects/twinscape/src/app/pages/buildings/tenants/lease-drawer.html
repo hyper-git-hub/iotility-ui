@@ -1,0 +1,140 @@
+<ui-drawer [open]="!!lease()" label="Lease details" width="32rem" (closed)="closed.emit()">
+  @if (lease(); as l) {
+    <div drawer-header class="ld-head">
+      <span class="ld-badge"><ts-icon name="building" /></span>
+      <div class="min-w-0">
+        <p class="ui-eyebrow">Unit {{ unit()?.number }} · {{ floorLabel() }}</p>
+        <h2 class="ld-title">{{ l.tenant.company ?? l.tenant.name }}</h2>
+      </div>
+    </div>
+  }
+
+  @if (lease(); as l) {
+    <div class="ld-body">
+      <div class="ld-status">
+        @switch (rent().standing) {
+          @case ('overdue') { <span class="ui-chip" data-tone="danger"><i></i>{{ tenancy.format(rent().outstanding) }} overdue · {{ rent().overdueDays }} d</span> }
+          @case ('due') { <span class="ui-chip" data-tone="warning"><i></i>{{ tenancy.format(rent().outstanding) }} due {{ date(rent().next!.dueAt) }}</span> }
+          @default { <span class="ui-chip" data-tone="success"><i></i>Rent paid up</span> }
+        }
+        @if (l.status === 'notice') {
+          <span class="ui-chip" data-tone="warning"><i></i>Leaving {{ date(l.endsAt) }}</span>
+        } @else if (daysLeft() <= 90) {
+          <span class="ui-chip" data-tone="warning"><i></i>Ends in {{ daysLeft() }} d</span>
+        }
+        @if (l.lastReminderAt) { <span class="text-xs text-muted">Reminded {{ date(l.lastReminderAt) }}</span> }
+      </div>
+
+      <dl class="ld-facts">
+        <div><dt>Contact</dt><dd>{{ l.tenant.name }}<small>{{ l.tenant.email }} · {{ l.tenant.phone }}</small></dd></div>
+        <div><dt>Unit</dt><dd>{{ unit()?.number }} · {{ useLabel[unit()?.use ?? 'office'] }}<small>{{ unit()?.area }} m² · {{ floorLabel() }}</small></dd></div>
+        <div><dt>Term</dt><dd>{{ date(l.startsAt) }} – {{ date(l.endsAt) }}<small>{{ l.autoRenew ? 'Renews automatically' : 'Renewal needs agreeing' }} · {{ l.noticeDays }}-day notice</small></dd></div>
+        <div><dt>Rent</dt><dd>{{ tenancy.format(l.annualRent) }} a year<small>Paid {{ frequencyLabel[l.frequency].toLowerCase() }} · {{ l.escalationPct }}% a year on renewal</small></dd></div>
+        <div><dt>Deposit</dt><dd>{{ tenancy.format(l.deposit) }}<small>{{ l.depositStatus === 'held' ? 'Held' : 'Refunded' }}</small></dd></div>
+      </dl>
+
+      <section class="ld-schedule">
+        <h3>Rent schedule</h3>
+        <ol>
+          @for (item of schedule(); track item.id) {
+            <li [class.late]="item.late" [class.paid]="!!item.paidAt">
+              <span class="ld-dot" aria-hidden="true"></span>
+              <span class="ld-when">{{ date(item.dueAt) }}</span>
+              <span class="ld-amount">{{ tenancy.format(item.amount) }}</span>
+              <span class="ld-state">
+                @if (item.paidAt) { Paid {{ date(item.paidAt) }}@if (item.reference) { · {{ item.reference }} } }
+                @else if (item.late) { Overdue }
+                @else { Due }
+              </span>
+            </li>
+          } @empty {
+            <li class="text-xs text-muted">No instalments scheduled.</li>
+          }
+        </ol>
+      </section>
+    </div>
+  }
+
+  @if (lease(); as l) {
+    <div drawer-footer class="ld-foot">
+      @if (!store.canControl()) {
+        <p class="ld-readonly"><ts-icon name="lock" />Viewers can see leases but not change them.</p>
+      } @else {
+        @switch (action()) {
+          @case ('payment') {
+            <form class="ld-form" novalidate (submit)="$event.preventDefault(); confirm()">
+              <label class="ui-field">
+                <span>Amount received ({{ tenancy.currency() }}) <b>*</b></span>
+                <input class="ui-control" type="number" min="0" [value]="amount()" (input)="amount.set(numberOf($event))" />
+                @if (amountError()) { <small class="ui-error" role="alert">{{ amountError() }}</small> }
+              </label>
+              <div class="ui-field">
+                <span>Method</span>
+                <ui-segmented label="Method" size="sm" [options]="methodOptions" [value]="method()" (valueChange)="method.set($any($event))" />
+              </div>
+              <label class="ui-field">
+                <span>Reference</span>
+                <input class="ui-control" [value]="reference()" (input)="reference.set(textOf($event))" placeholder="Transfer or cheque number" />
+              </label>
+              <small class="ui-hint">Clears the oldest unpaid instalments first. Part payments are not split.</small>
+              <button type="submit" hidden></button>
+            </form>
+          }
+          @case ('renew') {
+            <form class="ld-form" novalidate (submit)="$event.preventDefault(); confirm()">
+              <div class="grid grid-cols-2 gap-3">
+                <label class="ui-field">
+                  <span>Extend by (months)</span>
+                  <input class="ui-control" type="number" min="1" max="120" [value]="months()" (input)="months.set(numberOf($event))" />
+                </label>
+                <label class="ui-field">
+                  <span>New rent a year</span>
+                  <input class="ui-control" type="number" min="0" step="100" [value]="newRent()" (input)="newRent.set(numberOf($event))" />
+                </label>
+              </div>
+              @if (renewError()) { <small class="ui-error" role="alert">{{ renewError() }}</small> }
+              @else { <small class="ui-hint">Runs to {{ renewedEnd() }}. Suggested rent includes the {{ l.escalationPct }}% yearly increase.</small> }
+              <button type="submit" hidden></button>
+            </form>
+          }
+          @case ('notice') {
+            <form class="ld-form" novalidate (submit)="$event.preventDefault(); confirm()">
+              <label class="ui-field">
+                <span>Leaves on</span>
+                <input class="ui-control" type="date" [value]="exitDate()" (input)="exitDate.set(textOf($event))" />
+                @if (exitError()) { <small class="ui-error" role="alert">{{ exitError() }}</small> }
+                @else { <small class="ui-hint">Rent after this date is cancelled and auto-renewal switched off.</small> }
+              </label>
+              <button type="submit" hidden></button>
+            </form>
+          }
+          @case ('end') {
+            <p class="ld-warn">
+              End this lease now? Unit {{ unit()?.number }} becomes vacant.
+              {{ rent().standing === 'overdue' ? 'The deposit stays held against the overdue rent.' : 'The deposit is marked refunded.' }}
+            </p>
+          }
+        }
+        <div class="ld-buttons">
+          @if (action()) {
+            <button type="button" class="ui-btn ui-btn-secondary" (click)="action.set(null)">Cancel</button>
+            <button type="button" class="ui-btn" [class.ui-btn-danger]="action() === 'end'" [class.ui-btn-primary]="action() !== 'end'" (click)="confirm()">
+              {{ action() === 'payment' ? 'Record payment' : action() === 'renew' ? 'Renew lease' : action() === 'notice' ? 'Record notice' : 'End lease' }}
+            </button>
+          } @else {
+            @if (rent().standing !== 'paid') {
+              <button type="button" class="ui-btn ui-btn-secondary" (click)="tenancy.sendReminder(l.id)"><ts-icon name="mail" />Remind</button>
+            }
+            @if (l.status === 'notice') {
+              <button type="button" class="ui-btn ui-btn-secondary" (click)="start('end')">End lease</button>
+            } @else {
+              <button type="button" class="ui-btn ui-btn-secondary" (click)="start('notice')">Notice</button>
+            }
+            <button type="button" class="ui-btn ui-btn-secondary" (click)="start('renew')">Renew</button>
+            <button type="button" class="ui-btn ui-btn-primary" [disabled]="!rent().next" (click)="start('payment')"><ts-icon name="check" />Payment</button>
+          }
+        </div>
+      }
+    </div>
+  }
+</ui-drawer>

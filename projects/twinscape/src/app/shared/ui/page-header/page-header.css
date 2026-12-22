@@ -3,7 +3,7 @@
 /* Layout, breadcrumb and title come from ui-page-header; this styles the Buildings context row. */
 :host { @apply block; }
 .ph-building { @apply w-[17rem] max-w-full; }
-.ph-floor { @apply w-[9.5rem]; }
+.ph-floor { @apply w-[11rem]; }
 .ph-picker ::ng-deep [dropdown-trigger] {
   @apply flex h-9 items-center justify-start gap-2 text-[13px] font-medium;
 }

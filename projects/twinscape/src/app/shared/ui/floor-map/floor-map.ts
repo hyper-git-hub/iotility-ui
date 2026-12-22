@@ -11,7 +11,7 @@ import { Projection, TILTED, mullions, planTransform, pointsAttr, prismFaces, pr
 import { MAX_ZOOM, MIN_ZOOM, Point, ViewBox, blendView, clampView, clusterPoints, focusView, zoomView } from './floor-map.viewport';
 import { areaLabel, kindLabel, niceMetres, roomUse } from './floor-map.rooms';
 
-/** Zoom step for the buttons and each wheel notch. */
+/** Zoom step for the buttons; the wheel zooms smoothly by how far it turns. */
 const ZOOM_STEP = 1.5;
 /** Pointer travel (px) before a press becomes a pan rather than a click. */
 const DRAG_SLOP = 4;
@@ -571,9 +571,11 @@ export class TsFloorMap {
     this.setView(focusView(this.frame(), this.view(), points.map((entry) => entry.screen)), true);
   }
 
-  /** Ctrl/⌘ + wheel and trackpad pinch zoom; plain wheel scrolls the page, except in full screen. */
+  /**
+   * The wheel (and a trackpad pinch) zooms around the pointer while it is over the map; the page
+   * only scrolls when the pointer is outside it.
+   */
   protected wheel(event: WheelEvent): void {
-    if (!event.ctrlKey && !event.metaKey && !this.fullscreen()) return;
     event.preventDefault();
     const factor = Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0025));
     this.zoomBy(factor, this.toPlan(event));

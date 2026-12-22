@@ -93,6 +93,10 @@ export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
         items: [{ label: 'Utilities & Reports', route: '/vertical/buildings/utilities', icon: UTILITIES_ICON }],
       },
       {
+        title: 'Property',
+        items: [{ label: 'Tenants & Leases', route: '/vertical/buildings/tenants', icon: ICON.people }],
+      },
+      {
         title: 'Admin',
         items: [{ label: 'Users & Settings', route: '/vertical/buildings/settings', icon: SETTINGS_ICON }],
       },
