@@ -23,7 +23,7 @@
         <a class="ui-btn ui-btn-ghost ui-btn-sm" [routerLink]="links.to('map')">Live map<ts-icon name="chevron" /></a>
       </header>
       <div class="plan-wrap">
-        <ts-floor-map [data]="plan()" [overlays]="overlays()" [toolbar]="false" [canControl]="false" deviceAction="Asset details" (deviceOpened)="openAsset.set($event)" (roomSelected)="links.go('map', { zone: $event })" />
+        <ts-floor-map [data]="plan()" [overlays]="overlays()" [(mode)]="store.mapMode" [toolbar]="false" [canControl]="false" deviceAction="Asset details" (deviceOpened)="openAsset.set($event)" (roomSelected)="links.go('map', { zone: $event })" />
       </div>
     </article>
 

@@ -73,7 +73,6 @@
 }
 .room:focus-visible .pick { fill-opacity: 0.2; }
 .plan .room.selected .pick { fill-opacity: 0.24; }
-.plan .outline { stroke: #fbbf24; stroke-width: 3; animation: fade-in 200ms ease both; }
 
 .badge { fill: none; stroke: var(--ink); stroke-width: 1.5; }
 .code, .name, .reading { fill: var(--ink); font-family: var(--font-sans); }
@@ -140,6 +139,14 @@
 .pop header { @apply flex items-start gap-2.5; }
 .pop strong { @apply block truncate text-[13px] font-semibold text-ink dark:text-white; }
 .pop small { @apply block truncate text-[11px] text-muted; }
+/* Device controls in the pop-up: brightness and a setpoint stepper, as in the room panel. */
+.pop-control { @apply mb-2 block text-[11px] text-muted; }
+.pop-control span { @apply flex justify-between; }
+.pop-control output { @apply font-semibold text-ink dark:text-white; font-variant-numeric: tabular-nums; }
+.pop-dim { @apply mt-1.5 h-1 w-full; accent-color: var(--color-brand-600); }
+.pop-stepper { @apply mb-2 flex items-center justify-between rounded-lg border border-line px-1 py-1 dark:border-dark-line; }
+.pop-stepper output { @apply text-[11px] text-muted; }
+.pop-stepper strong { @apply mr-0.5 text-base font-semibold text-ink dark:text-white; font-variant-numeric: tabular-nums; }
 .pop-icon { @apply grid size-8 shrink-0 place-items-center rounded-lg bg-canvas dark:bg-white/10; }
 .pop-close { @apply -mr-1 -mt-1 grid size-7 shrink-0 place-items-center rounded-lg text-sm text-muted; transition: color 150ms ease, rotate 240ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) {
@@ -154,7 +161,9 @@
 :host(.fullscreen) .sheet { width: min(100%, calc((100dvh - 7rem) * var(--ratio))); }
 
 /* Motion */
-.plan-in { animation: plan-in 480ms var(--ease-out) both; }
+/* A floor change crossfades: the old plan stays on top of the new one, fading out in place. */
+.plan-in { animation: plan-in 420ms var(--ease-out) both; }
+.plan-out { position: absolute; inset: 0; pointer-events: none; animation: fade-out 320ms ease both; }
 .device-in { animation: device-in 320ms var(--ease-out) both; animation-delay: calc(min(var(--i), 40) * 9ms); }
 .device-out { animation: device-out 160ms ease both; }
 .glow-in { animation: fade-in 420ms ease both; }
@@ -162,7 +171,7 @@
 .pop-in { animation: pop-in 220ms var(--ease-out) both; }
 .pop-out { animation: fade-out 130ms ease both; }
 @keyframes plan-in {
-  from { opacity: 0; transform: scale(0.985) translateY(6px); }
+  from { opacity: 0; transform: scale(0.99); }
 }
 @keyframes device-in {
   from { opacity: 0; transform: scale(0.4); }
@@ -181,6 +190,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .plan-in, .device-in, .pop-in { animation: fade-in 160ms ease both; }
+  .plan-out { animation: fade-out 120ms ease both; }
   .device-out { animation: fade-out 120ms ease both; }
   .ping { animation: none; opacity: 0; }
   .sheet, .device, .plan .floor, .plan .tint, .plan .gaps { transition: none; }

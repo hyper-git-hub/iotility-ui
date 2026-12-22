@@ -1,3 +1,4 @@
+import { LocationParent } from '../../../shared/locations/site-groups';
 /**
  * Indoor Asset Tracker domain. One tracking engine serves every facility; the facility's kind
  * (hospital, warehouse) only switches on the modules that industry needs (patients, clients).
@@ -24,6 +25,8 @@ export interface Facility {
   readonly timeZone: string;
   readonly zoneLabel: string;
   readonly currency: string;
+  /** The site it stands on when that holds other facilities too, e.g. a hospital compound. */
+  readonly site?: LocationParent;
 }
 
 export interface AtFloor {

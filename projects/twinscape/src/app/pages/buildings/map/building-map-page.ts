@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
-import { FloorMapMode, TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
+import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { LAYER_OPTIONS, planRooms } from '../workspace/sb-plan';
 import { CampusFigures, toFloorMap, toFloorMapLevels, toFloorMapSite, toFloorOverlays } from '../workspace/sb-floor-map';
@@ -129,7 +129,6 @@ export class BuildingMapPage {
   }
 
   /** The building's storeys for the 3D view when it stands alone (a site gives its own). */
-  protected readonly mapMode = signal<FloorMapMode>('2d');
   protected readonly floorMap = computed(() => toFloorMap(this.store.floor(), this.store.floorRooms(), this.store.devices()));
   /** The campus around this building, with every building's live device and alert counts. */
   protected readonly site = computed(() => {
@@ -219,6 +218,18 @@ export class BuildingMapPage {
   protected toggleDevice({ id, on }: { readonly id: string; readonly on: boolean }): void {
     const device = this.store.deviceById().get(id);
     if (device) this.store.setLights([id], on, `${device.name} ${on ? 'on' : 'off'}`);
+  }
+
+  protected setSetpoint({ id, setpoint }: { readonly id: string; readonly setpoint: number }): void {
+    const device = this.store.deviceById().get(id);
+    if (device) this.store.setSetpoint([id], setpoint, `${device.name} → ${setpoint.toFixed(1)}°C`);
+  }
+
+  /** A camera on the plan opens its live feed. */
+  protected openFeed(deviceId: string): void {
+    const camera = this.store.cameras().find((entry) => entry.deviceId === deviceId);
+    if (camera) this.cameraId.set(camera.id);
+    else this.toast.danger('No live feed', 'This camera is not connected to a video stream yet.');
   }
 
   protected lighting(room: Room) {

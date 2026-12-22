@@ -61,6 +61,12 @@ export interface FloorMapDevice {
   /** Latest reading as shown to the user, e.g. "22.5°C". */
   readonly reading?: string;
   readonly switchable?: boolean;
+  /** Brightness can be set (0–100, from `level`) while it is on. */
+  readonly dimmable?: boolean;
+  /** Target temperature in °C, for a thermostat that can be stepped up and down. */
+  readonly setpoint?: number;
+  /** Label of the device's own action, e.g. "View live feed"; picking it emits deviceOpened. */
+  readonly action?: string;
 }
 
 export interface FloorMapOpening {
@@ -169,6 +175,8 @@ export interface FloorMapSite {
   readonly gates?: readonly FloorMapGate[];
   readonly areas?: readonly FloorMapArea[];
   readonly buildings: readonly FloorMapSiteBuilding[];
+  /** Devices on the grounds, outside every building; `position` is in site units. */
+  readonly devices?: readonly FloorMapDevice[];
   /** The building whose floor `data` describes; null shows the whole site with no floor open. */
   readonly activeBuildingId: string | null;
 }

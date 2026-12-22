@@ -5,6 +5,9 @@ import { LIFECYCLE } from './at.format';
 
 export type AtMapLayer = 'assets' | 'people' | 'readers';
 
+/** Facility plans are drawn in metres: a 100 × 60 hospital floor is 100 m by 60 m. */
+const AT_UNITS_PER_METRE = 1;
+
 /** Zone kinds the floor map knows how to furnish; the rest are drawn empty. */
 const ROOM_KIND: Partial<Record<ZoneKind, string>> = { ward: 'bedroom', icu: 'bedroom', reception: 'lobby', workshop: 'office' };
 
@@ -63,6 +66,7 @@ export function atFloorMap(store: AssetStore, floor: AtFloor, layers: ReadonlySe
     extent: { x: 0, y: 0, w: floor.width, h: floor.height },
     rooms: zones.map((zone) => ({ id: zone.id, name: zone.name, kind: ROOM_KIND[zone.kind] ?? zone.kind, outline: { x: zone.x, y: zone.y, w: zone.w, h: zone.h } })),
     devices,
+    unitsPerMetre: AT_UNITS_PER_METRE,
     ...(warehouse ? { fittings: zones.flatMap(racks) } : {}),
   };
 }

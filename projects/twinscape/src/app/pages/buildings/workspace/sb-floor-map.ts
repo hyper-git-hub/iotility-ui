@@ -28,6 +28,9 @@ function toMapDevice(device: Device): FloorMapDevice {
     alarm: device.state.alarm,
     reading: online ? (switchable ? deviceStateText(device) : deviceReadingText(device)) : undefined,
     switchable,
+    dimmable: device.type === 'light' && !device.state.color,
+    setpoint: device.type === 'thermostat' ? device.state.setpoint : undefined,
+    action: device.type === 'occupancy-camera' ? 'View live feed' : undefined,
   };
 }
 
@@ -122,6 +125,17 @@ export function toFloorMapSite(slug: string, figures: ReadonlyMap<string, Campus
     gates: campus.gates,
     areas: campus.areas,
     activeBuildingId: whole ? null : slug,
+    devices: campus.devices.map((device) => ({
+      id: device.id,
+      name: device.name,
+      type: device.type,
+      roomId: null,
+      position: device.at,
+      online: device.online ?? true,
+      on: device.type === 'light' ? (device.on ?? false) : undefined,
+      alarm: device.alarm,
+      reading: device.reading,
+    })),
     buildings: campus.buildings.map((building) => {
       const live = figures.get(building.slug);
       return {

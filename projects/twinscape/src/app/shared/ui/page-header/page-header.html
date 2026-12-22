@@ -11,7 +11,7 @@
       (optionSelected)="selectSite($event.id)"
     >
       <button dropdown-trigger type="button" aria-label="Site">
-        @if (group().campus) {
+        @if (group().parent) {
           <svg class="ph-lead" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6M3 10l9-7 9 7" /></svg>
         } @else {
           <svg class="ph-lead" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M14 9h5a1 1 0 0 1 1 1v11M2 21h20M8 8h2M8 12h2M8 16h2M17 13h0M17 17h0" /></svg>

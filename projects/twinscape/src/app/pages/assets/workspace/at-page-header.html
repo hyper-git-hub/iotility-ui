@@ -2,19 +2,35 @@
   <ng-container ngProjectAs="[page-actions]"><ng-content select="[header-actions]" /></ng-container>
   <ng-container ngProjectAs="[page-context]">
     <shared-dropdown
-      class="ph-building ph-picker"
-      [options]="facilityOptions()"
+      class="ph-site ph-picker"
+      [options]="siteOptions()"
       mode="single"
       align="left"
       [showOptionIcons]="false"
-      [selected]="[store.facilityId()]"
-      (optionSelected)="store.setFacility($event.id)"
+      [selected]="[group().id]"
+      (optionSelected)="selectSite($event.id)"
     >
-      <button dropdown-trigger type="button" aria-label="Facility">
+      <button dropdown-trigger type="button" aria-label="Site" [title]="group().parent ? group().name : store.facility().name">
         <svg class="ph-lead" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M14 9h5a1 1 0 0 1 1 1v11M2 21h20M8 8h2M8 12h2M8 16h2" /></svg>
-        <span>{{ store.facility().name }}</span>
+        <span>{{ group().name }}</span>
       </button>
     </shared-dropdown>
+    @if (facilityOptions().length > 1) {
+      <shared-dropdown
+        class="ph-building ph-picker"
+        [options]="facilityOptions()"
+        mode="single"
+        align="left"
+        [showOptionIcons]="false"
+        [selected]="[store.facilityId()]"
+        (optionSelected)="store.setFacility($event.id)"
+      >
+        <button dropdown-trigger type="button" aria-label="Facility">
+          <svg class="ph-lead" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M14 9h5a1 1 0 0 1 1 1v11M2 21h20M8 8h2M8 12h2M8 16h2" /></svg>
+          <span>{{ store.facility().short }}</span>
+        </button>
+      </shared-dropdown>
+    }
     @if (showFloor() && store.floors().length > 1) {
       <shared-dropdown
         class="ph-floor ph-picker"

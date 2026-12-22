@@ -31,7 +31,7 @@
         </div>
       </header>
       <div class="map-wrap">
-        <ts-floor-map [data]="plan()" [overlays]="overlays()" [selectedRoomId]="zone()?.id ?? null" [canControl]="false" deviceAction="Details" (deviceOpened)="openDevice($event)" (roomSelected)="selectZone($event)" />
+        <ts-floor-map [data]="plan()" [overlays]="overlays()" [(mode)]="store.mapMode" [selectedRoomId]="zone()?.id ?? null" [canControl]="false" deviceAction="Details" (deviceOpened)="openDevice($event)" (roomSelected)="selectZone($event)" />
       </div>
       <footer class="legend" aria-label="Legend">
         <span><i class="dot dot-asset"></i>Asset</span>

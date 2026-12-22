@@ -1,4 +1,5 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { FloorMapMode } from '../../../shared/ui/floor-map/floor-map';
 import {
   AlertDecision,
   Asset,
@@ -76,6 +77,8 @@ export class AssetStore {
   readonly facilityId = signal(FACILITIES[0].id);
   readonly role = signal<AtRole>('admin');
   readonly now = signal(this.started);
+  /** Plan or 3D, shared by every map in the tracker and kept while moving between pages. */
+  readonly mapMode = signal<FloorMapMode>('2d');
 
   private readonly assetsState = signal(this.data.assets);
   private readonly readersState = signal(this.data.readers);

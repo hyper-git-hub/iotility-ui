@@ -2,7 +2,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 import { Breadcrumb, Dropdown, DropdownOption, PageHeader, Segmented } from '@iotility/shared-ui';
 import { SmartBuildingStore } from '../../../pages/buildings/workspace/sb-store';
-import { siteGroups } from '../../../pages/buildings/workspace/sb.campus';
+import { campusGroups } from '../../../pages/buildings/workspace/sb.campus';
 import { PeriodId, Role } from '../../../pages/buildings/workspace/sb.model';
 import { PERIODS } from '../../../pages/buildings/workspace/sb.utilities';
 import { ROLE_LABEL, clock, count } from '../../../pages/buildings/workspace/sb.format';
@@ -38,21 +38,21 @@ export class TsPageHeader {
   private readonly router = inject(Router);
 
   /** Top-level locations: standalone buildings, and each campus as one entry. */
-  protected readonly groups = computed(() => siteGroups(this.store.sites()));
+  protected readonly groups = computed(() => campusGroups(this.store.sites()));
   /** The location the current building belongs to. */
-  protected readonly group = computed(() => this.groups().find((group) => group.slugs.includes(this.store.buildingSlug())) ?? this.groups()[0]);
+  protected readonly group = computed(() => this.groups().find((group) => group.members.includes(this.store.buildingSlug())) ?? this.groups()[0]);
   protected readonly siteOptions = computed<DropdownOption[]>(() =>
     this.groups().map((group) => {
-      if (!group.campus) {
+      if (!group.parent) {
         const site = this.siteBySlug().get(group.id);
         return { id: group.id, label: group.name, description: site ? `${count(site.floors + 1, 'floor')} · ${site.zoneLabel}` : undefined };
       }
-      return { id: group.id, label: group.name, description: `Campus · ${count(group.slugs.length, 'building')}` };
+      return { id: group.id, label: group.name, description: `Campus · ${count(group.members.length, 'building')}` };
     }),
   );
   /** Buildings inside the current location; offered only when there is more than one. */
   protected readonly buildingOptions = computed<DropdownOption[]>(() => {
-    const buildings = this.group().slugs.flatMap((slug) => {
+    const buildings = this.group().members.flatMap((slug) => {
       const site = this.siteBySlug().get(slug);
       return site ? [{ id: slug, label: site.short, description: count(site.floors + 1, 'floor') }] : [];
     });
@@ -60,7 +60,7 @@ export class TsPageHeader {
     return this.wholeSiteOption() && buildings.length > 1 ? [whole, ...buildings] : buildings;
   });
   /** The whole campus is shown: only where the page offers it. */
-  protected readonly wholeSite = computed(() => this.wholeSiteOption() && this.store.wholeSite() && !!this.group().campus);
+  protected readonly wholeSite = computed(() => this.wholeSiteOption() && this.store.wholeSite() && !!this.group().parent);
   private readonly siteBySlug = computed(() => new Map(this.store.sites().map((site) => [site.slug, site])));
   protected readonly floorOptions = computed<DropdownOption[]>(() =>
     this.store
@@ -77,7 +77,7 @@ export class TsPageHeader {
   }));
   protected readonly crumbs = computed<Breadcrumb[]>(() => [
     { label: 'Buildings', link: this.router.url.startsWith('/twinscape') ? '/twinscape/vertical/buildings' : '/vertical/buildings' },
-    ...(this.group().campus ? [{ label: this.group().name }] : []),
+    ...(this.group().parent ? [{ label: this.group().name }] : []),
     ...(this.wholeSite() ? [] : [{ label: this.store.site().short }]),
   ]);
   protected readonly localTime = computed(() => clock(this.store.now(), this.store.site().timeZone));
@@ -87,8 +87,8 @@ export class TsPageHeader {
   protected selectSite(id: string): void {
     const group = this.groups().find((entry) => entry.id === id);
     if (!group || group.id === this.group().id) return;
-    this.store.setBuilding(group.slugs[0]);
-    if (group.campus && this.wholeSiteOption()) this.store.wholeSite.set(true);
+    this.store.setBuilding(group.members[0]);
+    if (group.parent && this.wholeSiteOption()) this.store.wholeSite.set(true);
   }
 
   protected selectBuilding(id: string): void {

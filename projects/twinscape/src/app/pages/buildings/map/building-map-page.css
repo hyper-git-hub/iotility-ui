@@ -10,7 +10,7 @@
   .map-page { grid-template-columns: 8.5rem minmax(0, 1fr); }
 }
 @media (min-width: 1440px) {
-  .map-page.has-room { grid-template-columns: 8.5rem minmax(0, 1fr) 23rem; }
+  .map-page.has-dock { grid-template-columns: 8.5rem minmax(0, 1fr) 23rem; }
 }
 
 /* Elevation rail */
@@ -100,17 +100,12 @@ tr.selected { @apply bg-brand-50/70 dark:bg-brand-500/10; }
   scrollbar-width: thin;
 }
 .dock-in { animation: dock-in 320ms var(--ease-drawer) both; }
-.dock-out { animation: dock-out 180ms var(--ease-out) both; }
+.dock-empty { @apply flex min-h-[24rem] flex-col items-center justify-center text-center; }
 @keyframes dock-in {
   from { opacity: 0; transform: translateX(16px); }
-}
-@keyframes dock-out {
-  to { opacity: 0; transform: translateX(12px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .view-in, .dock-in { animation: fade 160ms ease both; }
-  .dock-out { animation: fade-out 120ms ease both; }
   @keyframes fade { from { opacity: 0; } }
-  @keyframes fade-out { to { opacity: 0; } }
 }

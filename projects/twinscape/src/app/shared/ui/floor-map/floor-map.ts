@@ -18,10 +18,16 @@ const DRAG_SLOP = 4;
 /** How long a zoom glides, and the scale bar's share of the sheet width it aims for. */
 const GLIDE_MS = 320;
 const SCALE_SHARE = 0.14;
+/** Zoomed no further in than this, the map counts as showing the whole plan. */
+const WHOLE_ZOOM = 1.05;
+/** A view up to this much wider than the floor still counts as floor level (rounding, padding). */
+const FLOOR_FIT_SLACK = 1.1;
 /** Pins closer than this many widths merge into one marker, so pins never sit in touching rows. */
 const CLUSTER_OVERLAP = 1.5;
 /** A pin's reading shows only with this many pin widths clear on either side, so labels never collide. */
 const READING_ROOM = 2.4;
+/** At floor level only pins this close (a share of their width), stacked on each other, merge. */
+const STACKED_OVERLAP = 0.55;
 /** A cluster of mixed device types. */
 const MIXED_PIN = '#7c3aed';
 const ALARM_PIN = '#ef4444';
@@ -88,6 +94,8 @@ export class TsFloorMap {
   /** When set, a device's pop-up offers this action (e.g. "Asset details") and emits deviceOpened. */
   readonly deviceAction = input<string | null>(null);
   readonly deviceOpened = output<string>();
+  readonly deviceLevelChanged = output<{ readonly id: string; readonly level: number }>();
+  readonly deviceSetpointChanged = output<{ readonly id: string; readonly setpoint: number }>();
   /** The site plan around the floor; null draws the floor alone. */
   readonly site = input<FloorMapSite | null>(null);
   readonly buildingSelected = output<string>();
@@ -129,13 +137,18 @@ export class TsFloorMap {
 
   // ── 3D ─────────────────────────────────────────────────────────────────────────────────────────
 
-  /** The rooms' bounds in floor units: what the storeys below are drawn as when there is no site. */
+  /**
+   * The rooms' bounds in drawing units (the source plan is rescaled to fit, so its own units would
+   * frame the wrong area): the 3D slab and frame when there is no site.
+   */
   private readonly planBounds = computed<FloorRect>(() => {
-    const points = this.data().rooms.flatMap((room) => outlinePoints(room.outline));
-    if (!points.length) return { x: 0, y: 0, w: this.scene().width, h: this.scene().height };
-    const xs = points.map((point) => point.x);
-    const ys = points.map((point) => point.y);
-    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    const rooms = this.scene().rooms;
+    if (!rooms.length) return { x: 0, y: 0, w: this.scene().width, h: this.scene().height };
+    const x = Math.min(...rooms.map((room) => room.bounds.x));
+    const y = Math.min(...rooms.map((room) => room.bounds.y));
+    const right = Math.max(...rooms.map((room) => room.bounds.x + room.bounds.w));
+    const bottom = Math.max(...rooms.map((room) => room.bounds.y + room.bounds.h));
+    return { x, y, w: right - x, h: bottom - y };
   });
   protected readonly storey = computed(() => (this.site() ? SITE_STOREY : Math.max(this.scene().width, this.scene().height) * FLOOR_STOREY));
   private readonly wallHeight = computed(() => this.storey() * WALL_SHARE);
@@ -255,6 +268,21 @@ export class TsFloorMap {
       })),
     };
   });
+  /** The active building on screen, with a little room round it: what focusing on it frames. */
+  private readonly buildingBox = computed<FloorRect | null>(() => {
+    const building = this.activeBuilding();
+    if (!building) return null;
+    const { x, y, w, h } = projectedBounds(this.projection(), building.outline, 0, this.wallHeight());
+    const pad = Math.max(w, h) * 0.04;
+    return { x: x - pad, y: y - pad, w: w + pad * 2, h: h + pad * 2 };
+  });
+  /** Showing the floor at its own size or closer: every device gets its own pin, never a cluster. */
+  private readonly atFloor = computed(() => {
+    const frame = this.frame();
+    const box = this.buildingBox();
+    const floorWidth = box ? Math.max(box.w, (box.h * frame.w) / frame.h) : frame.w;
+    return this.view().w <= floorWidth * FLOOR_FIT_SLACK;
+  });
   /** A floor is drawn unless a site is shown whole, with no building open. */
   protected readonly showFloor = computed(() => !this.site() || !!this.activeBuilding());
   /** Zoomed out past the active building: its floor detail is too small to read. */
@@ -290,34 +318,47 @@ export class TsFloorMap {
   /** One filter per device type on this floor, in registry order. */
   protected readonly filters = computed(() => {
     const counts = new Map<string, number>();
-    for (const device of this.data().devices ?? []) counts.set(device.type, (counts.get(device.type) ?? 0) + 1);
+    for (const device of [...(this.data().devices ?? []), ...(this.site()?.devices ?? [])]) counts.set(device.type, (counts.get(device.type) ?? 0) + 1);
     const order = Object.keys(FLOOR_DEVICE_TYPES);
     const rank = (type: string) => (order.includes(type) ? order.indexOf(type) : order.length);
     return [...counts].map(([type, count]) => ({ type, count, label: floorDeviceType(type).label })).sort((a, b) => rank(a.type) - rank(b.type));
   });
 
-  protected readonly devices = computed(() => {
-    if (!this.showFloor()) return [];
+  /** The floor's devices, placed in their rooms. */
+  private readonly indoorDevices = computed(() => {
+    const hidden = this.hidden();
     const places = this.scene().devices;
-    return (this.data().devices ?? []).flatMap((device) => {
+    return (this.showFloor() ? (this.data().devices ?? []) : []).flatMap((device) => {
       const spot = places.get(device.id);
       // `place` is in floor units (glows are drawn with the floor); `at` is on the sheet.
-      if (!spot || this.hidden().has(device.type)) return [];
+      if (!spot || hidden.has(device.type)) return [];
       const at = place(this.placement(), spot);
       // `screen` is where its chip stands: the same point in 2D, lifted off the tilted floor in 3D.
-      return [{ device, place: spot, at, screen: this.toScreen(at, this.projection() ? this.wallHeight() * 0.3 : 0) }];
+      return [{ device, place: spot, at, screen: this.toScreen(at, this.projection() ? this.wallHeight() * 0.3 : 0), outdoor: false }];
     });
   });
+  /** Devices on the grounds stand where they are installed, in site units, at ground level. */
+  private readonly outdoorDevices = computed(() => {
+    const hidden = this.hidden();
+    return (this.site()?.devices ?? []).flatMap((device) =>
+      device.position && !hidden.has(device.type) ? [{ device, at: device.position, screen: this.toScreen(device.position), outdoor: true }] : [],
+    );
+  });
+  protected readonly devices = computed(() => [...this.indoorDevices(), ...this.outdoorDevices()]);
   /**
-   * Devices close enough to overlap on screen collapse into one numbered marker per room. Zoomed out
-   * over a site, the whole floor's devices become one marker on their building.
+   * At floor level or closer every device has its own pin, unless pins sit on top of each other (tags
+   * at real positions can). Zoomed out past the floor, a room with
+   * crowded pins shows one numbered marker; further out over a site, every room does.
    */
   protected readonly clusters = computed(() => {
     const far = this.far();
     const pin = CHIP * this.chipScale();
-    const distance = far ? Infinity : pin * CLUSTER_OVERLAP;
-    const points = this.devices().map((entry) => ({ item: entry, x: entry.screen.x, y: entry.screen.y, group: far ? null : (entry.device.roomId ?? null) }));
-    const clusters = clusterPoints(points, distance, (entry) => entry.device.id, true);
+    const atFloor = this.atFloor();
+    const distance = far ? Infinity : pin * (atFloor ? STACKED_OVERLAP : CLUSTER_OVERLAP);
+    // A device on the grounds never merges: each stands alone at its own spot on the site.
+    const groupOf = (entry: { device: FloorMapDevice; outdoor: boolean }) => (entry.outdoor ? `site:${entry.device.id}` : (entry.device.roomId ?? null));
+    const points = this.devices().map((entry) => ({ item: entry, x: entry.screen.x, y: entry.screen.y, group: groupOf(entry) }));
+    const clusters = clusterPoints(points, distance, (entry) => entry.device.id, !atFloor);
     const crowded = (cluster: { x: number; y: number }) =>
       clusters.some((other) => other !== cluster && Math.abs(other.x - cluster.x) < pin * READING_ROOM && Math.abs(other.y - cluster.y) < pin * 1.6);
     return clusters.map((cluster) => ({
@@ -330,7 +371,8 @@ export class TsFloorMap {
     }));
   });
 
-  protected readonly lit = computed(() => this.devices().filter(({ device }) => isFloorLight(device.type) && device.on && device.online));
+  /** Lit lamps on the floor; their glow is drawn with the floor, so lights outdoors are left out. */
+  protected readonly lit = computed(() => this.indoorDevices().filter(({ device }) => isFloorLight(device.type) && device.on && device.online));
 
   protected readonly openDevice = computed(() => {
     const entry = this.devices().find(({ device }) => device.id === this.openDeviceId());
@@ -437,8 +479,10 @@ export class TsFloorMap {
         } else if (moved) this.focusBuilding();
       });
     });
-    // The view box lives in screen space, which a mode change redraws: start again from the building.
+    // The view box lives in screen space, which a mode change redraws. The whole map stays whole;
+    // a view zoomed in on a site starts again from its building.
     let mode: FloorMapMode | null = null;
+    let wasWhole = true;
     effect(() => {
       const next = this.mode();
       const first = mode === null;
@@ -446,19 +490,21 @@ export class TsFloorMap {
       if (first) return;
       untracked(() => {
         this.closeDevice();
-        if (this.site()) this.focusBuilding(false);
+        if (!wasWhole && this.activeBuilding()) this.focusBuilding(false);
         else this.setView(null);
       });
+    });
+    // Read before the mode effect redraws the view, so a toggle knows what was on screen.
+    effect(() => {
+      wasWhole = this.zoom() <= WHOLE_ZOOM;
     });
   }
 
   protected focusBuilding(glide = true): void {
-    const building = this.activeBuilding();
-    if (!building) return;
-    const { x, y, w, h } = projectedBounds(this.projection(), building.outline, 0, this.wallHeight());
-    const pad = Math.max(w, h) * 0.04;
+    const box = this.buildingBox();
+    if (!box) return;
     this.closeDevice();
-    this.setView(focusView(this.frame(), this.frame(), [{ x: x - pad, y: y - pad }, { x: x + w + pad, y: y + h + pad }], 1, 1), glide);
+    this.setView(focusView(this.frame(), this.frame(), [{ x: box.x, y: box.y }, { x: box.x + box.w, y: box.y + box.h }], 1, 1), glide);
   }
 
   protected selectBuilding(building: FloorMapSiteBuilding, event?: Event): void {
@@ -510,6 +556,15 @@ export class TsFloorMap {
     event?.preventDefault();
     this.closeDevice();
     this.roomSelected.emit(room.id);
+  }
+
+  protected dimDevice(id: string, event: Event): void {
+    this.deviceLevelChanged.emit({ id, level: Number((event.target as HTMLInputElement).value) });
+  }
+
+  protected stepSetpoint(device: FloorMapDevice, step: number): void {
+    if (device.setpoint === undefined) return;
+    this.deviceSetpointChanged.emit({ id: device.id, setpoint: Math.round((device.setpoint + step) * 2) / 2 });
   }
 
   protected chooseDevice(id: string, event: Event): void {

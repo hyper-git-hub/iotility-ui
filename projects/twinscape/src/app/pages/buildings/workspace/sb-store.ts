@@ -44,6 +44,7 @@ import {
 import { Camera, analyticsCamera, camerasFor } from './sb.cameras';
 import { ADDED_BUILDINGS, Building } from '../buildings.data';
 import { FloorPlanStore } from './sb-plan-store';
+import { FloorMapMode } from '../../../shared/ui/floor-map/floor-map';
 import { liveDevice, liveRoom, planOfFloor } from './sb.plan-live';
 import { FloorPlan } from './sb.plans';
 
@@ -127,6 +128,8 @@ export class SmartBuildingStore {
   readonly floorId = signal<string>(`${SITES[0].slug}:L12`);
   /** The whole campus around the building is shown, no building open (the Building Map only). */
   readonly wholeSite = signal(false);
+  /** Kept here so the map stays in 3D when the user leaves and comes back. */
+  readonly mapMode = signal<FloorMapMode>('2d');
   readonly period = signal<PeriodId>('today');
   readonly role = signal<Role>('admin');
   readonly userName = readUserName();
