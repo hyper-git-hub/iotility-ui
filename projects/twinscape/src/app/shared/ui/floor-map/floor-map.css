@@ -191,9 +191,12 @@
 .plan.zoomed { cursor: grab; touch-action: none; }
 .plan.panning { cursor: grabbing; }
 .plan.panning .room, .plan.panning .device { cursor: grabbing; }
-.cluster-ring { fill: var(--color-brand-500); opacity: 0.35; }
-.cluster-ring.alarm { fill: var(--color-danger); opacity: 0.5; }
-.cluster-count { font-size: 12px; font-weight: 700; fill: #1e1b2e; font-variant-numeric: tabular-nums; pointer-events: none; }
+/* A cluster is a larger pin in its devices' colour, a soft halo round it and the count in white. */
+.cluster-halo { fill: var(--pin); opacity: 0.28; transition: opacity 200ms ease; }
+.cluster-chip { fill: var(--pin); stroke: #fff; stroke-width: 2.5; filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.4)); }
+.cluster-count { font-size: 13px; font-weight: 750; fill: #fff; font-family: var(--font-sans); font-variant-numeric: tabular-nums; pointer-events: none; }
+.cluster:hover .cluster-halo, .cluster:focus-visible .cluster-halo { opacity: 0.45; }
+.cluster:focus-visible .cluster-chip { stroke: #fbbf24; }
 .zoom {
   @apply absolute bottom-3 right-3 z-10 flex flex-col overflow-hidden rounded-xl border border-white/15 shadow-lg;
   background: rgb(15 12 30 / 0.78);
@@ -274,14 +277,13 @@
 .plan .mullions { stroke: var(--ink); stroke-width: 1; opacity: 0.18; }
 .deck { fill: var(--paper); stroke: var(--ink); stroke-width: 2; stroke-opacity: 0.5; }
 .roof3d { fill: color-mix(in srgb, var(--ink) 10%, var(--paper)); stroke: var(--ink); stroke-width: 4; transition: fill 180ms ease; }
-.ghost { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 6 6; opacity: 0.35; }
-.block, .band, .pin { cursor: pointer; outline: none; }
+.block, .pin { cursor: pointer; outline: none; }
 @media (hover: hover) and (pointer: fine) {
   .block:hover .roof3d { fill: color-mix(in srgb, var(--ink) 18%, var(--paper)); }
-  .block:hover .face, .band:hover .face { --shade: 0 !important; }
+  .block:hover .face { --shade: 0 !important; }
   .plan .pin:hover .pin-body { fill: #fbbf24; }
 }
-.block:focus-visible .roof3d, .band:focus-visible .face { stroke: #fbbf24; stroke-width: 3; }
+.block:focus-visible .roof3d { stroke: #fbbf24; stroke-width: 3; }
 .plan .pin-body { fill: #fff; stroke: #1e1b2e; stroke-width: 1.5; transition: fill 160ms ease; }
 .pin-hole { fill: #1e1b2e; }
 .plan .pin:focus-visible .pin-body { fill: #fbbf24; }

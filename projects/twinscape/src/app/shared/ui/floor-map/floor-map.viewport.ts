@@ -77,8 +77,9 @@ export interface Cluster<T> {
 /**
  * Greedy clustering: each item joins the first cluster in its group whose centre is closer than
  * `distance`, otherwise starts one. Stable for a given input order, cheap for a few hundred items.
+ * With `wholeGroups`, a group that has any cluster collapses into a single one.
  */
-export function clusterPoints<T>(points: readonly ClusterInput<T>[], distance: number, key: (item: T) => string): Cluster<T>[] {
+export function clusterPoints<T>(points: readonly ClusterInput<T>[], distance: number, key: (item: T) => string, wholeGroups = false): Cluster<T>[] {
   const open: { group: string | null; x: number; y: number; members: ClusterInput<T>[] }[] = [];
   const limit = distance * distance;
   for (const point of points) {
@@ -91,5 +92,37 @@ export function clusterPoints<T>(points: readonly ClusterInput<T>[], distance: n
     near.x = near.members.reduce((sum, member) => sum + member.x, 0) / near.members.length;
     near.y = near.members.reduce((sum, member) => sum + member.y, 0) / near.members.length;
   }
-  return open.map((cluster) => ({ id: cluster.members.map((member) => key(member.item)).join('|'), x: cluster.x, y: cluster.y, items: cluster.members.map((member) => member.item) }));
+  return (wholeGroups ? mergeCrowdedGroups(open) : open).map((cluster) => ({
+    id: cluster.members.map((member) => key(member.item)).join('|'),
+    x: cluster.x,
+    y: cluster.y,
+    items: cluster.members.map((member) => member.item),
+  }));
+}
+
+/** A group (room) with any cluster in it becomes one cluster, so a room never shows a row of counts. */
+function mergeCrowdedGroups<T>(open: readonly { group: string | null; x: number; y: number; members: ClusterInput<T>[] }[]) {
+  const crowded = new Set(open.filter((cluster) => cluster.group !== null && cluster.members.length > 1).map((cluster) => cluster.group));
+  const merged = new Map<string, { group: string | null; x: number; y: number; members: ClusterInput<T>[] }>();
+  const result: { group: string | null; x: number; y: number; members: ClusterInput<T>[] }[] = [];
+  for (const cluster of open) {
+    if (cluster.group === null || !crowded.has(cluster.group)) {
+      result.push(cluster);
+      continue;
+    }
+    const into = merged.get(cluster.group);
+    if (!into) {
+      const copy = { ...cluster, members: [...cluster.members] };
+      merged.set(cluster.group, copy);
+      result.push(copy);
+      continue;
+    }
+    into.members.push(...cluster.members);
+  }
+  // The room's first device spot, not the average: devices are laid out clear of the room's name.
+  for (const cluster of merged.values()) {
+    cluster.x = cluster.members[0].x;
+    cluster.y = cluster.members[0].y;
+  }
+  return result;
 }

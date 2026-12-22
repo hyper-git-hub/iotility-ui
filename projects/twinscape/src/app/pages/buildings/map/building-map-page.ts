@@ -129,7 +129,6 @@ export class BuildingMapPage {
   }
 
   /** The building's storeys for the 3D view when it stands alone (a site gives its own). */
-  protected readonly levels = computed(() => toFloorMapLevels(this.store.portfolio().find((entry) => entry.site.slug === this.store.buildingSlug())?.floors ?? []));
   protected readonly mapMode = signal<FloorMapMode>('2d');
   protected readonly floorMap = computed(() => toFloorMap(this.store.floor(), this.store.floorRooms(), this.store.devices()));
   /** The campus around this building, with every building's live device and alert counts. */
@@ -137,8 +136,24 @@ export class BuildingMapPage {
     const figures = new Map<string, CampusFigures>(
       this.store.portfolio().map((entry) => [entry.site.slug, { name: entry.site.short, floors: entry.floors.length, levels: toFloorMapLevels(entry.floors), devices: entry.devices, offline: entry.devices - entry.online, alerts: entry.alerts }]),
     );
-    return toFloorMapSite(this.store.buildingSlug(), figures);
+    return toFloorMapSite(this.store.buildingSlug(), figures, this.store.wholeSite());
   });
+  /** The whole campus is shown with no building open. */
+  protected readonly whole = computed(() => this.store.wholeSite() && !!this.site());
+  /** Whole-campus rail: the campus's buildings with their live load, alerts and devices. */
+  protected readonly campusBuildings = computed(() => {
+    const site = this.site();
+    if (!site) return [];
+    const bySlug = new Map(this.store.portfolio().map((entry) => [entry.site.slug, entry]));
+    return site.buildings.flatMap((building) => {
+      const entry = bySlug.get(building.id);
+      if (!entry) return [];
+      return [{ slug: building.id, code: building.code, name: entry.site.short, people: entry.people, share: Math.min(1, entry.people / Math.max(1, entry.capacity)), alerts: entry.alerts, devices: entry.devices }];
+    });
+  });
+  protected readonly campusTotals = computed(() =>
+    this.campusBuildings().reduce((sum, building) => ({ people: sum.people + building.people, alerts: sum.alerts + building.alerts, devices: sum.devices + building.devices }), { people: 0, alerts: 0, devices: 0 }),
+  );
   protected readonly overlays = computed(() => toFloorOverlays(planRooms(this.store, this.store.floorRooms(), this.layer(), this.store.alerts()), this.layer()));
 
   /** Elevation rail: every floor, top down, with its live head-count against capacity. */

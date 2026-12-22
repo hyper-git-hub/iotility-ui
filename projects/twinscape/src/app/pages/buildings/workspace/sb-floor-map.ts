@@ -110,8 +110,8 @@ export interface CampusFigures {
   readonly name: string;
 }
 
-/** The campus around a building as a site plan, or null when it stands alone. */
-export function toFloorMapSite(slug: string, figures: ReadonlyMap<string, CampusFigures>): FloorMapSite | null {
+/** The campus around a building as a site plan, or null when it stands alone; `whole` opens no building. */
+export function toFloorMapSite(slug: string, figures: ReadonlyMap<string, CampusFigures>, whole = false): FloorMapSite | null {
   const campus = campusOf(slug);
   if (!campus) return null;
   return {
@@ -121,7 +121,7 @@ export function toFloorMapSite(slug: string, figures: ReadonlyMap<string, Campus
     boundary: campus.boundary,
     gates: campus.gates,
     areas: campus.areas,
-    activeBuildingId: slug,
+    activeBuildingId: whole ? null : slug,
     buildings: campus.buildings.map((building) => {
       const live = figures.get(building.slug);
       return {

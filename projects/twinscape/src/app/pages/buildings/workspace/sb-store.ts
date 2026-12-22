@@ -125,6 +125,8 @@ export class SmartBuildingStore {
   // ── Context ────────────────────────────────────────────────────────────────────────────────────
   readonly buildingSlug = signal(SITES[0].slug);
   readonly floorId = signal<string>(`${SITES[0].slug}:L12`);
+  /** The whole campus around the building is shown, no building open (the Building Map only). */
+  readonly wholeSite = signal(false);
   readonly period = signal<PeriodId>('today');
   readonly role = signal<Role>('admin');
   readonly userName = readUserName();
@@ -265,6 +267,7 @@ export class SmartBuildingStore {
 
   // ── Context actions ────────────────────────────────────────────────────────────────────────────
   setBuilding(slug: string): void {
+    this.wholeSite.set(false);
     const site = this.sites().find((entry) => entry.slug === slug);
     if (!site || slug === this.buildingSlug()) return;
     this.buildingSlug.set(slug);
@@ -276,6 +279,7 @@ export class SmartBuildingStore {
   setFloor(floorId: string): void {
     const floor = this.floorById().get(floorId);
     if (!floor) return;
+    this.wholeSite.set(false);
     if (floor.buildingSlug !== this.buildingSlug()) this.buildingSlug.set(floor.buildingSlug);
     this.floorId.set(floorId);
     this.persist();

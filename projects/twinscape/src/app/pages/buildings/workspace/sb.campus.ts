@@ -53,3 +53,35 @@ export const CAMPUSES: readonly Campus[] = [
 export function campusOf(slug: string): Campus | undefined {
   return CAMPUSES.find((campus) => campus.buildings.some((building) => building.slug === slug));
 }
+
+/** A top-level location: a building standing alone, or a campus with the buildings inside it. */
+export interface SiteGroup {
+  /** The building's slug when it stands alone, otherwise the campus id. */
+  readonly id: string;
+  readonly name: string;
+  readonly campus: Campus | null;
+  /** Its buildings in portfolio order; one for a standalone building. */
+  readonly slugs: readonly string[];
+}
+
+/** Groups buildings by the site they stand on, keeping the portfolio's order. */
+export function siteGroups(sites: readonly { readonly slug: string; readonly name: string }[]): SiteGroup[] {
+  const groups: SiteGroup[] = [];
+  const byCampus = new Map<string, string[]>();
+  for (const site of sites) {
+    const campus = campusOf(site.slug);
+    if (!campus) {
+      groups.push({ id: site.slug, name: site.name, campus: null, slugs: [site.slug] });
+      continue;
+    }
+    const slugs = byCampus.get(campus.id);
+    if (slugs) {
+      slugs.push(site.slug);
+      continue;
+    }
+    const first = [site.slug];
+    byCampus.set(campus.id, first);
+    groups.push({ id: campus.id, name: campus.name, campus, slugs: first });
+  }
+  return groups;
+}

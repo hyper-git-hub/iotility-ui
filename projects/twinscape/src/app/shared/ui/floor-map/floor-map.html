@@ -113,11 +113,12 @@
                 </g>
                 @if (entry.building.devices) {
                   <g [attr.transform]="'translate(' + (entry.building.outline.x + entry.building.outline.w - 8) + ' ' + (entry.building.outline.y + 8) + ') scale(' + chipScale() + ')'">
-                    <circle class="cluster-ring" [class.alarm]="!!entry.building.alerts" r="17" />
-                    <circle class="chip" r="13.5" />
+                    @let pin = entry.building.alerts ? alarmPin : mixedPin;
+                    <circle class="cluster-halo" [style.--pin]="pin" [attr.r]="chip / 2 + 7" />
+                    <circle class="cluster-chip" [style.--pin]="pin" [attr.r]="chip / 2 + 1" />
                     <text class="cluster-count" text-anchor="middle" y="4.5">{{ entry.building.devices }}</text>
-                    @if (entry.building.alerts || entry.building.offline) {
-                      <circle class="state" [class.alarm]="!!entry.building.alerts" cx="11" cy="-11" r="4.5" />
+                    @if (entry.building.offline && !entry.building.alerts) {
+                      <circle class="state" cx="11" cy="-11" r="4.5" />
                     }
                   </g>
                 }
@@ -132,15 +133,6 @@
             <rect class="ground3d" style="fill: url(#ts-map-grid)" [attr.transform]="groundTransform()" [attr.x]="-scene().width * 0.25" [attr.y]="-scene().height * 0.25" [attr.width]="scene().width * 1.5" [attr.height]="scene().height * 1.5" />
           }
           <g class="stack">
-            @for (band of st.bands; track band.level.id) {
-              <g class="band" tabindex="0" role="button" [attr.aria-label]="band.level.label + '. Show this floor.'" (click)="chooseLevel(band.level, $event)" (keydown.enter)="chooseLevel(band.level, $event)" (keydown.space)="chooseLevel(band.level, $event)">
-                <title>{{ band.level.label }}</title>
-                @for (face of band.faces; track $index) {
-                  <polygon class="face" [attr.data-tone]="band.level.tone" [attr.points]="face.points" [style.--shade]="face.shade" />
-                }
-              </g>
-            }
-            <path class="mullions passive" [attr.d]="st.mullions" />
             @for (face of st.slab; track $index) {
               <polygon class="slab" [attr.points]="face.points" [style.--shade]="face.shade" />
             }
@@ -148,6 +140,7 @@
           </g>
         }
 
+        @if (showFloor()) {
         <g class="floor-layer" [class.far]="far()" [attr.transform]="floorTransform()">
         @if (!site()) {
           <path class="dims" [attr.d]="scene().dimensions" />
@@ -212,17 +205,12 @@
         </g>
 
         </g>
+        }
 
         @if (projection()) {
           <g class="passive">
             @for (layer of wallLayers(); track $index) {
               <path class="wall3d" [class.top]="$last" [attr.d]="scene().walls" [attr.transform]="layer" [attr.mask]="'url(#' + uid + '-cut)'" />
-            }
-            @if (stack()?.ghost; as ghost) {
-              <polygon class="ghost" [attr.points]="ghost.roof" />
-              @for (post of ghost.posts; track $index) {
-                <line class="ghost" [attr.x1]="post.from.x" [attr.y1]="post.from.y" [attr.x2]="post.to.x" [attr.y2]="post.to.y" />
-              }
             }
           </g>
           @for (block of blocks().front; track block.building.id) {
@@ -274,7 +262,7 @@
                 <title>{{ item.device.name }}</title>
                 <circle class="chip" [attr.r]="chip / 2" [style.--pin]="pinColor(item.device)" />
                 <svg class="glyph" x="-7.5" y="-7.5" width="15" height="15" [tsFloorDeviceIcon]="item.device.type" />
-                @if (item.device.reading && zoom() >= 1.5) {
+                @if (item.device.reading && cluster.reading) {
                   <text class="pin-reading" text-anchor="middle" [attr.y]="chip / 2 + 11">{{ item.device.reading }}</text>
                 }
               </g>
@@ -294,11 +282,11 @@
                 (keydown.space)="openCluster(cluster.items, $event)"
               >
                 <title>{{ cluster.label }}</title>
-                <circle class="cluster-ring" [class.alarm]="cluster.alarm" r="17" />
-                <circle class="chip" r="13.5" />
+                <circle class="cluster-halo" [style.--pin]="cluster.color" [attr.r]="chip / 2 + 7" />
+                <circle class="cluster-chip" [style.--pin]="cluster.color" [attr.r]="chip / 2 + 1" />
                 <text class="cluster-count" text-anchor="middle" y="4.5">{{ cluster.items.length }}</text>
-                @if (cluster.alarm || cluster.offline) {
-                  <circle class="state" [class.alarm]="cluster.alarm" cx="11" cy="-11" r="4.5" />
+                @if (cluster.offline && !cluster.alarm) {
+                  <circle class="state" cx="11" cy="-11" r="4.5" />
                 }
               </g>
             </g>

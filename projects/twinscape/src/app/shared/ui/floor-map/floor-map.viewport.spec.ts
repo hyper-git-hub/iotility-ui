@@ -49,6 +49,12 @@ describe('clusterPoints', () => {
     expect(clusters[0].x).toBe(2.5);
   });
 
+  it('collapses a crowded room into one cluster when asked', () => {
+    const clusters = clusterPoints(items, 20, (item) => item, true);
+    expect(clusters.map((cluster) => cluster.items)).toEqual([['a', 'b', 'd'], ['c']]);
+    expect(clusters[0].x).toBe(0);
+  });
+
   it('splits everything when the distance is small', () => {
     expect(clusterPoints(items, 1, (item) => item).length).toBe(4);
   });

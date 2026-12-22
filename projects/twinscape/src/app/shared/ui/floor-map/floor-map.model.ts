@@ -169,6 +169,6 @@ export interface FloorMapSite {
   readonly gates?: readonly FloorMapGate[];
   readonly areas?: readonly FloorMapArea[];
   readonly buildings: readonly FloorMapSiteBuilding[];
-  /** The building whose floor `data` describes. */
-  readonly activeBuildingId: string;
+  /** The building whose floor `data` describes; null shows the whole site with no floor open. */
+  readonly activeBuildingId: string | null;
 }

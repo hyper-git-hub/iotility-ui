@@ -2,7 +2,8 @@
 
 /* Layout, breadcrumb and title come from ui-page-header; this styles the Buildings context row. */
 :host { @apply block; }
-.ph-building { @apply w-[17rem] max-w-full; }
+.ph-site { @apply w-[17rem] max-w-full; }
+.ph-building { @apply w-[12rem] max-w-full; }
 .ph-floor { @apply w-[11rem]; }
 .ph-picker ::ng-deep [dropdown-trigger] {
   @apply flex h-9 items-center justify-start gap-2 text-[13px] font-medium;
@@ -35,6 +36,6 @@
   @apply mr-1 font-normal not-italic text-muted;
 }
 @media (max-width: 639px) {
-  .ph-building { @apply w-full; }
+  .ph-site, .ph-building { @apply w-full; }
   .ph-meta { @apply ml-0 w-full justify-between; }
 }
