@@ -5,11 +5,11 @@ import { Switch } from '@iotility/shared-ui';
 import { TsFloorDeviceIcon } from './floor-device-icon';
 import { FLOOR_DEVICE_TYPES, floorDeviceType, isFloorLight } from './floor-map.devices';
 import { CHIP, FLOOR_MARGIN, SceneRoom, buildFloorScene } from './floor-map.layout';
-import { FloorMapData, FloorMapDevice, FloorMapOverlay, FloorMapSite, FloorMapSiteBuilding, FloorMapTone, FloorPoint, FloorRect } from './floor-map.model';
+import { FloorMapData, FloorMapDevice, FloorMapOverlay, FloorMapSite, FloorMapSiteBuilding, FloorMapTone, FloorPoint, FloorRect, FLOOR_MAP_TONES } from './floor-map.model';
 import { IDENTITY, Placement, fitInto, outlineCentre, outlinePath, outlinePoints, place } from './floor-map.site';
 import { Projection, TILTED, mullions, planTransform, pointsAttr, prismFaces, project, projectedBounds } from './floor-map.projection';
 import { MAX_ZOOM, MIN_ZOOM, Point, ViewBox, blendView, clampView, clusterPoints, focusView, zoomView } from './floor-map.viewport';
-import { areaLabel, kindLabel, niceMetres, roomUse } from './floor-map.rooms';
+import { areaLabel, niceMetres, roomUse } from './floor-map.rooms';
 
 /** Zoom step for the buttons; the wheel zooms smoothly by how far it turns. */
 const ZOOM_STEP = 1.5;
@@ -50,12 +50,6 @@ const MULLION_SPACING = 2;
 
 export type FloorMapMode = '2d' | '3d';
 
-const TONES: readonly { readonly id: FloorMapTone; readonly label: string }[] = [
-  { id: 'midnight', label: 'Midnight' },
-  { id: 'indigo', label: 'Indigo' },
-  { id: 'violet', label: 'Violet' },
-];
-
 let nextMapId = 0;
 
 /**
@@ -74,7 +68,7 @@ let nextMapId = 0;
   styleUrl: './floor-map.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '[attr.data-tone]': 'tone()',
+    '[attr.data-ts-tone]': 'tone()',
     '[class.fullscreen]': 'fullscreen()',
     '(document:fullscreenchange)': 'syncFullscreen()',
     '(document:keydown.escape)': 'closeDevice()',
@@ -99,6 +93,8 @@ export class TsFloorMap {
   /** The site plan around the floor; null draws the floor alone. */
   readonly site = input<FloorMapSite | null>(null);
   readonly buildingSelected = output<string>();
+  /** Open ground on a site was clicked while a building was open: show the whole site. */
+  readonly siteCleared = output<void>();
   /** Plan from above, or tilted with height: walls stand up and buildings rise floor by floor. */
   readonly mode = model<FloorMapMode>('2d');
   /** Storeys of the floor's own building, ground first, when there is no site to give them. */
@@ -107,7 +103,7 @@ export class TsFloorMap {
   protected readonly uid = `ts-map-${nextMapId++}`;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  protected readonly tones = TONES;
+  protected readonly tones = FLOOR_MAP_TONES;
   protected readonly chip = CHIP;
   protected readonly mixedPin = MIXED_PIN;
   protected readonly alarmPin = ALARM_PIN;
@@ -116,7 +112,6 @@ export class TsFloorMap {
   protected readonly hidden = signal<ReadonlySet<string>>(new Set());
   protected readonly openDeviceId = signal<string | null>(null);
   protected readonly hoverRoom = signal<SceneRoom | null>(null);
-  protected readonly hoverBuilding = signal<FloorMapSiteBuilding | null>(null);
   protected readonly roomUse = roomUse;
 
   protected readonly scene = computed(() => buildFloorScene(this.data()));
@@ -413,26 +408,6 @@ export class TsFloorMap {
     return { name: room.name, area: this.roomArea(room), left: ((at.x - view.x) / view.w) * 100, top: ((at.y - view.y) / view.h) * 100 };
   });
 
-  /** The details card: the building or room under the pointer, else the selected room. */
-  protected readonly card = computed(() => {
-    const building = this.hoverBuilding();
-    if (building) {
-      const rows: [string, string][] = [['Type', 'Building']];
-      if (building.levels?.length) rows.push(['Floors', String(building.levels.length)]);
-      if (building.devices !== undefined) rows.push(['Devices', String(building.devices)]);
-      if (building.alerts) rows.push(['Open alerts', String(building.alerts)]);
-      if (building.offline) rows.push(['Offline', String(building.offline)]);
-      return { title: building.name, rows, lines: [] as readonly string[], hint: 'Click to open' };
-    }
-    const room = this.showFloor() ? (this.hoverRoom() ?? this.selectedRoom()) : null;
-    if (!room) return null;
-    const rows: [string, string][] = [['Type', kindLabel(room.kind)]];
-    const area = this.roomArea(room);
-    if (area) rows.push(['Area', area]);
-    if (room.code) rows.push(['Code', room.code]);
-    return { title: room.name, rows, lines: this.overlays()[room.id]?.tooltip ?? [], hint: room.id === this.selectedRoomId() ? '' : 'Click to select' };
-  });
-
   /** A round length of floor and its share of the sheet width, when the plan has a scale. */
   protected readonly scaleBar = computed(() => {
     const unitsPerMetre = this.data().unitsPerMetre;
@@ -513,6 +488,14 @@ export class TsFloorMap {
     else this.buildingSelected.emit(building.id);
   }
 
+  /** Clicks on the open building, a control or a device keep the building; anything else is open ground. */
+  protected clickGround(event: MouseEvent): void {
+    if (!this.site()?.activeBuildingId) return;
+    if ((event.target as Element).closest('.floor-layer, .deck, .slab, [role="button"], button, input, .pop')) return;
+    this.closeDevice();
+    this.siteCleared.emit();
+  }
+
   private buildingLabel(building: FloorMapSiteBuilding): string {
     const figures = [building.detail, building.devices !== undefined ? `${building.devices} devices` : null, building.alerts ? `${building.alerts} open alerts` : null, building.offline ? `${building.offline} offline` : null];
     return [building.name, ...figures].filter(Boolean).join(', ');
@@ -555,6 +538,7 @@ export class TsFloorMap {
   protected chooseRoom(room: SceneRoom, event?: Event): void {
     event?.preventDefault();
     this.closeDevice();
+    if (this.site() && !this.atFloor()) this.focusBuilding();
     this.roomSelected.emit(room.id);
   }
 

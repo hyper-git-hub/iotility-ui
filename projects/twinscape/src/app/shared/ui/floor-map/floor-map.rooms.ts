@@ -36,12 +36,6 @@ export function roomUse(kind: string): RoomUse {
   return USE_BY_KIND[kind] ?? 'work';
 }
 
-/** "open-plan" → "Open plan". */
-export function kindLabel(kind: string): string {
-  const words = kind.replace(/[-_]+/g, ' ').trim();
-  return words ? words[0].toUpperCase() + words.slice(1) : 'Room';
-}
-
 /** Area in m², rounded for display; null when the plan has no scale. */
 export function areaLabel(area: number, unitsPerMetre: number | undefined): string | null {
   if (!unitsPerMetre) return null;

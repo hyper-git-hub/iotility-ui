@@ -1,4 +1,6 @@
 import { SiteGroup, siteGroups } from '../../../shared/locations/site-groups';
+import type { Camera, CameraScene } from './sb.cameras';
+import { Device, DeviceType } from './sb.model';
 import { FloorMapArea, FloorMapGate, FloorPoint, FloorRect } from '../../../shared/ui/floor-map/floor-map.model';
 
 /** A building's place on its campus. */
@@ -9,17 +11,21 @@ export interface CampusBuilding {
   readonly outline: FloorRect;
 }
 
-/** A device on the campus grounds, outside every building: gate cameras, street lights, meters… */
+/** A device on the campus grounds, outside every building. It becomes a store device like any indoor one. */
 export interface CampusDevice {
   readonly id: string;
   readonly name: string;
-  /** Key into the floor map's device types. */
-  readonly type: string;
+  readonly type: DeviceType;
   readonly at: FloorPoint;
-  readonly reading?: string;
+  /** The part of the grounds it covers, shown where an indoor device shows its room. */
+  readonly zone: string;
   readonly online?: boolean;
-  readonly alarm?: boolean;
   readonly on?: boolean;
+  readonly level?: number;
+  readonly reading?: number;
+  readonly unit?: string;
+  /** Outdoor cameras also stream video; this is what the feed shows. */
+  readonly scene?: CameraScene;
 }
 
 /** A walled site holding several buildings: a university, hospital compound, business park… */
@@ -62,22 +68,22 @@ export const CAMPUSES: readonly Campus[] = [
       { slug: 'crescent-hostel', code: 'HOS', outline: { x: 1660, y: 820, w: 600, h: 340 } },
     ],
     devices: [
-      { id: 'cu-cam-main-gate', name: 'Main Gate camera', type: 'occupancy-camera', at: { x: 1240, y: 1420 }, reading: 'Recording' },
-      { id: 'cu-cam-east-gate', name: 'East Gate camera', type: 'occupancy-camera', at: { x: 2310, y: 620 }, reading: 'Recording' },
-      { id: 'cu-cam-parking', name: 'Parking camera', type: 'occupancy-camera', at: { x: 1700, y: 1260 }, reading: 'Recording' },
-      { id: 'cu-cam-plaza', name: 'Library Plaza camera', type: 'occupancy-camera', at: { x: 1500, y: 584 }, reading: 'Recording' },
-      { id: 'cu-cam-sports', name: 'Sports Ground camera', type: 'occupancy-camera', at: { x: 2300, y: 1200 }, online: false },
-      { id: 'cu-gate-counter', name: 'Main Gate people counter', type: 'occupancy-sensor', at: { x: 1120, y: 1420 }, reading: '412 in today' },
-      { id: 'cu-parking-barrier', name: 'Parking barrier reader', type: 'reader', at: { x: 1280, y: 1300 }, reading: '86 / 120 bays' },
-      { id: 'cu-light-1', name: 'Avenue light 1', type: 'light', at: { x: 320, y: 672 }, on: true },
-      { id: 'cu-light-2', name: 'Avenue light 2', type: 'light', at: { x: 760, y: 672 }, on: true },
-      { id: 'cu-light-3', name: 'Avenue light 3', type: 'light', at: { x: 1360, y: 672 }, on: true },
-      { id: 'cu-light-4', name: 'Avenue light 4', type: 'light', at: { x: 1580, y: 672 }, online: false },
-      { id: 'cu-light-5', name: 'Gate road light', type: 'light', at: { x: 1182, y: 1080 }, on: true },
-      { id: 'cu-weather', name: 'Weather station', type: 'air-quality', at: { x: 300, y: 860 }, reading: '31°C · AQI 42' },
-      { id: 'cu-irrigation', name: 'Irrigation meter', type: 'water-meter', at: { x: 1020, y: 1100 }, reading: '18 m³ today' },
-      { id: 'cu-substation', name: 'Campus substation', type: 'electricity-meter', at: { x: 1740, y: 1400 }, reading: '2.4 MWh today' },
-      { id: 'cu-pond-level', name: 'Pond level sensor', type: 'asset', at: { x: 830, y: 1010 }, reading: 'Normal' },
+      { id: 'cu-cam-main-gate', name: 'Main Gate camera', type: 'occupancy-camera', at: { x: 1240, y: 1420 }, zone: 'Main Gate', reading: 34, unit: 'people', scene: 'exterior' },
+      { id: 'cu-cam-east-gate', name: 'East Gate camera', type: 'occupancy-camera', at: { x: 2310, y: 620 }, zone: 'East Gate', reading: 9, unit: 'people', scene: 'exterior' },
+      { id: 'cu-cam-parking', name: 'Parking camera', type: 'occupancy-camera', at: { x: 1700, y: 1260 }, zone: 'Parking', reading: 6, unit: 'people', scene: 'parking' },
+      { id: 'cu-cam-plaza', name: 'Library Plaza camera', type: 'occupancy-camera', at: { x: 1500, y: 584 }, zone: 'Library Plaza', reading: 27, unit: 'people', scene: 'exterior' },
+      { id: 'cu-cam-sports', name: 'Sports Ground camera', type: 'occupancy-camera', at: { x: 2300, y: 1200 }, zone: 'Sports Ground', online: false, scene: 'exterior' },
+      { id: 'cu-gate-counter', name: 'Main Gate people counter', type: 'occupancy-sensor', at: { x: 1120, y: 1420 }, zone: 'Main Gate', reading: 412, unit: 'people' },
+      { id: 'cu-parking-counter', name: 'Parking bay counter', type: 'occupancy-sensor', at: { x: 1280, y: 1300 }, zone: 'Parking', reading: 86, unit: 'cars' },
+      { id: 'cu-light-1', name: 'Avenue light 1', type: 'light', at: { x: 320, y: 672 }, zone: 'University Avenue', on: true, level: 80 },
+      { id: 'cu-light-2', name: 'Avenue light 2', type: 'light', at: { x: 760, y: 672 }, zone: 'University Avenue', on: true, level: 80 },
+      { id: 'cu-light-3', name: 'Avenue light 3', type: 'light', at: { x: 1360, y: 672 }, zone: 'University Avenue', on: true, level: 80 },
+      { id: 'cu-light-4', name: 'Avenue light 4', type: 'light', at: { x: 1580, y: 672 }, zone: 'University Avenue', online: false },
+      { id: 'cu-light-5', name: 'Gate road light', type: 'light', at: { x: 1182, y: 1080 }, zone: 'Gate road', on: true, level: 60 },
+      { id: 'cu-weather', name: 'Weather station', type: 'air-quality', at: { x: 300, y: 860 }, zone: 'Central Lawn', reading: 42, unit: 'AQI' },
+      { id: 'cu-irrigation', name: 'Irrigation meter', type: 'water-meter', at: { x: 1020, y: 1100 }, zone: 'Central Lawn', reading: 18, unit: 'm³' },
+      { id: 'cu-substation', name: 'Campus substation', type: 'electricity-meter', at: { x: 1740, y: 1400 }, zone: 'Sports Ground', reading: 2400, unit: 'kWh' },
+      { id: 'cu-pond-meter', name: 'Pond top-up meter', type: 'water-meter', at: { x: 830, y: 1010 }, zone: 'Central Lawn', reading: 3, unit: 'm³' },
     ],
   },
 ];
@@ -90,4 +96,59 @@ export function campusOf(slug: string): Campus | undefined {
 /** Buildings grouped by the campus they stand on, in portfolio order. */
 export function campusGroups(sites: readonly { readonly slug: string; readonly name: string }[]): SiteGroup<Campus>[] {
   return siteGroups(sites, (site) => site.slug, (site) => site.name, (site) => campusOf(site.slug));
+}
+
+/** The campus grounds act as the campus's one floor, so outdoor devices sit where indoor ones do. */
+export function groundsFloorId(campus: Campus): string {
+  return `${campus.id}:grounds`;
+}
+
+/** Outdoor devices as store devices: the campus stands in for the building, its grounds for the floor. */
+export function campusDevicesFor(campus: Campus, now: number): Device[] {
+  return campus.devices.map((device) => ({
+    id: device.id,
+    name: device.name,
+    type: device.type,
+    vendor: device.type === 'light' ? 'Signify' : device.type === 'occupancy-camera' ? 'Axis' : 'Schneider Electric',
+    buildingSlug: campus.id,
+    floorId: groundsFloorId(campus),
+    roomId: null,
+    position: device.at,
+    groupIds: [],
+    connectivity: device.online === false ? 'offline' : 'online',
+    state: device.type === 'light' ? { on: !!device.on, level: device.on ? (device.level ?? 80) : 0 } : { reading: device.reading, unit: device.unit },
+    updatedAt: now,
+    control: device.type === 'light' ? 'dimmer' : null,
+  }));
+}
+
+/** The video side of each outdoor camera, so its map pin opens a live feed like an indoor one. */
+export function campusCamerasFor(campus: Campus, now: number): Camera[] {
+  return campus.devices
+    .filter((device) => device.scene)
+    .map((device, index) => ({
+      id: `CU-CAM-${String(index + 1).padStart(3, '0')}`,
+      name: device.name,
+      buildingSlug: campus.id,
+      floorId: groundsFloorId(campus),
+      roomId: null,
+      deviceId: device.id,
+      zone: device.zone,
+      kind: 'security',
+      scene: device.scene ?? 'exterior',
+      model: 'Axis Q1798-LE',
+      resolution: '4K',
+      fps: 25,
+      ptz: false,
+      status: device.online === false ? 'offline' : 'live',
+      recording: true,
+      retentionDays: 90,
+      lastFrameAt: device.online === false ? now - 2 * 3_600_000 : now,
+      features: ['Motion detection', 'Line crossing'],
+    }));
+}
+
+/** Each outdoor device's zone by id, for the map's popup. */
+export function campusZones(campus: Campus): ReadonlyMap<string, string> {
+  return new Map(campus.devices.map((device) => [device.id, device.zone]));
 }

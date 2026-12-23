@@ -87,7 +87,6 @@ export function atZoneOverlays(store: AssetStore, floor: AtFloor): Record<string
       strength: alert ? 0.55 : 0.12 + (count / most) * 0.45,
       value: `${count} ${count === 1 ? 'asset' : 'assets'}`,
       alert,
-      tooltip: [`${count} tracked ${count === 1 ? 'asset' : 'assets'}`, ...(alert ? ['Needs attention'] : [])],
     };
   }
   return out;

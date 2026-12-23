@@ -4,9 +4,6 @@
   @apply block;
   --ink: #fff;
 }
-:host([data-tone='midnight']), .tone[data-tone='midnight'] { --paper: #1f0039; }
-:host([data-tone='indigo']), .tone[data-tone='indigo'] { --paper: #4b0b80; }
-:host([data-tone='violet']), .tone[data-tone='violet'] { --paper: #851cb4; }
 :host-context(.dark) .sheet { border-color: rgb(255 255 255 / 0.14); }
 
 /* Toolbar: one white chip per device type, as on the map itself. */
@@ -26,14 +23,6 @@
   .filter:hover { @apply border-brand-300; box-shadow: 0 4px 12px -4px rgb(76 29 149 / 0.35); }
 }
 .tools { @apply ml-auto flex items-center gap-2; }
-.tones { @apply flex items-center gap-1.5; }
-.tone {
-  @apply size-5 rounded-full;
-  background: var(--paper);
-  transition: box-shadow 180ms ease;
-}
-.tone[aria-checked='true'] { box-shadow: 0 0 0 2px var(--color-white), 0 0 0 4px var(--color-brand-500); }
-:host-context(.dark) .tone[aria-checked='true'] { box-shadow: 0 0 0 2px var(--color-dark-surface), 0 0 0 4px var(--color-brand-400); }
 
 /* Sheet: the plan keeps a readable size on small screens and scrolls sideways instead. */
 .scroller { @apply overflow-x-auto; scrollbar-width: thin; }
@@ -104,27 +93,13 @@
   animation: motion-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
-/* Hover tag over a room, details card and scale bar, as on the plan viewers people know. */
+/* Hover tag over a room, as on the plan viewers people know. */
 .tip {
   @apply pointer-events-none absolute z-10 flex items-baseline gap-1.5 whitespace-nowrap rounded-md border border-ink/80 bg-white px-2 py-1 text-[11px] text-muted;
   transform: translate(-50%, calc(-100% - 6px));
   animation: fade-in 140ms ease both;
 }
 .tip strong { @apply text-xs font-semibold text-ink; }
-.card {
-  @apply pointer-events-none absolute bottom-9 left-3 z-10 w-56 rounded-xl border border-ink/80 bg-white px-3.5 py-3 text-[11px] text-ink;
-  box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.45);
-  animation: fade-in 140ms ease both;
-}
-.card strong { @apply mb-1.5 block truncate text-[13px] font-semibold; }
-.card dl { @apply flex flex-col gap-1; }
-.card dl div { @apply flex justify-between gap-3; }
-.card dt { @apply text-muted; }
-.card dd { @apply truncate text-right font-medium; font-variant-numeric: tabular-nums; }
-.card p { @apply mt-1 truncate text-muted; }
-.card small { @apply mt-2 block text-[10px] font-semibold uppercase tracking-wider text-brand-600; }
-.scale { @apply pointer-events-none absolute bottom-3 left-3 flex items-end gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/80; width: 40%; }
-.scale i { @apply block h-1.5 border-x border-b border-white/80; transition: width 200ms ease; }
 
 .pop {
   --dx: -50%;
@@ -207,18 +182,6 @@
 .cluster-count { font-size: 13px; font-weight: 750; fill: #fff; font-family: var(--font-sans); font-variant-numeric: tabular-nums; pointer-events: none; }
 .cluster:hover .cluster-halo, .cluster:focus-visible .cluster-halo { opacity: 0.45; }
 .cluster:focus-visible .cluster-chip { stroke: #fbbf24; }
-.zoom {
-  @apply absolute bottom-3 right-3 z-10 flex flex-col overflow-hidden rounded-xl border border-white/15 shadow-lg;
-  background: rgb(15 12 30 / 0.78);
-  backdrop-filter: blur(6px);
-}
-.zoom-btn { @apply grid h-8 w-9 place-items-center text-sm text-white/85; transition: background-color 150ms ease, color 150ms ease; }
-.zoom-btn + .zoom-btn { @apply border-t border-white/10; }
-.zoom-btn:disabled { @apply cursor-default text-white/30; }
-.zoom-level { @apply h-7 text-[10px] font-semibold; font-variant-numeric: tabular-nums; }
-@media (hover: hover) and (pointer: fine) {
-  .zoom-btn:not(:disabled):hover { @apply bg-white/10 text-white; }
-}
 
 /* Site plan: grounds, boundary wall and the other buildings' roofs around the active floor. */
 .plan .ground { fill: rgb(255 255 255 / 0.035); }

@@ -51,18 +51,25 @@
           <button type="button" class="fpb-tool" [disabled]="!editor.versions().length" (click)="dialog.set('versions')" title="Published versions"><ts-icon name="history" /><span>Versions</span></button>
         </div>
       }
-      <ui-segmented class="ml-auto" label="View" size="sm" [options]="viewOptions" [value]="view()" (valueChange)="setView($event)" />
+      @if (view() === 'draw') {
+        <div class="ts-tones ml-auto" role="radiogroup" aria-label="Plan colour">
+          @for (option of tones; track option.id) {
+            <button type="button" role="radio" class="ts-tone" [attr.data-ts-tone]="option.id" [attr.aria-checked]="tone() === option.id" [attr.aria-label]="option.label" [title]="option.label" (click)="tone.set(option.id)"></button>
+          }
+        </div>
+      }
+      <ui-segmented [class.ml-auto]="view() !== 'draw'" label="View" size="sm" [options]="viewOptions" [value]="view()" (valueChange)="setView($event)" />
     </header>
 
     <div class="fpb-stage" [class.is-map]="view() === 'preview'">
       @if (view() === 'preview') {
         @if (editor.plan().rooms.length) {
-          <ts-floor-map [data]="preview()" [canControl]="false" />
+          <ts-floor-map [data]="preview()" [canControl]="false" [(tone)]="tone" />
         } @else {
           <div class="ui-empty"><strong>Nothing to preview</strong><p>Draw a room first.</p></div>
         }
       } @else {
-        <app-plan-canvas [image]="image()" [view3d]="view() === '3d'" [(tool)]="tool" [(placing)]="placing" (fileDropped)="useFile($event)" />
+        <app-plan-canvas [image]="image()" [tone]="tone()" [(tool)]="tool" [(placing)]="placing" (fileDropped)="useFile($event)" />
         @if (readingPdf()) {
           <p class="fpb-hint" role="status">Reading the PDF…</p>
         } @else if (finding()) {

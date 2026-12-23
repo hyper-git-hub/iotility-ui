@@ -44,6 +44,7 @@ import {
 import { Camera, analyticsCamera, camerasFor } from './sb.cameras';
 import { ADDED_BUILDINGS, Building } from '../buildings.data';
 import { FloorPlanStore } from './sb-plan-store';
+import { CAMPUSES, campusCamerasFor, campusDevicesFor, groundsFloorId } from './sb.campus';
 import { FloorMapMode } from '../../../shared/ui/floor-map/floor-map';
 import { liveDevice, liveRoom, planOfFloor } from './sb.plan-live';
 import { FloorPlan } from './sb.plans';
@@ -230,6 +231,11 @@ export class SmartBuildingStore {
   });
 
   readonly roomById = computed(() => new Map(this.roomsState().map((room) => [room.id, room])));
+  /** Every camera by id, campus grounds included, so a feed opens wherever its pin is. */
+  readonly cameraById = computed(() => {
+    const devices = this.deviceById();
+    return new Map(this.camerasState().map((camera) => [camera.id, this.withDevice(camera, devices)]));
+  });
   readonly deviceById = computed(() => new Map(this.devicesState().map((device) => [device.id, device])));
   readonly floorById = computed(() => new Map(Object.values(this.floors()).flat().map((floor) => [floor.id, floor])));
 
@@ -303,8 +309,19 @@ export class SmartBuildingStore {
     }
   }
 
+  /** The devices of one building or campus, whichever is selected. */
+  devicesAt(slug: string): Device[] {
+    return this.devicesState().filter((device) => device.buildingSlug === slug);
+  }
+
+  /** The camera that streams for a device, on any building or campus. */
+  cameraOfDevice(deviceId: string): Camera | undefined {
+    for (const camera of this.cameraById().values()) if (camera.deviceId === deviceId) return camera;
+    return undefined;
+  }
+
   floorLabel(floorId: string): string {
-    return this.floorById().get(floorId)?.label ?? '';
+    return this.floorById().get(floorId)?.label ?? CAMPUSES.find((campus) => groundsFloorId(campus) === floorId)?.name ?? '';
   }
 
   /** "Meeting Room A · Level 5". */
@@ -849,12 +866,13 @@ function buildDemo(now: number): Dataset {
   const rooms = SITES.flatMap((site) => roomsFor(site, floors[site.slug], now));
   const bySite = <T extends { buildingSlug: string }>(list: readonly T[], slug: string) => list.filter((item) => item.buildingSlug === slug);
   const devices = SITES.flatMap((site) => devicesFor(site, floors[site.slug], bySite(rooms, site.slug), now));
+  const outdoor = CAMPUSES.flatMap((campus) => campusDevicesFor(campus, now));
   const groups = SITES.flatMap((site) => groupsFor(site, floors[site.slug], bySite(devices, site.slug), bySite(rooms, site.slug)));
   const alerts = SITES.flatMap((site) => alertsFor(site, floors[site.slug], bySite(rooms, site.slug), bySite(devices, site.slug), now));
   const rules = SITES.flatMap((site) => rulesFor(site, floors[site.slug], bySite(rooms, site.slug), now));
   return {
     rooms,
-    devices,
+    devices: [...devices, ...outdoor],
     groups,
     alerts,
     rules,
@@ -862,6 +880,9 @@ function buildDemo(now: number): Dataset {
     overrides: overridesFor(rooms, now),
     audit: auditSeed(now),
     users: usersSeed(now),
-    cameras: SITES.flatMap((site) => camerasFor(site, floors[site.slug], bySite(rooms, site.slug), bySite(devices, site.slug), now)),
+    cameras: [
+      ...SITES.flatMap((site) => camerasFor(site, floors[site.slug], bySite(rooms, site.slug), bySite(devices, site.slug), now)),
+      ...CAMPUSES.flatMap((campus) => campusCamerasFor(campus, now)),
+    ],
   };
 }

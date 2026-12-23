@@ -67,6 +67,8 @@ export interface FloorMapDevice {
   readonly setpoint?: number;
   /** Label of the device's own action, e.g. "View live feed"; picking it emits deviceOpened. */
   readonly action?: string;
+  /** Where an outdoor device stands, e.g. "Main Gate"; shown where an indoor one shows its room. */
+  readonly zone?: string;
 }
 
 export interface FloorMapOpening {
@@ -104,6 +106,12 @@ export type FittingKind =
 
 /** Sheet colour of the blueprint. */
 export type FloorMapTone = 'midnight' | 'indigo' | 'violet';
+/** The plan colours people can pick; the paper colour of each lives in twinscape-globals.css. */
+export const FLOOR_MAP_TONES: readonly { readonly id: FloorMapTone; readonly label: string }[] = [
+  { id: 'midnight', label: 'Midnight' },
+  { id: 'indigo', label: 'Indigo' },
+  { id: 'violet', label: 'Violet' },
+];
 
 /** Live data drawn over a room; kept apart from the plan so a layer change never redraws walls. */
 export interface FloorMapOverlay {
@@ -114,7 +122,6 @@ export interface FloorMapOverlay {
   readonly value: string;
   readonly unavailable?: boolean;
   readonly alert?: boolean;
-  readonly tooltip?: readonly string[];
 }
 
 

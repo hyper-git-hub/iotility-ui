@@ -1,55 +1,30 @@
 @reference "../../../../styles.css";
 
-:host { @apply absolute inset-0 block overflow-hidden; }
+:host { @apply absolute inset-0 block overflow-hidden; background: color-mix(in srgb, var(--paper) 82%, #000); }
 
-.lift, .model { @apply absolute inset-0; }
 .surface { @apply absolute inset-0 size-full select-none; touch-action: none; }
 
-/* ── 3D: the sheet tilts back as a lit model ──────────────────────────────────────────────────── */
-.lift.is-3d { filter: drop-shadow(26px 34px 26px rgb(9 9 15 / 0.45)); }
-.is-3d .model {
-  inset: auto;
-  left: 50%;
-  top: 50%;
-  width: 1000px;
-  height: 560px;
-  transform-style: preserve-3d;
-  transform: translate(-50%, -50%) scale(calc(var(--scale, 1) * 0.74)) perspective(1500px) rotateX(52deg) rotateZ(-42deg);
-  animation: tilt 600ms var(--ease-dialog);
-}
-@keyframes tilt {
-  from { transform: translate(-50%, -50%) scale(var(--scale, 1)) perspective(1500px) rotateX(0deg) rotateZ(0deg); }
-}
-.is-3d .surface { pointer-events: none; }
-.edge {
-  @apply absolute inset-0 bg-contain bg-center bg-no-repeat;
-  transform: translateZ(-16px);
-  filter: brightness(0.42) saturate(0.55);
-}
-
-/* ── Sheet ────────────────────────────────────────────────────────────────────────────────────── */
-.sheet { fill: #fff; stroke: rgb(100 116 139 / 0.4); }
-:host-context(.dark) .sheet { fill: #1a1622; stroke: rgb(148 163 184 / 0.3); }
+/* ── Sheet: the map's paper and white ink, so drawing looks like what gets published ─────────── */
+.sheet { fill: var(--paper); stroke: rgb(255 255 255 / 0.35); }
 .grid { pointer-events: none; }
-.grid-line { fill: none; stroke: rgb(100 116 139 / 0.22); }
-:host-context(.dark) .grid-line { stroke: rgb(148 163 184 / 0.14); }
-.surface.dropping .sheet { stroke: var(--color-brand-500); stroke-width: 4; }
+.grid-line { fill: none; stroke: rgb(255 255 255 / 0.09); }
+.surface.dropping .sheet { stroke: #fbbf24; stroke-width: 4; }
 
 /* ── Rooms ────────────────────────────────────────────────────────────────────────────────────── */
 .room, .device { outline: none; }
 .wall {
-  fill: rgb(124 58 237 / 0.13);
-  stroke: rgb(124 58 237 / 0.75);
-  stroke-width: 1.5px;
+  fill: rgb(255 255 255 / 0.04);
+  stroke: #fff;
+  stroke-width: 2px;
   vector-effect: non-scaling-stroke;
   transition: fill 140ms ease;
 }
-/* The halo keeps names readable over the lines of a scan. */
-.room text { @apply pointer-events-none text-[12px] font-semibold; fill: var(--color-ink); stroke: rgb(255 255 255 / 0.85); stroke-width: 3px; paint-order: stroke; }
-:host-context(.dark) .room text { fill: #ece9f6; stroke: rgb(26 22 34 / 0.85); }
-.room.selected .wall { fill: rgb(124 58 237 / 0.24); stroke-width: 2.5px; }
-.room:focus-visible .wall { stroke-width: 3px; stroke: var(--color-brand-600); }
-.room.faulty .wall { fill: rgb(217 67 95 / 0.2); stroke: var(--color-danger); }
+/* A halo in the paper colour keeps names readable over walls and devices. */
+.room text { @apply pointer-events-none text-[12px] font-semibold; fill: #fff; stroke: var(--paper); stroke-width: 3px; paint-order: stroke; }
+.room text.area { @apply text-[10px] font-medium; fill: rgb(255 255 255 / 0.7); }
+.room.selected .wall { fill: rgb(255 255 255 / 0.16); stroke-width: 3px; }
+.room:focus-visible .wall { stroke-width: 3px; stroke: #fbbf24; }
+.room.faulty .wall { fill: rgb(239 68 68 / 0.28); stroke: #fca5a5; }
 
 /* A scan can be any colour in either theme: a white edge and a pale tint show up on dark paper, the purple line on light paper. */
 .casing { fill: none; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
@@ -58,33 +33,21 @@
 .on-image .room.faulty .wall { fill: rgb(251 113 133 / 0.45); stroke: var(--color-danger); }
 .on-image .room text { fill: var(--color-ink); stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
 
-/* ── Devices ──────────────────────────────────────────────────────────────────────────────────── */
-.device rect { fill: #fff; stroke: rgb(15 18 26 / 0.16); stroke-width: 1; filter: drop-shadow(0 1px 2px rgb(15 18 26 / 0.25)); }
-.device.selected rect, .device:focus-visible rect { stroke: var(--color-brand-600); stroke-width: 2.5; }
+/* ── Devices: round pins in their type's colour, as on the map ──────────────────────────────── */
+.device .pin { stroke: #fff; stroke-width: 1.5; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4)); }
+.device .glyph { filter: brightness(0) invert(1); pointer-events: none; }
+.device.selected .pin, .device:focus-visible .pin { stroke: #fbbf24; stroke-width: 3; }
 
 /* ── Drawing aids ─────────────────────────────────────────────────────────────────────────────── */
-.draft { fill: rgb(124 58 237 / 0.1); stroke: rgb(124 58 237 / 0.9); }
+.draft { fill: rgb(255 255 255 / 0.1); stroke: #fff; }
 .on-image .draft { fill: rgb(196 181 253 / 0.32); stroke: var(--color-brand-600); }
 .guide { @apply pointer-events-none; stroke: #f0592d; }
 .handle { fill: transparent; stroke: transparent; pointer-events: all; }
-.handle-dot { @apply pointer-events-none; fill: #fff; stroke: var(--color-brand-600); }
-.handle-dot.corner { fill: var(--color-brand-600); }
+.handle-dot { @apply pointer-events-none; fill: var(--paper); stroke: #fbbf24; }
+.handle-dot.corner { fill: #fbbf24; }
 [data-handle='n'], [data-handle='s'] { cursor: ns-resize; }
 [data-handle='e'], [data-handle='w'] { cursor: ew-resize; }
 [data-handle='nw'], [data-handle='se'] { cursor: nwse-resize; }
 [data-handle='ne'], [data-handle='sw'] { cursor: nesw-resize; }
 [data-handle^='corner-'] { cursor: move; }
 [data-handle^='wall-'] { cursor: grab; }
-
-.zoom {
-  @apply absolute bottom-3 right-3 flex items-center gap-0.5 rounded-full border border-line bg-white/90 px-1.5 py-1 shadow-sm backdrop-blur dark:border-dark-line dark:bg-dark-surface/90;
-}
-.zoom button { @apply grid size-7 place-items-center rounded-full text-muted transition-colors; }
-@media (hover: hover) and (pointer: fine) {
-  .zoom button:hover { @apply bg-canvas text-ink dark:bg-white/10 dark:text-white; }
-}
-.zoom span { @apply min-w-10 text-center text-[11px] font-medium tabular-nums text-ink dark:text-white; }
-
-@media (prefers-reduced-motion: reduce) {
-  .is-3d .model { animation: none; }
-}

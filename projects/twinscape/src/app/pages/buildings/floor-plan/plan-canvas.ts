@@ -1,10 +1,13 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import { TsIcon } from '../../../shared/ui/icon';
 import { TsFloorDeviceIcon } from '../../../shared/ui/floor-map/floor-device-icon';
-import { buildFloorScene } from '../../../shared/ui/floor-map/floor-map.layout';
+import { buildFloorScene, SceneRoom } from '../../../shared/ui/floor-map/floor-map.layout';
+import { floorDeviceType } from '../../../shared/ui/floor-map/floor-map.devices';
+import { FloorMapTone } from '../../../shared/ui/floor-map/floor-map.model';
+import { areaLabel, niceMetres } from '../../../shared/ui/floor-map/floor-map.rooms';
 import { outlinePath, wallMiddle } from '../../../shared/ui/floor-map/floor-map.outline';
 import { PlanImage } from '../workspace/sb-plan-store';
-import { planToFloorMap } from '../workspace/sb-floor-map';
+import { PLAN_UNITS_PER_METRE, planToFloorMap } from '../workspace/sb-floor-map';
 import { usualCapacity } from '../workspace/sb.floor-plans';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { RoomShape } from '../workspace/sb.model';
@@ -62,6 +65,10 @@ const SNAP_PX = 8;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 5;
 const CHIP = 24;
+/** The scale bar spans about this share of the visible plan, like the map's. */
+const SCALE_SHARE = 0.14;
+/** Room names are set 12 units apart; the area goes on the line below them. */
+const LINE_GAP = 14;
 /** Two presses on the same handle within this many milliseconds add or remove a corner. */
 const DOUBLE_PRESS_MS = 350;
 
@@ -75,11 +82,11 @@ const DOUBLE_PRESS_MS = 350;
   templateUrl: './plan-canvas.html',
   styleUrl: './plan-canvas.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown)': 'onKey($event)', '(document:keyup.space)': 'spaceDown.set(false)' },
+  host: { '[attr.data-ts-tone]': 'tone()', '(document:keydown)': 'onKey($event)', '(document:keyup.space)': 'spaceDown.set(false)' },
 })
 export class PlanCanvas {
   readonly image = input<PlanImage | null>(null);
-  readonly view3d = input(false);
+  readonly tone = input<FloorMapTone>('midnight');
   readonly tool = model<PlanTool>('select');
   readonly placing = model<Placing | null>(null);
   readonly fileDropped = output<File>();
@@ -107,14 +114,21 @@ export class PlanCanvas {
   private readonly current = computed(() => this.view() ?? this.fitted());
   protected readonly zoomLabel = computed(() => `${Math.round(this.current().zoom * 100)}%`);
   /** Plan units per screen pixel, so handles and guides keep their size at any zoom. */
-  protected readonly px = computed(() => (this.view3d() ? 1 : 1 / this.current().zoom));
+  protected readonly px = computed(() => 1 / this.current().zoom);
+  protected readonly atMax = computed(() => this.current().zoom >= MAX_ZOOM);
+  protected readonly atMin = computed(() => this.current().zoom <= MIN_ZOOM);
   protected readonly viewBox = computed(() => {
-    if (this.view3d()) return `0 0 ${PLAN_W} ${PLAN_H}`;
     const { x, y, zoom } = this.current();
     const { w, h } = this.size();
     return `${x} ${y} ${w / zoom} ${h / zoom}`;
   });
-  protected readonly modelScale = computed(() => Math.min(1, this.size().w / (PLAN_W * 1.1), this.size().h / (PLAN_H * 1.4)));
+  /** A round length of floor and its share of the visible width, as on the map. */
+  protected readonly scaleBar = computed(() => {
+    const visible = this.size().w / this.current().zoom;
+    if (!visible) return null;
+    const metres = niceMetres((visible * SCALE_SHARE) / PLAN_UNITS_PER_METRE);
+    return { label: `${metres} m`, width: ((metres * PLAN_UNITS_PER_METRE) / visible) * 100 };
+  });
 
   /** Labels and automatic device places come from the map itself, so the editor shows what will be published. */
   protected readonly scene = computed(() => buildFloorScene(planToFloorMap(this.store.floor(), this.editor.plan(), SHEET)));
@@ -131,6 +145,7 @@ export class PlanCanvas {
         // The editor has no letter badges, so names move up to the wall.
         lines: (label?.lines ?? []).map((line) => (label?.badge && label.anchor === 'start' ? { ...line, x: label.badge.x - 12 } : line)),
         anchor: label?.anchor ?? 'start',
+        area: this.areaLine(label),
         selected: selection?.id === room.id,
         faulty: this.faulty().has(room.id),
       };
@@ -141,13 +156,13 @@ export class PlanCanvas {
     const selection = this.editor.selection();
     return this.editor.plan().devices.flatMap((device) => {
       const place = device.position ?? places.get(device.id);
-      return place ? [{ id: device.id, name: device.name, type: device.type, x: place.x, y: place.y, selected: selection?.id === device.id }] : [];
+      return place ? [{ id: device.id, name: device.name, type: device.type, color: floorDeviceType(device.type).color, x: place.x, y: place.y, selected: selection?.id === device.id }] : [];
     });
   });
 
   protected readonly handles = computed(() => {
     const room = this.editor.room();
-    if (!room || !this.editor.canEdit() || this.view3d() || this.tool() !== 'select') return [];
+    if (!room || !this.editor.canEdit() || this.tool() !== 'select') return [];
     const { x, y, w, h } = room.shape;
     const at: Record<EdgeHandle, PlanPoint> = {
       nw: { x, y },
@@ -167,7 +182,6 @@ export class PlanCanvas {
   });
 
   protected readonly cursor = computed(() => {
-    if (this.view3d()) return 'default';
     if (this.spaceDown()) return 'grab';
     if (this.placing()) return 'copy';
     return this.tool() === 'room' ? 'crosshair' : this.tool() === 'erase' ? 'not-allowed' : 'default';
@@ -188,6 +202,15 @@ export class PlanCanvas {
     });
   }
 
+  /** "24.5 m²" under the room's name, from the same scene the map draws. */
+  private areaLine(label: SceneRoom | undefined): { readonly x: number; readonly y: number; readonly text: string } | null {
+    const last = label?.lines.at(-1);
+    const text = label ? areaLabel(label.area, PLAN_UNITS_PER_METRE) : null;
+    if (!label || !last || !text) return null;
+    const x = label.badge && label.anchor === 'start' ? label.badge.x - 12 : last.x;
+    return { x, y: last.y + LINE_GAP, text };
+  }
+
   // ── View ───────────────────────────────────────────────────────────────────────────────────────
 
   protected zoomBy(factor: number, at?: PlanPoint): void {
@@ -203,17 +226,10 @@ export class PlanCanvas {
     this.view.set(null);
   }
 
-  /** Ctrl + wheel (and pinch) zooms, a plain wheel scrolls the page until the plan is zoomed in. */
+  /** The wheel zooms around the pointer while it is over the plan, as on the map. */
   protected onWheel(event: WheelEvent): void {
-    if (this.view3d()) return;
-    if (event.ctrlKey || event.metaKey) {
-      event.preventDefault();
-      this.zoomBy(Math.exp(-event.deltaY * 0.005), this.toPlan(event));
-    } else if (this.view()) {
-      event.preventDefault();
-      const view = this.current();
-      this.view.set({ ...view, x: view.x + event.deltaX / view.zoom, y: view.y + event.deltaY / view.zoom });
-    }
+    event.preventDefault();
+    this.zoomBy(Math.exp(-event.deltaY * 0.005), this.toPlan(event));
   }
 
   private toPlan(event: MouseEvent): PlanPoint {
@@ -225,7 +241,7 @@ export class PlanCanvas {
   // ── Pointer ────────────────────────────────────────────────────────────────────────────────────
 
   protected onDown(event: PointerEvent): void {
-    if (this.view3d() || this.drag) return;
+    if (this.drag) return;
     // A field being typed in saves first, and stops taking the canvas shortcuts.
     (document.activeElement as HTMLElement | null)?.blur();
     const target = event.target as Element;
@@ -433,7 +449,7 @@ export class PlanCanvas {
   }
 
   protected onDragOver(event: DragEvent): void {
-    if (!this.editor.canEdit() || this.view3d()) return;
+    if (!this.editor.canEdit()) return;
     event.preventDefault();
     this.dropping.set(true);
   }
@@ -455,7 +471,7 @@ export class PlanCanvas {
 
   protected onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null;
-    if (target?.closest('input, textarea, select, [contenteditable], [role=dialog], .modal-panel') || this.view3d()) return;
+    if (target?.closest('input, textarea, select, [contenteditable], [role=dialog], .modal-panel')) return;
     const key = event.key.toLowerCase();
     if (key === 'escape') {
       this.onCancel();

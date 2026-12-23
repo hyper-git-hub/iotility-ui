@@ -17,9 +17,9 @@
       }
     </div>
     <div class="tools">
-      <div class="tones" role="radiogroup" aria-label="Map colour">
+      <div class="ts-tones" role="radiogroup" aria-label="Map colour">
         @for (option of tones; track option.id) {
-          <button type="button" role="radio" class="tone" [attr.data-tone]="option.id" [attr.aria-checked]="tone() === option.id" [attr.aria-label]="option.label" [title]="option.label" (click)="tone.set(option.id)"></button>
+          <button type="button" role="radio" class="ts-tone" [attr.data-ts-tone]="option.id" [attr.aria-checked]="tone() === option.id" [attr.aria-label]="option.label" [title]="option.label" (click)="tone.set(option.id)"></button>
         }
       </div>
       @if (canFullscreen) {
@@ -30,7 +30,7 @@
 }
 
 <div class="scroller">
-  <div class="sheet" [style.aspect-ratio]="frame().w + ' / ' + frame().h" [style.--ratio]="frame().w / frame().h" (pointerleave)="hoverRoom.set(null)" (wheel)="wheel($event)">
+  <div class="sheet" [style.aspect-ratio]="frame().w + ' / ' + frame().h" [style.--ratio]="frame().w / frame().h" (pointerleave)="hoverRoom.set(null)" (wheel)="wheel($event)" (click)="clickGround($event)">
     @for (key of keys(); track key) {
       <svg
         class="plan"
@@ -97,8 +97,6 @@
               <g
                 class="roof"
                 data-no-press
-                (pointerenter)="hoverBuilding.set(entry.building)"
-                (pointerleave)="hoverBuilding.set(null)"
                 tabindex="0"
                 role="button"
                 [attr.aria-label]="entry.label + '. Open this building.'"
@@ -218,7 +216,7 @@
           }
           @for (block of allBlocks(); track block.building.id) {
             <g [attr.transform]="'translate(' + block.pin.x + ' ' + block.pin.y + ') scale(' + chipScale() + ')'">
-              <g class="pin" (pointerenter)="hoverBuilding.set(block.building)" (pointerleave)="hoverBuilding.set(null)" tabindex="0" role="button" [attr.aria-label]="block.label + '. Open this building.'" (click)="selectBuilding(block.building, $event)" (keydown.enter)="selectBuilding(block.building, $event)" (keydown.space)="selectBuilding(block.building, $event)">
+              <g class="pin" tabindex="0" role="button" [attr.aria-label]="block.label + '. Open this building.'" (click)="selectBuilding(block.building, $event)" (keydown.enter)="selectBuilding(block.building, $event)" (keydown.space)="selectBuilding(block.building, $event)">
                 <title>{{ block.label }}</title>
                 <text class="pin-name" text-anchor="middle" y="-64">{{ block.building.name }}</text>
                 <text class="pin-detail" text-anchor="middle" y="-46">{{ block.building.code }}{{ block.building.devices !== undefined ? ' · ' + block.building.devices + ' devices' : '' }}</text>
@@ -295,13 +293,13 @@
       </svg>
     }
 
-    <div class="zoom" role="group" aria-label="Zoom">
-      <button type="button" class="zoom-btn zoom-mode" [attr.aria-pressed]="mode() === '3d'" [attr.aria-label]="mode() === '3d' ? 'Show plan from above' : 'Show in 3D'" [title]="mode() === '3d' ? 'Plan view' : '3D view'" (click)="toggleMode()">{{ mode() === '3d' ? '2D' : '3D' }}</button>
-      <button type="button" class="zoom-btn" aria-label="Zoom in" title="Zoom in (or scroll over the map)" [disabled]="zoom() >= maxZoom" (click)="zoomIn()"><ts-icon name="zoomIn" /></button>
-      <button type="button" class="zoom-btn zoom-level" [attr.aria-label]="'Zoom ' + zoomLabel() + ', show whole ' + (site()?.name ?? 'floor')" [title]="'Show whole ' + (site()?.name ?? 'floor')" [disabled]="whole()" (click)="resetZoom()">{{ zoomLabel() }}</button>
-      <button type="button" class="zoom-btn" aria-label="Zoom out" title="Zoom out" [disabled]="zoom() <= minZoom + 0.001" (click)="zoomOut()"><ts-icon name="zoomOut" /></button>
+    <div class="ts-map-zoom" role="group" aria-label="Zoom">
+      <button type="button" class="ts-map-zoom-btn zoom-mode" [attr.aria-pressed]="mode() === '3d'" [attr.aria-label]="mode() === '3d' ? 'Show plan from above' : 'Show in 3D'" [title]="mode() === '3d' ? 'Plan view' : '3D view'" (click)="toggleMode()">{{ mode() === '3d' ? '2D' : '3D' }}</button>
+      <button type="button" class="ts-map-zoom-btn" aria-label="Zoom in" title="Zoom in (or scroll over the map)" [disabled]="zoom() >= maxZoom" (click)="zoomIn()"><ts-icon name="zoomIn" /></button>
+      <button type="button" class="ts-map-zoom-btn ts-map-zoom-level zoom-level" [attr.aria-label]="'Zoom ' + zoomLabel() + ', show whole ' + (site()?.name ?? 'floor')" [title]="'Show whole ' + (site()?.name ?? 'floor')" [disabled]="whole()" (click)="resetZoom()">{{ zoomLabel() }}</button>
+      <button type="button" class="ts-map-zoom-btn" aria-label="Zoom out" title="Zoom out" [disabled]="zoom() <= minZoom + 0.001" (click)="zoomOut()"><ts-icon name="zoomOut" /></button>
       @if (activeBuilding(); as building) {
-        <button type="button" class="zoom-btn" [attr.aria-label]="'Go to ' + building.name" [title]="'Go to ' + building.name" (click)="focusBuilding()"><ts-icon name="building" /></button>
+        <button type="button" class="ts-map-zoom-btn" [attr.aria-label]="'Go to ' + building.name" [title]="'Go to ' + building.name" (click)="focusBuilding()"><ts-icon name="building" /></button>
       }
     </div>
 
@@ -311,21 +309,8 @@
       </div>
     }
 
-    @if (card(); as info) {
-      <aside class="card" aria-live="polite" [attr.aria-label]="info.title">
-        <strong>{{ info.title }}</strong>
-        <dl>
-          @for (row of info.rows; track row[0]) {
-            <div><dt>{{ row[0] }}</dt><dd>{{ row[1] }}</dd></div>
-          }
-        </dl>
-        @for (line of info.lines; track $index) { <p>{{ line }}</p> }
-        @if (info.hint) { <small>{{ info.hint }}</small> }
-      </aside>
-    }
-
     @if (scaleBar(); as bar) {
-      <div class="scale" aria-hidden="true"><i [style.width.%]="bar.width"></i><span>{{ bar.label }}</span></div>
+      <div class="ts-map-scale" aria-hidden="true"><i [style.width.%]="bar.width"></i><span>{{ bar.label }}</span></div>
     }
 
     @if (openDevice(); as open) {
@@ -334,7 +319,7 @@
           <span class="pop-icon"><svg [tsFloorDeviceIcon]="open.device.type" /></span>
           <div class="min-w-0 flex-1">
             <strong>{{ open.device.name }}</strong>
-            <small>{{ open.room?.name ?? data().label }}</small>
+            <small>{{ open.room?.name ?? open.device.zone ?? data().label }}</small>
           </div>
           <button type="button" class="pop-close" aria-label="Close" (click)="closeDevice()"><ts-icon name="x" /></button>
         </header>
@@ -371,7 +356,7 @@
 </div>
 
 <ng-template #blockTpl let-block>
-  <svg:g class="block" data-no-press (pointerenter)="hoverBuilding.set(block.building)" (pointerleave)="hoverBuilding.set(null)" tabindex="0" role="button" [attr.aria-label]="block.label + '. Open this building.'" (click)="selectBuilding(block.building, $event)" (keydown.enter)="selectBuilding(block.building, $event)" (keydown.space)="selectBuilding(block.building, $event)">
+  <svg:g class="block" data-no-press tabindex="0" role="button" [attr.aria-label]="block.label + '. Open this building.'" (click)="selectBuilding(block.building, $event)" (keydown.enter)="selectBuilding(block.building, $event)" (keydown.space)="selectBuilding(block.building, $event)">
     <svg:title>{{ block.label }}</svg:title>
     @for (band of block.bands; track $index) {
       @for (face of band.faces; track $index) {

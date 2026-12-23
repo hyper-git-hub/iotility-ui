@@ -1,6 +1,6 @@
 <ts-page-header title="Building Map" subtitle="Pick a floor, read it through a layer, and select a room to see and control what is in it." [showFloor]="true" [wholeSiteOption]="true" />
 
-<div class="ui-page map-page" [class.has-dock]="wide()">
+<div class="ui-page map-page" [class.has-dock]="!!docked()">
   <!-- Elevation rail: floors stacked as the building stands, each showing its live load. -->
   @if (whole()) {
   <nav class="ui-card rail" aria-label="Buildings">
@@ -100,6 +100,7 @@
           [site]="site()"
           [(mode)]="store.mapMode"
           (buildingSelected)="store.setBuilding($event)"
+          (siteCleared)="showWholeSite()"
           (roomSelected)="select($event)"
           (deviceToggled)="toggleDevice($event)"
           (deviceLevelChanged)="store.setLevel($event.id, $event.level)"
@@ -181,27 +182,9 @@
     }
   </section>
 
-  @if (wide()) {
-    <!-- Always there, so picking a room never resizes the map under the pointer. -->
-    <aside class="ui-card room-dock" aria-live="polite" aria-label="Room details">
-      @if (selected(); as room) {
-        @if (!whole()) {
-          <div class="dock-in">
-            <app-room-panel [room]="room" (closed)="select(null)" (openCamera)="cameraId.set($event)" (openAlert)="alertId.set($event)" (automate)="automate(room)" />
-          </div>
-        }
-      } @else {
-        <div class="ui-empty dock-empty">
-          <ts-icon name="map" />
-          @if (whole()) {
-            <strong>Select a building</strong>
-            <p>Click a building on the map or in the list to open its floors.</p>
-          } @else {
-            <strong>Select a room</strong>
-            <p>Click a room on the map to see who is in it and control its lights, air and cameras.</p>
-          }
-        </div>
-      }
+  @if (docked(); as room) {
+    <aside class="ui-card room-dock" animate.enter="dock-in" aria-live="polite" aria-label="Room details">
+      <app-room-panel [room]="room" (closed)="select(null)" (openCamera)="cameraId.set($event)" (openAlert)="alertId.set($event)" (automate)="automate(room)" />
     </aside>
   }
 </div>

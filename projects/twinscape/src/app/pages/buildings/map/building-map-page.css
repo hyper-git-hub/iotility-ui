@@ -100,7 +100,6 @@ tr.selected { @apply bg-brand-50/70 dark:bg-brand-500/10; }
   scrollbar-width: thin;
 }
 .dock-in { animation: dock-in 320ms var(--ease-drawer) both; }
-.dock-empty { @apply flex min-h-[24rem] flex-col items-center justify-center text-center; }
 @keyframes dock-in {
   from { opacity: 0; transform: translateX(16px); }
 }

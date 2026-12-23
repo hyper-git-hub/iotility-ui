@@ -14,14 +14,13 @@ export interface PlanRoom {
   readonly value: string;
   readonly unavailable: boolean;
   readonly alert: boolean;
-  readonly tooltip: readonly string[];
 }
 
 export const OCCUPANCY = '#7c3aed';
 const AIR = { good: '#21a179', fair: '#e7a92d', poor: '#d9435f' } as const;
 const LIGHT = '#f59e0b';
 
-/** Turns rooms into what the floor plan draws for a layer: fill, strength, label and tooltip. */
+/** Turns rooms into what the floor plan draws for a layer: fill, strength and label. */
 export function planRooms(store: SmartBuildingStore, rooms: readonly Room[], layer: MapLayer, alerts: readonly Alert[]): PlanRoom[] {
   const alerting = new Set(alerts.filter((alert) => alert.status !== 'resolved' && alert.roomId).map((alert) => alert.roomId));
   return rooms.map((room) => {
@@ -49,13 +48,6 @@ export function planRooms(store: SmartBuildingStore, rooms: readonly Room[], lay
       value = `${room.co2} ppm · ${band.label}`;
     }
 
-    const tooltip = [
-      unavailable ? 'People count unavailable' : room.source === 'none' ? 'No people counting' : `${room.people} of ${room.capacity} people${room.countStatus === 'stale' ? ' (late)' : ''}`,
-      `${room.temperature.toFixed(1)}°C · ${room.humidity}% RH`,
-      `CO₂ ${room.co2} ppm (${band.label.toLowerCase()})`,
-      lighting.total ? `Lights ${lit ? `on ${lighting.on}/${lighting.total}` : 'off'}` : 'No lighting control',
-    ];
-
     return {
       id: room.id,
       kind: room.kind,
@@ -64,7 +56,6 @@ export function planRooms(store: SmartBuildingStore, rooms: readonly Room[], lay
       value,
       unavailable: layer === 'occupancy' && unavailable,
       alert: alerting.has(room.id),
-      tooltip,
     };
   });
 }

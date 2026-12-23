@@ -86,6 +86,8 @@ export class BuildingMapPage {
         if (room) {
           if (room.buildingSlug !== this.store.buildingSlug()) this.store.setBuilding(room.buildingSlug);
           if (room.floorId !== this.store.floorId()) this.store.setFloor(room.floorId);
+          // A link to a room opens its building, even when the map was left on the whole campus.
+          this.store.wholeSite.set(false);
           this.selectedId.set(room.id);
         } else if (!roomId) {
           this.selectedId.set(null);
@@ -108,7 +110,7 @@ export class BuildingMapPage {
     return id ? (this.store.roomById().get(id) ?? null) : null;
   });
 
-  protected readonly camera = computed(() => this.store.cameras().find((camera) => camera.id === this.cameraId()) ?? null);
+  protected readonly camera = computed(() => this.store.cameraById().get(this.cameraId() ?? '') ?? null);
   /** Previous and Next step through the cameras of the room the camera watches. */
   protected readonly roomCameras = computed(() => {
     const roomId = this.camera()?.roomId;
@@ -135,10 +137,12 @@ export class BuildingMapPage {
     const figures = new Map<string, CampusFigures>(
       this.store.portfolio().map((entry) => [entry.site.slug, { name: entry.site.short, floors: entry.floors.length, levels: toFloorMapLevels(entry.floors), devices: entry.devices, offline: entry.devices - entry.online, alerts: entry.alerts }]),
     );
-    return toFloorMapSite(this.store.buildingSlug(), figures, this.store.wholeSite());
+    return toFloorMapSite(this.store.buildingSlug(), figures, (campusId) => this.store.devicesAt(campusId), this.store.wholeSite());
   });
   /** The whole campus is shown with no building open. */
   protected readonly whole = computed(() => this.store.wholeSite() && !!this.site());
+  /** The side panel only shows on wide screens with a room picked; narrow screens use the drawer. */
+  protected readonly docked = computed(() => (this.wide() && !this.whole() ? this.selected() : null));
   /** Whole-campus rail: the campus's buildings with their live load, alerts and devices. */
   protected readonly campusBuildings = computed(() => {
     const site = this.site();
@@ -215,6 +219,12 @@ export class BuildingMapPage {
     this.syncUrl();
   }
 
+  /** Clicking open ground on the campus closes the building and its room. */
+  protected showWholeSite(): void {
+    this.select(null);
+    this.store.wholeSite.set(true);
+  }
+
   protected toggleDevice({ id, on }: { readonly id: string; readonly on: boolean }): void {
     const device = this.store.deviceById().get(id);
     if (device) this.store.setLights([id], on, `${device.name} ${on ? 'on' : 'off'}`);
@@ -227,7 +237,7 @@ export class BuildingMapPage {
 
   /** A camera on the plan opens its live feed. */
   protected openFeed(deviceId: string): void {
-    const camera = this.store.cameras().find((entry) => entry.deviceId === deviceId);
+    const camera = this.store.cameraOfDevice(deviceId);
     if (camera) this.cameraId.set(camera.id);
     else this.toast.danger('No live feed', 'This camera is not connected to a video stream yet.');
   }

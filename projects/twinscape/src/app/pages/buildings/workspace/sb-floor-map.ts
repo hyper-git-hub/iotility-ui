@@ -1,5 +1,5 @@
 import { FloorMapData, FloorMapDevice, FloorMapLevel, FloorMapOverlay, FloorMapSite } from '../../../shared/ui/floor-map/floor-map.model';
-import { campusOf } from './sb.campus';
+import { campusOf, campusZones } from './sb.campus';
 import { deviceReadingText, deviceStateText } from './sb.format';
 import { Device, Floor, MapLayer, Room } from './sb.model';
 import { OCCUPANCY, PlanRoom } from './sb-plan';
@@ -9,7 +9,7 @@ import { FloorPlan, isMeter, isUnplaced, roomOutline } from './sb.plans';
 const OCCUPANCY_TINT = '#ffffff';
 
 /** Plans are drawn about 1000 units across a 50 m floor plate. */
-const PLAN_UNITS_PER_METRE = 20;
+export const PLAN_UNITS_PER_METRE = 20;
 
 const SWITCHABLE: ReadonlySet<Device['type']> = new Set(['light', 'switch', 'socket']);
 
@@ -44,6 +44,7 @@ export function planToFloorMap(floor: Floor, plan: FloorPlan, extent?: FloorMapD
     devices: plan.devices
       .filter((device) => !isUnplaced(device))
       .map(({ id, name, type, roomId, position }) => ({ id, name, type, roomId, position, online: true })),
+    unitsPerMetre: PLAN_UNITS_PER_METRE,
   };
 }
 
@@ -71,7 +72,6 @@ export function toFloorOverlays(rooms: readonly PlanRoom[], layer: MapLayer): Re
           value: ambient || room.value === 'Not counted' ? '' : room.value,
           unavailable: room.unavailable && !ambient && room.value === 'Unavailable',
           alert: room.alert,
-          tooltip: room.tooltip,
         },
       ];
     }),
@@ -114,9 +114,11 @@ export interface CampusFigures {
 }
 
 /** The campus around a building as a site plan, or null when it stands alone; `whole` opens no building. */
-export function toFloorMapSite(slug: string, figures: ReadonlyMap<string, CampusFigures>, whole = false): FloorMapSite | null {
+export function toFloorMapSite(slug: string, figures: ReadonlyMap<string, CampusFigures>, devicesAt: (campusId: string) => readonly Device[], whole = false): FloorMapSite | null {
   const campus = campusOf(slug);
   if (!campus) return null;
+  const devices = devicesAt(campus.id);
+  const zones = campusZones(campus);
   return {
     id: campus.id,
     name: campus.name,
@@ -125,17 +127,7 @@ export function toFloorMapSite(slug: string, figures: ReadonlyMap<string, Campus
     gates: campus.gates,
     areas: campus.areas,
     activeBuildingId: whole ? null : slug,
-    devices: campus.devices.map((device) => ({
-      id: device.id,
-      name: device.name,
-      type: device.type,
-      roomId: null,
-      position: device.at,
-      online: device.online ?? true,
-      on: device.type === 'light' ? (device.on ?? false) : undefined,
-      alarm: device.alarm,
-      reading: device.reading,
-    })),
+    devices: devices.map((device) => ({ ...toMapDevice(device), zone: zones.get(device.id) })),
     buildings: campus.buildings.map((building) => {
       const live = figures.get(building.slug);
       return {
