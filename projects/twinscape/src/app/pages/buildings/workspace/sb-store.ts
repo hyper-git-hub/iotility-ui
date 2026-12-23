@@ -44,7 +44,7 @@ import {
 import { Camera, analyticsCamera, camerasFor } from './sb.cameras';
 import { ADDED_BUILDINGS, Building } from '../buildings.data';
 import { FloorPlanStore } from './sb-plan-store';
-import { CAMPUSES, campusCamerasFor, campusDevicesFor, groundsFloorId } from './sb.campus';
+import { CAMPUSES, Campus, campusCamerasFor, campusDevicesFor, campusOfGrounds, campusRoomsFor, groundsCamera, groundsFloor, groundsZone } from './sb.campus';
 import { FloorMapMode } from '../../../shared/ui/floor-map/floor-map';
 import { liveDevice, liveRoom, planOfFloor } from './sb.plan-live';
 import { FloorPlan } from './sb.plans';
@@ -98,7 +98,10 @@ export class SmartBuildingStore {
   private readonly seed = buildDemo(this.started);
 
   readonly sites = computed<readonly BuildingSite[]>(() => [...SITES, ...ADDED_BUILDINGS().map(siteOf)]);
-  readonly floors = computed<Readonly<Record<string, readonly Floor[]>>>(() => Object.fromEntries(this.sites().map((site) => [site.slug, floorsFor(site)])));
+  /** Every building's floors, and each campus's grounds as its one floor. */
+  readonly floors = computed<Readonly<Record<string, readonly Floor[]>>>(() =>
+    Object.fromEntries([...this.sites().map((site) => [site.slug, floorsFor(site)]), ...CAMPUSES.map((campus) => [campus.id, [groundsFloor(campus)]])]),
+  );
 
   private readonly roomsState = signal<readonly Room[]>(this.seed.rooms);
   private readonly devicesState = signal<readonly Device[]>(this.seed.devices);
@@ -309,9 +312,9 @@ export class SmartBuildingStore {
     }
   }
 
-  /** The devices of one building or campus, whichever is selected. */
-  devicesAt(slug: string): Device[] {
-    return this.devicesState().filter((device) => device.buildingSlug === slug);
+  /** The live devices on any floor, a campus's grounds included. */
+  devicesOn(floorId: string): Device[] {
+    return this.devicesState().filter((device) => device.floorId === floorId);
   }
 
   /** The camera that streams for a device, on any building or campus. */
@@ -321,7 +324,7 @@ export class SmartBuildingStore {
   }
 
   floorLabel(floorId: string): string {
-    return this.floorById().get(floorId)?.label ?? CAMPUSES.find((campus) => groundsFloorId(campus) === floorId)?.name ?? '';
+    return this.floorById().get(floorId)?.label ?? '';
   }
 
   /** "Meeting Room A · Level 5". */
@@ -629,7 +632,7 @@ export class SmartBuildingStore {
   planOf(floorId: string): FloorPlan {
     return planOfFloor(
       this.roomsState().filter((room) => room.floorId === floorId),
-      this.devicesState().filter((device) => device.floorId === floorId),
+      this.devicesOn(floorId),
     );
   }
 
@@ -655,7 +658,23 @@ export class SmartBuildingStore {
     this.devicesState.update((list) => [...list.filter((device) => device.floorId !== floorId), ...devices]);
     this.dropStaleReferences();
     this.syncLightGroup(floor, devices);
-    this.syncAnalyticsCameras(floor, rooms, devices, now);
+    const campus = campusOfGrounds(floorId);
+    if (campus) this.syncGroundsCameras(campus, plan, devices, now);
+    else this.syncAnalyticsCameras(floor, rooms, devices, now);
+  }
+
+  /** Outdoor cameras keep their feed; a camera newly placed on the grounds gets one. */
+  private syncGroundsCameras(campus: Campus, plan: FloorPlan, devices: readonly Device[], now: number): void {
+    const floorId = groundsFloor(campus).id;
+    const current = new Map(this.camerasState().flatMap((camera) => (camera.deviceId ? [[camera.deviceId, camera] as const] : [])));
+    const cameras = devices
+      .filter((device) => device.type === 'occupancy-camera')
+      .map((device) => {
+        const zone = groundsZone(plan.rooms, device.roomId) ?? campus.name;
+        const known = current.get(device.id);
+        return known ? { ...known, name: device.name, zone } : groundsCamera(campus, device, zone, `${device.id}-CAM`, now);
+      });
+    this.camerasState.update((list) => [...list.filter((camera) => camera.floorId !== floorId), ...cameras]);
   }
 
   /** Groups, overrides, alerts and cameras must not point at rooms or devices a new plan removed. */
@@ -867,11 +886,12 @@ function buildDemo(now: number): Dataset {
   const bySite = <T extends { buildingSlug: string }>(list: readonly T[], slug: string) => list.filter((item) => item.buildingSlug === slug);
   const devices = SITES.flatMap((site) => devicesFor(site, floors[site.slug], bySite(rooms, site.slug), now));
   const outdoor = CAMPUSES.flatMap((campus) => campusDevicesFor(campus, now));
+  const grounds = CAMPUSES.flatMap((campus) => campusRoomsFor(campus, now));
   const groups = SITES.flatMap((site) => groupsFor(site, floors[site.slug], bySite(devices, site.slug), bySite(rooms, site.slug)));
   const alerts = SITES.flatMap((site) => alertsFor(site, floors[site.slug], bySite(rooms, site.slug), bySite(devices, site.slug), now));
   const rules = SITES.flatMap((site) => rulesFor(site, floors[site.slug], bySite(rooms, site.slug), now));
   return {
-    rooms,
+    rooms: [...rooms, ...grounds],
     devices: [...devices, ...outdoor],
     groups,
     alerts,

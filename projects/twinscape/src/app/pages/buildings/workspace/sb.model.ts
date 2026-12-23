@@ -31,8 +31,12 @@ export type HomeRoomKind =
   | 'balcony'
   | 'garage';
 
+/** Parts of a campus's grounds plan: its boundary, building footprints, gates and outdoor areas. */
+export type GroundsKind = 'site' | 'building' | 'gate' | 'road' | 'path' | 'plaza' | 'lawn' | 'water' | 'trees' | 'parking' | 'sports';
+
 export type RoomKind =
   | HomeRoomKind
+  | GroundsKind
   | 'office'
   | 'meeting'
   | 'open-plan'

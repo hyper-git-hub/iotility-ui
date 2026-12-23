@@ -1,4 +1,4 @@
-<ts-page-header title="Floor plan editor" subtitle="Trace a plan image or draw the rooms, hang the devices, then publish the floor to the map." [showFloor]="true">
+<ts-page-header title="Floor plan editor" subtitle="Trace a plan image or draw the rooms, hang the devices, then publish the floor to the map." [showFloor]="true" [wholeSiteOption]="true">
   <div header-actions class="fpb-actions">
     @if (editor.canEdit()) {
       <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="editor.undo()" [disabled]="!editor.canUndo()" aria-label="Undo" title="Undo — Ctrl+Z"><ts-icon name="undo" /></button>
@@ -14,7 +14,7 @@
       <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="links.go('map')"><ts-icon name="map" />View on map</button>
     }
     @if (editor.canEdit()) {
-      <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="editor.status() !== 'draft' || editor.blocked()" (click)="publish()"><ts-icon name="check" />Publish {{ store.floor().short }}</button>
+      <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="editor.status() !== 'draft' || editor.blocked()" (click)="publish()"><ts-icon name="check" />Publish {{ editor.floor().short }}</button>
     }
   </div>
 </ts-page-header>
@@ -23,7 +23,7 @@
   <nav class="ui-card fpb-floors" aria-label="Floors">
     <div #floorStrip class="fpb-strip">
       @for (floor of floors(); track floor.id) {
-        <button type="button" class="fpb-floor" [class.active]="floor.id === store.floorId()" [attr.aria-current]="floor.id === store.floorId() ? 'true' : null" [attr.data-status]="floor.status" [attr.title]="floor.label + ' · ' + statusLabel[floor.status]" (click)="store.setFloor(floor.id)">
+        <button type="button" class="fpb-floor" [class.active]="floor.id === editor.floorId()" [attr.aria-current]="floor.id === editor.floorId() ? 'true' : null" [attr.data-status]="floor.status" [attr.title]="floor.label + ' · ' + statusLabel[floor.status]" (click)="editor.campus() || store.setFloor(floor.id)">
           <i aria-hidden="true"></i>{{ floor.short }}<span class="sr-only">{{ statusLabel[floor.status] }}</span>
         </button>
       }
@@ -64,7 +64,7 @@
     <div class="fpb-stage" [class.is-map]="view() === 'preview'">
       @if (view() === 'preview') {
         @if (editor.plan().rooms.length) {
-          <ts-floor-map [data]="preview()" [canControl]="false" [(tone)]="tone" />
+          <ts-floor-map [data]="preview()" [site]="previewSite()" [canControl]="false" [(tone)]="tone" />
         } @else {
           <div class="ui-empty"><strong>Nothing to preview</strong><p>Draw a room first.</p></div>
         }
@@ -81,7 +81,7 @@
         }
         @if (blank() && editor.canEdit() && view() === 'draw') {
           <div class="fpb-start">
-            <strong>Start {{ store.floor().label }}</strong>
+            <strong>Start {{ editor.floor().label }}</strong>
             <p>Trace an architect's drawing, or draw the rooms yourself.</p>
             <div>
               <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="pickImage()"><ts-icon name="upload" />Upload image or PDF</button>
@@ -106,7 +106,7 @@
   <aside class="ui-card fpb-panel" aria-label="Plan details">
     <section class="fpb-block">
       <header class="fpb-block-head">
-        <p class="ui-eyebrow">{{ store.floor().label }}</p>
+        <p class="ui-eyebrow">{{ editor.floor().label }}</p>
         <span class="ui-chip" [attr.data-tone]="editor.status() === 'live' ? 'success' : editor.status() === 'draft' ? 'warning' : ''">{{ statusLabel[editor.status()] }}</span>
       </header>
       <ul class="fpb-checks">
@@ -135,11 +135,12 @@
             <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="editor.selection.set(null)">All rooms</button>
           </header>
           <fieldset class="fpb-fields" [disabled]="!editor.canEdit()">
-            <label class="ui-field"><span>Name</span><input class="ui-control" [value]="room.name" (change)="renameRoom($event)" maxlength="40" /></label>
+            <label class="ui-field"><span>Name</span><input class="ui-control" [value]="room.name" [disabled]="room.kind === 'building'" (change)="renameRoom($event)" maxlength="40" /></label>
             <div class="fpb-row">
               <label class="ui-field">
                 <span>Type</span>
-                <select class="ui-control" [value]="room.kind" (change)="setKind($event)">
+                <select class="ui-control" [value]="room.kind" [disabled]="isFixed(room)" (change)="setKind($event)">
+                  @if (isFixed(room)) { <option [value]="room.kind" selected>{{ kindLabel[room.kind] }}</option> }
                   @for (group of kindGroups(); track group.label) {
                     <optgroup [label]="group.label">
                       @for (kind of group.kinds; track kind) { <option [value]="kind" [selected]="kind === room.kind">{{ kindLabel[kind] }}</option> }
@@ -147,7 +148,7 @@
                   }
                 </select>
               </label>
-              <label class="ui-field"><span>Capacity</span><input class="ui-control" type="number" inputmode="numeric" min="0" [value]="room.capacity" (change)="setCapacity($event)" /></label>
+              @if (!editor.campus()) { <label class="ui-field"><span>Capacity</span><input class="ui-control" type="number" inputmode="numeric" min="0" [value]="room.capacity" (change)="setCapacity($event)" /></label> }
             </div>
             <div class="ui-field">
               <span id="fpb-shape">Shape</span>
@@ -158,7 +159,7 @@
               </div>
               @if (room.corners) { <small class="ui-hint">Drag a corner or a wall to reshape. Hold Alt while dragging a wall to curve it. Double-click a wall to add a corner, or a corner to remove it.</small> }
             </div>
-            <button type="button" class="ui-btn ui-btn-danger ui-btn-sm" (click)="deleteRoom(room.id)"><ts-icon name="trash" />Delete room</button>
+            @if (!isFixed(room)) { <button type="button" class="ui-btn ui-btn-danger ui-btn-sm" (click)="deleteRoom(room.id)"><ts-icon name="trash" />Delete room</button> }
           </fieldset>
         </section>
       } @else {
@@ -277,4 +278,4 @@
 
 <app-copy-floor-dialog [open]="dialog() === 'copy'" (closed)="dialog.set(null)" (copied)="onCopied($event)" />
 <app-versions-dialog [open]="dialog() === 'versions'" (closed)="dialog.set(null)" (restored)="restore($event)" />
-<app-pdf-page-dialog [pdf]="choosingPage()" [floor]="store.floor().label" (closed)="closePdf()" (picked)="usePage($event)" />
+<app-pdf-page-dialog [pdf]="choosingPage()" [floor]="editor.floor().label" (closed)="closePdf()" (picked)="usePage($event)" />

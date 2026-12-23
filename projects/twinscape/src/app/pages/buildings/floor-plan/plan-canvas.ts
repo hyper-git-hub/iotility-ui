@@ -7,9 +7,8 @@ import { FloorMapTone } from '../../../shared/ui/floor-map/floor-map.model';
 import { areaLabel, niceMetres } from '../../../shared/ui/floor-map/floor-map.rooms';
 import { outlinePath, wallMiddle } from '../../../shared/ui/floor-map/floor-map.outline';
 import { PlanImage } from '../workspace/sb-plan-store';
-import { PLAN_UNITS_PER_METRE, planToFloorMap } from '../workspace/sb-floor-map';
+import { planToFloorMap } from '../workspace/sb-floor-map';
 import { usualCapacity } from '../workspace/sb.floor-plans';
-import { SmartBuildingStore } from '../workspace/sb-store';
 import { RoomShape } from '../workspace/sb.model';
 import {
   FloorPlan,
@@ -92,7 +91,6 @@ export class PlanCanvas {
   readonly fileDropped = output<File>();
 
   protected readonly editor = inject(PlanEditor);
-  private readonly store = inject(SmartBuildingStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly sheet = SHEET;
@@ -126,12 +124,13 @@ export class PlanCanvas {
   protected readonly scaleBar = computed(() => {
     const visible = this.size().w / this.current().zoom;
     if (!visible) return null;
-    const metres = niceMetres((visible * SCALE_SHARE) / PLAN_UNITS_PER_METRE);
-    return { label: `${metres} m`, width: ((metres * PLAN_UNITS_PER_METRE) / visible) * 100 };
+    const perMetre = this.editor.unitsPerMetre();
+    const metres = niceMetres((visible * SCALE_SHARE) / perMetre);
+    return { label: `${metres} m`, width: ((metres * perMetre) / visible) * 100 };
   });
 
   /** Labels and automatic device places come from the map itself, so the editor shows what will be published. */
-  protected readonly scene = computed(() => buildFloorScene(planToFloorMap(this.store.floor(), this.editor.plan(), SHEET)));
+  protected readonly scene = computed(() => buildFloorScene(planToFloorMap(this.editor.floor(), this.editor.plan(), SHEET)));
   private readonly faulty = computed(() => new Set(this.editor.issues().flatMap((issue) => issue.roomIds ?? [])));
   protected readonly rooms = computed(() => {
     const labels = new Map(this.scene().rooms.map((room) => [room.id, room]));
@@ -141,6 +140,7 @@ export class PlanCanvas {
       return {
         id: room.id,
         name: room.name,
+        kind: room.kind,
         path: outlinePath(roomOutline(room)),
         // The editor has no letter badges, so names move up to the wall.
         lines: (label?.lines ?? []).map((line) => (label?.badge && label.anchor === 'start' ? { ...line, x: label.badge.x - 12 } : line)),
@@ -193,7 +193,7 @@ export class PlanCanvas {
     inject(DestroyRef).onDestroy(() => observer.disconnect());
     // A floor that is left mid-drag keeps its last saved state.
     effect(() => {
-      this.store.floorId();
+      this.editor.floorId();
       untracked(() => {
         this.stopDrag();
         this.editor.cancelGesture();
@@ -205,7 +205,7 @@ export class PlanCanvas {
   /** "24.5 m²" under the room's name, from the same scene the map draws. */
   private areaLine(label: SceneRoom | undefined): { readonly x: number; readonly y: number; readonly text: string } | null {
     const last = label?.lines.at(-1);
-    const text = label ? areaLabel(label.area, PLAN_UNITS_PER_METRE) : null;
+    const text = label ? areaLabel(label.area, this.editor.unitsPerMetre()) : null;
     if (!label || !last || !text) return null;
     const x = label.badge && label.anchor === 'start' ? label.badge.x - 12 : last.x;
     return { x, y: last.y + LINE_GAP, text };

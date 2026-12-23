@@ -5,7 +5,8 @@ import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
 import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { LAYER_OPTIONS, planRooms } from '../workspace/sb-plan';
-import { CampusFigures, toFloorMap, toFloorMapLevels, toFloorMapSite, toFloorOverlays } from '../workspace/sb-floor-map';
+import { CampusFigures, liveGroundsDevices, toFloorMap, toFloorMapLevels, toFloorMapSite, toFloorOverlays } from '../workspace/sb-floor-map';
+import { groundsFloor } from '../workspace/sb.campus';
 import { MapLayer, Room, Rule } from '../workspace/sb.model';
 import { ago, airBand, count, grouped } from '../workspace/sb.format';
 import { NoPlan } from '../workspace/no-plan';
@@ -137,7 +138,10 @@ export class BuildingMapPage {
     const figures = new Map<string, CampusFigures>(
       this.store.portfolio().map((entry) => [entry.site.slug, { name: entry.site.short, floors: entry.floors.length, levels: toFloorMapLevels(entry.floors), devices: entry.devices, offline: entry.devices - entry.online, alerts: entry.alerts }]),
     );
-    return toFloorMapSite(this.store.buildingSlug(), figures, (campusId) => this.store.devicesAt(campusId), this.store.wholeSite());
+    return toFloorMapSite(this.store.buildingSlug(), figures, (campus) => {
+      const floorId = groundsFloor(campus).id;
+      return { plan: this.store.planOf(floorId), devices: liveGroundsDevices(this.store.devicesOn(floorId)) };
+    }, this.store.wholeSite());
   });
   /** The whole campus is shown with no building open. */
   protected readonly whole = computed(() => this.store.wholeSite() && !!this.site());

@@ -1,5 +1,5 @@
 import { FloorMapData, FloorMapDevice, FloorMapLevel, FloorMapOverlay, FloorMapSite } from '../../../shared/ui/floor-map/floor-map.model';
-import { campusOf, campusZones } from './sb.campus';
+import { Campus, campusOf, groundsPosition, groundsToSite, groundsZone } from './sb.campus';
 import { deviceReadingText, deviceStateText } from './sb.format';
 import { Device, Floor, MapLayer, Room } from './sb.model';
 import { OCCUPANCY, PlanRoom } from './sb-plan';
@@ -113,28 +113,31 @@ export interface CampusFigures {
   readonly name: string;
 }
 
+/** What the map needs of a campus's grounds: its published (or draft) plan and the live outdoor devices. */
+export interface GroundsState {
+  readonly plan: FloorPlan;
+  readonly devices: readonly FloorMapDevice[];
+}
+
 /** The campus around a building as a site plan, or null when it stands alone; `whole` opens no building. */
-export function toFloorMapSite(slug: string, figures: ReadonlyMap<string, CampusFigures>, devicesAt: (campusId: string) => readonly Device[], whole = false): FloorMapSite | null {
+export function toFloorMapSite(slug: string, figures: ReadonlyMap<string, CampusFigures>, groundsOf: (campus: Campus) => GroundsState, whole = false): FloorMapSite | null {
   const campus = campusOf(slug);
-  if (!campus) return null;
-  const devices = devicesAt(campus.id);
-  const zones = campusZones(campus);
+  return campus ? groundsSiteMap(campus, groundsOf(campus), figures, whole ? null : slug) : null;
+}
+
+/** A grounds plan as the map draws it, live or still being edited. */
+export function groundsSiteMap(campus: Campus, grounds: GroundsState, figures: ReadonlyMap<string, CampusFigures>, active: string | null): FloorMapSite {
+  const { footprints, ...site } = groundsToSite(campus, grounds.plan, active);
   return {
-    id: campus.id,
-    name: campus.name,
-    extent: campus.extent,
-    boundary: campus.boundary,
-    gates: campus.gates,
-    areas: campus.areas,
-    activeBuildingId: whole ? null : slug,
-    devices: devices.map((device) => ({ ...toMapDevice(device), zone: zones.get(device.id) })),
-    buildings: campus.buildings.map((building) => {
-      const live = figures.get(building.slug);
+    ...site,
+    devices: grounds.devices.map((device) => ({ ...device, position: groundsPosition(device.position), zone: groundsZone(grounds.plan.rooms, device.roomId) })),
+    buildings: footprints.map((footprint) => {
+      const live = figures.get(footprint.slug);
       return {
-        id: building.slug,
-        code: building.code,
-        outline: building.outline,
-        name: live?.name ?? building.code,
+        id: footprint.slug,
+        code: footprint.code,
+        outline: footprint.outline,
+        name: live?.name ?? footprint.code,
         detail: live ? `${live.floors} ${live.floors === 1 ? 'floor' : 'floors'}` : undefined,
         devices: live?.devices,
         offline: live?.offline,
@@ -144,3 +147,8 @@ export function toFloorMapSite(slug: string, figures: ReadonlyMap<string, Campus
     }),
   };
 }
+
+/** Outdoor devices on the map: live ones with their state, planned ones (in the editor) as plain pins. */
+export const liveGroundsDevices = (devices: readonly Device[]): FloorMapDevice[] => devices.map(toMapDevice);
+export const plannedGroundsDevices = (plan: FloorPlan): FloorMapDevice[] =>
+  plan.devices.map(({ id, name, type, roomId, position }) => ({ id, name, type, roomId, position, online: true }));

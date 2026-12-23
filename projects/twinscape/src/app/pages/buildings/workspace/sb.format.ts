@@ -90,6 +90,17 @@ export const ROOM_KIND_LABEL: Record<RoomKind, string> = {
   server: 'Server room',
   core: 'Stairs & lifts',
   corridor: 'Corridor',
+  site: 'Site boundary',
+  building: 'Building footprint',
+  gate: 'Gate',
+  road: 'Road',
+  path: 'Footpath',
+  plaza: 'Plaza',
+  lawn: 'Lawn',
+  water: 'Water',
+  trees: 'Trees',
+  parking: 'Parking',
+  sports: 'Sports ground',
 };
 
 export const ROLE_LABEL: Record<Role, string> = {

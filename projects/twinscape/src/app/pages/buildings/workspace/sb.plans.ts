@@ -448,10 +448,10 @@ export interface PlanIssue {
 }
 
 /** `usedElsewhere` says where a device ID is already in use, or nothing when it is free. */
-export function checkPlan(plan: FloorPlan, usedElsewhere: (deviceId: string) => string | undefined = () => undefined): PlanIssue[] {
+export function checkPlan(plan: FloorPlan, usedElsewhere: (deviceId: string) => string | undefined = () => undefined, overlaps = true): PlanIssue[] {
   const issues: PlanIssue[] = [];
   if (!plan.rooms.length) issues.push({ level: 'error', text: 'Draw at least one room' });
-  plan.rooms.forEach((room, index) => {
+  if (overlaps) plan.rooms.forEach((room, index) => {
     for (const other of plan.rooms.slice(index + 1)) {
       if (roomsOverlap(room, other)) issues.push({ level: 'error', text: `${room.name} and ${other.name} overlap`, roomIds: [room.id, other.id] });
     }

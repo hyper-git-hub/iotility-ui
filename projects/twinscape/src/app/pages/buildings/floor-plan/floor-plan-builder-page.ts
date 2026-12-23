@@ -6,7 +6,7 @@ import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
 import { TsIcon } from '../../../shared/ui/icon';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
 import { Segmented, Toaster } from '@iotility/shared-ui';
-import { planToFloorMap } from '../workspace/sb-floor-map';
+import { groundsSiteMap, planToFloorMap, plannedGroundsDevices } from '../workspace/sb-floor-map';
 import { WorkspaceLinks } from '../workspace/sb-links';
 import { LockedPdfError, PlanPdf, isPdf, openPlanPdf } from '../workspace/plan-pdf';
 import { FloorPlanStore, PlanImage, readPlanImage, readPlanRooms } from '../workspace/sb-plan-store';
@@ -14,7 +14,7 @@ import { SmartBuildingStore } from '../workspace/sb-store';
 import { usualCapacity } from '../workspace/sb.floor-plans';
 import { ROOM_KIND_LABEL, count } from '../workspace/sb.format';
 import { RoomCorner, RoomKind } from '../workspace/sb.model';
-import { PlanDeviceType, RoomShapeKind, RoomSide, archSide, isMeter, isUnplaced, lShape, removeRoom, replaceRooms, shapeKindOf, shapePreset, updateDevice, updateRoom } from '../workspace/sb.plans';
+import { EMPTY_PLAN, PlanDeviceType, PlannedRoom, RoomShapeKind, RoomSide, archSide, isMeter, isUnplaced, lShape, removeRoom, replaceRooms, shapeKindOf, shapePreset, updateDevice, updateRoom } from '../workspace/sb.plans';
 import { CopyFloorDialog } from './copy-floor-dialog';
 import { DEVICE_DRAG, Placing, PlanCanvas, PlanTool } from './plan-canvas';
 import { PdfPageDialog } from './pdf-page-dialog';
@@ -36,6 +36,9 @@ interface KindGroup {
 const HOME_ROOMS: KindGroup = { label: 'Home', kinds: ['living', 'dining', 'kitchen', 'bedroom', 'bathroom', 'wardrobe', 'laundry', 'balcony', 'garage'] };
 const WORK_ROOMS: KindGroup = { label: 'Workplace', kinds: ['office', 'meeting', 'open-plan', 'boardroom', 'focus', 'lobby', 'pantry', 'restroom', 'server'] };
 const SHARED_ROOMS: KindGroup = { label: 'Any building', kinds: ['corridor', 'core', 'storage'] };
+const GROUNDS_AREAS: KindGroup = { label: 'Grounds', kinds: ['lawn', 'road', 'path', 'plaza', 'parking', 'sports', 'water', 'trees', 'gate'] };
+/** The boundary and building footprints come with the campus: they are moved and resized, never retyped or deleted. */
+const FIXED_KINDS: ReadonlySet<RoomKind> = new Set<RoomKind>(['site', 'building']);
 const STATUS_LABEL: Record<FloorStatus, string> = { empty: 'No plan', draft: 'Draft', live: 'Published' };
 /** The shared map also draws the Indoor tracker's asset types; only building device types can be planned. */
 const DEVICE_TYPES = (Object.keys(FLOOR_DEVICE_TYPES) as PlanDeviceType[]).filter((type) => !!planDeviceLabel(type));
@@ -75,7 +78,11 @@ export class FloorPlanBuilderPage {
   protected readonly statusLabel = STATUS_LABEL;
   protected readonly kindLabel = ROOM_KIND_LABEL;
   /** What the building is used for comes first. */
-  protected readonly kindGroups = computed(() => (this.store.site().residential ? [HOME_ROOMS, WORK_ROOMS, SHARED_ROOMS] : [WORK_ROOMS, HOME_ROOMS, SHARED_ROOMS]));
+  protected readonly kindGroups = computed(() => {
+    if (this.editor.campus()) return [GROUNDS_AREAS];
+    return this.store.site().residential ? [HOME_ROOMS, WORK_ROOMS, SHARED_ROOMS] : [WORK_ROOMS, HOME_ROOMS, SHARED_ROOMS];
+  });
+  protected readonly isFixed = (room: PlannedRoom) => FIXED_KINDS.has(room.kind);
   protected readonly deviceTypes = DEVICE_TYPES;
   protected readonly shapes: readonly { readonly id: RoomShapeChoice; readonly label: string }[] = [
     { id: 'box', label: 'Rectangle' },
@@ -113,14 +120,19 @@ export class FloorPlanBuilderPage {
   protected readonly choosingPage = computed(() => ((this.pdf()?.pages ?? 0) > 1 ? this.pdf() : null));
   protected readonly importIssues = signal<readonly string[]>([]);
 
-  protected readonly floors = computed(() => this.store.siteFloors().map((floor) => ({ ...floor, status: this.editor.statusOf(floor.id) })));
-  protected readonly copySources = computed(() => this.floors().filter((floor) => floor.id !== this.store.floorId() && floor.status !== 'empty'));
+  protected readonly floors = computed(() => (this.editor.campus() ? [this.editor.floor()] : this.store.siteFloors()).map((floor) => ({ ...floor, status: this.editor.statusOf(floor.id) })));
+  protected readonly copySources = computed(() => this.floors().filter((floor) => floor.id !== this.editor.floorId() && floor.status !== 'empty'));
   protected readonly blank = computed(() => !this.image() && !this.editor.plan().rooms.length && this.tool() === 'select');
   protected readonly shapeKind = computed(() => {
     const room = this.editor.room();
     return room && shapeKindOf(room);
   });
-  protected readonly preview = computed(() => planToFloorMap(this.store.floor(), this.editor.plan()));
+  protected readonly preview = computed(() => planToFloorMap(this.editor.floor(), this.editor.campus() ? EMPTY_PLAN : this.editor.plan()));
+  /** The grounds being edited, drawn as the campus map will show them. */
+  protected readonly previewSite = computed(() => {
+    const campus = this.editor.campus();
+    return campus ? groundsSiteMap(campus, { plan: this.editor.plan(), devices: plannedGroundsDevices(this.editor.plan()) }, new Map(), null) : null;
+  });
   protected readonly unplaced = computed(() => this.editor.plan().devices.filter(isUnplaced));
   protected readonly placed = computed(() => {
     const rooms = new Map(this.editor.plan().rooms.map((room) => [room.id, room.name]));
@@ -139,7 +151,7 @@ export class FloorPlanBuilderPage {
   constructor() {
     inject(DestroyRef).onDestroy(() => this.closePdf());
     effect(() => {
-      const floorId = this.store.floorId();
+      const floorId = this.editor.floorId();
       untracked(() => {
         this.image.set(this.plans.image(floorId));
         this.editor.selection.set(null);
@@ -154,7 +166,7 @@ export class FloorPlanBuilderPage {
       if (kind) untracked(() => this.panel.set(kind === 'room' ? 'rooms' : 'devices'));
     });
     effect(() => {
-      const index = this.store.siteFloors().findIndex((floor) => floor.id === this.store.floorId());
+      const index = this.floors().findIndex((floor) => floor.id === this.editor.floorId());
       const strip = this.floorStrip()?.nativeElement;
       const chip = strip?.children[index] as HTMLElement | undefined;
       if (strip && chip) strip.scrollTo({ left: chip.offsetLeft - (strip.clientWidth - chip.offsetWidth) / 2 });
@@ -346,11 +358,11 @@ export class FloorPlanBuilderPage {
       this.toast.warning('PDF too large', 'Pick a PDF under 40 MB.');
       return;
     }
-    const floorId = this.store.floorId();
+    const floorId = this.editor.floorId();
     this.readingPdf.set(true);
     try {
       const pdf = await openPlanPdf(file);
-      if (floorId !== this.store.floorId()) return void pdf.close();
+      if (floorId !== this.editor.floorId()) return void pdf.close();
       this.closePdf();
       this.pdf.set(pdf);
     } catch (error) {
@@ -380,11 +392,11 @@ export class FloorPlanBuilderPage {
   }
 
   private async useImage(read: () => Promise<PlanImage>): Promise<void> {
-    const floorId = this.store.floorId();
+    const floorId = this.editor.floorId();
     try {
       const image = await read();
       this.plans.saveImage(floorId, image);
-      if (floorId !== this.store.floorId()) return;
+      if (floorId !== this.editor.floorId()) return;
       this.image.set(image);
       this.setTool('select');
       if (this.editor.plan().rooms.length) this.toast.success('Plan image added', 'Press Find rooms to replace the current rooms with the ones on the image.');
@@ -399,13 +411,13 @@ export class FloorPlanBuilderPage {
   protected async findRooms(): Promise<void> {
     const image = this.image();
     if (!image || this.finding() || !this.editor.canEdit()) return;
-    const floorId = this.store.floorId();
+    const floorId = this.editor.floorId();
     this.finding.set(true);
     try {
       // The search keeps the browser busy, so the message has to be on screen first.
       await new Promise((resolve) => setTimeout(resolve, 60));
       const found = await readPlanRooms(image);
-      if (floorId !== this.store.floorId()) return;
+      if (floorId !== this.editor.floorId()) return;
       if (found.length) {
         const replaced = this.editor.plan().rooms.length > 0;
         this.editor.useFoundRooms(found);
@@ -427,18 +439,18 @@ export class FloorPlanBuilderPage {
     if (!image) return;
     const next = { ...image, opacity: Number(value(event)) / 100 };
     this.image.set(next);
-    if (event.type === 'change') this.plans.saveImage(this.store.floorId(), next);
+    if (event.type === 'change') this.plans.saveImage(this.editor.floorId(), next);
   }
 
   protected clearImage(): void {
-    this.plans.saveImage(this.store.floorId(), null);
+    this.plans.saveImage(this.editor.floorId(), null);
     this.image.set(null);
   }
 
   // ── Publishing ─────────────────────────────────────────────────────────────────────────────────
 
   protected publish(): void {
-    const { label } = this.store.floor();
+    const { label } = this.editor.floor();
     if (this.editor.publish()) this.toast.success(`${label} published`, 'It now shows on the Building Map, Overview and Devices.');
   }
 

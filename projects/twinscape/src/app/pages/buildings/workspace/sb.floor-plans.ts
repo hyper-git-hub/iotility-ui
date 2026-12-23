@@ -1,4 +1,4 @@
-import { HomeRoomKind, RoomKind, RoomShape } from './sb.model';
+import { GroundsKind, HomeRoomKind, RoomKind, RoomShape } from './sb.model';
 
 /**
  * Demo floor plans: every floor gets its own structure, rooms and proportions in a 1000 × 560 box,
@@ -15,7 +15,7 @@ export interface RoomTemplate {
 }
 
 /** The demo buildings are offices; homes are only drawn in the editor. */
-type WorkRoomKind = Exclude<RoomKind, HomeRoomKind>;
+type WorkRoomKind = Exclude<RoomKind, HomeRoomKind | GroundsKind>;
 
 interface RoomSpec {
   readonly name: string;
@@ -85,6 +85,17 @@ const AREA: Readonly<Record<RoomKind, number>> = {
   storage: 0,
   balcony: 5000,
   garage: 0,
+  site: 0,
+  building: 0,
+  gate: 0,
+  road: 0,
+  path: 0,
+  plaza: 0,
+  lawn: 0,
+  water: 0,
+  trees: 0,
+  parking: 0,
+  sports: 0,
 };
 
 const room = (kind: WorkRoomKind, name: string): RoomSpec => ({ kind, name });
