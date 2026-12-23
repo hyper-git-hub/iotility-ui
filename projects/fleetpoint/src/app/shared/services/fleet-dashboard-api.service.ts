@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, computed, signal } from '@angular/core';
-import { Observable, OperatorFunction, defer, finalize, map } from 'rxjs';
+import { Observable, OperatorFunction, Subscription, defer, finalize, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 const FLEET_API = `${environment.fleetBaseUrl}/api`;
@@ -169,12 +169,15 @@ export class FleetDashboardApiService {
   /** Puts each graph's filtered data in place (also used for placeholder graphs before a load). */
   withFilters(graphs: DashboardGraph[]): DashboardGraph[] {
     const overrides = this.graphFilterOverrides();
+    // This widget only ever shows the AGDF data (today's, until its filter changes), never the
+    // older per-fleet totals sent under its own code.
+    const aggressiveFleets = graphs.find((graph) => graph.code === 'AGDF')?.data ?? null;
     return graphs.map((graph) => {
       if (overrides[graph.code] !== undefined) return { ...graph, data: overrides[graph.code] };
-      // This widget only ever shows the AGDF data, never the older per-fleet totals.
-      return graph.code === AGGRESSIVE_FLEETS_WIDGET ? { ...graph, data: null } : graph;
+      return graph.code === AGGRESSIVE_FLEETS_WIDGET ? { ...graph, data: aggressiveFleets } : graph;
     });
   }
+  private aggressiveFleetsRequest?: Subscription;
   readonly filteringGraphs = this.graphFilterLoading.asReadonly();
   /** Requests for the dashboard's graphs still in flight. */
   private readonly graphRequests = signal(0);
@@ -229,7 +232,8 @@ export class FleetDashboardApiService {
       this.graphRequests.update((count) => count + 1);
       return this.http
         .get<ApiResponse<DashboardAnalytics>>(`${FLEET_API}/dashboard/graphs-cards`, {
-          params: new HttpParams().set('dashboard_id', DASHBOARD_ID),
+          // Without a time zone the backend answers in UTC, so hourly graphs land on the wrong hours.
+          params: new HttpParams().set('dashboard_id', DASHBOARD_ID).set('time_zone', timeZone()),
         })
         .pipe(
           withoutEmptyAnalytics(),
@@ -260,13 +264,16 @@ export class FleetDashboardApiService {
    * unfiltered data.
    */
   applyGraphFilter(code: string, filterBy: string | null): void {
-    this.graphFilterLoading.update((state) => ({ ...state, [code]: true }));
-    if (code === AGGRESSIVE_FLEETS_WIDGET) {
-      this.loadAggressiveFleets(filterBy || 'today');
+    // A slower reply for the period picked before must not replace this one.
+    if (code === AGGRESSIVE_FLEETS_WIDGET) this.aggressiveFleetsRequest?.unsubscribe();
+    // Today's aggressive driving is already in the dashboard's own graphs.
+    if (!filterBy || (code === AGGRESSIVE_FLEETS_WIDGET && filterBy === 'today')) {
+      this.patchFilter(code, null);
       return;
     }
-    if (!filterBy) {
-      this.patchFilter(code, null);
+    this.graphFilterLoading.update((state) => ({ ...state, [code]: true }));
+    if (code === AGGRESSIVE_FLEETS_WIDGET) {
+      this.loadAggressiveFleets(filterBy);
       return;
     }
     this.getGraphByFilter(code, filterBy).subscribe({
@@ -281,13 +288,13 @@ export class FleetDashboardApiService {
   }
 
   /**
-   * The Aggressively Driven Fleets widget shows the AGDF graph: time points along the x-axis and
-   * one line per fleet. Only this data is shown; when it is missing or fails the widget shows its
-   * empty state instead of the older per-fleet ADF totals.
+   * Loads the Aggressively Driven Fleets widget for a period other than today: the AGDF graph, time
+   * points along the x-axis and one line per fleet. Only this data is shown; when it is
+   * missing or fails the widget shows its empty state instead of the older per-fleet ADF totals.
    */
   private loadAggressiveFleets(filterBy: string): void {
     const empty: DashboardGraphData = { categories: [], series: [] };
-    this.http
+    this.aggressiveFleetsRequest = this.http
       .get<ApiResponse<DashboardGraph[] | DashboardAnalytics>>(`${FLEET_API}/dashboard/graphs`, {
         params: new HttpParams()
           .set('dashboard_id', DASHBOARD_ID)

@@ -34,9 +34,7 @@ export class Safety {
   });
 
   constructor(private readonly api: FleetDashboardApiService) {
-    // Aggressively Driven Fleets loads its AGDF data here, starting on the backend's default
-    // period (today), which is also what its filter shows on arrival.
-    if (this.widgets.isVisible('safety', AGGRESSIVE_FLEETS_WIDGET))
-      this.api.applyGraphFilter(AGGRESSIVE_FLEETS_WIDGET, 'today');
+    // Its filter shows Today on arrival, so drop any other period left from an earlier visit.
+    this.api.applyGraphFilter(AGGRESSIVE_FLEETS_WIDGET, 'today');
   }
 }
