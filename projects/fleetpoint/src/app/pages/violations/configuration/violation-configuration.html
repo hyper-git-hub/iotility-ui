@@ -66,7 +66,7 @@
         @if (types() === null || !form()) {
           <div>@for (item of [1, 2, 3, 4, 5, 6]; track item) { <ui-skeleton height="2.75rem" radius="0.75rem" /> }</div>
         } @else if (typesError()) {
-          <p class="types-message">Violation types couldn't be loaded, so they can't be changed right now.</p>
+          <p class="types-message">{{ typesError() }} Violation types can't be changed right now.</p>
         } @else {
           <div>
             @for (type of types(); track type.id) {
@@ -95,7 +95,7 @@
         @if (types() === null || !form()) {
           <div class="rule-list">@for (item of [1, 2, 3, 4]; track item) { <ui-skeleton height="2.75rem" radius="0.75rem" /> }</div>
         } @else if (typesError()) {
-          <p class="types-message">Violation types couldn't be loaded, so fines can't be set right now.</p>
+          <p class="types-message">{{ typesError() }} Fines can't be set right now.</p>
         } @else {
           <div class="rule-list">
             @for (type of fineTypes(); track type.id) {

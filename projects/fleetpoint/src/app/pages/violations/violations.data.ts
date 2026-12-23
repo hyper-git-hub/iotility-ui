@@ -1,3 +1,16 @@
+import { ViolationType } from '../../shared/services/violations-api.service';
+
+/**
+ * A row's type as people read it. Some rows send the type's key ("Out_Zone") instead of its name, so
+ * the catalogue name is used when the value matches a key or name ("Out_Zone" → "Geozone Exit");
+ * anything else is shown with underscores as spaces.
+ */
+export function violationTypeName(value: string | null | undefined, types: readonly ViolationType[] = []): string {
+  const key = violationKey(value);
+  const match = key ? types.find((type) => type.key === key || violationKey(type.name) === key) : undefined;
+  return match?.name ?? String(value ?? '').replace(/_/g, ' ').trim();
+}
+
 /** Title Case for API enum values: "false_positive" → "False Positive", "dashcam" → "DashCam". */
 export function violationLabel(value: string | null | undefined): string {
   const key = violationKey(value);

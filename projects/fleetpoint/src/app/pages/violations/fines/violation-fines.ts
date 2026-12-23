@@ -9,6 +9,8 @@ import {
   Skeleton,
   TableColumn,
   TableRow,
+  Toaster,
+  apiErrorText,
 } from '@iotility/shared-ui';
 import { Subscription } from 'rxjs';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
@@ -17,9 +19,10 @@ import {
   FineStatus,
   FineSummary,
   ViolationRecord,
+  ViolationType,
   ViolationsApiService,
-  violationErrorText,
 } from '../../../shared/services/violations-api.service';
+import { violationTypeName } from '../violations.data';
 
 const PAGE_SIZE = 25;
 const NOT_AVAILABLE = '—';
@@ -68,6 +71,7 @@ function formatDate(value: string | null | undefined): string {
 export class ViolationFines {
   private readonly api = inject(ViolationsApiService);
   private readonly feedback = inject(FeedbackDialogBridgeService);
+  private readonly toast = inject(Toaster);
   /** The account currency from the user profile, for rows and tiles that don't send one. */
   private readonly accountCurrency = inject(MaintenanceApiService).currency;
   private readonly destroyRef = inject(DestroyRef);
@@ -89,6 +93,8 @@ export class ViolationFines {
   protected readonly busy = signal<ReadonlySet<string>>(new Set());
 
   protected readonly summary = signal<FineSummary | null>(null);
+  /** Type catalogue, for type names (rows may send the type's key). */
+  private readonly types = signal<ViolationType[]>([]);
   protected readonly summaryLoading = signal(true);
   protected readonly summaryError = signal(false);
 
@@ -116,7 +122,7 @@ export class ViolationFines {
       const status = String(record.fine_status ?? 'none').toLowerCase();
       return {
         id: record.id == null ? NOT_AVAILABLE : String(record.id),
-        type: record.violation_name?.trim() || record.violation_type || NOT_AVAILABLE,
+        type: violationTypeName(record.violation_name || record.violation_type, this.types()) || NOT_AVAILABLE,
         driver: record.driver_name || 'Unassigned',
         vehicle: record.vehicle_name || (record.vehicle != null ? String(record.vehicle) : NOT_AVAILABLE),
         timestamp: formatDate(record.event_generation_time),
@@ -155,6 +161,7 @@ export class ViolationFines {
   });
 
   constructor() {
+    this.api.getTypes().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (catalog) => this.types.set(catalog.types), error: () => undefined });
     this.load();
     this.loadSummary();
     this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
@@ -218,13 +225,7 @@ export class ViolationFines {
           this.load(true);
           this.loadSummary();
           this.api.summaryChanged.update((tick) => tick + 1);
-          void this.feedback.open({
-            type: 'success',
-            title: 'Fine updated',
-            message: `The fine for ${row['type']} was ${ACTION_TEXT[status].done}.`,
-            confirmText: 'Done',
-            showCancel: false,
-          });
+          this.toast.success('Fine updated', `The fine for ${row['type']} was ${ACTION_TEXT[status].done}.`);
         },
         error: (error) => {
           this.clearBusy(id);
@@ -234,12 +235,7 @@ export class ViolationFines {
   }
 
   private updateFailed(status: 'paid' | 'disputed' | 'waived', error: unknown): void {
-    void this.feedback.open({
-      type: 'error',
-      title: 'Unable to update fine',
-      message: violationErrorText(error, `The fine could not be ${ACTION_TEXT[status].done}. Please try again.`),
-      showCancel: false,
-    });
+    this.toast.danger('Unable to update fine', apiErrorText(error, `The fine could not be ${ACTION_TEXT[status].done}. Please try again.`));
   }
 
   private clearBusy(id: string): void {
@@ -288,7 +284,7 @@ export class ViolationFines {
         error: (error) => {
           this.records.set([]);
           this.total.set(0);
-          this.error.set(violationErrorText(error, 'Fines could not be loaded. Please try again.'));
+          this.error.set(apiErrorText(error, 'Fines could not be loaded. Please try again.'));
           this.loading.set(false);
         },
       });

@@ -7,6 +7,7 @@
     "start:host": "ng serve iotility",
     "start:remote": "ng serve fleetpoint",
     "start:twinscape": "ng serve twinscape",
+    "prestart:all": "node scripts/watch-shared-ui.mjs",
     "start:all": "concurrently --kill-others-on-fail --names fleetpoint,twinscape,iotility --prefix-colors magenta,yellow,cyan \"npm:start:remote\" \"npm:start:twinscape\" \"npm:start:host\"",
     "build": "npm run build:remote && npm run build:twinscape && npm run build:host",
     "build:host": "ng build iotility",

@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
 import { Observable, finalize, map, shareReplay, tap } from 'rxjs';
 import { ApiResponse } from './fleet-dashboard-api.service';
@@ -71,6 +71,8 @@ export interface ViolationMedia {
 /** GET /common/violation/types row. */
 export interface ViolationType {
   id: number;
+  /** Lowercase key, e.g. out_zone; some rows send it (as Out_Zone) in violation_name. */
+  key: string;
   name: string;
   severity: ViolationSeverity | null;
   category: string | null;
@@ -217,20 +219,6 @@ export function violationScopeParams(scope: ViolationScope, params = new HttpPar
   return params;
 }
 
-/** The reason a violation request failed: data.error on status 1001 (rely on status, not message). */
-export function violationErrorText(source: unknown, fallback = 'Something went wrong. Please try again.'): string {
-  const body = source instanceof HttpErrorResponse ? source.error : source;
-  const response = body as { status?: number; message?: string; data?: { error?: unknown } } | null;
-  const text = (error: unknown): string => {
-    if (typeof error === 'string') return error;
-    if (Array.isArray(error)) return error.map(text).filter(Boolean).join(' ');
-    if (error && typeof error === 'object') return Object.values(error).map(text).filter(Boolean).join(' ');
-    return '';
-  };
-  if (response && typeof response === 'object' && response.status === 1001) return text(response.data?.error) || fallback;
-  return fallback;
-}
-
 function num(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
   const parsed = typeof value === 'number' ? value : Number(String(value).replace(/[^0-9.-]/g, ''));
@@ -286,6 +274,7 @@ function normaliseTypes(data: unknown): ViolationTypeCatalog {
     const row = record(item) ?? {};
     return {
       id: num(row['id']) ?? 0,
+      key: String(row['key'] ?? ''),
       name: String(row['name'] ?? ''),
       severity: (row['severity'] as ViolationSeverity) ?? null,
       category: (row['category'] as string) ?? null,

@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
-import { Modal } from '@iotility/shared-ui';
+import { Modal, apiErrorText } from '@iotility/shared-ui';
 import { FeedbackDialogBridgeService } from './feedback-dialog-bridge.service';
 
 export interface FormSubmitOptions<T> {
@@ -36,15 +36,13 @@ export class FormFlowService {
     await modal.collapse();
     this.loading.set(options.loading);
     let response: T | null = null;
-    let message: string | undefined;
+    let failure: unknown;
     try {
       response = await firstValueFrom(request);
     } catch (error) {
-      const body = (error as { error?: { message?: string; detail?: string } })?.error;
-      message = body?.message ?? body?.detail;
+      failure = error;
     }
     const ok = response !== null && (options.ok ? options.ok(response) : Number(response.status) !== 1002);
-    if (response && !ok) message = response.message;
     this.loading.set(null);
     await new Promise((resolve) => setTimeout(resolve, LOADER_HANDOFF_MS));
     if (ok) {
@@ -52,7 +50,7 @@ export class FormFlowService {
       await this.feedback.open({ type: 'success', title: options.success.title, message: typeof success === 'function' ? success(response!) : success, showCancel: false });
       return response;
     }
-    await this.feedback.open({ type: 'error', title: options.failure.title, message: message || options.failure.message, showCancel: false });
+    await this.feedback.open({ type: 'error', title: options.failure.title, message: apiErrorText(response ?? failure, options.failure.message), showCancel: false });
     await modal.expand();
     return null;
   }

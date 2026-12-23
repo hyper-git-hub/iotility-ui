@@ -1,7 +1,10 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DataTable, DateTimePicker, Dropdown, DropdownOption, PageHeader, Skeleton, StatCardSkeleton, TabIndicator, TableColumn, TableRow, StatCard } from '@iotility/shared-ui';
-import { catchError, finalize, forkJoin, Observable, of } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { catchError, finalize, forkJoin, map, Observable, of } from 'rxjs';
+import { ViolationsApiService } from '../../../shared/services/violations-api.service';
+import { violationTypeName } from '../../violations/violations.data';
 import { ProgressBar } from '../../../shared/progress-bar/progress-bar';
 import { DriverApiService, DriverGroup, DriverRecord } from '../../../shared/services/driver-api.service';
 import { AllocationForm } from '../allocation-form/allocation-form';
@@ -64,6 +67,11 @@ export class DriverDetail implements OnInit {
     return shift ? `${state} · ${shift}` : state;
   });
   private readonly driverApi = inject(DriverApiService);
+  /** Type catalogue, for violation names (rows may send the type's key, e.g. In_Zone). */
+  private readonly violationTypes = toSignal(
+    inject(ViolationsApiService).getTypes().pipe(map((catalog) => catalog.types), catchError(() => of([]))),
+    { initialValue: [] },
+  );
   protected readonly cards = signal<DashboardCard[]>([]);
   /** Every driver card, in display order. The cards endpoint returns only the ones it has values for. */
   private readonly cardCatalogue = signal<DashboardCardSetting[]>([]);
@@ -358,7 +366,8 @@ export class DriverDetail implements OnInit {
     );
   }
   protected violationLabel(row: DriverViolationRecord): string {
-    return this.text(row['violation_name'] ?? row['violation_type'] ?? row['name'] ?? row['type']);
+    const value = row['violation_name'] ?? row['violation_type'] ?? row['name'] ?? row['type'];
+    return this.text(typeof value === 'string' ? violationTypeName(value, this.violationTypes()) : value);
   }
   protected violationVehicle(row: DriverViolationRecord): string {
     return this.text(row['vehicle_name'] ?? row['vehicle_registration'] ?? row['registration'] ?? row['vehicle']);

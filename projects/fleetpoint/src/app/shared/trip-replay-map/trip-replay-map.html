@@ -3,7 +3,9 @@
   <app-map-controls
     class="overlay-controls"
     [zoomOnly]="true"
+    [showRecenter]="recenterVisible()"
     (zoomIn)="zoomIn()"
     (zoomOut)="zoomOut()"
+    (recenter)="recenter()"
   />
 </div>

@@ -1,7 +1,7 @@
 import { AnimationCallbackEvent, Component, computed, inject, signal } from '@angular/core';
-import { Skeleton, SmoothHeight } from '@iotility/shared-ui';
+import { Skeleton, SmoothHeight, apiErrorText } from '@iotility/shared-ui';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
-import { ReviewStatus, violationErrorText } from '../../../shared/services/violations-api.service';
+import { ReviewStatus } from '../../../shared/services/violations-api.service';
 import {
   DashcamEvent,
   NOT_AVAILABLE,
@@ -133,7 +133,7 @@ export class DashcamReviewQueue {
     void this.feedback.open({
       type: 'error',
       title: `${action} not saved`,
-      message: violationErrorText(error, 'The review could not be saved. Please try again.'),
+      message: apiErrorText(error, 'The review could not be saved. Please try again.'),
       confirmText: 'Close',
       showCancel: false,
     });

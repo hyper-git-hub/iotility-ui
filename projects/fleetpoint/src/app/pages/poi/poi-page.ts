@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { lingerWhileClosing, PageHeader, Skeleton, SmoothHeight, StatCard, Tooltip } from '@iotility/shared-ui';
+import { apiErrorText, lingerWhileClosing, PageHeader, Skeleton, SmoothHeight, StatCard, Tooltip } from '@iotility/shared-ui';
 import { Subscription, catchError, debounceTime, distinctUntilChanged, forkJoin, map, of } from 'rxjs';
 import { FeedbackDialogBridgeService } from '../../shared/services/feedback-dialog-bridge.service';
 import {
@@ -197,9 +197,9 @@ function toPoiVisit(visit: PoiVisitRecord): PoiVisit {
   };
 }
 
-/** The API body of a failed request: the HTTP error's body, or a non-1000 response thrown by the service. */
-function errorBody(error: unknown): { status?: number; message?: string } | undefined {
-  return error instanceof HttpErrorResponse ? error.error ?? undefined : error as { status?: number; message?: string };
+/** The API's status code for a failed request: in the HTTP error's body, or on a non-1000 response the service threw. */
+function errorStatus(error: unknown): number | undefined {
+  return ((error instanceof HttpErrorResponse ? error.error : error) as { status?: number } | null)?.status;
 }
 
 /** Lucide icon paths from the `main` branch POI card (Clock, Users, MapPin, ShieldCheck, ChevronDown). */
@@ -395,12 +395,11 @@ export class PoiPage {
       this.api.changed();
     };
     this.api.delete(poi.recordId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (response) => response.status === POI_STATUS.deleted ? removed() : failed(response.message),
+      next: (response) => response.status === POI_STATUS.deleted ? removed() : failed(apiErrorText(response)),
       error: (error: unknown) => {
-        const body = errorBody(error);
         // Already deleted elsewhere: the outcome the user asked for, so just refresh.
-        if (body?.status === POI_STATUS.notFound) return removed();
-        failed(body?.message);
+        if (errorStatus(error) === POI_STATUS.notFound) return removed();
+        failed(apiErrorText(error));
       },
     });
   }
@@ -465,7 +464,7 @@ export class PoiPage {
   }
 
   private loadFailed(title: string, fallback: string, error: unknown): void {
-    void this.feedback.open({ type: 'error', title, message: errorBody(error)?.message || fallback, showCancel: false });
+    void this.feedback.open({ type: 'error', title, message: apiErrorText(error, fallback), showCancel: false });
   }
   protected typeIconPaths(type: string): string[] {
     return POI_TYPE_CONFIG.find((config) => config.id === type)?.paths ?? POI_TYPE_CONFIG[8].paths;

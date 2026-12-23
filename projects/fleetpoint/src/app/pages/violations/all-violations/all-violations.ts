@@ -14,6 +14,8 @@ import {
   Skeleton,
   TableColumn,
   TableRow,
+  Toaster,
+  apiErrorText,
 } from '@iotility/shared-ui';
 import {
   ViolationsApiService,
@@ -23,15 +25,15 @@ import {
   ViolationMapPoint,
   ViolationMedia,
   ViolationScope,
+  ViolationType,
   ViolationTypeCatalog,
   ReviewStatus,
   FineStatus,
   violationDateRange,
-  violationErrorText,
 } from '../../../shared/services/violations-api.service';
 import { MaintenanceApiService } from '../../../shared/services/maintenance-api.service';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
-import { formatViolationMoney, violationKey, violationLabel } from '../violations.data';
+import { formatViolationMoney, violationKey, violationLabel, violationTypeName } from '../violations.data';
 import { ViolationMap } from './violation-map';
 
 export const VIOLATION_ICON: Record<string, string> = {
@@ -119,6 +121,17 @@ interface CachedPage {
   at: number;
 }
 
+/** Toast title once a review or fine action is saved. */
+const ACTION_DONE: Partial<Record<ReviewStatus | FineStatus, string>> = {
+  acknowledged: 'Marked as reviewed',
+  confirmed: 'Fine raised',
+  false_positive: 'Marked as false positive',
+  paid: 'Fine marked as paid',
+  disputed: 'Fine disputed',
+  waived: 'Fine waived',
+};
+const DETAIL_FAILED = "This violation's details could not be loaded.";
+
 @Component({
   selector: 'app-all-violations',
   imports: [DataTable, DataTableBottomPanel, DataTableCellTemplate, DataTableSkeleton, FilterBar, Skeleton, ViolationMap],
@@ -169,6 +182,7 @@ export class AllViolations implements OnInit, OnDestroy {
   protected readonly mapCappedTotal = signal<number | null>(null);
   /** Loading state of the details of a map point picked outside the loaded page. */
   protected readonly detailState = signal<'idle' | 'loading' | 'error'>('idle');
+  protected readonly detailError = signal('');
   /** Which camera of the selected violation's footage is shown. */
   protected readonly mediaIndex = signal(0);
   /** Map set + the current list page, so a selected row is always on the map. */
@@ -213,10 +227,13 @@ export class AllViolations implements OnInit, OnDestroy {
   private detailSubscription?: Subscription;
   /** Full records fetched for map points, so re-selecting one is instant (cleared on reload). */
   private readonly detailCache = new Map<string, ViolationDisplay>();
+  /** Type catalogue, for type names (rows may send the type's key). */
+  private types: ViolationType[] = [];
 
   /** The account's currency, for fines the server sends without one. */
   private readonly accountCurrency = inject(MaintenanceApiService).currency;
   private readonly feedback = inject(FeedbackDialogBridgeService);
+  private readonly toast = inject(Toaster);
   /** The details panel's review or fine action that is saving, so its buttons wait. */
   protected readonly acting = signal<string | null>(null);
   private actionSubscription?: Subscription;
@@ -310,6 +327,7 @@ export class AllViolations implements OnInit, OnDestroy {
       next: (record) => {
         if (this.selected()?.id !== item.id) return;
         if (!record) {
+          this.detailError.set(DETAIL_FAILED);
           this.detailState.set('error');
           return;
         }
@@ -324,8 +342,10 @@ export class AllViolations implements OnInit, OnDestroy {
         this.selected.set(full);
         this.detailState.set('idle');
       },
-      error: () => {
-        if (this.selected()?.id === item.id) this.detailState.set('error');
+      error: (error: unknown) => {
+        if (this.selected()?.id !== item.id) return;
+        this.detailError.set(apiErrorText(error, DETAIL_FAILED));
+        this.detailState.set('error');
       },
     });
   }
@@ -373,7 +393,7 @@ export class AllViolations implements OnInit, OnDestroy {
     this.runAction(item, status, this.api.updateFine([item.id], status), 'Unable to update fine');
   }
 
-  private runAction(item: ViolationDisplay, action: string, request: Observable<{ status?: number | string } | null>, errorTitle: string): void {
+  private runAction(item: ViolationDisplay, action: ReviewStatus | FineStatus, request: Observable<{ status?: number | string } | null>, errorTitle: string): void {
     this.acting.set(action);
     this.actionSubscription?.unsubscribe();
     this.actionSubscription = request
@@ -391,24 +411,17 @@ export class AllViolations implements OnInit, OnDestroy {
           const updated = record ? { ...this.mapRecord(record), id: item.id, latitude: item.latitude, longitude: item.longitude } : item;
           this.replaceViolation(updated);
           this.api.summaryChanged.update((tick) => tick + 1);
-          if (action === 'confirmed' && updated.fine == null) {
-            void this.feedback.open({
-              type: 'warning',
-              title: 'Confirmed without a fine',
-              message: `No fine amount is set for ${item.type} in Configuration, so no fine was raised.`,
-              confirmText: 'OK',
-              showCancel: false,
-            });
+          if (action === 'confirmed' && record && updated.fine == null) {
+            this.toast.warning('Confirmed without a fine', `No fine amount is set for ${item.type} in Configuration, so no fine was raised.`);
+          } else {
+            // Without the re-read row there is no telling whether a fine was raised.
+            const done = action === 'confirmed' && !record ? 'Violation confirmed' : (ACTION_DONE[action] ?? 'Violation updated');
+            this.toast.success(done, `${item.type} · ${item.driver}, ${item.vehicle}`);
           }
         },
         error: (error) => {
           this.acting.set(null);
-          void this.feedback.open({
-            type: 'error',
-            title: errorTitle,
-            message: violationErrorText(error, 'The change could not be saved. Please try again.'),
-            showCancel: false,
-          });
+          this.toast.danger(errorTitle, apiErrorText(error, 'The change could not be saved. Please try again.'));
         },
       });
   }
@@ -644,6 +657,7 @@ export class AllViolations implements OnInit, OnDestroy {
   /** Option lists from the type catalogue (null when it failed to load: no options). */
   private applyCatalog(catalog: ViolationTypeCatalog | null): void {
     if (!catalog) return;
+    this.types = catalog.types;
     this.categoryOptions.set(filterOptions('All Categories', catalog.categories));
     this.severityOptions.set(filterOptions('All Severity', catalog.severities));
     this.sourceOptions.set(filterOptions('All Sources', catalog.sources));
@@ -710,7 +724,7 @@ export class AllViolations implements OnInit, OnDestroy {
   }
 
   private mapRecord(record: ApiViolation): ViolationDisplay {
-    const type = record.violation_name?.trim() || this.displayType(record.violation_type);
+    const type = violationTypeName(record.violation_name, this.types) || this.displayType(record.violation_type);
     const speedKph = Number(record.speed) || 0;
     // The API sends threshold on every type, but it is a speed limit: only meaningful for Speed.
     const thresholdKph = this.typeKey(record.violation_type) === 'Speed' ? Number(record.threshold) || 0 : 0;

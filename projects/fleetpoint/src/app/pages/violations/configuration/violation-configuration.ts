@@ -1,6 +1,6 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { DateTimePicker, Dropdown, DropdownOption, Skeleton } from '@iotility/shared-ui';
+import { DateTimePicker, Dropdown, DropdownOption, Skeleton, Toaster, apiErrorText } from '@iotility/shared-ui';
 import { Subscription, catchError, of } from 'rxjs';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
 import { RoutesApiService } from '../../../shared/services/routes-api.service';
@@ -9,7 +9,6 @@ import {
   ViolationConfig,
   ViolationType,
   ViolationsApiService,
-  violationErrorText,
 } from '../../../shared/services/violations-api.service';
 
 /** The dropdown id of the account-wide settings (GET/PUT /violation/config without fleet_id). */
@@ -82,6 +81,7 @@ function timeOf(value: unknown): string {
 export class ViolationConfiguration {
   private readonly api = inject(ViolationsApiService);
   private readonly feedback = inject(FeedbackDialogBridgeService);
+  private readonly toast = inject(Toaster);
   private readonly destroyRef = inject(DestroyRef);
   private request?: Subscription;
 
@@ -112,7 +112,7 @@ export class ViolationConfiguration {
 
   /** Violation types for the toggles; null while loading, [] when the list couldn't be loaded. */
   protected readonly types = signal<ViolationType[] | null>(null);
-  protected readonly typesError = signal(false);
+  protected readonly typesError = signal('');
 
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
@@ -179,12 +179,12 @@ export class ViolationConfiguration {
       .subscribe({
         next: (catalog) => {
           this.types.set(catalog.types.filter((type) => type.id));
-          this.typesError.set(false);
+          this.typesError.set('');
           this.fillActiveTypes();
         },
-        error: () => {
+        error: (error: unknown) => {
           this.types.set([]);
-          this.typesError.set(true);
+          this.typesError.set(apiErrorText(error, 'Violation types could not be loaded.'));
         },
       });
     this.load();
@@ -284,13 +284,7 @@ export class ViolationConfiguration {
             this.loadedConfig.set(config);
             this.initial.set(this.form());
           }
-          void this.feedback.open({
-            type: 'success',
-            title: 'Configuration saved',
-            message: `Violation settings for ${label} were saved.`,
-            confirmText: 'Done',
-            showCancel: false,
-          });
+          this.toast.success('Configuration saved', `Violation settings for ${label} were saved.`);
         },
         error: (error) => {
           this.saving.set(false);
@@ -300,12 +294,7 @@ export class ViolationConfiguration {
   }
 
   private saveFailed(error: unknown): void {
-    void this.feedback.open({
-      type: 'error',
-      title: 'Unable to save configuration',
-      message: violationErrorText(error, 'The configuration could not be saved. Please try again.'),
-      showCancel: false,
-    });
+    this.toast.danger('Unable to save configuration', apiErrorText(error, 'The configuration could not be saved. Please try again.'));
   }
 
   private patch(changes: Partial<ConfigForm>): void {
@@ -323,7 +312,7 @@ export class ViolationConfiguration {
       .getConfig(fleetId)
       .pipe(
         catchError((error) => {
-          this.error.set(violationErrorText(error, 'The configuration could not be loaded. Please try again.'));
+          this.error.set(apiErrorText(error, 'The configuration could not be loaded. Please try again.'));
           return of(null);
         }),
         takeUntilDestroyed(this.destroyRef),

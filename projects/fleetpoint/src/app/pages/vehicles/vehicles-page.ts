@@ -1,8 +1,9 @@
 import { PluralPipe } from '@iotility/shared-ui';
-import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { BlockingLoader, DataTable, DataTableSkeleton, DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown, PageHeader, Skeleton, SmoothHeight, StatusBadge, TableAction, TableColumn, TableRow } from '@iotility/shared-ui';
-import { finalize, forkJoin } from 'rxjs';
+import { distinctUntilChanged, finalize, forkJoin, map } from 'rxjs';
 import { ProgressBar } from '../../shared/progress-bar/progress-bar';
 import {
   InventoryOption,
@@ -108,6 +109,10 @@ export class VehiclesPage implements OnInit {
       disabled: this.optionsLoading() || this.loading(),
     },
   ]);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  /** Only vehicles in alert, from `?status=alert` (the dashboard's Actions Needed Today links here). */
+  protected readonly alertOnly = signal(false);
   protected readonly offset = signal(0);
   protected readonly limit = 10;
   protected readonly tableActions: TableAction[] = ['map', 'history', 'edit', 'delete'];
@@ -125,7 +130,12 @@ export class VehiclesPage implements OnInit {
     { key: 'actions', label: 'Actions', type: 'actions' },
   ];
   protected readonly columnLabels = this.columns.map((column) => column.label);
-  protected readonly vehicles = computed<TableRow[]>(() => this.records().map((vehicle) => ({
+  /** The vehicles on the current page: the API pages the full list, the alert list is paged here. */
+  private readonly pageRecords = computed(() =>
+    this.alertOnly() ? this.records().slice(this.offset(), this.offset() + this.limit) : this.records(),
+  );
+  protected readonly tableTotal = computed(() => (this.alertOnly() ? this.records().length : this.total()));
+  protected readonly vehicles = computed<TableRow[]>(() => this.pageRecords().map((vehicle) => ({
     id: vehicle.id,
     // The vehicle type's icon (car, van, truck…) rather than a photo, so the list reads by type.
     image: this.vehicleImage(vehicle.vehicle_type_image),
@@ -192,20 +202,37 @@ export class VehiclesPage implements OnInit {
         this.vehicleTypeOptions.set(vehicleTypes.data?.data ?? []);
       },
     });
-    this.loadVehicles();
+    // Emits on arrival too, so this is also the first load.
+    this.route.queryParamMap
+      .pipe(
+        map((params) => params.get('status') === 'alert'),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((alertOnly) => {
+        this.alertOnly.set(alertOnly);
+        this.offset.set(0);
+        this.loadVehicles();
+      });
   }
 
   protected loadVehicles(showLoader = true): void {
     if (showLoader) this.loading.set(true);
     this.error.set('');
-    this.api.getVehicles(this.filters()).pipe(finalize(() => {
+    const alertOnly = this.alertOnly();
+    const filters = this.filters();
+    const request = alertOnly ? this.api.getAlertVehicles(filters) : this.api.getVehicles(filters);
+    request.pipe(finalize(() => {
       if (showLoader) {
         this.loading.set(false);
         this.hasLoaded.set(true);
       }
     })).subscribe({
       next: (response) => {
+        // The alert filter changed while this was loading; the newer request fills the table.
+        if (alertOnly !== this.alertOnly()) return;
         this.records.set(response.data?.data ?? []);
+        if (alertOnly && this.offset() >= this.records().length) this.offset.set(0);
         this.total.set(response.data?.count ?? 0);
         this.statusCounts.set(response.data?.status_counts ?? null);
         this.alertVehicles.set(Array.isArray(response.data?.alert_vehicles) ? response.data.alert_vehicles : null);
@@ -214,6 +241,8 @@ export class VehiclesPage implements OnInit {
       error: (response) => {
         const message = response.error?.message || 'Vehicle inventory could not be loaded.';
         this.error.set(message);
+        // Never leave unfiltered vehicles under the alert list's title.
+        if (this.alertOnly()) this.records.set([]);
         void this.feedback.open({ type: 'error', title: 'Unable to load vehicles', message, confirmText: 'Close', showCancel: false });
       },
     });
@@ -222,7 +251,17 @@ export class VehiclesPage implements OnInit {
   protected resetFilters(): void {
     this.search.set(''); this.fleetId.set(''); this.categoryId.set(''); this.vehicleTypeId.set(''); this.offset.set(0);
     this.loadCategories();
-    this.loadVehicles();
+    if (this.alertOnly()) this.toggleAlertOnly();
+    else this.loadVehicles();
+  }
+  /** Kept in the URL, so Back from a vehicle returns to the same list. The change reloads the table. */
+  protected toggleAlertOnly(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { status: this.alertOnly() ? null : 'alert' },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
   protected updateSearch(event: Event): void { this.search.set((event.target as HTMLInputElement).value); }
   protected tableSearchChanged(value: string): void {
@@ -283,7 +322,10 @@ export class VehiclesPage implements OnInit {
     else if (event.id === 'category') this.selectCategory(event.option);
     else if (event.id === 'vehicleType') this.selectVehicleType(event.option);
   }
-  protected goToPage(page: number): void { this.offset.set((page - 1) * this.limit); this.loadVehicles(); }
+  protected goToPage(page: number): void {
+    this.offset.set((page - 1) * this.limit);
+    if (!this.alertOnly()) this.loadVehicles();
+  }
 
   protected openCreateForm(): void { this.selectedVehicle.set(null); this.formOpen.set(true); }
   protected closeForm(): void { this.formOpen.set(false); this.selectedVehicle.set(null); }

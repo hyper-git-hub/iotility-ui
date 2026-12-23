@@ -1,9 +1,8 @@
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DateTimePicker, Dropdown, DropdownOption, Modal } from '@iotility/shared-ui';
+import { DateTimePicker, Dropdown, DropdownOption, Modal, Toaster, apiErrorText } from '@iotility/shared-ui';
 import { catchError, of, startWith } from 'rxjs';
-import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
 import { FormFlowService } from '../../../shared/services/form-flow.service';
 import { MaintenanceApiService } from '../../../shared/services/maintenance-api.service';
 import {
@@ -11,7 +10,6 @@ import {
   ViolationSeverity,
   ViolationType,
   ViolationsApiService,
-  violationErrorText,
 } from '../../../shared/services/violations-api.service';
 
 function titleCase(value: string): string {
@@ -38,7 +36,7 @@ export class ManualViolationForm {
   readonly created = output<void>();
   private readonly modal = viewChild.required(Modal);
   private readonly flow = inject(FormFlowService);
-  private readonly feedback = inject(FeedbackDialogBridgeService);
+  private readonly toast = inject(Toaster);
   private readonly api = inject(ViolationsApiService);
   private readonly maintenanceApi = inject(MaintenanceApiService);
   private readonly destroyRef = inject(DestroyRef);
@@ -161,12 +159,12 @@ export class ManualViolationForm {
         next: (response) => {
           const status = Number(response?.status);
           if (status === 1001 || status === 1002) {
-            this.failed(status === 1002 && response?.message ? response.message : violationErrorText(response, 'The violation could not be added. Please try again.'));
+            this.failed(apiErrorText(response, 'The violation could not be added. Please try again.'));
             return;
           }
           void this.succeeded(type?.name ?? 'The violation');
         },
-        error: (error) => this.failed(violationErrorText(error, 'The violation could not be added. Please try again.')),
+        error: (error) => this.failed(apiErrorText(error, 'The violation could not be added. Please try again.')),
       });
   }
 
@@ -188,13 +186,7 @@ export class ManualViolationForm {
     this.saving.set(false);
     this.reset();
     this.created.emit();
-    void this.feedback.open({
-      type: 'success',
-      title: 'Violation added',
-      message: driver ? `${name} was recorded against ${driver}.` : `${name} was recorded.`,
-      confirmText: 'Done',
-      showCancel: false,
-    });
+    this.toast.success('Violation added', driver ? `${name} was recorded against ${driver}.` : `${name} was recorded.`);
   }
 
   private loadLookups(): void {
@@ -219,7 +211,7 @@ export class ManualViolationForm {
         },
         error: (error) => {
           this.types.set([]);
-          this.error.set(violationErrorText(error, 'Violation types could not be loaded. Close the form and try again.'));
+          this.error.set(apiErrorText(error, 'Violation types could not be loaded. Close the form and try again.'));
         },
       });
   }

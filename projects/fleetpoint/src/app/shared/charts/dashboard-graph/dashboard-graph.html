@@ -9,12 +9,18 @@
     @if (actionItems().length) {
       <div class="action-list">
       @for (item of actionItems(); track item.title) {
-        <div class="action-row">
+        <!-- Without a link the anchor has no href, so it isn't focusable or clickable. -->
+        <a
+          class="action-row"
+          [class.clickable]="item.link"
+          [routerLink]="item.link?.path ?? null"
+          [queryParams]="item.link?.queryParams"
+        >
           <i [class]="'action-icon ' + item.tone">{{ item.icon }}</i>
           <p><strong>{{ item.title }}</strong><small>{{ item.detail }}</small></p>
           <em [class]="'priority ' + item.priority">{{ item.priority }}</em>
-          <b aria-hidden="true">›</b>
-        </div>
+          @if (item.link) { <b aria-hidden="true">›</b> }
+        </a>
       }
       </div>
     } @else {

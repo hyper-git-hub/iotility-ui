@@ -1,4 +1,4 @@
-import { Skeleton } from '@iotility/shared-ui';
+import { Skeleton, apiErrorText } from '@iotility/shared-ui';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin } from 'rxjs';
@@ -33,8 +33,8 @@ export class MaintenanceWorkshops {
     const confirmed=await this.feedback.open({type:'warning',title:'Delete workshop?',message:`${item.name} will be permanently deleted.`,confirmText:'Delete',cancelText:'Cancel',showCancel:true});
     if(!confirmed)return;
     this.api.deleteWorkshop(item.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next:response=>response.status===1002?void this.feedback.open({type:'error',title:'Unable to delete',message:response.message||'The workshop could not be deleted.',showCancel:false}):this.api.changed(),
-      error:()=>void this.feedback.open({type:'error',title:'Unable to delete',message:'The workshop could not be deleted. Please try again.',showCancel:false}),
+      next:response=>response.status===1002?void this.feedback.open({type:'error',title:'Unable to delete',message:apiErrorText(response,'The workshop could not be deleted. Please try again.'),showCancel:false}):this.api.changed(),
+      error:(error:unknown)=>void this.feedback.open({type:'error',title:'Unable to delete',message:apiErrorText(error,'The workshop could not be deleted. Please try again.'),showCancel:false}),
     });
   }
 

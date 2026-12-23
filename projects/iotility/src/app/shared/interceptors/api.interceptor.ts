@@ -1,22 +1,13 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { secureStorage } from '@iotility/shared-ui';
-import { catchError, retry, throwError, timer } from 'rxjs';
+import { apiErrorText, secureStorage } from '@iotility/shared-ui';
+import { catchError, from, retry, switchMap, throwError, timer } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthSessionService } from '../services/auth-session.service';
 import { FeedbackDialogService } from '../services/feedback-dialog.service';
 
 let handlingInvalidSession = false;
-
-// Gateway outages (502/503/504), server faults and unreachable backends
-// (status 0) are surfaced as one friendly message. Page handlers everywhere
-// read `response.error?.message`, so rewriting the error body here — in the
-// single place every platform API call flows through — makes the whole app
-// report the outage instead of misleading feature-specific failures such as
-// "Vehicles could not be loaded." when the backend is actually down.
-const SERVICE_UNAVAILABLE_MESSAGE =
-  'The backend service is temporarily unavailable. Please try again in a few minutes.';
 
 // Transient statuses that can be retried safely: Cloudflare edge/origin
 // timeouts (520–527, notably 522 Connection Timed Out, 524 Origin Timeout),
@@ -27,31 +18,37 @@ const TRANSIENT_STATUSES = new Set([
 const RETRY_COUNT = 2;
 const RETRY_BASE_DELAY_MS = 800;
 
-const isServiceOutage = (error: HttpErrorResponse): boolean =>
-  error.status === 0 || error.status >= 500;
-
-const withUnavailableMessage = (error: HttpErrorResponse): HttpErrorResponse => {
-  const body = error.error;
-  // Blob/string bodies (file downloads, HTML error pages from a gateway)
-  // can't carry a usable message, so swap in a fresh JSON body; object bodies
-  // keep all their fields with only `message` overridden.
-  if (body === null || body === undefined || typeof body === 'string' || body instanceof Blob) {
-    return new HttpErrorResponse({
-      error: { message: SERVICE_UNAVAILABLE_MESSAGE },
-      headers: error.headers,
-      status: error.status,
-      statusText: error.statusText,
-      url: error.url ?? undefined,
-    });
+/** Requests for a file get their JSON error bodies as a blob too; anything else passes through. */
+async function readBlob(body: unknown): Promise<unknown> {
+  if (!(body instanceof Blob)) return body;
+  const text = await body.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
   }
-  return new HttpErrorResponse({
-    error: { ...body, message: SERVICE_UNAVAILABLE_MESSAGE },
+}
+
+/**
+ * Pages everywhere show `response.error?.message`, so the text to show is put there once, here: the backend's
+ * own words when it sent any, whatever shape they came in, else a plain "Something went wrong".
+ */
+function withMessage(error: HttpErrorResponse, body: unknown): HttpErrorResponse {
+  const init = {
     headers: error.headers,
     status: error.status,
     statusText: error.statusText,
     url: error.url ?? undefined,
-  });
-};
+  };
+  const message = apiErrorText(new HttpErrorResponse({ ...init, error: body }));
+  const fields = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+  return new HttpErrorResponse({ ...init, error: { ...fields, message } });
+}
+
+const rethrowWithMessage = (error: HttpErrorResponse) =>
+  error.error instanceof Blob
+    ? from(readBlob(error.error)).pipe(switchMap((body) => throwError(() => withMessage(error, body))))
+    : throwError(() => withMessage(error, error.error));
 
 export const apiInterceptor: HttpInterceptorFn = (request, next) => {
   const router = inject(Router);
@@ -70,7 +67,7 @@ export const apiInterceptor: HttpInterceptorFn = (request, next) => {
       request.clone({
         headers: request.headers.set('consumer-app-secret', environment.cobConsumerAppSecret),
       }),
-    );
+    ).pipe(catchError(rethrowWithMessage));
   }
 
   const token = secureStorage.get('userMS-token') || secureStorage.get('token');
@@ -120,7 +117,7 @@ export const apiInterceptor: HttpInterceptorFn = (request, next) => {
           });
         }
       }
-      return throwError(() => (isServiceOutage(error) ? withUnavailableMessage(error) : error));
+      return rethrowWithMessage(error);
     }),
   );
 };

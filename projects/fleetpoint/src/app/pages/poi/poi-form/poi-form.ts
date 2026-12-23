@@ -1,7 +1,7 @@
 import { Component, DestroyRef, OnChanges, SimpleChanges, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Dropdown, DropdownOption, Skeleton, SmoothHeight, Modal } from '@iotility/shared-ui';
+import { Dropdown, DropdownOption, Skeleton, SmoothHeight, Modal, apiErrorText } from '@iotility/shared-ui';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
 import { FormFlowService } from '../../../shared/services/form-flow.service';
 import {
@@ -227,9 +227,9 @@ export class PoiForm implements OnChanges {
     this.typesLoading.set(true);
     this.api.types().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (types) => { this.types.set(types); this.typesLoading.set(false); },
-      error: () => {
+      error: (error: unknown) => {
         this.typesLoading.set(false);
-        void this.feedback.open({ type: 'error', title: 'Unable to load POI types', message: 'The POI types could not be loaded. Close the form and try again.', showCancel: false });
+        void this.feedback.open({ type: 'error', title: 'Unable to load POI types', message: apiErrorText(error, 'The POI types could not be loaded. Close the form and try again.'), showCancel: false });
       },
     });
   }

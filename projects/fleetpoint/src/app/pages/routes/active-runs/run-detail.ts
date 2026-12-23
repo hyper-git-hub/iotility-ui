@@ -1,9 +1,9 @@
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DateTimePicker, Skeleton, Modal } from '@iotility/shared-ui';
+import { DateTimePicker, Skeleton, Modal, apiErrorText } from '@iotility/shared-ui';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
 import { FormFlowService } from '../../../shared/services/form-flow.service';
-import { ROUTE_OK, RouteRunDetail, RoutesApiService, RunStopStatus, routeErrorText } from '../../../shared/services/routes-api.service';
+import { ROUTE_OK, RouteRunDetail, RoutesApiService, RunStopStatus } from '../../../shared/services/routes-api.service';
 import { NOT_AVAILABLE, dispatchLabel, formatDateTime, percent, runStatus, toPickerValue, toUtcDateTime } from '../routes.data';
 
 /** Statuses of a run that hasn't finished: its description and end time can still change. */
@@ -127,7 +127,7 @@ export class RunDetail {
         this.end.set(run.end_date ? toPickerValue(run.end_date) : '');
       },
       error: (error: unknown) => {
-        void this.feedback.open({ type: 'error', title: 'Unable to open run', message: routeErrorText(error) ?? 'The run could not be loaded.', showCancel: false });
+        void this.feedback.open({ type: 'error', title: 'Unable to open run', message: apiErrorText(error, 'The run could not be loaded.'), showCancel: false });
         this.closed.emit();
       },
     });

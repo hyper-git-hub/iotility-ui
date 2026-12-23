@@ -1,11 +1,11 @@
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { DateTimePicker, Dropdown, DropdownOption, Skeleton } from '@iotility/shared-ui';
+import { DateTimePicker, Dropdown, DropdownOption, Skeleton, apiErrorText } from '@iotility/shared-ui';
 import { Subscription, catchError, map, of } from 'rxjs';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
 import { JobsApiService } from '../../../shared/services/jobs-api.service';
-import { DispatchAvailability, DispatchMode, DispatchPayload, DispatchSuggestion, ROUTE_OK, RouteApiRecord, RoutesApiService, routeErrorText } from '../../../shared/services/routes-api.service';
+import { DispatchAvailability, DispatchMode, DispatchPayload, DispatchSuggestion, ROUTE_OK, RouteApiRecord, RoutesApiService } from '../../../shared/services/routes-api.service';
 import { NOT_AVAILABLE, routeCode, toPickerValue, toUtcDateTime } from '../routes.data';
 
 /** A row of the right-hand panel: an available vehicle, or a suggested vehicle and driver pair. */
@@ -88,7 +88,7 @@ export class RouteDispatch {
         void this.feedback.open({type:'success',title:'Route dispatched',message:`${route.name} is scheduled${assigned}.`,showCancel:false});
         this.route.set('');this.driver.set('');this.vehicle.set('');this.job.set('');this.start.set('');this.end.set('');this.api.notifyChanged();
       },
-      error:(error:unknown)=>{this.saving.set(false);failed(routeErrorText(error));},
+      error:(error:unknown)=>{this.saving.set(false);failed(apiErrorText(error));},
     });
   }
 
@@ -119,7 +119,7 @@ export class RouteDispatch {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next:suggestions=>this.suggestions.set(suggestions),
-        error:(error:unknown)=>{this.suggestions.set([]);void this.feedback.open({type:'error',title:'Unable to load suggestions',message:routeErrorText(error)??'Suggestions could not be loaded.',showCancel:false});},
+        error:(error:unknown)=>{this.suggestions.set([]);void this.feedback.open({type:'error',title:'Unable to load suggestions',message:apiErrorText(error,'Suggestions could not be loaded.'),showCancel:false});},
       });
   }
 }

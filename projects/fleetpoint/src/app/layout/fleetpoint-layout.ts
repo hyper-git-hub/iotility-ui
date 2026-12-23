@@ -1,6 +1,6 @@
 import { Component, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { BlockingLoader, PAGE_TRAIL } from '@iotility/shared-ui';
+import { BlockingLoader, PAGE_TRAIL, ToasterOutlet } from '@iotility/shared-ui';
 import { FormFlowService } from '../shared/services/form-flow.service';
 import { FullscreenUiService } from '../shared/services/fullscreen-ui.service';
 import { FleetpointHeader } from './header/fleetpoint-header';
@@ -13,7 +13,7 @@ const SIDEBAR_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)';
 
 @Component({
   selector: 'app-fleetpoint-layout',
-  imports: [BlockingLoader, FleetpointHeader, FleetpointSidebar, RouterOutlet],
+  imports: [BlockingLoader, FleetpointHeader, FleetpointSidebar, RouterOutlet, ToasterOutlet],
   templateUrl: './fleetpoint-layout.html',
   styleUrl: './fleetpoint-layout.css',
   // Every page's ui-page-header builds its breadcrumb from the sidebar menu.

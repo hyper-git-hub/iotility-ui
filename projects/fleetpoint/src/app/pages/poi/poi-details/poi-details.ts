@@ -1,6 +1,6 @@
 import { Component, DestroyRef, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Skeleton, Drawer } from '@iotility/shared-ui';
+import { Skeleton, Drawer, apiErrorText } from '@iotility/shared-ui';
 import { Subscription, catchError, of } from 'rxjs';
 import { GeozonesApiService } from '../../../shared/services/geozones-api.service';
 import {
@@ -106,7 +106,7 @@ export class PoiDetails {
   protected readonly visitCount = signal(0);
   protected readonly visitsLoading = signal(false);
   protected readonly loadingMore = signal(false);
-  protected readonly visitsFailed = signal(false);
+  protected readonly visitsError = signal('');
   protected readonly hasMoreVisits = computed(() => this.visits().length < this.visitCount());
 
   private readonly month = signal<PoiStatistics | null>(null);
@@ -196,7 +196,7 @@ export class PoiDetails {
     this.visitsRequest?.unsubscribe();
     this.visits.set([]);
     this.visitCount.set(0);
-    this.visitsFailed.set(false);
+    this.visitsError.set('');
     this.loadingMore.set(false);
     // Visits are recorded through a linked geozone; without one there is nothing to ask for.
     if (!geozone) { this.visitsLoading.set(false); return; }
@@ -209,7 +209,7 @@ export class PoiDetails {
           this.visitCount.set(page?.count ?? 0);
           this.visitsLoading.set(false);
         },
-        error: () => { this.visitsFailed.set(true); this.visitsLoading.set(false); },
+        error: (error: unknown) => { this.visitsError.set(apiErrorText(error, 'Visits could not be loaded. Close and reopen to try again.')); this.visitsLoading.set(false); },
       });
   }
 

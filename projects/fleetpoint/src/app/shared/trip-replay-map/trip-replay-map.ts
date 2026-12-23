@@ -8,6 +8,7 @@ import {
   effect,
   input,
   output,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -341,6 +342,12 @@ export class TripReplayMap implements AfterViewInit, OnDestroy {
   // frames the whole trail so the route is readable before the zoom onto the
   // 3D marker, which happens on the first play.
   private navCameraEngaged = false;
+  /* The user panned, zoomed or rotated during playback: the camera is theirs until Recenter
+     (or the replay stops). A pointer held down pauses following so a drag isn't fought. */
+  private cameraReleased = false;
+  private userGesture = false;
+  private unbindCameraInput?: () => void;
+  readonly recenterVisible = signal(false);
   // Always damped, so nav mode takes over and seeks arrive with a glide.
   private displayedCameraCenter?: [number, number];
   /** Where the vehicle is drawn: [lng, lat] and compass heading. */
@@ -423,6 +430,7 @@ export class TripReplayMap implements AfterViewInit, OnDestroy {
       }),
     );
     this.map.on('style.load', () => this.renderRouteLayers());
+    this.zone.runOutsideAngular(() => this.bindCameraInput(this.map!));
     this.watchTheme();
     this.map.once('load', () => {
       void this.renderRoute(this.positions(), this.events());
@@ -439,10 +447,65 @@ export class TripReplayMap implements AfterViewInit, OnDestroy {
   }
 
   zoomIn(): void {
+    this.releaseCamera();
     this.map?.zoomIn();
   }
 
+  /** Back onto the vehicle: the follow camera seeds from where the user left it and glides in. */
+  recenter(): void {
+    this.cameraReleased = false;
+    this.userGesture = false;
+    this.displayedCameraCenter = undefined;
+    this.displayedCameraBearing = undefined;
+    this.displayedCameraZoom = undefined;
+    this.displayedCameraPitch = undefined;
+    this.zone.run(() => this.recenterVisible.set(false));
+    this.startCameraLoop();
+  }
+
+  /* Only while the camera is following the replay; the overview before Play is already free. */
+  private releaseCamera(): void {
+    if (!this.navCameraEngaged || this.cameraReleased) return;
+    this.cameraReleased = true;
+    this.zone.run(() => this.recenterVisible.set(true));
+  }
+
+  private resetCameraRelease(): void {
+    this.cameraReleased = false;
+    this.userGesture = false;
+    if (this.recenterVisible()) this.zone.run(() => this.recenterVisible.set(false));
+  }
+
+  /* User input on the map, told apart from the follow camera's own jumpTo by originalEvent. */
+  private bindCameraInput(map: maplibregl.Map): void {
+    const container = map.getCanvasContainer();
+    const onPointerDown = () => {
+      if (this.navCameraEngaged && !this.cameraReleased) this.userGesture = true;
+    };
+    // Released without moving the map: a click, keep following.
+    const onPointerUp = () => (this.userGesture = false);
+    const onWheel = () => this.releaseCamera();
+    container.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
+    container.addEventListener('wheel', onWheel, { capture: true, passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    window.addEventListener('pointercancel', onPointerUp, { passive: true });
+    const onUserMove = (event: { originalEvent?: unknown }) => {
+      if (event.originalEvent) this.releaseCamera();
+    };
+    map.on('movestart', onUserMove);
+    map.on('rotatestart', onUserMove);
+    map.on('pitchstart', onUserMove);
+    map.on('dragstart', () => this.releaseCamera());
+    this.unbindCameraInput = () => {
+      container.removeEventListener('pointerdown', onPointerDown, { capture: true });
+      container.removeEventListener('wheel', onWheel, { capture: true });
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    };
+  }
+
   zoomOut(): void {
+    this.releaseCamera();
     this.map?.zoomOut();
   }
 
@@ -852,6 +915,7 @@ export class TripReplayMap implements AfterViewInit, OnDestroy {
   private clearMarkers(): void {
     this.vehicleVisible = false;
     this.navCameraEngaged = false;
+    this.resetCameraRelease();
     this.displayedCameraCenter = undefined;
     this.stopCameraLoop();
     this.displayedCameraBearing = undefined;
@@ -1691,6 +1755,7 @@ export class TripReplayMap implements AfterViewInit, OnDestroy {
   private showOverview(): void {
     if (!this.map || !this.navCameraEngaged) return;
     this.navCameraEngaged = false;
+    this.resetCameraRelease();
     this.displayedCameraCenter = undefined;
     this.displayedCameraBearing = undefined;
     this.displayedCameraZoom = undefined;
@@ -1740,7 +1805,8 @@ export class TripReplayMap implements AfterViewInit, OnDestroy {
     // yanking the view onto the marker before the user starts the playback.
     // With reduced motion the overview stays put and only the vehicle moves.
     if (this.clock()?.playing() && !this.reducedMotion) this.navCameraEngaged = true;
-    if (!this.navCameraEngaged) {
+    // The user has the camera (or is holding the map): leave it where they put it.
+    if (!this.navCameraEngaged || this.cameraReleased || this.userGesture) {
       this.cameraSettledFor = CAMERA_SETTLE_SECONDS;
       return;
     }
@@ -1900,6 +1966,7 @@ export class TripReplayMap implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.unbindCameraInput?.();
     clearTimeout(this.readyFallback);
     clearTimeout(this.eventCardHideTimer);
     this.stopCameraLoop();

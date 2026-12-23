@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { secureStorage } from '@iotility/shared-ui';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, expand, last, map } from 'rxjs';
 import { ApiResponse } from './fleet-dashboard-api.service';
 import { environment } from '../../../environments/environment';
 
@@ -109,6 +109,9 @@ export interface VehicleInventoryFilters {
   vehicleTypeId: string;
 }
 
+/** Vehicles read per request while collecting the ones in alert. */
+const ALERT_PAGE_SIZE = 100;
+
 @Injectable({ providedIn: 'root' })
 export class VehicleInventoryApiService {
   constructor(private readonly http: HttpClient) {}
@@ -133,6 +136,37 @@ export class VehicleInventoryApiService {
       .set('customer_type', String(customerType))
       .set('time_zone', Intl.DateTimeFormat().resolvedOptions().timeZone);
     return this.http.get<ApiResponse<VehicleInventoryPage>>(`${FLEET_API}/vehicle`, { params });
+  }
+
+  /**
+   * Only the vehicles in alert. The API can't filter by alert, but it lists every alert vehicle's
+   * id, so this reads the pages until each of them has been found.
+   */
+  getAlertVehicles(
+    filters: Omit<VehicleInventoryFilters, 'limit' | 'offset'>,
+  ): Observable<ApiResponse<VehicleInventoryPage>> {
+    const page = (offset: number) => this.getVehicles({ ...filters, limit: ALERT_PAGE_SIZE, offset });
+    const inAlert = (response: ApiResponse<VehicleInventoryPage>) => {
+      const ids = new Set((response.data?.alert_vehicles ?? []).map((vehicle) => vehicle.id));
+      return { ids, rows: (response.data?.data ?? []).filter((vehicle) => ids.has(vehicle.id)) };
+    };
+    return page(0).pipe(
+      map((response) => ({ response, read: response.data?.data?.length ?? 0, last: -1, ...inAlert(response) })),
+      expand((state) => {
+        const complete = state.rows.length >= state.ids.size || state.read === state.last;
+        if (complete || state.read >= (state.response.data?.count ?? 0)) return EMPTY;
+        return page(state.read).pipe(
+          map((next) => ({
+            ...state,
+            last: state.read,
+            read: state.read + (next.data?.data?.length ?? 0),
+            rows: [...state.rows, ...(next.data?.data ?? []).filter((vehicle) => state.ids.has(vehicle.id))],
+          })),
+        );
+      }),
+      last(),
+      map(({ response, rows }) => ({ ...response, data: { ...response.data, data: rows } })),
+    );
   }
 
   getVehicleOptions(): Observable<ApiResponse<{ count: number; data: InventoryOption[] }>> {

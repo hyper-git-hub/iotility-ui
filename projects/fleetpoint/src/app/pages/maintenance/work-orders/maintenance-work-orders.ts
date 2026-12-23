@@ -1,4 +1,4 @@
-import { lingerWhileClosing } from '@iotility/shared-ui';
+import { apiErrorText, lingerWhileClosing } from '@iotility/shared-ui';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DataTable, DataTablePaginationConfig, DataTableSkeleton, Drawer, DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown, TableAction, TableColumn, TableRow } from '@iotility/shared-ui';
@@ -111,11 +111,11 @@ export class MaintenanceWorkOrders {
     if(!confirmed)return;
     this.api.delete(Number(row['recordId'])).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next:response=>{
-        if(response.status===1002){void this.feedback.open({type:'error',title:'Unable to delete',message:response.message||'The work order could not be deleted.',showCancel:false});return;}
+        if(response.status===1002){void this.feedback.open({type:'error',title:'Unable to delete',message:apiErrorText(response,'The work order could not be deleted. Please try again.'),showCancel:false});return;}
         if(this.selectedOrder()?.id===Number(row['recordId']))this.selectedOrder.set(null);
         this.api.changed();
       },
-      error:()=>void this.feedback.open({type:'error',title:'Unable to delete',message:'The work order could not be deleted. Please try again.',showCancel:false}),
+      error:(error:unknown)=>void this.feedback.open({type:'error',title:'Unable to delete',message:apiErrorText(error,'The work order could not be deleted. Please try again.'),showCancel:false}),
     });
   }
 }

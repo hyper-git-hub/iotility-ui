@@ -53,6 +53,7 @@ export class Overview implements OnInit {
     
     // Transform the API response to match the expected format for actionItems()
     const items = (actionsCard.data as { items: Array<{ type: string; title: string; detail: string; priority: string }> }).items.map(item => ({
+      type: item.type,
       icon: this.getIconForType(item.type),
       tone: this.getToneForPriority(item.priority),
       title: item.title,

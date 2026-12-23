@@ -2,9 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { BlockingLoader, SmoothHeight } from '@iotility/shared-ui';
+import { BlockingLoader, SmoothHeight, apiErrorText } from '@iotility/shared-ui';
 import { finalize } from 'rxjs';
-import { AuthApiResponse, AuthApiService } from '../../shared/services/auth-api.service';
+import { AuthApiService } from '../../shared/services/auth-api.service';
 import { FeedbackDialogService } from '../../shared/services/feedback-dialog.service';
 
 type ResetStep = 'email' | 'otp' | 'password' | 'success';
@@ -128,8 +128,6 @@ export class ForgotPasswordPage {
   }
 
   private errorMessage(response: HttpErrorResponse): string {
-    const body = response.error as AuthApiResponse | string | null;
-    if (typeof body === 'string') return body;
-    return body?.message || 'The authentication service is temporarily unavailable.';
+    return apiErrorText(response);
   }
 }

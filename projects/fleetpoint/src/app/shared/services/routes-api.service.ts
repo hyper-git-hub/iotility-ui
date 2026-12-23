@@ -1,3 +1,4 @@
+import { apiErrorText } from '@iotility/shared-ui';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, shareReplay, throwError } from 'rxjs';
@@ -248,14 +249,6 @@ export interface FleetWithVehicles {
   vehicles: { id: number; name: string }[];
 }
 
-/** The reason a route request failed (data.error), from a response or an HTTP error. */
-export function routeErrorText(source: unknown): string | undefined {
-  const body = source instanceof HttpErrorResponse ? source.error : source;
-  const response = body as { message?: string; data?: { error?: unknown } } | null;
-  const error = response?.data?.error;
-  return typeof error === 'string' && error ? error : response?.message || undefined;
-}
-
 /** fms-fleet route endpoints (#24 to #32 of the backend hand-off). */
 @Injectable({ providedIn: 'root' })
 export class RoutesApiService {
@@ -394,7 +387,7 @@ export class RoutesApiService {
    */
   private write<T>(request: Observable<ApiResponse<T>>): Observable<ApiResponse<T>> {
     const withReason = (response: ApiResponse<T>) =>
-      response.status === ROUTE_OK ? response : { ...response, message: routeErrorText(response) ?? response.message };
+      response.status === ROUTE_OK ? response : { ...response, message: apiErrorText(response) };
     return request.pipe(
       map(withReason),
       catchError((error: unknown) => {

@@ -1,10 +1,10 @@
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { DataTable, DataTableSkeleton, DateTimePicker, Skeleton, TableAction, TableColumn, TableRow } from '@iotility/shared-ui';
+import { DataTable, DataTableSkeleton, DateTimePicker, Skeleton, TableAction, TableColumn, TableRow, apiErrorText } from '@iotility/shared-ui';
 import { Subscription, finalize } from 'rxjs';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
-import { RouteAllocationRecord, RoutesApiService, RoutesSummary, routeErrorText } from '../../../shared/services/routes-api.service';
+import { RouteAllocationRecord, RoutesApiService, RoutesSummary } from '../../../shared/services/routes-api.service';
 import { NOT_AVAILABLE, STATUS_OPTIONS, STATUS_QUERY, routeCode, toRunRecord } from '../routes.data';
 import { RunDetail } from './run-detail';
 
@@ -71,7 +71,7 @@ export class ActiveRuns {
       .pipe(finalize(()=>{this.loading.set(false);this.loaded.set(true);this.paging.set(false);}),takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next:({count,records})=>{this.records.set(records);this.total.set(count);},
-        error:(error:unknown)=>{this.records.set([]);this.total.set(0);void this.feedback.open({type:'error',title:'Unable to load runs',message:routeErrorText(error)??'Route runs could not be loaded.',showCancel:false});},
+        error:(error:unknown)=>{this.records.set([]);this.total.set(0);void this.feedback.open({type:'error',title:'Unable to load runs',message:apiErrorText(error,'Route runs could not be loaded.'),showCancel:false});},
       });
   }
   private loadSummary():void{
