@@ -1,4 +1,4 @@
-import { ExportFormat, ExportMenu, TabIndicator } from '@iotility/shared-ui';
+import { ExportFormat, ExportMenu, TabIndicator, apiErrorText } from '@iotility/shared-ui';
 import { DecimalPipe } from '@angular/common';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import {
@@ -386,11 +386,11 @@ export class TripReplayPage implements OnInit, OnDestroy {
           this.trip.set(EMPTY_TRIP);
           this.routeLoading.set(false);
           this.mapFallbackToRaw.set(true);
-          // Rely on the status code, not the message text (the backend's texts aren't reliable).
+          // The backend's text for this code isn't reliable, so say what it means; others show its own text.
           const message =
             response.error?.status === PLAYBACK_ERROR.vehicleNotYours
               ? "This vehicle isn't in your fleet, so its trips can't be shown."
-              : 'Trip replay data could not be loaded.';
+              : apiErrorText(response, 'Trip replay data could not be loaded.');
           void this.feedback.open({
             type: 'error',
             title: 'Unable to load trip replay',

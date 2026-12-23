@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, OperatorFunction, catchError, map, of, shareReplay, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ExportFormat } from '@iotility/shared-ui';
+import { ExportFormat, apiErrorText } from '@iotility/shared-ui';
 import { ApiResponse } from './fleet-dashboard-api.service';
 
 const DOCUMENT_API = `${environment.fleetBaseUrl}/api/document`;
@@ -141,7 +141,7 @@ export interface DriverGroup extends NamedOption {
   drivers?: NamedOption[];
 }
 
-/** User-facing text per error code; validation errors (1001) carry their own text in `data.error`. */
+/** Clearer text for the codes we know; every other failure shows the backend's own. */
 const ERROR_TEXT: Record<number, string> = {
   996: 'This document no longer exists.',
   904: 'This document does not belong to your company.',
@@ -264,8 +264,8 @@ function listParams(query: DocumentQuery): HttpParams {
 
 /**
  * Write errors arrive as HTTP 400/401 with the usual envelope; they are passed on as responses so callers
- * check `status`, with `message` replaced by text chosen from the code (empty for unknown codes, so callers
- * fall back to their own wording).
+ * check `status`, with `message` set to the text to show (empty when the backend sent none, so callers fall
+ * back to their own wording).
  */
 function settled<T>(): OperatorFunction<ApiResponse<T>, ApiResponse<T>> {
   return (source) =>
@@ -285,16 +285,5 @@ function settled<T>(): OperatorFunction<ApiResponse<T>, ApiResponse<T>> {
 }
 
 function errorText(response: ApiResponse<unknown>): string {
-  // Field errors come in data.error; rule refusals (duplicate type, already renewed) only in message.
-  if (response.status === 1001)
-    return validationText((response.data as { error?: unknown } | null)?.error) || response.message || '';
-  return ERROR_TEXT[response.status] ?? '';
-}
-
-/** `data.error` may be a sentence, a list, or field → messages. */
-function validationText(error: unknown): string {
-  if (typeof error === 'string') return error;
-  if (Array.isArray(error)) return error.map(validationText).filter(Boolean).join(' ');
-  if (error && typeof error === 'object') return Object.values(error).map(validationText).filter(Boolean).join(' ');
-  return '';
+  return ERROR_TEXT[response.status] ?? apiErrorText(response);
 }

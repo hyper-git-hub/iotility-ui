@@ -1,9 +1,9 @@
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Dropdown, DropdownOption, Skeleton } from '@iotility/shared-ui';
+import { Dropdown, DropdownOption, Skeleton, apiErrorText } from '@iotility/shared-ui';
 import { Subscription, catchError, finalize, forkJoin, of } from 'rxjs';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
-import { RouteAllocationRecord, RunAdherence, RoutesApiService, routeErrorText } from '../../../shared/services/routes-api.service';
+import { RouteAllocationRecord, RunAdherence, RoutesApiService } from '../../../shared/services/routes-api.service';
 import { NOT_AVAILABLE, RunRecord, decodePolyline, offRouteSegments, percent, toRunRecord } from '../routes.data';
 import { AdherenceStop, RouteAdherenceMap } from './route-adherence-map';
 
@@ -57,7 +57,7 @@ export class RouteAdherence {
   private loadRuns(){
     this.api.listRuns({limit:RUN_LIMIT,offset:0,status:MEASURABLE}).pipe(finalize(()=>this.runsLoaded.set(true)),takeUntilDestroyed(this.destroyRef)).subscribe({
       next:({records})=>this.records.set(records),
-      error:(error:unknown)=>void this.feedback.open({type:'error',title:'Unable to load runs',message:routeErrorText(error)??'Route runs could not be loaded.',showCancel:false}),
+      error:(error:unknown)=>void this.feedback.open({type:'error',title:'Unable to load runs',message:apiErrorText(error,'Route runs could not be loaded.'),showCancel:false}),
     });
   }
   private loadAdherence(id:number|null){
@@ -73,7 +73,7 @@ export class RouteAdherence {
       route:routeId!=null?this.api.getRoute(routeId).pipe(catchError(()=>of(null))):of(null),
     }).pipe(finalize(()=>this.adherenceLoading.set(false)),takeUntilDestroyed(this.destroyRef)).subscribe({
       next:({adherence,route})=>{this.adherence.set(adherence);this.plannedPath.set(route?.polyline?decodePolyline(route.polyline):[]);},
-      error:(error:unknown)=>void this.feedback.open({type:'error',title:'Unable to load adherence',message:routeErrorText(error)??'The run adherence could not be loaded.',showCancel:false}),
+      error:(error:unknown)=>void this.feedback.open({type:'error',title:'Unable to load adherence',message:apiErrorText(error,'The run adherence could not be loaded.'),showCancel:false}),
     });
   }
 }

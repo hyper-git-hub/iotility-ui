@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { apiErrorText } from '../api-error/api-error';
 
 export type ExportFormat = 'xls' | 'pdf';
 
@@ -36,7 +37,7 @@ export async function saveExportBlob(blob: Blob, fileName: string, format: Expor
 export async function exportErrorMessage(error: unknown): Promise<string> {
   if (error instanceof HttpErrorResponse) {
     if (error.error instanceof Blob) return messageFromBlob(error.error);
-    return error.error?.message || error.statusText || FALLBACK;
+    return apiErrorText(error, FALLBACK);
   }
   return error instanceof Error && error.message ? error.message : FALLBACK;
 }
@@ -52,7 +53,7 @@ function extension(type: string, format: ExportFormat): string {
 
 async function messageFromBlob(blob: Blob): Promise<string> {
   try {
-    return JSON.parse(await blob.text()).message || FALLBACK;
+    return apiErrorText(JSON.parse(await blob.text()), FALLBACK);
   } catch {
     return FALLBACK;
   }

@@ -1,5 +1,5 @@
 import { DataTableSkeleton, Drawer, ExportFormat, ExportMenu, PageHeader, Skeleton, lingerWhileClosing, StatCard } from '@iotility/shared-ui';
-import { TabIndicator } from '@iotility/shared-ui';
+import { TabIndicator, apiErrorText } from '@iotility/shared-ui';
 import { Component, DestroyRef, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -484,7 +484,7 @@ export class DocumentsPage {
           if (this.selected()?.id === row['id']) this.selected.set(null);
           this.api.changed();
         },
-        error: () => failed(),
+        error: (error: unknown) => failed(apiErrorText(error)),
       });
   }
 }

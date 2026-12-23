@@ -1,3 +1,4 @@
+import { apiErrorText } from '@iotility/shared-ui';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, forkJoin, map, of } from 'rxjs';
 import {
@@ -72,12 +73,12 @@ export class GeozonesStore {
             failed(`${zone.name} no longer exists. The list has been refreshed.`);
             this.refresh();
           } else {
-            failed('The geozone could not be deleted. Please try again.');
+            failed(apiErrorText(response, 'The geozone could not be deleted. Please try again.'));
           }
           resolve(false);
         },
-        error: () => {
-          failed('The geozone could not be deleted. Please try again.');
+        error: (error: unknown) => {
+          failed(apiErrorText(error, 'The geozone could not be deleted. Please try again.'));
           resolve(false);
         },
       }),

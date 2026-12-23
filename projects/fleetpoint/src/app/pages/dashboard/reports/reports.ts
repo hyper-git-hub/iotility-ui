@@ -1,4 +1,4 @@
-import { ExportMenu, PluralPipe } from '@iotility/shared-ui';
+import { ExportMenu, PluralPipe, apiErrorText } from '@iotility/shared-ui';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
 import {
@@ -202,16 +202,16 @@ export class Reports implements OnInit, OnDestroy {
       return;
     }
     this.showExportError(
-      response.error?.message || response.statusText || 'The report could not be exported.',
+      apiErrorText(response, 'The report could not be exported. Please try again.'),
     );
   }
   private async showBlobError(blob: Blob): Promise<void> {
     try {
       this.showExportError(
-        JSON.parse(await blob.text()).message || 'The report could not be exported.',
+        apiErrorText(JSON.parse(await blob.text()), 'The report could not be exported. Please try again.'),
       );
     } catch {
-      this.showExportError('The report could not be exported.');
+      this.showExportError('The report could not be exported. Please try again.');
     }
   }
   private showExportError(message: string): void {

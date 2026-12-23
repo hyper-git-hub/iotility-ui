@@ -1,10 +1,10 @@
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { BlockingLoader, DataTable, DataTableExpandedRow, DataTableSkeleton, Dropdown, DropdownOption, TableAction, TableColumn, TableRow } from '@iotility/shared-ui';
+import { BlockingLoader, DataTable, DataTableExpandedRow, DataTableSkeleton, Dropdown, DropdownOption, TableAction, TableColumn, TableRow, apiErrorText } from '@iotility/shared-ui';
 import { Subscription, finalize } from 'rxjs';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
-import { ROUTE_OK, RouteApiRecord, RoutesApiService, routeErrorText } from '../../../shared/services/routes-api.service';
+import { ROUTE_OK, RouteApiRecord, RoutesApiService } from '../../../shared/services/routes-api.service';
 import { RouteForm } from '../route-form/route-form';
 import { routeCode, toRouteRecord } from '../routes.data';
 
@@ -72,14 +72,14 @@ export class RouteLibrary {
       .pipe(finalize(()=>{this.loading.set(false);this.loaded.set(true);this.paging.set(false);}),takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next:({count,records})=>{this.records.set(records);this.total.set(count);},
-        error:(error:unknown)=>{this.records.set([]);this.total.set(0);void this.feedback.open({type:'error',title:'Unable to load routes',message:routeErrorText(error)??'Routes could not be loaded.',showCancel:false});},
+        error:(error:unknown)=>{this.records.set([]);this.total.set(0);void this.feedback.open({type:'error',title:'Unable to load routes',message:apiErrorText(error,'Routes could not be loaded.'),showCancel:false});},
       });
   }
   private edit(id:number):void{
     this.busy.set(true);
     this.api.getRoute(id).pipe(finalize(()=>this.busy.set(false)),takeUntilDestroyed(this.destroyRef)).subscribe({
       next:route=>this.editing.set(route),
-      error:(error:unknown)=>void this.feedback.open({type:'error',title:'Unable to open route',message:routeErrorText(error)??'The route could not be loaded.',showCancel:false}),
+      error:(error:unknown)=>void this.feedback.open({type:'error',title:'Unable to open route',message:apiErrorText(error,'The route could not be loaded.'),showCancel:false}),
     });
   }
   private async remove(route:RouteApiRecord):Promise<void>{
@@ -94,7 +94,7 @@ export class RouteLibrary {
         if(this.records().length===1&&this.offset()>0)this.offset.update(offset=>offset-this.limit);
         this.api.notifyChanged();
       },
-      error:(error:unknown)=>void this.feedback.open({type:'error',title:'Unable to delete route',message:routeErrorText(error)??'The route could not be deleted.',showCancel:false}),
+      error:(error:unknown)=>void this.feedback.open({type:'error',title:'Unable to delete route',message:apiErrorText(error,'The route could not be deleted.'),showCancel:false}),
     });
   }
 }

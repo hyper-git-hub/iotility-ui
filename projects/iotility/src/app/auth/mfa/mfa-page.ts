@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { BlockingLoader, SmoothHeight, secureStorage } from '@iotility/shared-ui';
+import { BlockingLoader, SmoothHeight, secureStorage, apiErrorText } from '@iotility/shared-ui';
 import QRCode from 'qrcode';
 import { finalize, interval, Subscription } from 'rxjs';
 import {
@@ -259,8 +259,7 @@ export class MfaPage implements OnInit, OnDestroy {
   }
 
   private errorMessage(response: HttpErrorResponse): string {
-    const body = response.error as AuthApiResponse | string | null;
-    return typeof body === 'string' ? body : body?.message || 'The authentication service is temporarily unavailable.';
+    return apiErrorText(response);
   }
 
   private startTimer(): void {

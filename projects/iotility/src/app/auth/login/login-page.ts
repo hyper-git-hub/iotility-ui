@@ -2,9 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { BlockingLoader, SmoothHeight, secureStorage } from '@iotility/shared-ui';
+import { BlockingLoader, SmoothHeight, secureStorage, apiErrorText } from '@iotility/shared-ui';
 import { from, switchMap, tap } from 'rxjs';
-import { AuthApiResponse, AuthApiService } from '../../shared/services/auth-api.service';
+import { AuthApiService } from '../../shared/services/auth-api.service';
 import { AuthSessionService } from '../../shared/services/auth-session.service';
 import { FeedbackDialogService } from '../../shared/services/feedback-dialog.service';
 import { FirebaseAuthService } from '../../shared/services/firebase-auth.service';
@@ -114,9 +114,7 @@ export class LoginPage {
 
   private errorMessage(response: HttpErrorResponse | Error): string {
     if (response instanceof HttpErrorResponse) {
-      const body = response.error as AuthApiResponse | string | null;
-      if (typeof body === 'string') return body;
-      return body?.message || 'The authentication service is temporarily unavailable.';
+      return apiErrorText(response);
     }
     return response.message || 'Login failed.';
   }
