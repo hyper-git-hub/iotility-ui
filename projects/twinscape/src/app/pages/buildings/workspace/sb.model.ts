@@ -32,7 +32,9 @@ export type HomeRoomKind =
   | 'garage';
 
 /** Parts of a campus's grounds plan: its boundary, building footprints, gates and outdoor areas. */
-export type GroundsKind = 'site' | 'building' | 'gate' | 'road' | 'path' | 'plaza' | 'lawn' | 'water' | 'trees' | 'parking' | 'sports';
+export const GROUNDS_KINDS = ['site', 'building', 'gate', 'road', 'path', 'plaza', 'lawn', 'water', 'trees', 'parking', 'sports'] as const;
+export type GroundsKind = (typeof GROUNDS_KINDS)[number];
+export const isGroundsKind = (kind: RoomKind): kind is GroundsKind => (GROUNDS_KINDS as readonly RoomKind[]).includes(kind);
 
 export type RoomKind =
   | HomeRoomKind

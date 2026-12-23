@@ -82,6 +82,8 @@ export class TsFloorMap {
   readonly selectedRoomId = input<string | null>(null);
   readonly canControl = input(true);
   readonly toolbar = input(true);
+  /** Open zoomed in on the active building rather than the whole site, for small previews. */
+  readonly startFocused = input(false);
   readonly tone = model<FloorMapTone>('midnight');
   readonly roomSelected = output<string>();
   readonly deviceToggled = output<{ readonly id: string; readonly on: boolean }>();
@@ -446,9 +448,13 @@ export class TsFloorMap {
       const first = shownSite === undefined;
       shownSite = siteId;
       shownBuilding = buildingId;
-      if (first) return;
       untracked(() => {
-        if (!sameSite || (moved && !buildingId)) {
+        if ((first || !sameSite) && buildingId && this.startFocused()) {
+          this.closeDevice();
+          this.focusBuilding(false);
+        } else if (first) {
+          return;
+        } else if (!sameSite || (moved && !buildingId)) {
           this.closeDevice();
           this.setView(null, sameSite);
         } else if (moved) this.focusBuilding();

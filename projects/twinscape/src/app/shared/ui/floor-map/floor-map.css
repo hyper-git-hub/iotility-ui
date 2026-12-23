@@ -24,10 +24,9 @@
 }
 .tools { @apply ml-auto flex items-center gap-2; }
 
-/* Sheet: the plan keeps a readable size on small screens and scrolls sideways instead. */
-.scroller { @apply overflow-x-auto; scrollbar-width: thin; }
+/* Sheet: fits the card at any width; small screens read detail by zooming, so the controls stay on screen. */
 .sheet {
-  @apply relative mx-auto min-w-[44rem] rounded-[26px];
+  @apply relative mx-auto rounded-[26px];
   background: var(--paper);
   border: 1px solid var(--ink);
   transition: background-color 420ms var(--ease-out);

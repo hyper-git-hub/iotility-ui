@@ -36,7 +36,7 @@
       </header>
       <div class="plan-wrap">
         @if (plan().rooms.length) {
-          <ts-floor-map [data]="plan()" [overlays]="overlays()" [toolbar]="false" (roomSelected)="openRoom($event)" />
+          <ts-floor-map [data]="plan()" [overlays]="overlays()" [toolbar]="false" [startFocused]="true" [site]="store.mapSite()" [(mode)]="store.mapMode" (buildingSelected)="store.setBuilding($event)" (roomSelected)="openRoom($event)" />
         } @else {
           <app-no-plan />
         }

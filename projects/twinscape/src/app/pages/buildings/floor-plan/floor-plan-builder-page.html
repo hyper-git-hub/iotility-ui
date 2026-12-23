@@ -1,4 +1,4 @@
-<ts-page-header title="Floor plan editor" subtitle="Trace a plan image or draw the rooms, hang the devices, then publish the floor to the map." [showFloor]="true" [wholeSiteOption]="true">
+<ts-page-header title="Floor plan editor" subtitle="Trace a plan image or draw the rooms, hang the devices, then publish the floor to the map." [showFloor]="true" wholeSiteOption="campus">
   <div header-actions class="fpb-actions">
     @if (editor.canEdit()) {
       <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="editor.undo()" [disabled]="!editor.canUndo()" aria-label="Undo" title="Undo — Ctrl+Z"><ts-icon name="undo" /></button>

@@ -205,9 +205,9 @@ export class RuleEditor {
     if (this.nameError() || this.daysError() || this.targetError() || this.delayError()) return;
     const existing = this.draft()?.rule;
     const rule: Rule = {
-      id: existing?.id ?? `${this.store.buildingSlug()}:rule:${Date.now()}`,
+      id: existing?.id ?? `${this.store.scopeSlug()}:rule:${Date.now()}`,
       name: this.name().trim(),
-      buildingSlug: this.store.buildingSlug(),
+      buildingSlug: this.store.scopeSlug(),
       enabled: existing?.enabled ?? true,
       trigger:
         this.triggerKind() === 'schedule'

@@ -32,7 +32,11 @@ export const PERIODS: readonly { id: PeriodId; label: string; long: string }[] =
 ];
 
 /** Daily base load per utility and building (kWh / m³), scaled by building size. */
+/** A day's use on a campus's grounds: the substation feeding street lights and pumps, and irrigation. */
+const GROUNDS_DAILY: Readonly<Record<Utility, number>> = { electricity: 2400, water: 21, gas: 0 };
+
 function base(site: BuildingSite, utility: Utility): number {
+  if (site.grounds) return GROUNDS_DAILY[utility];
   const scale = site.floors / 35;
   return utility === 'electricity' ? 9200 * scale + 600 : utility === 'water' ? 48 * scale + 4 : 26 * scale + 6;
 }
@@ -46,7 +50,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  * A building that has only just been added has no readings at all.
  */
 export function usageSeries(site: BuildingSite, utility: Utility, period: PeriodId, share = 1, now = Date.now()): UsagePoint[] {
-  if (site.commissioning) return [];
+  if (site.commissioning || base(site, utility) === 0) return [];
   const rand = seeded(`usage:${site.slug}:${utility}:${period}:${share.toFixed(3)}`);
   const daily = base(site, utility) * share;
   const points: UsagePoint[] = [];
@@ -90,7 +94,7 @@ function round(value: number, utility: Utility): number {
 
 /** Floor bands the main meters can break down (water is only metered for the whole building). */
 export function meteredBands(site: BuildingSite, utility: Utility): { label: string; share: number }[] {
-  if (utility === 'water' || site.commissioning) return [];
+  if (utility === 'water' || site.commissioning || site.grounds) return [];
   if (utility === 'gas') return [
     { label: 'Ground kitchen', share: 0.78 },
     { label: 'Plant room', share: 0.22 },

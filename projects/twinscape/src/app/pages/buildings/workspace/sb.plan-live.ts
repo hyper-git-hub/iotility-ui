@@ -1,5 +1,5 @@
 import { LIGHT_COLORS } from '../../../shared/ui/light-color/light-color';
-import { CountSource, Device, DeviceControl, DeviceState, Floor, Room } from './sb.model';
+import { CountSource, Device, DeviceControl, DeviceState, Floor, Room, isGroundsKind } from './sb.model';
 import { FloorPlan, PlannedDevice, PlannedRoom } from './sb.plans';
 import { COUNTED, floorLightGroupId } from './sb.seed';
 
@@ -80,7 +80,8 @@ function countSource(devices: readonly PlannedDevice[]): CountSource {
 /** People are counted only where a camera or counter hangs, so moving one moves the count with it. */
 export function liveRoom(planned: PlannedRoom, floor: Floor, devices: readonly PlannedDevice[], current: Room | undefined, now: number): Room {
   const { id, name, kind, capacity, shape, corners } = planned;
-  const source = countSource(devices.filter((device) => device.roomId === id));
+  // Outdoor areas are never counted: a gate camera watches who passes, not who is "in" the lawn.
+  const source = isGroundsKind(kind) ? 'none' : countSource(devices.filter((device) => device.roomId === id));
   const place = { name, kind, capacity, shape, corners, source, automation: COUNTED.has(kind) && kind !== 'lobby' };
   if (current && current.source === source) return { ...current, ...place };
   const counted = source !== 'none';

@@ -6,6 +6,7 @@ import { SmartBuildingStore } from '../workspace/sb-store';
 import { WorkspaceLinks } from '../workspace/sb-links';
 import { Camera, CameraEvent, SCENE_LABEL, cameraEvents, sceneCrowd } from '../workspace/sb.cameras';
 import { ago, clock, stamp } from '../workspace/sb.format';
+import { campusOfGrounds } from '../workspace/sb.campus';
 import { Modal, Switch, Toaster } from '@iotility/shared-ui';
 
 const DAY = 24 * 3600;
@@ -29,6 +30,7 @@ export class CameraViewer {
   readonly mapLink = input(true);
   readonly select = output<string>();
   readonly closed = output<void>();
+  protected readonly onGrounds = (floorId: string): boolean => !!campusOfGrounds(floorId);
 
   protected readonly store = inject(SmartBuildingStore);
   protected readonly links = inject(WorkspaceLinks);

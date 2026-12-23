@@ -1,4 +1,4 @@
-<ts-page-header title="Devices & Groups" subtitle="Every connected device with its state, latest reading and the controls your role permits.">
+<ts-page-header title="Devices & Groups" wholeSiteOption="grounds" subtitle="Every connected device with its state, latest reading and the controls your role permits.">
   @if (store.canControl()) {
     <button header-actions type="button" class="ui-btn ui-btn-primary" (click)="editing.set(null)"><ts-icon name="plus" />New group</button>
   }

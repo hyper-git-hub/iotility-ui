@@ -5,8 +5,8 @@ import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
 import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { LAYER_OPTIONS, planRooms } from '../workspace/sb-plan';
-import { CampusFigures, liveGroundsDevices, toFloorMap, toFloorMapLevels, toFloorMapSite, toFloorOverlays } from '../workspace/sb-floor-map';
-import { groundsFloor } from '../workspace/sb.campus';
+import { toFloorMap, toFloorOverlays } from '../workspace/sb-floor-map';
+import { campusOfGrounds } from '../workspace/sb.campus';
 import { MapLayer, Room, Rule } from '../workspace/sb.model';
 import { ago, airBand, count, grouped } from '../workspace/sb.format';
 import { NoPlan } from '../workspace/no-plan';
@@ -84,7 +84,16 @@ export class BuildingMapPage {
         if (params.get('view') === 'list') this.view.set('list');
         const roomId = params.get('room');
         const room = roomId ? this.store.roomById().get(roomId) : undefined;
-        if (room) {
+        const groundsId = params.get('floor');
+        if (!room && groundsId && campusOfGrounds(groundsId)) {
+          // Outdoor devices have no room: their link names the grounds floor.
+          this.store.setFloor(groundsId);
+          this.selectedId.set(null);
+        } else if (room && campusOfGrounds(room.floorId)) {
+          // An outdoor area is part of the campus plan, not a room with a panel: show the whole campus.
+          this.store.setFloor(room.floorId);
+          this.selectedId.set(null);
+        } else if (room) {
           if (room.buildingSlug !== this.store.buildingSlug()) this.store.setBuilding(room.buildingSlug);
           if (room.floorId !== this.store.floorId()) this.store.setFloor(room.floorId);
           // A link to a room opens its building, even when the map was left on the whole campus.
@@ -134,15 +143,7 @@ export class BuildingMapPage {
   /** The building's storeys for the 3D view when it stands alone (a site gives its own). */
   protected readonly floorMap = computed(() => toFloorMap(this.store.floor(), this.store.floorRooms(), this.store.devices()));
   /** The campus around this building, with every building's live device and alert counts. */
-  protected readonly site = computed(() => {
-    const figures = new Map<string, CampusFigures>(
-      this.store.portfolio().map((entry) => [entry.site.slug, { name: entry.site.short, floors: entry.floors.length, levels: toFloorMapLevels(entry.floors), devices: entry.devices, offline: entry.devices - entry.online, alerts: entry.alerts }]),
-    );
-    return toFloorMapSite(this.store.buildingSlug(), figures, (campus) => {
-      const floorId = groundsFloor(campus).id;
-      return { plan: this.store.planOf(floorId), devices: liveGroundsDevices(this.store.devicesOn(floorId)) };
-    }, this.store.wholeSite());
-  });
+  protected readonly site = this.store.mapSite;
   /** The whole campus is shown with no building open. */
   protected readonly whole = computed(() => this.store.wholeSite() && !!this.site());
   /** The side panel only shows on wide screens with a room picked; narrow screens use the drawer. */

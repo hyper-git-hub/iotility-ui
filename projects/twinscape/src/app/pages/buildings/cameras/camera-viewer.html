@@ -136,8 +136,12 @@
         </section>
 
         <div class="vw-links">
-          @if (cam.roomId && mapLink()) {
-            <a class="ui-btn ui-btn-secondary ui-btn-sm" [routerLink]="links.to('map')" [queryParams]="{ room: cam.roomId }"><ts-icon name="map" />Show on map</a>
+          @if (mapLink()) {
+            @if (cam.roomId) {
+              <a class="ui-btn ui-btn-secondary ui-btn-sm" [routerLink]="links.to('map')" [queryParams]="{ room: cam.roomId }"><ts-icon name="map" />Show on map</a>
+            } @else if (onGrounds(cam.floorId)) {
+              <a class="ui-btn ui-btn-secondary ui-btn-sm" [routerLink]="links.to('map')" [queryParams]="{ floor: cam.floorId }"><ts-icon name="map" />Show on map</a>
+            }
           }
           @if (cam.deviceId) {
             <a class="ui-btn ui-btn-ghost ui-btn-sm" [routerLink]="links.to('devices')" [queryParams]="{ floor: cam.floorId, type: 'occupancy-camera' }"><ts-icon name="chip" />Device</a>

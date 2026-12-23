@@ -52,6 +52,8 @@ export interface BuildingSite {
   readonly commissioning?: boolean;
   /** A home, so the floor plan editor offers house rooms first. */
   readonly residential?: boolean;
+  /** A campus's grounds rather than a building: only outdoor meters, and no gas. */
+  readonly grounds?: boolean;
 }
 
 export const SITES: readonly BuildingSite[] = [

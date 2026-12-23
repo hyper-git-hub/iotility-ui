@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, effect, inject, input, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { Breadcrumb, Dropdown, DropdownOption, PageHeader, Segmented } from '@iotility/shared-ui';
 import { SmartBuildingStore } from '../../../pages/buildings/workspace/sb-store';
@@ -30,8 +30,11 @@ export class TsPageHeader {
   readonly showPeriod = input(false);
   /** Periods the page supports; live-only pages hide the control. */
   readonly periods = input<readonly PeriodId[]>(['today', '7d', '30d', '12m']);
-  /** Offer "Whole campus" in the building picker; only pages that can show a whole site set it. */
-  readonly wholeSiteOption = input(false);
+  /**
+   * What the page can show of a campus besides one building: 'campus' (map, editor) shows it whole and
+   * opens on it; 'grounds' lists what stands outside the buildings. Other pages show one building.
+   */
+  readonly wholeSiteOption = input<'campus' | 'grounds' | null>(null);
 
   protected readonly store = inject(SmartBuildingStore);
   protected readonly wholeSiteId = WHOLE_SITE;
@@ -56,7 +59,10 @@ export class TsPageHeader {
       const site = this.siteBySlug().get(slug);
       return site ? [{ id: slug, label: site.short, description: count(site.floors + 1, 'floor') }] : [];
     });
-    const whole = { id: WHOLE_SITE, label: 'Whole campus', description: count(buildings.length, 'building') };
+    const whole =
+      this.wholeSiteOption() === 'grounds'
+        ? { id: WHOLE_SITE, label: 'Campus grounds', description: 'Outside the buildings' }
+        : { id: WHOLE_SITE, label: 'Whole campus', description: count(buildings.length, 'building') };
     return this.wholeSiteOption() && buildings.length > 1 ? [whole, ...buildings] : buildings;
   });
   /** The whole campus is shown: only where the page offers it. */
@@ -88,7 +94,14 @@ export class TsPageHeader {
     const group = this.groups().find((entry) => entry.id === id);
     if (!group || group.id === this.group().id) return;
     this.store.setBuilding(group.members[0]);
-    if (group.parent && this.wholeSiteOption()) this.store.wholeSite.set(true);
+    if (group.parent && this.wholeSiteOption() === 'campus') this.store.wholeSite.set(true);
+  }
+
+  constructor() {
+    // A page that shows one building at a time never keeps the campus another page left open.
+    effect(() => {
+      if (!this.wholeSiteOption() && this.store.wholeSite()) untracked(() => this.store.wholeSite.set(false));
+    });
   }
 
   protected selectBuilding(id: string): void {

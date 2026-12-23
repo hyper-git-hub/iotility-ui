@@ -1,4 +1,4 @@
-<ts-page-header title="Utilities & Reports" subtitle="Consumption with units and the period always named. Gaps in meter readings are flagged, never drawn as zero." [showPeriod]="true">
+<ts-page-header title="Utilities & Reports" wholeSiteOption="grounds" subtitle="Consumption with units and the period always named. Gaps in meter readings are flagged, never drawn as zero." [showPeriod]="true">
   <button header-actions type="button" class="ui-btn ui-btn-secondary" (click)="exportCsv()"><ts-icon name="download" />Export CSV</button>
 </ts-page-header>
 
@@ -21,7 +21,7 @@
       <div class="stat" style="--i: 0">
         <span class="ui-eyebrow">Total · {{ period().label }}</span>
         <strong>{{ format(stats().total) }}<small>{{ meta().unit }}</small></strong>
-        <p>{{ meta().label }}, whole building</p>
+        <p>{{ meta().label }}, {{ store.site().grounds ? 'all outdoor meters' : 'whole building' }}</p>
       </div>
       <div class="stat" style="--i: 1">
         <span class="ui-eyebrow">Average per {{ stats().unit }}</span>
@@ -92,7 +92,7 @@
           <svg viewBox="0 0 24 24"><path [attr.d]="meta().icon" /></svg>
           @if (series().length) {
             <strong>Not metered by floor</strong>
-            <p>{{ meta().label }} is measured for the whole building only, so floors and zones can't be compared.</p>
+            <p>{{ meta().label }} is measured for the {{ store.site().grounds ? 'grounds as a whole' : 'whole building only' }}, so floors and zones can't be compared.</p>
           } @else {
             <strong>Nothing to compare yet</strong>
             <p>Floors are compared once their meters have reported for a while.</p>

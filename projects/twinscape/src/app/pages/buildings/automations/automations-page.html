@@ -1,4 +1,4 @@
-<ts-page-header title="Automations" [subtitle]="'Rules, schedules and manual overrides. Times are building local: ' + store.site().zoneLabel + '.'">
+<ts-page-header title="Automations" wholeSiteOption="grounds" [subtitle]="'Rules, schedules and manual overrides. Times are building local: ' + store.site().zoneLabel + '.'">
   @if (store.canControl()) {
     <button header-actions type="button" class="ui-btn ui-btn-primary" (click)="newRule()"><ts-icon name="plus" />New rule</button>
   }
