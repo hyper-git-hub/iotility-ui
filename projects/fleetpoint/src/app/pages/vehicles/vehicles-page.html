@@ -60,7 +60,16 @@
           <span class="moving"><i></i>Moving {{ moving() ?? '—' }}</span>
           <span class="idling"><i></i>Idling {{ idling() ?? '—' }}</span>
           <span class="stopped"><i></i>Stopped {{ stopped() ?? '—' }}</span>
-          <span class="alert"><i></i>Alert {{ alerts() ?? '—' }}</span>
+          <button
+            type="button"
+            class="alert"
+            [class.active]="alertOnly()"
+            [attr.aria-pressed]="alertOnly()"
+            [title]="alertOnly() ? 'Show all vehicles' : 'Show only vehicles in alert'"
+            (click)="toggleAlertOnly()"
+          >
+            <i></i>Alert {{ alerts() ?? '—' }}
+          </button>
           <span class="offline"><i></i>Offline {{ offline() ?? '—' }}</span>
         </div>
         <span class="vehicle-filter-separator" aria-hidden="true"></span>
@@ -150,7 +159,8 @@
       }
       <shared-data-table
         class="vehicles-table"
-        title="Vehicle List"
+        [title]="alertOnly() ? 'Vehicles in Alert' : 'Vehicle List'"
+        [emptyMessage]="alertOnly() ? 'No vehicles in alert.' : 'No matching records found.'"
         [columns]="columns"
         [rows]="vehicles()"
         [actions]="tableActions"
@@ -160,7 +170,7 @@
         [showSearch]="false"
         [showPrimaryAction]="false"
         [clientSideSearch]="false"
-        [pagination]="{ totalItems: total(), pageSize: limit, page: offset() / limit + 1, loading: loading() }"
+        [pagination]="{ totalItems: tableTotal(), pageSize: limit, page: offset() / limit + 1, loading: loading() }"
         (pageChange)="goToPage($event)"
         (searchChange)="tableSearchChanged($event)"
         (rowSelected)="openVehicle($event)"

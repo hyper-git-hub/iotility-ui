@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { Params, RouterLink } from '@angular/router';
 import {
   BarChart,
   ChartCard,
@@ -157,7 +158,7 @@ export function dashboardSkeleton(code: string): DashboardSkeleton | null {
   const chart = GRAPH_CHARTS[code];
   if (!chart) return null;
   const legend = chart.legend ?? 0;
-  // Area and plain line charts read as one type, so they share the calmer plain-lines placeholder.
+  // Every line graph here has several series, so they share the two-line placeholder.
   if (chart.type === 'area' || chart.type === 'line') return { type: 'lines', legend };
   if (chart.type === 'donut') return { type: 'donut', legend };
   if (chart.horizontal) return { type: chart.stacked ? 'bar-horizontal-stacked' : 'bar-horizontal', legend };
@@ -188,12 +189,17 @@ const VIOLATION_COLORS: Record<string, number> = {
   speed: 4,
 };
 
+/** Where each kind of Actions Needed Today item opens. A kind not listed here isn't clickable. */
+const ACTION_LINKS: Partial<Record<string, { path: string; queryParams?: Params }>> = {
+  alert_vehicles: { path: '/fleetpoint/vehicles', queryParams: { status: 'alert' } },
+};
+
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_LABEL = /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\d{1,2})$/;
 
 @Component({
   selector: 'app-dashboard-graph',
-  imports: [BarChart, ChartCard, DonutChart, GraphFilter, LineChart],
+  imports: [BarChart, ChartCard, DonutChart, GraphFilter, LineChart, RouterLink],
   templateUrl: './dashboard-graph.html',
   styleUrl: './dashboard-graph.css',
 })
@@ -289,6 +295,7 @@ export class DashboardGraphComponent {
       title: String(row['title'] ?? row['name'] ?? ''),
       detail: String(row['detail'] ?? row['description'] ?? ''),
       priority: String(row['priority'] ?? 'low').toLowerCase(),
+      link: ACTION_LINKS[String(row['type'] ?? '')] ?? null,
     }));
   }
 

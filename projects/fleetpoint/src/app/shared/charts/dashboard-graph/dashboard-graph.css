@@ -20,7 +20,10 @@ header span { @apply rounded-full bg-brand-50 px-2 py-1 text-[10px] capitalize t
 .actions-card header { @apply items-center; }
 .urgent-pill { @apply rounded-full bg-danger px-2 py-1 text-[10px] font-semibold text-white; }
 .action-list { @apply flex min-h-0 flex-1 flex-col justify-start gap-3 overflow-y-auto; }
-.action-row { @apply grid grid-cols-[2rem_minmax(0,1fr)_auto_auto] items-center gap-3 px-2; }
+.action-row { @apply grid grid-cols-[2rem_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl px-2 py-1.5; }
+.action-row.clickable { @apply cursor-pointer transition-colors hover:bg-canvas dark:hover:bg-dark-canvas; }
+.action-row.clickable:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: -2px; }
+.action-row.clickable:hover > b { @apply text-ink dark:text-white; }
 .action-icon { @apply grid size-8 place-items-center rounded-lg text-sm not-italic; }
 .action-icon.danger { @apply bg-danger/10 text-danger; }
 .action-icon.warning { @apply bg-warning/10 text-warning; }
