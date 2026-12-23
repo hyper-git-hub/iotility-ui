@@ -239,11 +239,10 @@
         @for (cluster of clusters(); track cluster.id; let index = $index) {
           @if (cluster.items.length === 1) {
             @let item = cluster.items[0];
-            <g [attr.transform]="'translate(' + item.screen.x + ' ' + item.screen.y + ') scale(' + chipScale() + ')'">
+            <!-- Enter and leave run on the element the loop adds and removes; the pin inside it animates. -->
+            <g [attr.transform]="'translate(' + item.screen.x + ' ' + item.screen.y + ') scale(' + pinScale() + ')'" (animate.enter)="pinEnter($event, item.device.id)" (animate.leave)="pinLeave($event, item.device.id)">
               <g
                 class="device"
-                animate.enter="device-in"
-                animate.leave="device-out"
                 [style.--i]="index"
                 [class.offline]="!item.device.online"
                 [class.idle]="item.device.on === false"
@@ -265,15 +264,14 @@
               </g>
             </g>
           } @else {
-            <g [attr.transform]="'translate(' + cluster.x + ' ' + cluster.y + ') scale(' + chipScale() + ')'">
+            <g [attr.transform]="'translate(' + cluster.x + ' ' + cluster.y + ') scale(' + pinScale() + ')'" (animate.leave)="countLeave($event)">
               <g
                 class="device cluster"
                 animate.enter="device-in"
-                animate.leave="device-out"
                 [style.--i]="index"
                 tabindex="0"
                 role="button"
-                [attr.aria-label]="cluster.label + (far() ? '. Open the building.' : '. Zoom in to separate.')"
+                [attr.aria-label]="cluster.label + '. Zoom in to separate.'"
                 (click)="openCluster(cluster.items, $event)"
                 (keydown.enter)="openCluster(cluster.items, $event)"
                 (keydown.space)="openCluster(cluster.items, $event)"

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
+import { AnimationCallbackEvent, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TsIcon } from '../icon';
 import { Switch } from '@iotility/shared-ui';
@@ -8,7 +8,7 @@ import { CHIP, FLOOR_MARGIN, SceneRoom, buildFloorScene } from './floor-map.layo
 import { FloorMapData, FloorMapDevice, FloorMapOverlay, FloorMapSite, FloorMapSiteBuilding, FloorMapTone, FloorPoint, FloorRect, FLOOR_MAP_TONES } from './floor-map.model';
 import { IDENTITY, Placement, fitInto, outlineCentre, outlinePath, outlinePoints, place } from './floor-map.site';
 import { Projection, TILTED, mullions, planTransform, pointsAttr, prismFaces, project, projectedBounds } from './floor-map.projection';
-import { MAX_ZOOM, MIN_ZOOM, Point, ViewBox, blendView, clampView, clusterPoints, focusView, zoomView } from './floor-map.viewport';
+import { MAX_ZOOM, MIN_ZOOM, Point, ViewBox, blendView, clampView, clusterPoints, focusView, splitView, zoomView } from './floor-map.viewport';
 import { areaLabel, niceMetres, roomUse } from './floor-map.rooms';
 
 /** Zoom step for the buttons; the wheel zooms smoothly by how far it turns. */
@@ -22,17 +22,23 @@ const SCALE_SHARE = 0.14;
 const WHOLE_ZOOM = 1.05;
 /** A view up to this much wider than the floor still counts as floor level (rounding, padding). */
 const FLOOR_FIT_SLACK = 1.1;
-/** Pins closer than this many widths merge into one marker, so pins never sit in touching rows. */
-const CLUSTER_OVERLAP = 1.5;
+/** Pins whose centres are closer than this many widths overlap on screen and merge into one count. */
+const CLUSTER_OVERLAP = 0.9;
+/** A split cluster's closest pins end up this many widths apart, clear of merging again. */
+const SPLIT_GAP = 1.15;
 /** A pin's reading shows only with this many pin widths clear on either side, so labels never collide. */
 const READING_ROOM = 2.4;
-/** At floor level only pins this close (a share of their width), stacked on each other, merge. */
-const STACKED_OVERLAP = 0.55;
+/** Longest a pin's enter or leave animation may run, staggered delay included, before it is ended. */
+const PIN_ANIMATION_LIMIT_MS = 900;
 /** A cluster of mixed device types. */
 const MIXED_PIN = '#7c3aed';
 const ALARM_PIN = '#ef4444';
 /** Frame width the device chips are sized for; a larger site plan scales them up to match. */
 const CHIP_FRAME_W = 1100;
+/** Chips grow this gently with zoom (a power of the view width), not one for one. */
+const CHIP_GROWTH = 0.75;
+/** On a narrow map pins keep their on-screen size, up to this many times their plan size. */
+const NARROW_PIN_LIMIT = 2.4;
 /** Room space around a site plan and inside a building footprint. */
 const SITE_MARGIN = 40;
 const FOOTPRINT_PAD = 0.03;
@@ -273,7 +279,7 @@ export class TsFloorMap {
     const pad = Math.max(w, h) * 0.04;
     return { x: x - pad, y: y - pad, w: w + pad * 2, h: h + pad * 2 };
   });
-  /** Showing the floor at its own size or closer: every device gets its own pin, never a cluster. */
+  /** Showing the floor at its own size or closer. */
   private readonly atFloor = computed(() => {
     const frame = this.frame();
     const box = this.buildingBox();
@@ -305,8 +311,12 @@ export class TsFloorMap {
    */
   protected readonly chipScale = computed(() => {
     const { k } = this.placement();
-    return Math.pow(this.view().w / k / CHIP_FRAME_W, 0.75) * k;
+    return Math.pow(this.view().w / k / CHIP_FRAME_W, CHIP_GROWTH) * k;
   });
+  /** The sheet's width on screen; pins are sized for a map CHIP_FRAME_W pixels wide. */
+  private readonly sheetWidth = signal(CHIP_FRAME_W);
+  /** Device pins keep one size on screen, so a phone's pins stay as big as a desktop's. */
+  protected readonly pinScale = computed(() => this.chipScale() * Math.min(NARROW_PIN_LIMIT, Math.max(1, CHIP_FRAME_W / this.sheetWidth())));
   protected readonly panning = signal(false);
   private readonly pointers = new Map<number, Point>();
   private gesture: { start: Point; view: ViewBox; spread: number; moved: boolean } | null = null;
@@ -342,20 +352,12 @@ export class TsFloorMap {
     );
   });
   protected readonly devices = computed(() => [...this.indoorDevices(), ...this.outdoorDevices()]);
-  /**
-   * At floor level or closer every device has its own pin, unless pins sit on top of each other (tags
-   * at real positions can). Zoomed out past the floor, a room with
-   * crowded pins shows one numbered marker; further out over a site, every room does.
-   */
+  /** Map-style markers: pins that would overlap on screen merge into one count, at any zoom, indoors or out. */
   protected readonly clusters = computed(() => {
-    const far = this.far();
-    const pin = CHIP * this.chipScale();
-    const atFloor = this.atFloor();
-    const distance = far ? Infinity : pin * (atFloor ? STACKED_OVERLAP : CLUSTER_OVERLAP);
-    // A device on the grounds never merges: each stands alone at its own spot on the site.
-    const groupOf = (entry: { device: FloorMapDevice; outdoor: boolean }) => (entry.outdoor ? `site:${entry.device.id}` : (entry.device.roomId ?? null));
-    const points = this.devices().map((entry) => ({ item: entry, x: entry.screen.x, y: entry.screen.y, group: groupOf(entry) }));
-    const clusters = clusterPoints(points, distance, (entry) => entry.device.id, !atFloor);
+    const pin = CHIP * this.pinScale();
+    const points = this.devices().map((entry) => ({ item: entry, x: entry.screen.x, y: entry.screen.y }));
+    const clusters = clusterPoints(points, pin * CLUSTER_OVERLAP, (entry) => entry.device.id);
+    this.rememberCounts(clusters);
     const crowded = (cluster: { x: number; y: number }) =>
       clusters.some((other) => other !== cluster && Math.abs(other.x - cluster.x) < pin * READING_ROOM && Math.abs(other.y - cluster.y) < pin * 1.6);
     return clusters.map((cluster) => ({
@@ -367,6 +369,75 @@ export class TsFloorMap {
       label: `${cluster.items.length} devices: ${cluster.items.map(({ device }) => device.name).join(', ')}`,
     }));
   });
+
+  /** Where each clustered device's count stood on the last draw, and the counts the latest split came from. */
+  private countOf = new Map<string, Point>();
+  private splitFrom = new Map<string, Point>();
+  private rememberCounts(clusters: readonly { x: number; y: number; items: readonly { device: FloorMapDevice }[] }[]): void {
+    const counts = new Map<string, Point>();
+    for (const cluster of clusters) {
+      if (cluster.items.length > 1) for (const { device } of cluster.items) counts.set(device.id, { x: cluster.x, y: cluster.y });
+    }
+    const split = new Map<string, Point>();
+    for (const cluster of clusters) {
+      const id = cluster.items.length === 1 ? cluster.items[0].device.id : null;
+      const came = id ? this.countOf.get(id) : undefined;
+      if (id && came) split.set(id, came);
+    }
+    this.countOf = counts;
+    this.splitFrom = split;
+  }
+
+  /** A pin that left a count glides out of it; any other pin pops in as before. */
+  protected pinEnter(event: AnimationCallbackEvent, deviceId: string): void {
+    const from = this.splitFrom.get(deviceId);
+    const at = this.devices().find((entry) => entry.device.id === deviceId)?.screen;
+    if (from && at) this.glidePin(event, from, at, 'device-split');
+    else this.animatePin(event, 'device-in');
+  }
+
+  protected countLeave(event: AnimationCallbackEvent): void {
+    this.animatePin(event, 'device-out');
+  }
+
+  /** A pin joining a count glides into it; any other pin shrinks away as before. */
+  protected pinLeave(event: AnimationCallbackEvent, deviceId: string): void {
+    const into = this.clusters().find((cluster) => cluster.items.length > 1 && cluster.items.some(({ device }) => device.id === deviceId));
+    const at = this.devices().find((entry) => entry.device.id === deviceId)?.screen;
+    if (into && at) this.glidePin(event, into, at, 'device-merge');
+    else this.animatePin(event, 'device-out');
+  }
+
+  /** The loop's element only places the pin (an SVG transform a CSS animation would override), so the pin inside it animates. */
+  private pinIn(event: AnimationCallbackEvent): SVGElement {
+    return (event.target.firstElementChild ?? event.target) as SVGElement;
+  }
+
+  /** The offset is in the pin's own units: sheet units divided by the scale its group is drawn at. */
+  private glidePin(event: AnimationCallbackEvent, count: Point, at: Point, name: string): void {
+    const pin = this.pinIn(event);
+    const scale = this.pinScale();
+    pin.style.setProperty('--gx', `${(count.x - at.x) / scale}px`);
+    pin.style.setProperty('--gy', `${(count.y - at.y) / scale}px`);
+    this.animatePin(event, name);
+  }
+
+  private animatePin(event: AnimationCallbackEvent, name: string): void {
+    const pin = this.pinIn(event);
+    pin.classList.add(name);
+    let done = false;
+    const finish = (end?: Event) => {
+      if (done || (end && end.target !== pin)) return;
+      done = true;
+      clearTimeout(timer);
+      pin.removeEventListener('animationend', finish);
+      pin.classList.remove(name);
+      event.animationComplete();
+    };
+    // Fallback when the animation never runs (a hidden tab, or a pin removed with its whole map).
+    const timer = setTimeout(finish, PIN_ANIMATION_LIMIT_MS);
+    pin.addEventListener('animationend', finish);
+  }
 
   /** Lit lamps on the floor; their glow is drawn with the floor, so lights outdoors are left out. */
   protected readonly lit = computed(() => this.indoorDevices().filter(({ device }) => isFloorLight(device.type) && device.on && device.online));
@@ -424,7 +495,14 @@ export class TsFloorMap {
     const host = this.host.nativeElement;
     const swallow = (event: Event) => this.captureClick(event);
     host.addEventListener('click', swallow, true);
+    // The host is as wide as the sheet except in full screen, where the sheet is fitted to the height.
+    const resize = new ResizeObserver(() => {
+      const width = host.querySelector('.sheet')?.clientWidth || host.clientWidth;
+      if (width) this.sheetWidth.set(width);
+    });
+    resize.observe(host);
     inject(DestroyRef).onDestroy(() => {
+      resize.disconnect();
       host.removeEventListener('click', swallow, true);
       cancelAnimationFrame(this.glide);
     });
@@ -612,15 +690,12 @@ export class TsFloorMap {
     this.setView(null, true);
   }
 
-  /** A cluster opens by zooming in until its devices separate. */
+  /** A cluster opens by zooming in just far enough for its devices to separate. */
   protected openCluster(points: readonly { readonly screen: Point }[], event: Event): void {
     event.preventDefault();
-    if (this.far()) {
-      this.focusBuilding();
-      return;
-    }
     this.closeDevice();
-    this.setView(focusView(this.frame(), this.view(), points.map((entry) => entry.screen)), true);
+    const pin = CHIP * this.pinScale();
+    this.setView(splitView(this.frame(), this.view(), points.map((entry) => entry.screen), pin, SPLIT_GAP, CHIP_GROWTH), true);
   }
 
   /**

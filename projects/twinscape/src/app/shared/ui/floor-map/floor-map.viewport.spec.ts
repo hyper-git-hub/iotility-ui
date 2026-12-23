@@ -1,4 +1,4 @@
-import { MAX_ZOOM, MIN_ZOOM, clusterPoints, focusView, zoomView } from './floor-map.viewport';
+import { MAX_ZOOM, MIN_ZOOM, clusterPoints, focusView, splitView, zoomView } from './floor-map.viewport';
 
 const FRAME = { x: 0, y: 0, w: 1000, h: 500 };
 
@@ -37,25 +37,53 @@ describe('focusView', () => {
 
 describe('clusterPoints', () => {
   const items = [
-    { item: 'a', x: 0, y: 0, group: 'r1' },
-    { item: 'b', x: 5, y: 0, group: 'r1' },
-    { item: 'c', x: 6, y: 0, group: 'r2' },
-    { item: 'd', x: 100, y: 0, group: 'r1' },
+    { item: 'a', x: 0, y: 0 },
+    { item: 'b', x: 5, y: 0 },
+    { item: 'c', x: 6, y: 0 },
+    { item: 'd', x: 100, y: 0 },
   ];
 
-  it('groups close items in the same room only', () => {
+  it('merges overlapping items whatever room they are in', () => {
     const clusters = clusterPoints(items, 20, (item) => item);
-    expect(clusters.map((cluster) => cluster.items)).toEqual([['a', 'b'], ['c'], ['d']]);
-    expect(clusters[0].x).toBe(2.5);
+    expect(clusters.map((cluster) => cluster.items)).toEqual([['a', 'b', 'c'], ['d']]);
+    expect(clusters[0].x).toBeCloseTo(11 / 3);
   });
 
-  it('collapses a crowded room into one cluster when asked', () => {
-    const clusters = clusterPoints(items, 20, (item) => item, true);
-    expect(clusters.map((cluster) => cluster.items)).toEqual([['a', 'b', 'd'], ['c']]);
-    expect(clusters[0].x).toBe(0);
+  it('merges counts whose moved centres end up overlapping', () => {
+    // First pass: a and c start apart (30), b and d join a and pull its centre to 11.7, within 20 of c.
+    const chain = [
+      { item: 'a', x: 0, y: 0 },
+      { item: 'c', x: 30, y: 0 },
+      { item: 'b', x: 15, y: 0 },
+      { item: 'd', x: 20, y: 0 },
+    ];
+    const clusters = clusterPoints(chain, 20, (item) => item);
+    expect(clusters.map((cluster) => cluster.items)).toEqual([['a', 'b', 'd', 'c']]);
+    expect(clusters[0].x).toBeCloseTo(16.25);
   });
 
   it('splits everything when the distance is small', () => {
     expect(clusterPoints(items, 1, (item) => item).length).toBe(4);
+  });
+});
+
+describe('splitView', () => {
+  const view = { x: 0, y: 0, w: 1000, h: 500 };
+
+  it('zooms in until the closest pair sits clear of each other', () => {
+    // Pins 20 wide, 10 apart: they part once pins shrink to 10 / 1.15 wide.
+    const out = splitView(FRAME, view, [{ x: 495, y: 250 }, { x: 505, y: 250 }], 20, 1.15, 1);
+    expect(out.w).toBeCloseTo(1000 * (10 / 23));
+    expect(out.x + out.w / 2).toBeCloseTo(500);
+  });
+
+  it('always zooms in at least one step', () => {
+    const out = splitView(FRAME, view, [{ x: 400, y: 250 }, { x: 600, y: 250 }], 20, 1.15, 1);
+    expect(out.w).toBeCloseTo(1000 / 1.4);
+  });
+
+  it('never zooms past the closest zoom, even for pins on the same spot', () => {
+    const out = splitView(FRAME, view, [{ x: 500, y: 250 }, { x: 500.001, y: 250 }], 20, 1.15, 1);
+    expect(out.w).toBeCloseTo(FRAME.w / MAX_ZOOM);
   });
 });

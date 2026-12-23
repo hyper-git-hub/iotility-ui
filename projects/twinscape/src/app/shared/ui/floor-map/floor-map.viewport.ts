@@ -63,8 +63,6 @@ export interface ClusterInput<T> {
   readonly item: T;
   readonly x: number;
   readonly y: number;
-  /** Items only cluster with others in the same group (a room), so clusters never span a wall. */
-  readonly group: string | null;
 }
 
 export interface Cluster<T> {
@@ -75,24 +73,37 @@ export interface Cluster<T> {
 }
 
 /**
- * Greedy clustering: each item joins the first cluster in its group whose centre is closer than
- * `distance`, otherwise starts one. Stable for a given input order, cheap for a few hundred items.
- * With `wholeGroups`, a group that has any cluster collapses into a single one.
+ * Map-style greedy clustering: each item joins the first cluster whose centre is closer than
+ * `distance` (pins that would overlap on screen), otherwise starts one. Stable for a given input
+ * order, cheap for a few hundred items.
  */
-export function clusterPoints<T>(points: readonly ClusterInput<T>[], distance: number, key: (item: T) => string, wholeGroups = false): Cluster<T>[] {
-  const open: { group: string | null; x: number; y: number; members: ClusterInput<T>[] }[] = [];
+export function clusterPoints<T>(points: readonly ClusterInput<T>[], distance: number, key: (item: T) => string): Cluster<T>[] {
+  const open: { x: number; y: number; members: ClusterInput<T>[] }[] = [];
   const limit = distance * distance;
   for (const point of points) {
-    const near = open.find((cluster) => cluster.group === point.group && (cluster.x - point.x) ** 2 + (cluster.y - point.y) ** 2 < limit);
+    const near = open.find((cluster) => (cluster.x - point.x) ** 2 + (cluster.y - point.y) ** 2 < limit);
     if (!near) {
-      open.push({ group: point.group, x: point.x, y: point.y, members: [point] });
+      open.push({ x: point.x, y: point.y, members: [point] });
       continue;
     }
     near.members.push(point);
-    near.x = near.members.reduce((sum, member) => sum + member.x, 0) / near.members.length;
-    near.y = near.members.reduce((sum, member) => sum + member.y, 0) / near.members.length;
+    centre(near);
   }
-  return (wholeGroups ? mergeCrowdedGroups(open) : open).map((cluster) => ({
+  // A centre that moved can land on a neighbour: merge again until no two counts overlap.
+  for (let merged = true; merged; ) {
+    merged = false;
+    for (let i = 0; i < open.length && !merged; i++) {
+      for (let j = i + 1; j < open.length; j++) {
+        if ((open[i].x - open[j].x) ** 2 + (open[i].y - open[j].y) ** 2 >= limit) continue;
+        open[i].members.push(...open[j].members);
+        centre(open[i]);
+        open.splice(j, 1);
+        merged = true;
+        break;
+      }
+    }
+  }
+  return open.map((cluster) => ({
     id: cluster.members.map((member) => key(member.item)).join('|'),
     x: cluster.x,
     y: cluster.y,
@@ -100,29 +111,27 @@ export function clusterPoints<T>(points: readonly ClusterInput<T>[], distance: n
   }));
 }
 
-/** A group (room) with any cluster in it becomes one cluster, so a room never shows a row of counts. */
-function mergeCrowdedGroups<T>(open: readonly { group: string | null; x: number; y: number; members: ClusterInput<T>[] }[]) {
-  const crowded = new Set(open.filter((cluster) => cluster.group !== null && cluster.members.length > 1).map((cluster) => cluster.group));
-  const merged = new Map<string, { group: string | null; x: number; y: number; members: ClusterInput<T>[] }>();
-  const result: { group: string | null; x: number; y: number; members: ClusterInput<T>[] }[] = [];
-  for (const cluster of open) {
-    if (cluster.group === null || !crowded.has(cluster.group)) {
-      result.push(cluster);
-      continue;
-    }
-    const into = merged.get(cluster.group);
-    if (!into) {
-      const copy = { ...cluster, members: [...cluster.members] };
-      merged.set(cluster.group, copy);
-      result.push(copy);
-      continue;
-    }
-    into.members.push(...cluster.members);
+function centre(cluster: { x: number; y: number; members: readonly { x: number; y: number }[] }): void {
+  cluster.x = cluster.members.reduce((sum, member) => sum + member.x, 0) / cluster.members.length;
+  cluster.y = cluster.members.reduce((sum, member) => sum + member.y, 0) / cluster.members.length;
+}
+
+/**
+ * The view that just separates a cluster's points: pins measure `pin` now and scale with the view
+ * width to the power `growth`, so the view shrinks until the closest pair sits `gap` pins apart.
+ * Points on the same spot can never part; those get an ordinary close-up.
+ */
+export function splitView(frame: ViewBox, view: ViewBox, points: readonly Point[], pin: number, gap: number, growth: number): ViewBox {
+  let nearest = Infinity;
+  for (let i = 0; i < points.length; i++) {
+    for (let j = i + 1; j < points.length; j++) nearest = Math.min(nearest, Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y));
   }
-  // The room's first device spot, not the average: devices are laid out clear of the room's name.
-  for (const cluster of merged.values()) {
-    cluster.x = cluster.members[0].x;
-    cluster.y = cluster.members[0].y;
-  }
-  return result;
+  if (!(nearest > 0) || !Number.isFinite(nearest)) return focusView(frame, view, points);
+  const fit = view.w * Math.pow(nearest / (pin * gap), 1 / growth);
+  // Always zoom in at least a step, never past the closest zoom.
+  const w = Math.max(frame.w / MAX_ZOOM, Math.min(fit, view.w / 1.4));
+  const h = (w / frame.w) * frame.h;
+  const cx = points.reduce((sum, point) => sum + point.x, 0) / points.length;
+  const cy = points.reduce((sum, point) => sum + point.y, 0) / points.length;
+  return clampView(frame, { x: cx - w / 2, y: cy - h / 2, w, h });
 }

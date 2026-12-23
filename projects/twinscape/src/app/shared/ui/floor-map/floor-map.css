@@ -140,6 +140,9 @@
 .plan-out { position: absolute; inset: 0; pointer-events: none; animation: fade-out 320ms ease both; }
 .device-in { animation: device-in 320ms var(--ease-out) both; animation-delay: calc(min(var(--i), 40) * 9ms); }
 .device-out { animation: device-out 160ms ease both; }
+/* Pins glide out of the count they split from, and into the count they merge with. */
+.device-split { animation: device-split 380ms var(--ease-out) both; }
+.device-merge { animation: device-merge 280ms ease-in both; }
 .glow-in { animation: fade-in 420ms ease both; }
 .glow-out { animation: fade-out 320ms ease both; }
 .pop-in { animation: pop-in 220ms var(--ease-out) both; }
@@ -153,6 +156,12 @@
 @keyframes device-out {
   to { opacity: 0; transform: scale(0.4); }
 }
+@keyframes device-split {
+  from { opacity: 0.3; transform: translate(var(--gx), var(--gy)) scale(0.5); }
+}
+@keyframes device-merge {
+  to { opacity: 0; transform: translate(var(--gx), var(--gy)) scale(0.5); }
+}
 @keyframes pop-in {
   from { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.94); }
 }
@@ -163,9 +172,9 @@
   to { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .plan-in, .device-in, .pop-in { animation: fade-in 160ms ease both; }
+  .plan-in, .device-in, .device-split, .pop-in { animation: fade-in 160ms ease both; }
   .plan-out { animation: fade-out 120ms ease both; }
-  .device-out { animation: fade-out 120ms ease both; }
+  .device-out, .device-merge { animation: fade-out 120ms ease both; }
   .ping { animation: none; opacity: 0; }
   .sheet, .device, .plan .floor, .plan .tint, .plan .gaps { transition: none; }
 }
