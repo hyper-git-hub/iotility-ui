@@ -1,160 +1,178 @@
 @reference "../../styles/theme.css";
 @reference "tailwindcss";
 
+/*
+ * Data shapes are a soft wash of the brand colour, labels the same neutral as ui-skeleton, so a
+ * loading chart already looks like the chart that replaces it.
+ */
 :host {
+  --shape: var(--color-brand-500);
+  --shape-1: color-mix(in srgb, var(--shape) 30%, transparent);
+  --shape-2: color-mix(in srgb, var(--shape) 19%, transparent);
+  --shape-3: color-mix(in srgb, var(--shape) 11%, transparent);
+  --label: color-mix(in srgb, var(--color-line) 80%, transparent);
+  --rule: color-mix(in srgb, var(--color-line) 75%, transparent);
+  --sheen: #fff;
   @apply relative flex size-full min-h-0 flex-col overflow-hidden;
 }
-/* One shimmer sweep across the whole placeholder. */
+:host-context(.dark) {
+  --shape: var(--color-brand-400);
+  --shape-1: color-mix(in srgb, var(--shape) 38%, transparent);
+  --shape-2: color-mix(in srgb, var(--shape) 23%, transparent);
+  --shape-3: color-mix(in srgb, var(--shape) 13%, transparent);
+  --label: color-mix(in srgb, var(--color-dark-line) 70%, transparent);
+  --rule: color-mix(in srgb, var(--color-dark-line) 60%, transparent);
+  --sheen: var(--color-dark-surface);
+}
+/*
+ * The sweep is the card's own colour: it softens the shapes as it passes and can't be seen on the
+ * empty card around them. Transform only, so it stays smooth while the page loads.
+ */
 :host::after {
   content: '';
   @apply pointer-events-none absolute inset-0 z-[1];
   transform: translateX(-115%);
-  background: linear-gradient(100deg, transparent 22%, rgb(255 255 255 / 0.52) 47%, rgb(255 255 255 / 0.18) 56%, transparent 80%);
-  animation: chart-skeleton-shimmer 1.65s ease-in-out infinite;
-}
-:host-context(.dark)::after {
-  background: linear-gradient(100deg, transparent 22%, rgb(255 255 255 / 0.07) 47%, rgb(255 255 255 / 0.025) 56%, transparent 80%);
+  background: linear-gradient(
+    100deg,
+    transparent 15%,
+    color-mix(in srgb, var(--sheen) 62%, transparent) 50%,
+    transparent 85%
+  );
+  animation: chart-skeleton-shimmer 1.9s ease-in-out infinite;
 }
 
-/* Shared tones (match ui-skeleton). */
-.y-axis span {
-  @apply block rounded-full bg-line/80 dark:bg-dark-line/70;
-}
-.x-axis span {
-  @apply block rounded-full bg-line/80 dark:bg-dark-line/70;
-}
-.bars span {
-  @apply block rounded-full bg-line/80 dark:bg-dark-line/70;
-}
-.rows .label {
-  @apply block rounded-full bg-line/80 dark:bg-dark-line/70;
-}
-.rows b {
-  @apply block rounded-full bg-line/80 dark:bg-dark-line/70;
-}
-.legend i {
-  @apply block rounded-full bg-line/80 dark:bg-dark-line/70;
-}
-.legend b {
-  @apply block rounded-full bg-line/80 dark:bg-dark-line/70;
-}
-.total b {
-  @apply block rounded-full bg-line/80 dark:bg-dark-line/70;
-}
+.y-axis span,
+.x-axis span,
+.rows .label,
+.legend b,
+.total b,
 .total i {
-  @apply block rounded-full bg-line/80 dark:bg-dark-line/70;
+  @apply block rounded-full;
+  background: var(--label);
 }
 
-/* Line and vertical bar: axes around a plot. */
+/* Lines and columns: axes around a plot. */
 .axes {
-  @apply grid min-h-0 flex-1 grid-cols-[1.5rem_minmax(0,1fr)] pb-5 pr-1;
+  @apply grid min-h-0 flex-1 grid-cols-[1.75rem_minmax(0,1fr)] pb-6 pr-1 pt-1;
 }
 .y-axis {
-  @apply flex flex-col items-end justify-between pb-0.5 pr-2.5 pt-0.5;
+  @apply flex flex-col items-end justify-between pr-2.5;
 }
 .y-axis span {
-  @apply h-1.5;
+  @apply -my-[3px] h-1.5;
 }
 .plot {
-  @apply relative min-w-0 border-b border-line/80 dark:border-dark-line/70;
+  @apply relative min-w-0;
 }
 .grid {
   @apply absolute inset-0 flex flex-col justify-between;
 }
 .grid i {
-  @apply block w-full border-t border-dashed border-line/60 dark:border-dark-line/50;
+  @apply block h-0 w-full border-t border-dashed;
+  border-color: var(--rule);
+}
+.grid i:last-child {
+  border-top-style: solid;
 }
 .x-axis {
   @apply absolute inset-x-0 -bottom-5 flex justify-around;
 }
+/* A line runs edge to edge, so its first and last labels sit at the ends. */
+.x-axis.edges {
+  @apply justify-between;
+}
 .x-axis span {
-  @apply h-1.5 w-6;
+  @apply h-1.5 w-[9%] max-w-6;
 }
 
+/* Lines over a fading fill, like ui-line-chart. */
 svg {
   @apply absolute inset-0 size-full overflow-visible;
 }
 .stroke {
   fill: none;
-  stroke: theme(colors.slate.200);
+  stroke: var(--shape-1);
   stroke-width: 2.5;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.stroke.secondary {
-  stroke-dasharray: 4 5;
-  opacity: 0.8;
+.stroke.second {
+  stroke: var(--shape-2);
 }
-.area-top { stop-color: theme(colors.slate.200); stop-opacity: 0.6; }
-.area-bottom { stop-color: theme(colors.slate.200); stop-opacity: 0; }
-:host-context(.dark) .stroke { stroke: theme(colors.slate.700); }
-:host-context(.dark) .area-top { stop-color: theme(colors.slate.700); stop-opacity: 0.45; }
-:host-context(.dark) .area-bottom { stop-color: theme(colors.slate.700); }
+.area-top { stop-color: var(--shape); stop-opacity: 0.16; }
+.area-bottom { stop-color: var(--shape); stop-opacity: 0; }
 
+/* Columns: rounded tops, fading towards the axis. */
 .bars {
-  @apply absolute inset-0 flex items-end justify-around gap-[6%] px-[4%];
+  @apply absolute inset-0 flex items-end justify-around gap-[6%] px-[3%];
 }
-.bars span {
-  @apply w-full max-w-7 rounded-b-none rounded-t-md bg-line/60 dark:bg-dark-line/55;
+.bars > span {
+  @apply w-full max-w-7 rounded-t-[4px];
 }
-
-/* Plain lines: the second and third fade so they read as separate series. */
-.stroke.tint-2 { opacity: 0.7; }
-.stroke.tint-3 { opacity: 0.45; }
+.bars > .column,
+.groups span {
+  background: linear-gradient(var(--tone, var(--shape-1)), color-mix(in srgb, var(--tone, var(--shape-1)) 35%, transparent));
+}
 
 /* Side-by-side columns: a group per category, a tone per series. */
 .groups {
-  @apply absolute inset-0 flex items-end justify-around px-[4%];
+  @apply absolute inset-0 flex items-end justify-around px-[3%];
 }
 .groups > div {
-  @apply flex h-full w-[18%] items-end justify-center gap-[8%];
+  @apply flex h-full w-[18%] items-end justify-center gap-[6%];
 }
 .groups span {
-  @apply block w-full max-w-5 rounded-t-md bg-line/60 dark:bg-dark-line/55;
+  @apply block w-full max-w-5 rounded-t-[4px];
 }
-.groups span:nth-child(2) { @apply bg-line/90 dark:bg-dark-line/80; }
-.groups span:nth-child(3) { @apply bg-line/40 dark:bg-dark-line/35; }
-.groups span:nth-child(4) { @apply bg-line/75 dark:bg-dark-line/65; }
+.groups span:nth-child(2) { --tone: var(--shape-2); }
+.groups span:nth-child(3) { --tone: var(--shape-3); }
+.groups span:nth-child(4) { --tone: var(--shape-2); }
 
-/* Stacked columns and rows: segments in alternating tones, with a hairline between them. */
-.bars .stack {
-  @apply flex flex-col-reverse gap-px overflow-hidden bg-transparent dark:bg-transparent;
+/* Stacked columns and rows: a tone per segment, with a hairline between them. */
+.stack {
+  @apply flex flex-col-reverse gap-0.5 overflow-hidden;
 }
 .stack i,
 .segments i {
   @apply block min-h-0 min-w-0 basis-0;
+  background: var(--shape-1);
 }
-.stack i:nth-child(1),
-.segments i:nth-child(1) { @apply bg-line/90 dark:bg-dark-line/80; }
 .stack i:nth-child(2),
-.segments i:nth-child(2) { @apply bg-line/60 dark:bg-dark-line/55; }
+.segments i:nth-child(2) { background: var(--shape-2); }
 .stack i:nth-child(3),
-.segments i:nth-child(3) { @apply bg-line/40 dark:bg-dark-line/35; }
-.segments i:nth-child(4) { @apply bg-line/75 dark:bg-dark-line/65; }
+.segments i:nth-child(3) { background: var(--shape-3); }
+.segments i:nth-child(4) { background: var(--shape-2); }
 
-/* Horizontal bars: a label stub and a track per row. */
+/* Rows: a label stub, then a bar growing from the axis. */
 .rows {
   @apply flex min-h-0 flex-1 flex-col justify-around gap-2 py-1;
+  container-type: size;
+}
+/* Short cards show fewer rows rather than running into the legend. */
+@container (max-height: 9.25rem) {
+  .rows > div:nth-child(n + 6) { display: none; }
+}
+@container (max-height: 7.5rem) {
+  .rows > div:nth-child(n + 4) { display: none; }
 }
 .rows > div {
   @apply grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3;
 }
 .rows .label {
-  @apply h-2 w-full;
+  @apply h-2 justify-self-end;
 }
-.rows .track {
-  @apply block h-3.5 overflow-hidden rounded-full bg-line/45 dark:bg-dark-line/40;
-}
-.rows b {
-  @apply h-full rounded-full bg-line/70 dark:bg-dark-line/65;
+.rows .bar {
+  @apply block h-3.5 rounded-r-[4px];
+  background: linear-gradient(90deg, color-mix(in srgb, var(--shape-1) 35%, transparent), var(--shape-1));
 }
 .rows.stacked {
   @apply gap-1.5;
 }
 .segments {
-  @apply flex h-3 gap-px overflow-hidden rounded-r-[3px];
+  @apply flex h-3 gap-0.5 overflow-hidden rounded-r-[4px];
 }
 
-/* Donut: segmented ring with the total placeholder in the middle. */
+/* Donut: the real ring's thickness, one tone per slice, the total in the middle. */
 .donut {
   @apply relative mx-auto grid aspect-square h-full max-h-full min-h-0 flex-1 place-items-center;
 }
@@ -164,12 +182,12 @@ svg {
 }
 .ring {
   fill: none;
-  stroke: theme(colors.slate.200);
-  stroke-opacity: 0.8;
-  stroke-width: 14;
-  stroke-linecap: butt;
+  stroke: var(--shape-1);
+  stroke-width: 11;
 }
-:host-context(.dark) .ring { stroke: theme(colors.slate.700); stroke-opacity: 0.55; }
+.ring:nth-child(2) { stroke: var(--shape-2); }
+.ring:nth-child(3) { stroke: var(--shape-3); }
+.ring:nth-child(4) { stroke: var(--shape-2); }
 .total {
   @apply absolute grid justify-items-center gap-1.5;
 }
@@ -187,10 +205,12 @@ svg {
   @apply inline-flex items-center gap-1.5;
 }
 .legend i {
-  @apply size-2;
+  @apply block size-2 rounded-full;
+  background: var(--shape-1);
 }
+.legend span:nth-child(2) i { background: var(--shape-2); }
 .legend b {
-  @apply h-2 w-12;
+  @apply h-1.5 w-12;
 }
 
 @keyframes chart-skeleton-shimmer {

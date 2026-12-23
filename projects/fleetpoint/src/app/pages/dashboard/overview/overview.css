@@ -52,17 +52,18 @@
   @apply mt-3 grid w-full grid-cols-3 gap-2;
 }
 
-/* Graph legends render in the card header (top-right). */
+/* Graph legends render in the card header: top-right, or on their own line in a narrow card. */
 .graph-skeleton-legend-header{
-  @apply flex items-start justify-between gap-3;
+  @apply flex flex-wrap items-start justify-between gap-x-3 gap-y-2;
 }
 
 .graph-skeleton-legend-header > div:first-child{
   @apply grid;
+  flex: 1 1 9rem;
 }
 
 .graph-skeleton-status-legend{
-  @apply flex items-center gap-3;
+  @apply ml-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1;
 }
 
 .graph-skeleton-status-legend span{

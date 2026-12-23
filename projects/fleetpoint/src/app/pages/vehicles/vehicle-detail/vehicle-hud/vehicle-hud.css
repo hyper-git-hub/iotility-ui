@@ -345,6 +345,12 @@
 .trend-x { grid-column: 2; display: flex; justify-content: space-between; color: var(--color-muted); font-size: 10px; line-height: 1; }
 /* Over the limit: the line above the limit, the live tip and the hover readout turn red. */
 .trend-line.over { stroke: var(--color-danger); }
+/* While loading: a faint curve that breathes, with no limit or live dot, so it can't pass for data. */
+.trend-placeholder .trend-area { fill: color-mix(in srgb,var(--color-brand-500) 8%,transparent); }
+.trend-placeholder .trend-line { stroke: color-mix(in srgb,var(--color-brand-500) 32%,transparent); }
+.trend-placeholder path { animation: trend-breathe 1.6s ease-in-out infinite alternate; }
+@keyframes trend-breathe { to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .trend-placeholder path { animation: none; } }
 /* Intro: the line and its fill draw in from the left, then the live dot pops in at the end. */
 .trend-series { clip-path: inset(-10px 100% -10px -10px); }
 .trend-series.revealed { clip-path: inset(-10px -10px -10px -10px); transition: clip-path 1100ms cubic-bezier(.22, 1, .36, 1); }

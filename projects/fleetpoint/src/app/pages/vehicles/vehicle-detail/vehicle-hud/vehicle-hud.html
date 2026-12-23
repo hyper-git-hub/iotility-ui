@@ -42,13 +42,14 @@
         <div class="hud-speed-scale"><span>0</span><span>30</span><b>• 60</b><span>90</span><span>120</span><span>150</span><span>180</span></div>
         <div class="hud-speed-trend">
           <header><span><i></i>Last 15 min trend</span><ui-skeleton width="6.5rem" height="0.625rem" /></header>
-          <svg viewBox="0 0 320 50" preserveAspectRatio="none" aria-hidden="true">
-            <defs><linearGradient id="hudTrendFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".35"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient></defs>
-            <line class="trend-limit" x1="0" y1="24" x2="320" y2="24"/><text x="8" y="20">LIMIT 60</text>
-            <path class="trend-area" d="M0 38 Q28 35 50 32 T100 28 T150 36 T200 18 T245 27 T285 14 T320 19 L320 50 L0 50Z"/>
-            <path class="trend-line" d="M0 38 Q28 35 50 32 T100 28 T150 36 T200 18 T245 27 T285 14 T320 19"/>
-            <circle class="trend-dot-ring" cx="318" cy="19" r="6"/><circle class="trend-dot" cx="318" cy="19" r="3"/>
-          </svg>
+          <div class="trend-plot" aria-hidden="true">
+            <div class="trend-y"><span>{{ trendMaxSpeed }}</span><span>0</span></div>
+            <svg class="trend-placeholder" viewBox="0 0 320 50" preserveAspectRatio="none">
+              <path class="trend-area" d="M0 36 C27 36 53 28 80 28 S133 33 160 33 S213 19 240 19 S293 23 320 23 V50 H0Z"/>
+              <path class="trend-line" vector-effect="non-scaling-stroke" d="M0 36 C27 36 53 28 80 28 S133 33 160 33 S213 19 240 19 S293 23 320 23"/>
+            </svg>
+            <div class="trend-x" aria-hidden="true"><span>15 min ago</span><span>Now</span></div>
+          </div>
         </div>
       </div>
       <div class="hud-stats">
