@@ -34,7 +34,7 @@
       <ng-template tableBottomPanel>@if(selected();as item){<section class="violation-details"><button type="button" aria-label="Close details" (click)="select(null);$event.stopPropagation()">×</button><strong>{{item.title}}</strong>
         @if(item.partial){
           <p>{{item.category}} · {{item.severity}}</p>
-          @if(detailState()==='error'){<p class="detail-state" role="alert">Couldn't load this violation's details.</p>}
+          @if(detailState()==='error'){<p class="detail-state" role="alert">{{ detailError() }}</p>}
           @else{<p class="detail-state" aria-live="polite"><ui-skeleton width="9rem" height="0.5rem" radius="9999px" /><span>Loading details…</span></p>}
         } @else {
           <p>{{item.driver}} · {{item.vehicle}} · Device {{item.device}}</p>

@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
 import { Observable, finalize, map, shareReplay, tap } from 'rxjs';
 import { ApiResponse } from './fleet-dashboard-api.service';
@@ -217,20 +217,6 @@ export function violationScopeParams(scope: ViolationScope, params = new HttpPar
     if (value !== undefined && value !== null && value !== '') params = params.set(key, value);
   }
   return params;
-}
-
-/** The reason a violation request failed: data.error on status 1001 (rely on status, not message). */
-export function violationErrorText(source: unknown, fallback = 'Something went wrong. Please try again.'): string {
-  const body = source instanceof HttpErrorResponse ? source.error : source;
-  const response = body as { status?: number; message?: string; data?: { error?: unknown } } | null;
-  const text = (error: unknown): string => {
-    if (typeof error === 'string') return error;
-    if (Array.isArray(error)) return error.map(text).filter(Boolean).join(' ');
-    if (error && typeof error === 'object') return Object.values(error).map(text).filter(Boolean).join(' ');
-    return '';
-  };
-  if (response && typeof response === 'object' && response.status === 1001) return text(response.data?.error) || fallback;
-  return fallback;
 }
 
 function num(value: unknown): number | null {

@@ -9,6 +9,8 @@ import {
   Skeleton,
   TableColumn,
   TableRow,
+  Toaster,
+  apiErrorText,
 } from '@iotility/shared-ui';
 import { Subscription } from 'rxjs';
 import { FeedbackDialogBridgeService } from '../../../shared/services/feedback-dialog-bridge.service';
@@ -19,7 +21,6 @@ import {
   ViolationRecord,
   ViolationType,
   ViolationsApiService,
-  violationErrorText,
 } from '../../../shared/services/violations-api.service';
 import { violationTypeName } from '../violations.data';
 
@@ -70,6 +71,7 @@ function formatDate(value: string | null | undefined): string {
 export class ViolationFines {
   private readonly api = inject(ViolationsApiService);
   private readonly feedback = inject(FeedbackDialogBridgeService);
+  private readonly toast = inject(Toaster);
   /** The account currency from the user profile, for rows and tiles that don't send one. */
   private readonly accountCurrency = inject(MaintenanceApiService).currency;
   private readonly destroyRef = inject(DestroyRef);
@@ -223,13 +225,7 @@ export class ViolationFines {
           this.load(true);
           this.loadSummary();
           this.api.summaryChanged.update((tick) => tick + 1);
-          void this.feedback.open({
-            type: 'success',
-            title: 'Fine updated',
-            message: `The fine for ${row['type']} was ${ACTION_TEXT[status].done}.`,
-            confirmText: 'Done',
-            showCancel: false,
-          });
+          this.toast.success('Fine updated', `The fine for ${row['type']} was ${ACTION_TEXT[status].done}.`);
         },
         error: (error) => {
           this.clearBusy(id);
@@ -239,12 +235,7 @@ export class ViolationFines {
   }
 
   private updateFailed(status: 'paid' | 'disputed' | 'waived', error: unknown): void {
-    void this.feedback.open({
-      type: 'error',
-      title: 'Unable to update fine',
-      message: violationErrorText(error, `The fine could not be ${ACTION_TEXT[status].done}. Please try again.`),
-      showCancel: false,
-    });
+    this.toast.danger('Unable to update fine', apiErrorText(error, `The fine could not be ${ACTION_TEXT[status].done}. Please try again.`));
   }
 
   private clearBusy(id: string): void {
@@ -293,7 +284,7 @@ export class ViolationFines {
         error: (error) => {
           this.records.set([]);
           this.total.set(0);
-          this.error.set(violationErrorText(error, 'Fines could not be loaded. Please try again.'));
+          this.error.set(apiErrorText(error, 'Fines could not be loaded. Please try again.'));
           this.loading.set(false);
         },
       });
