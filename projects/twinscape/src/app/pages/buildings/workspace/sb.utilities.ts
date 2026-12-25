@@ -1,26 +1,26 @@
-import { ICON } from '../../../shared/ui/icons';
+import { IconName } from '../../../shared/ui/icons';
 import { PeriodId, UsagePoint, Utility } from './sb.model';
 import { BuildingSite, dayCurve, localHour, seeded } from './sb.seed';
 
 /** Units, colours and copy for the three metered utilities; used by every chart and card. */
-export const UTILITY_META: Record<Utility, { label: string; unit: string; color: string; icon: string }> = {
+export const UTILITY_META: Record<Utility, { label: string; unit: string; color: string; icon: IconName }> = {
   electricity: {
     label: 'Electricity',
     unit: 'kWh',
     color: '#f59e0b',
-    icon: 'M13 2 4 14h7l-1 8 9-12h-7z',
+    icon: 'bolt',
   },
   water: {
     label: 'Water',
     unit: 'm³',
     color: '#0ea5e9',
-    icon: ICON.drop,
+    icon: 'drop',
   },
   gas: {
     label: 'Gas',
     unit: 'm³',
     color: '#6366f1',
-    icon: 'M12 22a7 7 0 0 0 7-7c0-4-3-6.5-4-10-2 2-2.5 4-2.5 5.5C11 9 9.5 7.5 9 6c-2 2.5-4 5.5-4 9a7 7 0 0 0 7 7z',
+    icon: 'flame',
   },
 };
 

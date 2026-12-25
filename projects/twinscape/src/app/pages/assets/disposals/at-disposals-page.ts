@@ -5,7 +5,7 @@ import { AtPageHeader } from '../workspace/at-page-header';
 import { AssetStore } from '../workspace/at-store';
 import { AssetDrawer } from '../workspace/asset-drawer';
 import { Asset, Disposal, DisposalStatus } from '../workspace/at.model';
-import { DISPOSAL_METHOD, DISPOSAL_STATUS, bookValue, categoryMeta, grouped, money, shortDate } from '../workspace/at.format';
+import { DISPOSAL_METHOD, DISPOSAL_STATUS, categoryMeta, grouped, money, shortDate } from '../workspace/at.format';
 
 const ORDER: Readonly<Record<DisposalStatus, number>> = { requested: 0, approved: 1, completed: 2, rejected: 3 };
 
@@ -44,11 +44,6 @@ export class AtDisposalsPage {
 
   protected readonly figures = computed(() => {
     const items = this.store.disposals();
-    const now = this.store.now();
-    const value = (item: Disposal) => {
-      const asset = this.store.assetById().get(item.assetId);
-      return asset ? bookValue(asset.cost, asset.purchasedAt, item.completedAt ?? now) : 0;
-    };
     const completed = items.filter((item) => item.status === 'completed');
     const currency = this.store.facility().currency;
     return {
@@ -56,7 +51,6 @@ export class AtDisposalsPage {
       approved: items.filter((item) => item.status === 'approved').length,
       completed: completed.length,
       recovered: money(completed.reduce((sum, item) => sum + (item.recovered ?? 0), 0), currency),
-      writtenOff: money(completed.reduce((sum, item) => sum + value(item), 0), currency),
     };
   });
 
@@ -66,10 +60,6 @@ export class AtDisposalsPage {
 
   protected iconFor(asset: Asset) {
     return categoryMeta(this.store.kind(), asset.category).icon;
-  }
-
-  protected book(asset: Asset): string {
-    return money(bookValue(asset.cost, asset.purchasedAt, this.store.now()), this.store.facility().currency);
   }
 
   protected date(at: number): string {

@@ -1,4 +1,4 @@
-<ts-page-header title="Tenants" subtitle="Units, leases and rent. Overdue rent and leases ending soon come first; open one to take a payment, renew or record notice.">
+<ts-page-header title="Tenants & Leases" subtitle="Units, leases and rent. Overdue rent and leases ending soon come first; open one to take a payment, renew or record notice.">
   @if (store.canControl()) {
     <button header-actions type="button" class="ui-btn ui-btn-primary" [disabled]="!tenancy.summary().vacant" (click)="letUnitId.set(null)"><ts-icon name="plus" />New lease</button>
   }
@@ -99,7 +99,7 @@
           <tr>
             <td colspan="5">
               <div class="ui-empty">
-                <svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                <ts-icon name="check" />
                 @if (tenancy.units().length) {
                   <strong>Nothing here</strong>
                   <p>No units match these filters.</p>

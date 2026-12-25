@@ -2,7 +2,6 @@
 
 :host {
   @apply block;
-  --ink: #fff;
 }
 :host-context(.dark) .sheet { border-color: rgb(255 255 255 / 0.14); }
 
@@ -15,6 +14,7 @@
   box-shadow: 0 1px 2px rgb(30 10 50 / 0.1);
   transition: opacity 180ms ease, box-shadow 180ms ease, scale 160ms var(--ease-out), border-color 180ms ease;
 }
+:host-context(.dark) .filter { @apply border-dark-line bg-dark-surface text-white; box-shadow: none; }
 .filter svg, .pop-icon svg {
   @apply size-[18px];
 }
@@ -43,6 +43,8 @@
 .plan .swings { stroke: var(--ink); stroke-width: 1; }
 .plan .fitting { stroke: var(--ink); stroke-width: 1; opacity: 0.6; }
 .plan .fitting.dashed { stroke-dasharray: 3 3; opacity: 0.45; }
+.restrict-line { stroke: #dc2626; stroke-width: 3; opacity: 0.55; }
+.restricted { pointer-events: none; stroke: #dc2626; stroke-width: 3; stroke-dasharray: 10 6; }
 .plan .hatch { stroke: var(--ink); stroke-width: 1.5; opacity: 0.28; }
 
 .room { cursor: pointer; outline: none; }
@@ -75,6 +77,10 @@
 .device:not(.cluster) .chip { fill: var(--pin); stroke: #fff; stroke-width: 2; }
 .device:not(.cluster) .glyph { filter: brightness(0) invert(1); }
 .pin-reading { font-size: 9px; font-weight: 600; fill: #fff; font-family: var(--font-sans); paint-order: stroke; stroke: rgb(11 8 32 / 0.8); stroke-width: 2.5px; stroke-linejoin: round; pointer-events: none; font-variant-numeric: tabular-nums; }
+.power-tag { pointer-events: none; }
+.power-tag rect { fill: #16a34a; stroke: #fff; stroke-width: 1.5; }
+.power-tag.off rect { fill: #6b7280; }
+.power-tag text { font-size: 8px; font-weight: 700; letter-spacing: 0.04em; fill: #fff; font-family: var(--font-sans); }
 .state { fill: #6f6880; stroke: #fff; stroke-width: 1.5; }
 .state.alarm { fill: var(--color-danger); }
 @media (hover: hover) and (pointer: fine) {
@@ -108,6 +114,10 @@
   transform: translate(var(--dx), var(--dy));
 }
 .pop.below { --dy: 1.25rem; }
+/* The hover preview: no controls, so it never catches the pointer. */
+.pop.peek { @apply pointer-events-none w-56; }
+.peek-reading { @apply mt-2 block text-xs; }
+.peek-hint { @apply mt-2 text-[11px] text-muted; }
 .pop[data-align='start'] { --dx: -1.25rem; }
 .pop[data-align='end'] { --dx: calc(-100% + 1.25rem); }
 .pop header { @apply flex items-start gap-2.5; }
@@ -126,7 +136,7 @@
 @media (hover: hover) and (pointer: fine) {
   .pop-close:hover { @apply text-danger; rotate: 90deg; }
 }
-.pop-row { @apply my-3 flex items-center gap-2; }
+.pop-row { @apply my-3 flex flex-wrap items-center gap-2; }
 .pop-row ui-switch { @apply ml-auto; }
 .pop-reading { @apply truncate text-xs font-medium text-ink dark:text-white; font-variant-numeric: tabular-nums; }
 
@@ -192,15 +202,15 @@
 .cluster:focus-visible .cluster-chip { stroke: #fbbf24; }
 
 /* Site plan: grounds, boundary wall and the other buildings' roofs around the active floor. */
-.plan .ground { fill: rgb(255 255 255 / 0.035); }
+.plan .ground { fill: rgb(15 23 42 / 0.035); }
 .plan .boundary { stroke: var(--ink); stroke-width: 10; stroke-linejoin: miter; opacity: 0.85; }
 .plan .area[data-kind='lawn'] { fill: rgb(74 222 128 / 0.14); }
 .plan .area[data-kind='trees'] { fill: rgb(74 222 128 / 0.1); }
 .plan .area[data-kind='sports'] { fill: rgb(34 197 94 / 0.22); stroke: var(--ink); stroke-width: 2; stroke-opacity: 0.5; }
-.plan .area[data-kind='road'] { fill: rgb(255 255 255 / 0.09); }
-.plan .area[data-kind='path'] { fill: rgb(255 255 255 / 0.06); }
-.plan .area[data-kind='plaza'] { fill: rgb(255 255 255 / 0.07); stroke: var(--ink); stroke-width: 1; stroke-opacity: 0.25; stroke-dasharray: 6 5; }
-.plan .area[data-kind='parking'] { fill: rgb(255 255 255 / 0.05); stroke: var(--ink); stroke-width: 1.5; stroke-opacity: 0.4; }
+.plan .area[data-kind='road'] { fill: rgb(15 23 42 / 0.09); }
+.plan .area[data-kind='path'] { fill: rgb(15 23 42 / 0.06); }
+.plan .area[data-kind='plaza'] { fill: rgb(15 23 42 / 0.07); stroke: var(--ink); stroke-width: 1; stroke-opacity: 0.25; stroke-dasharray: 6 5; }
+.plan .area[data-kind='parking'] { fill: rgb(15 23 42 / 0.05); stroke: var(--ink); stroke-width: 1.5; stroke-opacity: 0.4; }
 .plan .area[data-kind='water'] { fill: rgb(56 189 248 / 0.24); }
 .plan .bay { stroke: var(--ink); stroke-width: 1.2; opacity: 0.35; }
 .plan .tree { fill: rgb(74 222 128 / 0.2); stroke: rgb(187 247 208 / 0.25); stroke-width: 1; }
@@ -212,13 +222,13 @@
 .plan .footprint { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
 .roof { cursor: pointer; outline: none; }
 .plan .roof-top {
-  fill: rgb(255 255 255 / 0.1);
+  fill: rgb(15 23 42 / 0.1);
   stroke: var(--ink);
   stroke-width: 4;
   transition: fill 180ms ease;
 }
 @media (hover: hover) and (pointer: fine) {
-  .roof:hover .roof-top { fill: rgb(255 255 255 / 0.18); }
+  .roof:hover .roof-top { fill: rgb(15 23 42 / 0.18); }
 }
 .roof:focus-visible .roof-top { stroke: #fbbf24; }
 .roof-code { font-size: 20px; font-weight: 800; letter-spacing: 0.08em; }
@@ -235,7 +245,7 @@
 .zoom-mode { @apply h-8 text-[11px] font-bold tracking-wide; }
 .zoom-mode[aria-pressed='true'] { @apply text-amber-300; }
 .plan .grid { stroke: var(--ink); stroke-width: 1; opacity: 0.07; }
-.plan .cut-walls { stroke: #fff; stroke-width: 12; }
+.plan .cut-walls { stroke: var(--ink); stroke-width: 12; }
 .plan .cut-gaps { stroke: #000; stroke-width: 9; }
 .plan .wall3d { stroke: color-mix(in srgb, var(--ink) 55%, var(--paper)); stroke-width: 8; stroke-linejoin: miter; }
 .plan .wall3d.top { stroke: var(--ink); }
@@ -243,7 +253,7 @@
 .plan .boundary.base { opacity: 0.4; }
 
 .face, .slab {
-  /* Blueprint like the plan: indigo paper, white edges; only floors needing attention take a tint. */
+  /* Blueprint like the plan: slate paper, navy edges; only floors needing attention take a tint. */
   --tint: var(--paper);
   fill: color-mix(in srgb, color-mix(in srgb, var(--tint) 30%, var(--paper)) calc((1 - var(--shade, 0)) * 100%), #0b0820);
   stroke: var(--ink);

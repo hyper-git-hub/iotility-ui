@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BarChart, ChartCard, ChartSeries, LineChart, Segmented, Tooltip } from '@iotility/shared-ui';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
-import { TsIcon } from '../../../shared/ui/icon';
+import { TsIcon, segmentIcon } from '../../../shared/ui/icon';
 import { ListFoot } from '../../../shared/ui/list-foot/list-foot';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { WorkspaceLinks } from '../workspace/sb-links';
@@ -35,7 +35,7 @@ export class UtilitiesPage {
 
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
   protected readonly utility = signal<Utility>('electricity');
-  protected readonly utilityOptions = UTILITIES.map((id) => ({ id, label: UTILITY_META[id].label, icon: UTILITY_META[id].icon }));
+  protected readonly utilityOptions = UTILITIES.map((id) => ({ id, label: UTILITY_META[id].label, ...segmentIcon(UTILITY_META[id].icon) }));
 
   constructor() {
     effect(() => {

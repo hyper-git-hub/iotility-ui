@@ -4,6 +4,13 @@
   @apply flex min-h-full flex-col gap-5 bg-canvas p-5 dark:bg-dark-canvas sm:p-8;
 }
 
+/* Same look as the portfolio's "All verticals" link: the chooser's one way back out. */
+.host-back { @apply -mb-2 -ml-2 inline-flex h-8 items-center gap-1.5 self-start rounded-lg px-2 text-xs font-medium text-muted transition-colors; }
+.host-back ts-icon { transform: rotate(180deg); }
+@media (hover: hover) and (pointer: fine) {
+  .host-back:hover { @apply bg-white text-ink dark:bg-white/5 dark:text-white; }
+}
+
 .page-head {
   @apply flex items-center gap-3;
 }
@@ -12,13 +19,8 @@
   background: linear-gradient(135deg, #38bdf8, #0284c7);
   color: #fff;
 }
-.page-logo svg {
+.page-logo ts-icon {
   @apply size-6;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.6;
 }
 .page-identity h1 {
   @apply text-xl font-bold text-ink dark:text-white;

@@ -3,32 +3,114 @@ import { FloorMapMode } from '../../../shared/ui/floor-map/floor-map';
 import {
   AlertDecision,
   Asset,
+  AssetPower,
   AtAlert,
   AtRole,
   AuditAction,
   AuditEntry,
-  Client,
   Connectivity,
   Custody,
   Disposal,
   DisposalMethod,
+  AtFloor,
   Facility,
+  FacilityKind,
   Movement,
   Person,
+  PersonVisit,
+  PowerState,
   Reader,
   SafetyZone,
   Thresholds,
+  TrackingTech,
   WorkOrder,
   WorkOrderKind,
   Zone,
 } from './at.model';
-import { FACILITIES, FLOORS, ZONES, seed } from './at.seed';
+import { FACILITIES, FLOORS, ZONES, readerIn, readerSpot, seed } from './at.seed';
 import { CATEGORIES, DAY, TECH } from './at.format';
+import { zoneOffset } from '../../buildings/workspace/sb.seed';
 
 const MIN = 60_000;
 const TICK_MS = 5000;
 
+/**
+ * A badge moves only when a doorway reader reads it in a new zone: now and then a member of staff
+ * goes to another of their usual zones, and rarely strays to any zone on the floor.
+ */
+function nextZone(person: Person, zones: ReadonlyMap<string, Zone>): Zone | undefined {
+  if (Math.random() >= 0.03) return undefined;
+  const stray = Math.random() < 0.12;
+  const pool = stray
+    ? [...zones.values()].filter((zone) => zone.floorId === person.floorId).map((zone) => zone.id)
+    : (person.rounds ?? []);
+  const options = pool.filter((id) => id !== person.zoneId);
+  return options.length ? zones.get(options[Math.floor(Math.random() * options.length)]) : undefined;
+}
+
+/** One tick of a vehicle's ignition: on-time accrues, and now and then a driver stops, idles or sets off. */
+function nextPower(power: AssetPower, usable: boolean, now: number): AssetPower {
+  const onMsToday = power.state === 'off' ? power.onMsToday : power.onMsToday + TICK_MS;
+  const roll = Math.random();
+  let state: PowerState = power.state;
+  if (!usable) state = 'off';
+  else if (roll < 0.04) state = power.state === 'moving' ? 'idle' : power.state === 'idle' ? (roll < 0.015 ? 'off' : 'moving') : 'moving';
+  return state === power.state ? { ...power, onMsToday } : { state, since: now, onMsToday };
+}
+
 const USER: Readonly<Record<AtRole, string>> = { admin: 'Ali Mujtaba', manager: 'Sana Riaz', viewer: 'Guest viewer' };
+
+/** What the Add facility form provides. */
+export interface ReaderDraft {
+  readonly name: string;
+  readonly tech: TrackingTech;
+  readonly zoneId: string;
+}
+
+export interface BadgeDraft {
+  readonly name: string;
+  /** Job title, e.g. "Forklift operator". */
+  readonly detail: string;
+  readonly tagId: string;
+  /** Usual zones; the first is where they start. */
+  readonly zoneIds: readonly string[];
+}
+
+export interface FacilityDraft {
+  readonly name: string;
+  readonly short: string;
+  readonly kind: FacilityKind;
+  readonly address: string;
+  readonly timeZone: string;
+  readonly floors: number;
+}
+
+interface AddedFacilities {
+  readonly facilities: readonly Facility[];
+  readonly floors: readonly AtFloor[];
+}
+
+const ADDED_FACILITIES_KEY = 'twinscape:added-facilities';
+
+function loadAddedFacilities(): AddedFacilities {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(ADDED_FACILITIES_KEY) ?? 'null') as AddedFacilities | null;
+    return parsed && Array.isArray(parsed.facilities) && Array.isArray(parsed.floors) ? parsed : { facilities: [], floors: [] };
+  } catch {
+    return { facilities: [], floors: [] };
+  }
+}
+
+/** One facility's slice of the demo state. */
+interface FacilityScope {
+  readonly floors: ReadonlySet<string>;
+  readonly zones: ReadonlyMap<string, Zone>;
+  readonly assets: readonly Asset[];
+  readonly activeAssets: readonly Asset[];
+  readonly people: readonly Person[];
+  readonly readers: readonly Reader[];
+  readonly safetyZones: readonly SafetyZone[];
+}
 
 /** What the registry form and the CSV import provide; the store fills in tracking state. */
 export interface AssetDraft {
@@ -40,7 +122,6 @@ export interface AssetDraft {
   readonly model: string;
   readonly manufacturer: string;
   readonly owner: string;
-  readonly clientId?: string;
   readonly homeZoneId: string;
   readonly critical: boolean;
   readonly cost: number;
@@ -73,7 +154,10 @@ export class AssetStore {
   private readonly started = Date.now();
   private readonly data = seed(this.started);
 
-  readonly facilities = FACILITIES;
+  /** Facilities the operator added: saved in the browser, each with empty floors ready for zones. */
+  private readonly added = signal<AddedFacilities>(loadAddedFacilities());
+  readonly facilities = computed<readonly Facility[]>(() => [...FACILITIES, ...this.added().facilities]);
+  private readonly allFloors = computed<readonly AtFloor[]>(() => [...FLOORS, ...this.added().floors]);
   readonly facilityId = signal(FACILITIES[0].id);
   readonly role = signal<AtRole>('admin');
   readonly now = signal(this.started);
@@ -83,25 +167,25 @@ export class AssetStore {
   private readonly assetsState = signal(this.data.assets);
   private readonly readersState = signal(this.data.readers);
   private readonly peopleState = signal(this.data.people);
+  private readonly visitsState = signal(this.data.personVisits);
   private readonly movementsState = signal(this.data.movements);
   private readonly auditState = signal(this.data.audit);
   private readonly ordersState = signal(this.data.workOrders);
   private readonly disposalsState = signal(this.data.disposals);
   private readonly safetyState = signal(this.data.safetyZones);
-  private readonly clientsState = signal<readonly Client[]>(this.data.clients);
   private readonly decisions = signal<ReadonlyMap<string, AlertDecision>>(new Map());
   private readonly floorByFacility = signal<Readonly<Record<string, string>>>({});
 
-  readonly thresholds = signal<Thresholds>({ uncertainAfterMin: 15, missingAfterMin: 120, batteryLowPct: 20, serviceDueDays: 14, warrantyDays: 30, contractDays: 60 });
+  readonly thresholds = signal<Thresholds>({ uncertainAfterMin: 15, missingAfterMin: 120, batteryLowPct: 20, serviceDueDays: 14, warrantyDays: 30 });
 
   readonly userName = computed(() => USER[this.role()]);
   readonly canManage = computed(() => this.role() !== 'viewer');
   readonly isAdmin = computed(() => this.role() === 'admin');
 
-  readonly facility = computed<Facility>(() => FACILITIES.find((item) => item.id === this.facilityId()) ?? FACILITIES[0]);
+  readonly facility = computed<Facility>(() => this.facilities().find((item) => item.id === this.facilityId()) ?? FACILITIES[0]);
   readonly kind = computed(() => this.facility().kind);
   readonly categories = computed(() => CATEGORIES[this.kind()]);
-  readonly floors = computed(() => FLOORS.filter((floor) => floor.facilityId === this.facilityId()));
+  readonly floors = computed(() => this.allFloors().filter((floor) => floor.facilityId === this.facilityId()));
   readonly floorId = computed(() => this.floorByFacility()[this.facilityId()] ?? this.floors()[0]?.id ?? '');
   readonly floor = computed(() => this.floors().find((floor) => floor.id === this.floorId()) ?? this.floors()[0]);
   readonly zones = computed(() => {
@@ -113,12 +197,24 @@ export class AssetStore {
   readonly assets = computed(() => this.assetsState().filter((asset) => asset.facilityId === this.facilityId()));
   readonly assetById = computed(() => new Map(this.assets().map((asset) => [asset.id, asset])));
   /** Assets the tracker still expects to see; retired and pending-disposal stock is out of the count. */
+  /** Powered vehicles (forklifts) on this facility, and how many are switched on now. */
+  readonly vehicles = computed(() => {
+    const powered = this.assets().filter((asset) => asset.power && asset.lifecycle !== 'retired');
+    return { total: powered.length, on: powered.filter((asset) => asset.power?.state !== 'off').length };
+  });
   readonly activeAssets = computed(() => this.assets().filter((asset) => asset.lifecycle !== 'retired' && asset.lifecycle !== 'pending_disposal'));
   readonly readers = computed(() => {
     const floors = new Set(this.floors().map((floor) => floor.id));
     return this.readersState().filter((reader) => floors.has(reader.floorId));
   });
   readonly people = computed(() => this.peopleState().filter((person) => person.facilityId === this.facilityId()));
+  /** A person's stays today, latest first, from the readers that saw them move. */
+  visitsFor(personId: string): readonly PersonVisit[] {
+    const midnight = new Date(this.now()).setHours(0, 0, 0, 0);
+    return this.visitsState()
+      .filter((visit) => visit.personId === personId && (visit.leftAt ?? Infinity) >= midnight)
+      .sort((a, b) => b.enteredAt - a.enteredAt);
+  }
   readonly workOrders = computed(() => {
     const ids = this.assetById();
     return this.ordersState().filter((order) => ids.has(order.assetId));
@@ -139,8 +235,6 @@ export class AssetStore {
     return this.movementsState().filter((move) => ids.has(move.assetId));
   });
   readonly safetyZones = computed(() => this.safetyState().filter((item) => item.facilityId === this.facilityId()));
-  readonly clients = computed(() => this.clientsState().filter((item) => item.facilityId === this.facilityId()));
-  readonly clientById = computed(() => new Map(this.clients().map((client) => [client.id, client])));
   /** Every tag in use across facilities: a physical tag can be on only one asset. */
   readonly allTags = computed(() => this.assetsState().map((asset) => ({ id: asset.id, tag: asset.tagId.toLowerCase() })));
 
@@ -197,20 +291,38 @@ export class AssetStore {
 
   // ── Alerts ─────────────────────────────────────────────────────────────────────────────────────
 
-  /** Every rule evaluated over the facility; an alert lasts while its condition holds. */
-  private readonly raised = computed<Omit<AtAlert, 'status' | 'handledBy' | 'note'>[]>(() => {
+  /** One facility's stock and setup, for the rules and the portfolio (the rest of the store is the open facility's). */
+  private scopeOf(facilityId: string): FacilityScope {
+    const floors = new Set(this.allFloors().filter((floor) => floor.facilityId === facilityId).map((floor) => floor.id));
+    const assets = this.assetsState().filter((asset) => asset.facilityId === facilityId);
+    return {
+      floors,
+      zones: new Map(ZONES.filter((zone) => floors.has(zone.floorId)).map((zone) => [zone.id, zone])),
+      assets,
+      activeAssets: assets.filter((asset) => asset.lifecycle !== 'retired' && asset.lifecycle !== 'pending_disposal'),
+      people: this.peopleState().filter((person) => person.facilityId === facilityId),
+      readers: this.readersState().filter((reader) => floors.has(reader.floorId)),
+      safetyZones: this.safetyState().filter((item) => item.facilityId === facilityId),
+    };
+  }
+
+  /** Every rule evaluated over the open facility; an alert lasts while its condition holds. */
+  private readonly raised = computed(() => this.raise(this.scopeOf(this.facilityId())));
+
+  private raise(scope: FacilityScope): Omit<AtAlert, 'status' | 'handledBy' | 'note'>[] {
     const now = this.now();
     const limits = this.thresholds();
-    const zones = this.zoneById();
+    const zones = scope.zones;
+    const zoneName = (zoneId: string | null | undefined) => (zoneId && zones.get(zoneId)?.name) || '—';
     const out: Omit<AtAlert, 'status' | 'handledBy' | 'note'>[] = [];
     const lastMove = new Map<string, number>();
     for (const move of this.movementsState()) lastMove.set(move.assetId, Math.max(lastMove.get(move.assetId) ?? 0, move.at));
 
-    for (const asset of this.activeAssets()) {
+    for (const asset of scope.activeAssets) {
       const arrived = lastMove.get(asset.id) ?? asset.lastSeenAt;
       const state = this.connectivity(asset);
       if (state === 'missing') {
-        out.push({ id: `missing:${asset.id}`, kind: 'missing', severity: asset.critical ? 'critical' : 'high', title: `${asset.name} not seen`, detail: `Last read in ${this.zoneName(asset.zoneId)}`, createdAt: asset.lastSeenAt + limits.missingAfterMin * MIN, assetId: asset.id, zoneId: asset.zoneId });
+        out.push({ id: `missing:${asset.id}`, kind: 'missing', severity: asset.critical ? 'critical' : 'high', title: `${asset.name} offline`, detail: `Last read in ${zoneName(asset.zoneId)}`, createdAt: asset.lastSeenAt + limits.missingAfterMin * MIN, assetId: asset.id, zoneId: asset.zoneId });
       }
       if (asset.battery !== null && asset.battery <= limits.batteryLowPct) {
         out.push({ id: `battery:${asset.id}`, kind: 'battery', severity: asset.critical ? 'medium' : 'low', title: `${asset.name} tag battery ${asset.battery}%`, detail: `Replace tag ${asset.tagId} before it stops reporting`, createdAt: asset.lastSeenAt, assetId: asset.id, zoneId: asset.zoneId });
@@ -226,56 +338,47 @@ export class AssetStore {
         out.push({ id: `warranty:${asset.id}`, kind: 'warranty', severity: 'low', title: `${asset.name} warranty ends soon`, detail: `${asset.manufacturer} ${asset.model}`, createdAt: asset.warrantyUntil - limits.warrantyDays * DAY, assetId: asset.id });
       }
       if (asset.wms && asset.wms.zoneId !== asset.zoneId) {
-        out.push({ id: `wms:${asset.id}`, kind: 'wms', severity: 'medium', title: `${asset.name} not where WMS says`, detail: `WMS ${asset.wms.code} (${this.zoneName(asset.wms.zoneId)}) · seen in ${this.zoneName(asset.zoneId)}`, createdAt: Math.max(asset.wms.syncedAt, arrived), assetId: asset.id, zoneId: asset.zoneId });
+        out.push({ id: `wms:${asset.id}`, kind: 'wms', severity: 'medium', title: `${asset.name} not where WMS says`, detail: `WMS ${asset.wms.code} (${zoneName(asset.wms.zoneId)}) · seen in ${zoneName(asset.zoneId)}`, createdAt: Math.max(asset.wms.syncedAt, arrived), assetId: asset.id, zoneId: asset.zoneId });
       }
-      const here = zones.get(asset.zoneId);
-      if (asset.clientId && here?.clientId && here.clientId !== asset.clientId) {
-        const owner = this.clientById().get(asset.clientId)?.name ?? 'Another client';
-        out.push({ id: `geofence:client:${asset.id}`, kind: 'geofence', severity: 'high', title: `${owner} stock in ${here.name}`, detail: `${asset.name} is stored in another client's leased area`, createdAt: arrived, assetId: asset.id, zoneId: asset.zoneId });
-      }
-      for (const rule of this.safetyZones()) {
+      for (const rule of scope.safetyZones) {
         if (!rule.active || rule.appliesTo !== 'assets' || (rule.categories.length && !rule.categories.includes(asset.category))) continue;
         const inside = rule.zoneIds.includes(asset.zoneId);
         if (rule.rule === 'keep-in' ? !inside : inside) {
-          out.push({ id: `geofence:${rule.id}:${asset.id}`, kind: 'geofence', severity: asset.critical ? 'critical' : 'high', title: `${asset.name} ${rule.rule === 'keep-in' ? 'left its zone' : 'entered a restricted zone'}`, detail: `${rule.name} · now in ${this.zoneName(asset.zoneId)}`, createdAt: arrived, assetId: asset.id, zoneId: asset.zoneId });
+          out.push({ id: `geofence:${rule.id}:${asset.id}`, kind: 'geofence', severity: asset.critical ? 'critical' : 'high', title: `${asset.name} ${rule.rule === 'keep-in' ? 'left its zone' : 'entered a restricted zone'}`, detail: `${rule.name} · now in ${zoneName(asset.zoneId)}`, createdAt: arrived, assetId: asset.id, zoneId: asset.zoneId, ruleId: rule.id });
         }
       }
     }
 
-    for (const person of this.people()) {
-      if (person.role !== 'patient') continue;
-      if (person.allowedZoneIds && !person.allowedZoneIds.includes(person.zoneId)) {
-        out.push({ id: `wander:${person.id}`, kind: 'wander', severity: 'critical', title: `${person.name} left the safe area`, detail: `${person.detail} · now in ${this.zoneName(person.zoneId)}`, createdAt: person.lastSeenAt - 4 * MIN, personId: person.id, zoneId: person.zoneId });
+    for (const person of scope.people) {
+      if (person.role === 'patient' && person.allowedZoneIds && !person.allowedZoneIds.includes(person.zoneId)) {
+        out.push({ id: `wander:${person.id}`, kind: 'wander', severity: 'critical', title: `${person.name} left the safe area`, detail: `${person.detail} · now in ${zoneName(person.zoneId)}`, createdAt: person.lastSeenAt - 4 * MIN, personId: person.id, zoneId: person.zoneId });
       }
-      for (const rule of this.safetyZones()) {
+      for (const rule of scope.safetyZones) {
         if (rule.active && rule.appliesTo === 'people' && rule.rule === 'keep-out' && rule.zoneIds.includes(person.zoneId)) {
-          out.push({ id: `geofence:${rule.id}:${person.id}`, kind: 'geofence', severity: 'high', title: `${person.name} in a restricted area`, detail: rule.name, createdAt: person.lastSeenAt, personId: person.id, zoneId: person.zoneId });
+          out.push({ id: `geofence:${rule.id}:${person.id}`, kind: 'geofence', severity: 'high', title: `${person.name} in a restricted area`, detail: rule.name, createdAt: person.lastSeenAt, personId: person.id, zoneId: person.zoneId, ruleId: rule.id });
         }
       }
-      if (person.battery <= limits.batteryLowPct) {
+      if (person.battery !== null && person.battery <= limits.batteryLowPct) {
         out.push({ id: `battery:${person.id}`, kind: 'battery', severity: 'medium', title: `${person.name} wristband battery ${person.battery}%`, detail: 'Swap the band at the nurse station', createdAt: person.lastSeenAt, personId: person.id, zoneId: person.zoneId });
       }
     }
 
-    for (const reader of this.readers()) {
+    for (const reader of scope.readers) {
       if (!reader.online) {
-        out.push({ id: `reader:${reader.id}`, kind: 'reader', severity: 'medium', title: `${reader.name} offline`, detail: `Tags in ${this.zoneName(reader.zoneId)} can't be located`, createdAt: reader.lastHeartbeatAt, zoneId: reader.zoneId });
-      }
-    }
-
-    for (const client of this.clients()) {
-      if (client.contractEnd > now && client.contractEnd - now <= limits.contractDays * DAY) {
-        out.push({ id: `contract:${client.id}`, kind: 'contract', severity: 'medium', title: `${client.name} contract ends soon`, detail: 'Renew or plan the stock move-out', createdAt: client.contractEnd - limits.contractDays * DAY });
+        out.push({ id: `reader:${reader.id}`, kind: 'reader', severity: 'medium', title: `${reader.name} offline`, detail: `Tags in ${zoneName(reader.zoneId)} can't be located`, createdAt: reader.lastHeartbeatAt, zoneId: reader.zoneId });
       }
     }
     return out;
-  });
+  }
 
-  readonly alerts = computed<AtAlert[]>(() => {
+  readonly alerts = computed<AtAlert[]>(() => this.decided(this.raised()));
+
+  /** Raised alerts with the operators' decisions on them, open first, most severe first. */
+  private decided(raised: readonly Omit<AtAlert, 'status' | 'handledBy' | 'note'>[]): AtAlert[] {
     const decisions = this.decisions();
     const now = this.now();
     const order = { critical: 0, high: 1, medium: 2, low: 3 };
-    return this.raised()
+    return raised
       .map((alert) => {
         const decision = decisions.get(alert.id);
         // A decision only covers the occurrence it was made on; a later one opens again.
@@ -283,7 +386,7 @@ export class AssetStore {
         return { ...alert, status: current?.status ?? 'open', handledBy: current?.by, note: current?.note } satisfies AtAlert;
       })
       .sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || order[a.severity] - order[b.severity] || b.createdAt - a.createdAt);
-  });
+  }
   readonly openAlerts = computed(() => this.alerts().filter((alert) => alert.status === 'open'));
 
   readonly summary = computed(() => {
@@ -302,14 +405,68 @@ export class AssetStore {
       alerts: this.openAlerts().length,
       critical: this.openAlerts().filter((alert) => alert.severity === 'critical').length,
       readersOffline: this.readers().filter((reader) => !reader.online).length,
-      value: assets.reduce((sum, asset) => sum + asset.cost, 0),
     };
   });
+
+  /** Every facility at a glance, for the portfolio: stock, tag health, coverage and what is open. */
+  readonly portfolio = computed(() =>
+    this.facilities().map((facility) => {
+      const scope = this.scopeOf(facility.id);
+      const assets = scope.activeAssets;
+      const offline = assets.filter((asset) => this.connectivity(asset) === 'missing').length;
+      const open = this.decided(this.raise(scope)).filter((alert) => alert.status === 'open');
+      const now = this.now();
+      return {
+        facility,
+        floors: scope.floors.size,
+        zones: scope.zones.size,
+        assets: assets.length,
+        critical: assets.filter((asset) => asset.critical).length,
+        inUse: assets.filter((asset) => asset.lifecycle === 'in_use').length,
+        maintenance: assets.filter((asset) => asset.lifecycle === 'maintenance').length,
+        offline,
+        people: scope.people.length,
+        readers: scope.readers.length,
+        readersOnline: scope.readers.filter((reader) => reader.online).length,
+        serviceDue: assets.filter((asset) => {
+          const next = this.nextServiceAt(asset);
+          return next !== null && asset.lifecycle !== 'maintenance' && next - now <= this.thresholds().serviceDueDays * DAY;
+        }).length,
+        alerts: open.length,
+        urgent: open.filter((alert) => alert.severity === 'critical' || alert.severity === 'high').length,
+      };
+    }),
+  );
 
   // ── Context ────────────────────────────────────────────────────────────────────────────────────
 
   setFacility(id: string): void {
-    if (FACILITIES.some((item) => item.id === id)) this.facilityId.set(id);
+    if (this.facilities().some((item) => item.id === id)) this.facilityId.set(id);
+  }
+
+  /** Registers a facility with its floors (no zones yet) and returns it. */
+  addFacility(draft: FacilityDraft): Facility {
+    const base = draft.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'facility';
+    let id = base;
+    for (let n = 2; this.facilities().some((item) => item.id === id); n += 1) id = `${base}-${n}`;
+    const facility: Facility = {
+      id,
+      name: draft.name.trim(),
+      short: draft.short.trim() || draft.name.trim(),
+      kind: draft.kind,
+      address: draft.address.trim(),
+      timeZone: draft.timeZone,
+      zoneLabel: zoneOffset(draft.timeZone),
+      currency: 'PKR',
+    };
+    const floors: AtFloor[] = Array.from({ length: draft.floors }, (_, level) => ({ id: `${id}-${level}`, facilityId: id, label: level === 0 ? 'Ground floor' : `Level ${level}`, level, width: 100, height: 60 }));
+    this.added.update((state) => ({ facilities: [...state.facilities, facility], floors: [...state.floors, ...floors] }));
+    try {
+      localStorage.setItem(ADDED_FACILITIES_KEY, JSON.stringify(this.added()));
+    } catch {
+      /* storage full or blocked: the facility still lives for this session */
+    }
+    return facility;
   }
 
   setFloor(id: string): void {
@@ -473,6 +630,67 @@ export class AssetStore {
     this.safetyState.update((list) => list.filter((item) => item.id !== id));
   }
 
+  /** Add a reader, or move/rename one; it sits at its zone's corner, where installers mount them. */
+  saveReader(draft: ReaderDraft, id?: string): Reader {
+    const zone = this.zoneById().get(draft.zoneId);
+    if (!zone) throw new Error(`Unknown zone ${draft.zoneId}`);
+    const current = id ? this.readersState().find((reader) => reader.id === id) : undefined;
+    const reader: Reader = {
+      id: current?.id ?? `rdr-${Date.now().toString(36)}`,
+      floorId: zone.floorId,
+      zoneId: zone.id,
+      name: draft.name,
+      tech: draft.tech,
+      x: zone.x + zone.w - 3,
+      y: zone.y + 3,
+      online: current?.online ?? true,
+      lastHeartbeatAt: current?.lastHeartbeatAt ?? Date.now(),
+    };
+    this.readersState.update((list) => (current ? list.map((item) => (item.id === reader.id ? reader : item)) : [...list, reader]));
+    return reader;
+  }
+
+  removeReader(id: string): void {
+    this.readersState.update((list) => list.filter((reader) => reader.id !== id));
+  }
+
+  /** Issue an RFID badge to a staff member; they show in their first usual zone until a reader sees them. */
+  issueBadge(draft: BadgeDraft): Person {
+    const zone = this.zoneById().get(draft.zoneIds[0]);
+    if (!zone) throw new Error(`Unknown zone ${draft.zoneIds[0]}`);
+    const spot = readerSpot(zone.id);
+    const person: Person = {
+      id: `stf-${Date.now().toString(36)}`,
+      facilityId: this.facilityId(),
+      name: draft.name,
+      role: 'staff',
+      detail: draft.detail,
+      tagId: draft.tagId,
+      tech: 'rfid',
+      readerId: readerIn(zone.id),
+      rounds: draft.zoneIds,
+      floorId: zone.floorId,
+      zoneId: zone.id,
+      x: spot.x,
+      y: spot.y,
+      lastSeenAt: Date.now(),
+      battery: null,
+    };
+    this.peopleState.update((list) => [...list, person]);
+    return person;
+  }
+
+  /** Return a badge: the person stops being tracked, and their reads go with them. */
+  removeBadge(personId: string): void {
+    this.peopleState.update((list) => list.filter((person) => person.id !== personId));
+    this.visitsState.update((list) => list.filter((visit) => visit.personId !== personId));
+  }
+
+  isTagInUse(tagId: string): boolean {
+    const tag = tagId.trim().toLowerCase();
+    return this.peopleState().some((person) => person.tagId.toLowerCase() === tag) || this.assetsState().some((asset) => asset.tagId.toLowerCase() === tag);
+  }
+
   /** Return an asset to where it belongs (e.g. after a breach): logged as a move. */
   markReturnedHome(id: string): void {
     const asset = this.assetById().get(id);
@@ -544,10 +762,34 @@ export class AssetStore {
 
     const roam = Math.random() < 0.25 ? Math.floor(Math.random() * this.assetsState().length) : -1;
     this.assetsState().forEach((asset, index) => {
+      if (asset.power) this.patch(asset.id, { power: nextPower(asset.power, asset.lifecycle === 'in_use' || asset.lifecycle === 'available', now) });
       const live = TECH[asset.tech].live && asset.lifecycle !== 'retired' && now - asset.lastSeenAt < missing / 4;
       if (!live) return;
+      // A vehicle that is idling or switched off stays where it is; its tag still checks in.
+      if (asset.power && asset.power.state !== 'moving') {
+        this.patch(asset.id, { lastSeenAt: now });
+        return;
+      }
       const zone = zones.get(asset.zoneId);
       if (!zone) return;
+      // Demo: now and then a working forklift strays into a keep-out area, so its rule fires live.
+      if (asset.power && Math.random() < 0.015) {
+        const off = this.safetyState().find((rule) => rule.active && rule.rule === 'keep-out' && rule.facilityId === asset.facilityId && rule.categories.includes(asset.category));
+        const target = off ? zones.get(off.zoneIds[0]) : undefined;
+        if (target && target.id !== asset.zoneId) {
+          this.relocate(asset, target);
+          return;
+        }
+      }
+      // …and its driver leaves again within a minute or so, which clears the breach.
+      if (asset.power && asset.zoneId !== asset.homeZoneId && Math.random() < 0.08) {
+        const keptOut = this.safetyState().some((rule) => rule.active && rule.rule === 'keep-out' && rule.zoneIds.includes(asset.zoneId) && rule.categories.includes(asset.category));
+        const home = zones.get(asset.homeZoneId);
+        if (keptOut && home) {
+          this.relocate(asset, home);
+          return;
+        }
+      }
       if (index === roam && asset.lifecycle !== 'maintenance' && asset.lifecycle !== 'pending_disposal') {
         const options = (homes.get(`${asset.facilityId}:${asset.category}`) ?? []).filter((id) => id !== asset.zoneId);
         const target = options.length ? zones.get(options[Math.floor(Math.random() * options.length)]) : undefined;
@@ -565,15 +807,26 @@ export class AssetStore {
       }
     });
 
+    const visits: PersonVisit[] = [];
     this.peopleState.update((list) =>
       list.map((person): Person => {
         const zone = zones.get(person.zoneId);
         if (!zone) return person;
+        if (person.tech === 'rfid') {
+          const moved = nextZone(person, zones);
+          if (!moved) return person;
+          visits.push({ id: `pv-${person.id}-${now}`, personId: person.id, zoneId: moved.id, readerId: readerIn(moved.id), enteredAt: now });
+          return { ...person, zoneId: moved.id, floorId: moved.floorId, readerId: readerIn(moved.id), ...readerSpot(moved.id), lastSeenAt: now };
+        }
         const x = Math.min(zone.x + zone.w - 3, Math.max(zone.x + 3, person.x + (Math.random() - 0.5) * 2));
         const y = Math.min(zone.y + zone.h - 4, Math.max(zone.y + 4, person.y + (Math.random() - 0.5) * 2));
         return { ...person, x, y, lastSeenAt: now };
       }),
     );
     this.readersState.update((list) => list.map((reader): Reader => (reader.online ? { ...reader, lastHeartbeatAt: now } : reader)));
+    if (visits.length) {
+      const leaving = new Set(visits.map((visit) => visit.personId));
+      this.visitsState.update((list) => [...list.map((visit) => (leaving.has(visit.personId) && visit.leftAt === undefined ? { ...visit, leftAt: now } : visit)), ...visits]);
+    }
   }
 }

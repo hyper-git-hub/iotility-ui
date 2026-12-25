@@ -1,3 +1,4 @@
+import { TsIcon } from '../../shared/ui/icon';
 import { DOCUMENT } from '@angular/common';
 import { Component, computed, Inject, inject, input, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
@@ -20,11 +21,11 @@ interface HostDialogRequest {
 
 /**
  * The sidebar a vertical workspace runs with: its own brand subtitle, sections scoped to that
- * vertical and a footer (theme, portfolio switcher, back). The shell rail stays on the home page.
+ * vertical and a footer (back to the portfolio, back to IoTility). The shell rail stays on the home page.
  */
 @Component({
   selector: 'app-vertical-sidebar',
-  imports: [Logo, TabIndicator, Tooltip, RouterLink, RouterLinkActive],
+  imports: [Logo, TabIndicator, Tooltip, RouterLink, RouterLinkActive, TsIcon],
   templateUrl: './vertical-sidebar.html',
   styleUrl: './vertical-sidebar.css',
 })
@@ -75,9 +76,9 @@ export class VerticalSidebar {
     }
   }
 
-  /** The "All …" row returns to the Twinscape chooser, where every vertical is picked. */
-  protected goHome(): void {
-    void this.router.navigateByUrl(this.routeFor('/home'));
+  /** The "All …" row returns to the vertical's portfolio, where a building or facility is picked. */
+  protected goToPortfolio(): void {
+    void this.router.navigateByUrl(this.routeFor(this.nav().switcherRoute ?? '/home'));
   }
 
   protected async back(): Promise<void> {
@@ -104,9 +105,14 @@ export class VerticalSidebar {
     if (confirmed) await this.router.navigateByUrl('/home');
   }
 
-  /** Twinscape runs standalone and federated under /twinscape; the prefix follows whichever is live. */
+  /**
+   * Twinscape runs standalone and federated under /twinscape; the prefix follows whichever is live.
+   * `{site}` is the building (or facility) the workspace is open on.
+   */
   protected routeFor(route: string): string {
-    return this.router.url.startsWith('/twinscape') ? `/twinscape${route}` : route;
+    const site = this.verticalId() === 'assets' ? this.assets.facilityId() : this.store.buildingSlug();
+    const path = route.replace('{site}', site);
+    return this.router.url.startsWith('/twinscape') ? `/twinscape${path}` : path;
   }
 
   /** Sliding hover highlight: one pill glides to whichever row the pointer is over. */

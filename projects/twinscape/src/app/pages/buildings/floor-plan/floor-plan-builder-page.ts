@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { TsFloorDeviceIcon } from '../../../shared/ui/floor-map/floor-device-icon';
 import { FLOOR_DEVICE_TYPES } from '../../../shared/ui/floor-map/floor-map.devices';
-import { FLOOR_MAP_TONES, FloorMapTone } from '../../../shared/ui/floor-map/floor-map.model';
 import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
-import { TsIcon } from '../../../shared/ui/icon';
+import { TsIcon, segmentIcon } from '../../../shared/ui/icon';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
 import { Segmented, Toaster } from '@iotility/shared-ui';
 import { groundsSiteMap, planToFloorMap, plannedGroundsDevices } from '../workspace/sb-floor-map';
@@ -96,8 +95,8 @@ export class FloorPlanBuilderPage {
     { id: 'free', label: 'Free shape: move every corner and wall' },
   ];
   protected readonly viewOptions = [
-    { id: 'draw', label: 'Draw', icon: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z' },
-    { id: 'preview', label: 'Preview', icon: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z' },
+    { id: 'draw', label: 'Draw', ...segmentIcon('edit') },
+    { id: 'preview', label: 'Preview', ...segmentIcon('eye') },
   ];
   protected readonly panelOptions = computed(() => [
     { id: 'rooms', label: `Rooms ${this.editor.plan().rooms.length || ''}`.trim() },
@@ -108,8 +107,6 @@ export class FloorPlanBuilderPage {
   protected readonly placing = signal<Placing | null>(null);
   protected readonly view = signal<PlanView>('draw');
   /** One plan colour for drawing and preview, picked in either. */
-  protected readonly tone = signal<FloorMapTone>('midnight');
-  protected readonly tones = FLOOR_MAP_TONES;
   protected readonly panel = signal<Panel>('rooms');
   protected readonly dialog = signal<Dialog>(null);
   protected readonly image = signal<PlanImage | null>(null);

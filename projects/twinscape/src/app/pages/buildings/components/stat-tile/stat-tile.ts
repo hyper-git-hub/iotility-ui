@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { StatTone, StatTile, StatTrend } from '../../buildings.data';
+import { TsIcon } from '../../../../shared/ui/icon';
+import { IconName } from '../../../../shared/ui/icons';
 
 interface ToneClasses {
   /** Card surface: tinted background + matching border (both themes). */
@@ -45,15 +47,13 @@ const TONES: Record<StatTone, ToneClasses> = {
   },
 };
 
-const TREND_TONES: Record<'danger' | 'success', string> = {
+const TREND_TONES: Record<NonNullable<StatTrend['tone']>, string> = {
   danger: 'text-red-500',
   success: 'text-emerald-500',
+  neutral: 'text-muted',
 };
 
-const TREND_ICONS: Record<'up' | 'down', string> = {
-  up: 'M16 7h6v6M22 7l-8.5 8.5-5-5L2 17',
-  down: 'M16 17h6v-6M22 17l-8.5-8.5-5 5L2 7',
-};
+const TREND_ICONS: Record<StatTrend['direction'], IconName> = { up: 'trendUp', down: 'trendDown' };
 
 /**
  * One bordered stat tile. `inline` is the portfolio row (solid icon box left, tinted value);
@@ -61,6 +61,7 @@ const TREND_ICONS: Record<'up' | 'down', string> = {
  */
 @Component({
   selector: 'app-stat-tile',
+  imports: [TsIcon],
   host: { class: 'block min-w-0' },
   templateUrl: './stat-tile.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -74,7 +75,7 @@ export class StatTileComponent {
   protected trendTone(tone: NonNullable<StatTrend['tone']>): string {
     return TREND_TONES[tone];
   }
-  protected trendIcon(direction: StatTrend['direction']): string {
+  protected trendIcon(direction: StatTrend['direction']): IconName {
     return TREND_ICONS[direction];
   }
 }

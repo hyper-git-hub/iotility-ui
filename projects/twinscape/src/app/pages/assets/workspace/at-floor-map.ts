@@ -1,7 +1,7 @@
 import { FloorMapData, FloorMapDevice, FloorMapFitting, FloorMapOverlay } from '../../../shared/ui/floor-map/floor-map.model';
 import { AtFloor, Zone, ZoneKind } from './at.model';
 import { AssetStore } from './at-store';
-import { LIFECYCLE } from './at.format';
+import { LIFECYCLE, POWER, categoryMeta } from './at.format';
 
 export type AtMapLayer = 'assets' | 'people' | 'readers';
 
@@ -30,12 +30,15 @@ export function atFloorMap(store: AssetStore, floor: AtFloor, layers: ReadonlySe
       devices.push({
         id: asset.id,
         name: asset.name,
-        type: asset.critical ? 'asset-critical' : 'asset',
+        type: asset.power ? 'vehicle' : asset.critical ? 'asset-critical' : 'asset',
+        icon: categoryMeta(store.kind(), asset.category).icon,
         roomId: asset.zoneId,
         position: { x: asset.x, y: asset.y },
         online: state !== 'missing',
+        // Vehicles show ignition: a switched-off forklift's pin greys out.
+        ...(asset.power ? { on: asset.power.state !== 'off', powerLabel: true } : {}),
         alarm: store.openAlerts().some((alert) => alert.assetId === asset.id && (alert.severity === 'critical' || alert.severity === 'high')),
-        reading: `${LIFECYCLE[asset.lifecycle].label}${asset.battery !== null ? ` · ${asset.battery}%` : ''}`,
+        reading: `${asset.power ? POWER[asset.power.state].short : LIFECYCLE[asset.lifecycle].label}${asset.battery !== null ? ` · ${asset.battery}%` : ''}`,
       });
     }
   }
@@ -76,6 +79,7 @@ export function atZoneOverlays(store: AssetStore, floor: AtFloor): Record<string
   const counts = new Map<string, number>();
   for (const asset of store.activeAssets()) if (asset.floorId === floor.id) counts.set(asset.zoneId, (counts.get(asset.zoneId) ?? 0) + 1);
   const alerting = new Set(store.openAlerts().flatMap((alert) => (alert.zoneId && (alert.severity === 'critical' || alert.severity === 'high') ? [alert.zoneId] : [])));
+  const restricted = new Set(store.safetyZones().flatMap((rule) => (rule.active && rule.rule === 'keep-out' ? rule.zoneIds : [])));
   const most = Math.max(1, ...counts.values());
   const out: Record<string, FloorMapOverlay> = {};
   for (const zone of store.zones()) {
@@ -85,8 +89,9 @@ export function atZoneOverlays(store: AssetStore, floor: AtFloor): Record<string
     out[zone.id] = {
       fill: alert ? '#ef4444' : '#22c55e',
       strength: alert ? 0.55 : 0.12 + (count / most) * 0.45,
-      value: `${count} ${count === 1 ? 'asset' : 'assets'}`,
+      value: `${restricted.has(zone.id) ? 'Restricted · ' : ''}${count} ${count === 1 ? 'asset' : 'assets'}`,
       alert,
+      restricted: restricted.has(zone.id),
     };
   }
   return out;

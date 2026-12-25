@@ -19,11 +19,10 @@ interface ThresholdField {
 
 const FIELDS: readonly ThresholdField[] = [
   { key: 'uncertainAfterMin', label: 'Uncertain after', hint: 'A live tag not heard from for this long shows as uncertain.', unit: 'min', min: 1, max: 240 },
-  { key: 'missingAfterMin', label: 'Missing after', hint: 'Then it is reported missing and an alert is raised.', unit: 'min', min: 5, max: 10_080 },
+  { key: 'missingAfterMin', label: 'Offline after', hint: 'Then it is reported offline and an alert is raised.', unit: 'min', min: 5, max: 10_080 },
   { key: 'batteryLowPct', label: 'Low battery', hint: 'Tags and wristbands at or below this raise an alert.', unit: '%', min: 5, max: 50 },
   { key: 'serviceDueDays', label: 'Service warning', hint: 'Warn this many days before planned service is due.', unit: 'days', min: 1, max: 90 },
   { key: 'warrantyDays', label: 'Warranty warning', hint: 'Warn this many days before a warranty ends.', unit: 'days', min: 1, max: 180 },
-  { key: 'contractDays', label: 'Contract warning', hint: 'Warn this many days before a client contract ends.', unit: 'days', min: 7, max: 365 },
 ];
 
 /**
@@ -42,7 +41,7 @@ export class AtSettingsPage {
   private readonly toast = inject(Toaster);
   protected readonly roles = Object.entries(ROLE) as [AtRole, (typeof ROLE)[AtRole]][];
 
-  protected readonly fields = computed(() => FIELDS.filter((field) => field.key !== 'contractDays' || this.store.kind() === 'warehouse'));
+  protected readonly fields = computed(() => FIELDS);
   protected readonly draft = signal<Record<ThresholdKey, string>>(this.toDraft(this.store.thresholds()));
 
   protected readonly errors = computed(() => {
@@ -84,7 +83,6 @@ export class AtSettingsPage {
       batteryLowPct: value('batteryLowPct'),
       serviceDueDays: value('serviceDueDays'),
       warrantyDays: value('warrantyDays'),
-      contractDays: value('contractDays'),
     });
     this.toast.success('Thresholds saved', 'Alerts are re-evaluated with the new values.');
   }

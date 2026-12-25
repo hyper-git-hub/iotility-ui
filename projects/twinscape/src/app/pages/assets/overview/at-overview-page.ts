@@ -8,7 +8,7 @@ import { AssetStore } from '../workspace/at-store';
 import { AssetLinks } from '../workspace/at-links';
 import { AssetDrawer } from '../workspace/asset-drawer';
 import { atFloorMap, atZoneOverlays } from '../workspace/at-floor-map';
-import { ALERT_KIND, SEVERITY, ago, dueLabel, grouped, money } from '../workspace/at.format';
+import { SEVERITY, ago, dueLabel, grouped } from '../workspace/at.format';
 
 /**
  * Indoor Asset Tracker overview: live figures that open the page behind them, the floor with
@@ -25,7 +25,6 @@ import { ALERT_KIND, SEVERITY, ago, dueLabel, grouped, money } from '../workspac
 export class AtOverviewPage {
   protected readonly store = inject(AssetStore);
   protected readonly links = inject(AssetLinks);
-  protected readonly alertKind = ALERT_KIND;
   protected readonly severity = SEVERITY;
   protected readonly ago = ago;
   protected readonly grouped = grouped;
@@ -33,7 +32,6 @@ export class AtOverviewPage {
 
   protected readonly openAsset = signal<string | null>(null);
   protected readonly summary = this.store.summary;
-  protected readonly value = computed(() => money(this.summary().value, this.store.facility().currency));
   protected readonly plan = computed(() => atFloorMap(this.store, this.store.floor(), new Set(['assets'])));
   protected readonly overlays = computed(() => atZoneOverlays(this.store, this.store.floor()));
   protected readonly attention = computed(() => this.store.openAlerts().slice(0, 6));

@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { BarChart, ChartCard, ChartSeries, LineChart, Segmented, StatCard } from '@iotility/shared-ui';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
 import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
-import { TsIcon } from '../../../shared/ui/icon';
+import { TsIcon, segmentIcon } from '../../../shared/ui/icon';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { WorkspaceLinks } from '../workspace/sb-links';
 import { NoPlan } from '../workspace/no-plan';
@@ -37,7 +37,7 @@ export class OverviewPage {
 
   protected readonly layer = signal<MapLayer>('occupancy');
   protected readonly utility = signal<Utility>('electricity');
-  protected readonly utilityOptions = (['electricity', 'water', 'gas'] as Utility[]).map((id) => ({ id, label: UTILITY_META[id].label, icon: UTILITY_META[id].icon }));
+  protected readonly utilityOptions = (['electricity', 'water', 'gas'] as Utility[]).map((id) => ({ id, label: UTILITY_META[id].label, ...segmentIcon(UTILITY_META[id].icon) }));
 
   protected readonly summary = this.store.summary;
 

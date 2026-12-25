@@ -8,7 +8,7 @@ import { AssetLinks } from './at-links';
 import { AssetAction, AssetDialog } from './asset-dialog';
 import { AssetEditor } from './asset-editor';
 import { printLabels } from './at-labels';
-import { CONNECTIVITY, LIFECYCLE, TECH, WORK_KIND, WORK_STATUS, ago, bookValue, categoryMeta, dueLabel, money, shortDate, stamp } from './at.format';
+import { CONNECTIVITY, LIFECYCLE, POWER, TECH, WORK_KIND, WORK_STATUS, ago, categoryMeta, dueLabel, hoursLabel, shortDate, stamp } from './at.format';
 
 type Tab = 'movement' | 'maintenance' | 'audit';
 
@@ -35,6 +35,8 @@ export class AssetDrawer {
   private readonly toast = inject(Toaster);
   protected readonly lifecycle = LIFECYCLE;
   protected readonly connectivityMeta = CONNECTIVITY;
+  protected readonly powerMeta = POWER;
+  protected readonly hours = hoursLabel;
   protected readonly workKind = WORK_KIND;
   protected readonly workStatus = WORK_STATUS;
   protected readonly ago = ago;
@@ -78,8 +80,6 @@ export class AssetDrawer {
     const facility = this.store.facility();
     const next = this.store.nextServiceAt(asset);
     return {
-      value: money(asset.cost, facility.currency),
-      book: money(bookValue(asset.cost, asset.purchasedAt, now), facility.currency),
       purchased: shortDate(asset.purchasedAt, facility.timeZone),
       warranty: asset.warrantyUntil < now ? `Ended ${shortDate(asset.warrantyUntil, facility.timeZone)}` : `Until ${shortDate(asset.warrantyUntil, facility.timeZone)}`,
       warrantyEnded: asset.warrantyUntil < now,

@@ -1,8 +1,7 @@
 @reference "../../../../styles.css";
 
-/* Layout, breadcrumb and title come from ui-page-header; this styles the Buildings context row. */
+/* Layout, breadcrumb and title come from ui-page-header; this styles the workspace context row. */
 :host { @apply block; }
-.ph-site { @apply w-[17rem] max-w-full; }
 .ph-building { @apply w-[12rem] max-w-full; }
 .ph-floor { @apply w-[11rem]; }
 .ph-picker ::ng-deep [dropdown-trigger] {
@@ -14,17 +13,12 @@
 }
 .ph-lead {
   @apply size-4 shrink-0 text-brand-500;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .ph-meta {
   @apply ml-auto flex items-center gap-3;
 }
 .ph-live {
-  @apply hidden items-center gap-2 whitespace-nowrap text-xs font-medium text-ink lg:inline-flex dark:text-white;
+  @apply inline-flex items-center gap-2 whitespace-nowrap text-xs font-medium text-ink dark:text-white;
   font-variant-numeric: tabular-nums;
 }
 .ph-live small { @apply text-[11px] font-normal text-muted; }
@@ -36,6 +30,10 @@
   @apply mr-1 font-normal not-italic text-muted;
 }
 @media (max-width: 639px) {
-  .ph-site, .ph-building { @apply w-full; }
+  .ph-building { @apply w-full; }
   .ph-meta { @apply ml-0 w-full justify-between; }
+  .ph-live small { @apply hidden; }
 }
+
+/* Breadcrumb links are small text: pad them to a 24px target without moving the line. */
+:host ::ng-deep .ph-crumbs a { @apply -my-1 py-1; }

@@ -101,7 +101,6 @@
 }
 .rp-stepper output { @apply text-xs text-muted; }
 .rp-stepper strong { @apply mr-0.5 text-xl font-bold text-ink dark:text-white; font-variant-numeric: tabular-nums; }
-.rp-stepper svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 
 .rp-auto {
   @apply flex items-start gap-3 rounded-xl border p-3 text-xs;

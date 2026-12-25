@@ -17,7 +17,7 @@
               @if (error('holder')) { <small class="ui-error" role="alert">{{ error('holder') }}</small> }
             </label>
             <label class="ui-field">
-              <span>Role</span>
+              <span>Holder role</span>
               <input class="ui-control" [value]="holderRole()" (input)="holderRole.set(value($event))" placeholder="e.g. Staff Nurse" maxlength="40" />
             </label>
             <label class="ui-field">
@@ -26,7 +26,7 @@
               @if (error('department')) { <small class="ui-error" role="alert">{{ error('department') }}</small> }
             </label>
             <label class="ui-field">
-              <span>Return by <b>*</b></span>
+              <span>Return date <b>*</b></span>
               <input class="ui-control" type="datetime-local" [class.invalid]="error('due')" [value]="due()" (input)="due.set(value($event))" />
               @if (error('due')) { <small class="ui-error" role="alert">{{ error('due') }}</small> }
             </label>
@@ -53,19 +53,19 @@
         @case ('work') {
           <div class="grid gap-4 sm:grid-cols-2">
             <label class="ui-field">
-              <span>Type</span>
+              <span>Work type</span>
               <select class="ui-control" [value]="workKind()" (change)="workKind.set($any(value($event)))">
                 @for (entry of workKinds; track entry[0]) { <option [value]="entry[0]">{{ entry[1] }}</option> }
               </select>
             </label>
             <label class="ui-field">
-              <span>Due <b>*</b></span>
+              <span>Due date <b>*</b></span>
               <input class="ui-control" type="datetime-local" [class.invalid]="error('due')" [value]="due()" (input)="due.set(value($event))" />
               @if (error('due')) { <small class="ui-error" role="alert">{{ error('due') }}</small> }
             </label>
           </div>
           <label class="ui-field">
-            <span>What needs doing <b>*</b></span>
+            <span>Task <b>*</b></span>
             <input class="ui-control" [class.invalid]="error('title')" [value]="workTitle()" (input)="workTitle.set(value($event))" placeholder="e.g. Six-monthly safety check" maxlength="80" />
             @if (error('title')) { <small class="ui-error" role="alert">{{ error('title') }}</small> }
           </label>
@@ -77,7 +77,7 @@
         @case ('complete') {
           <p class="ad-text">{{ a.order.title }}</p>
           <label class="ui-field">
-            <span>What was done</span>
+            <span>Work done</span>
             <input class="ui-control" [value]="note()" (input)="note.set(value($event))" placeholder="Findings and parts used" maxlength="160" />
           </label>
           <label class="ui-field">
@@ -89,12 +89,12 @@
         }
         @case ('dispose') {
           <label class="ui-field">
-            <span>Reason <b>*</b></span>
+            <span>Disposal reason <b>*</b></span>
             <textarea class="ui-control" rows="3" [class.invalid]="error('note')" [value]="note()" (input)="note.set(value($event))" placeholder="Why it should leave the register" maxlength="240"></textarea>
             @if (error('note')) { <small class="ui-error" role="alert">{{ error('note') }}</small> }
           </label>
           <label class="ui-field">
-            <span>Method</span>
+            <span>Disposal method</span>
             <select class="ui-control" [value]="method()" (change)="method.set($any(value($event)))">
               @for (entry of methods; track entry[0]) { <option [value]="entry[0]">{{ entry[1] }}</option> }
             </select>

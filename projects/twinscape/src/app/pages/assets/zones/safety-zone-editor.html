@@ -6,28 +6,26 @@
 
   <form class="ad-form" novalidate (submit)="$event.preventDefault(); save()">
     <label class="ui-field">
-      <span>Name <b>*</b></span>
+      <span>Rule name <b>*</b></span>
       <input class="ui-control" maxlength="60" placeholder="e.g. Infusion pumps stay in ICU" [value]="name()" (input)="name.set($any($event.target).value)" />
       @if (error('name')) { <small class="ui-error" role="alert">{{ error('name') }}</small> }
     </label>
 
     <div class="ui-field">
-      <span>Rule</span>
+      <span>Rule type</span>
       <div class="ad-choices" role="radiogroup" aria-label="Rule">
         <button type="button" role="radio" [attr.aria-checked]="kind() === 'keep-in'" (click)="kind.set('keep-in')"><strong>Keep in</strong><small>Alert when a tag leaves these zones</small></button>
         <button type="button" role="radio" [attr.aria-checked]="kind() === 'keep-out'" (click)="kind.set('keep-out')"><strong>Keep out</strong><small>Alert when a tag enters these zones</small></button>
       </div>
     </div>
 
-    @if (store.kind() === 'hospital') {
-      <div class="ui-field">
-        <span>Applies to</span>
-        <div class="ad-choices" role="radiogroup" aria-label="Applies to">
-          <button type="button" role="radio" [attr.aria-checked]="appliesTo() === 'assets'" (click)="appliesTo.set('assets')"><strong>Assets</strong><small>Equipment tags, optionally by category</small></button>
-          <button type="button" role="radio" [attr.aria-checked]="appliesTo() === 'people'" (click)="appliesTo.set('people'); kind.set('keep-out')"><strong>People</strong><small>Patient wristbands (keep-out only)</small></button>
-        </div>
+    <div class="ui-field">
+      <span>Applies to</span>
+      <div class="ad-choices" role="radiogroup" aria-label="Applies to">
+        <button type="button" role="radio" [attr.aria-checked]="appliesTo() === 'assets'" (click)="appliesTo.set('assets')"><strong>Assets</strong><small>Equipment tags, optionally by category</small></button>
+        <button type="button" role="radio" [attr.aria-checked]="appliesTo() === 'people'" (click)="appliesTo.set('people'); kind.set('keep-out')"><strong>People</strong><small>Wristbands and staff badges (keep-out only)</small></button>
       </div>
-    }
+    </div>
 
     <fieldset class="ui-field">
       <legend>Zones <b>*</b></legend>
@@ -41,7 +39,7 @@
 
     @if (appliesTo() === 'assets') {
       <fieldset class="ui-field">
-        <legend>Categories <small class="text-muted">(none picked = every asset)</small></legend>
+        <legend>Asset categories <small class="text-muted">(none picked = every asset)</small></legend>
         <div class="sz-grid">
           @for (entry of categoryList(); track entry[0]) {
             <label class="sz-option"><input type="checkbox" class="ui-checkbox" [checked]="categories().has(entry[0])" (change)="toggle('categories', entry[0])" />{{ entry[1].label }}</label>
@@ -49,6 +47,22 @@
         </div>
       </fieldset>
     }
+
+    <fieldset class="ui-field">
+      <legend>Notify <small class="text-muted">(on top of the Alerts page)</small></legend>
+      <div class="sz-grid">
+        @for (who of recipientList(); track who) {
+          <label class="sz-option"><input type="checkbox" class="ui-checkbox" [checked]="recipients().has(who)" (change)="toggle('recipients', who)" />{{ who }}</label>
+        }
+      </div>
+      <div class="sz-channels" role="group" aria-label="How to notify">
+        @for (channel of channelList; track channel[0]) {
+          <label class="sz-option"><input type="checkbox" class="ui-checkbox" [checked]="channels().has(channel[0])" (change)="toggle('channels', channel[0])" />{{ channel[1] }}</label>
+        }
+      </div>
+      @if (error('notify')) { <small class="ui-error" role="alert">{{ error('notify') }}</small> }
+      <small class="ui-hint">Email and SMS are simulated in this demo; the in-app pop-up shows to everyone signed in.</small>
+    </fieldset>
 
     <label class="ad-check self-start">
       <input type="checkbox" class="ui-checkbox" [checked]="active()" (change)="active.set(!active())" />

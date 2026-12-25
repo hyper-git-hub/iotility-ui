@@ -1,7 +1,7 @@
 <ui-modal [open]="open()" size="lg" labelledBy="building-title" (closed)="cancel()">
   <div modal-header>
-    <p class="ui-eyebrow">New building</p>
-    <h2 id="building-title" class="be-title">Add a building</h2>
+    <p class="ui-eyebrow">{{ building() ? 'Edit building' : 'New building' }}</p>
+    <h2 id="building-title" class="be-title">{{ building()?.name ?? 'Add a building' }}</h2>
   </div>
 
   <form class="be-form" novalidate (submit)="$event.preventDefault(); save()">
@@ -35,7 +35,7 @@
       </label>
 
       <label class="ui-field">
-        <span>City, Country <b>*</b></span>
+        <span>City and country <b>*</b></span>
         <input
           class="ui-control"
           [class.invalid]="locationError()"
@@ -58,7 +58,7 @@
       </label>
 
       <label class="ui-field">
-        <span>Type</span>
+        <span>Building type</span>
         <select class="ui-control" [value]="type()" (change)="type.set(value($event))">
           @for (option of types; track option.id) {
             <option [value]="option.id">{{ option.label }}</option>
@@ -76,7 +76,7 @@
       </label>
 
       <label class="ui-field">
-        <span>Floors</span>
+        <span>Number of floors</span>
         <input
           class="ui-control"
           [class.invalid]="floorsError()"
@@ -85,10 +85,11 @@
           min="1"
           max="200"
           [value]="floors()"
+          [disabled]="floorsLocked()"
           (input)="floors.set(value($event))"
           [attr.aria-invalid]="!!floorsError()"
         />
-        <small class="ui-hint">Including the ground floor</small>
+        <small class="ui-hint">{{ floorsLocked() ? 'Set by the building\'s floor plans' : 'Including the ground floor' }}</small>
         @if (floorsError()) { <small class="ui-error" role="alert">{{ floorsError() }}</small> }
       </label>
 
@@ -128,14 +129,16 @@
       </label>
     </div>
 
-    <p class="ui-hint be-note">
-      Next you draw the floors and place their devices. Until then, people, power and device figures stay at zero.
-    </p>
+    @if (!building()) {
+      <p class="ui-hint be-note">
+        Next you draw the floors and place their devices. Until then, people, power and device figures stay at zero.
+      </p>
+    }
     <button type="submit" hidden></button>
   </form>
 
   <div modal-footer class="flex w-full justify-end gap-2">
     <button type="button" class="ui-btn ui-btn-secondary" (click)="cancel()">Cancel</button>
-    <button type="button" class="ui-btn ui-btn-primary" (click)="save()"><ts-icon name="check" />Add and create floor plan</button>
+    <button type="button" class="ui-btn ui-btn-primary" (click)="save()"><ts-icon name="check" />{{ building() ? 'Save changes' : 'Add and create floor plan' }}</button>
   </div>
 </ui-modal>

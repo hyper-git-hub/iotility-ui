@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { SpotlightBorder, StatusBadge } from '@iotility/shared-ui';
 import { Vertical, canOpenVertical } from '../verticals/vertical.model';
+import { TsIcon } from '../ui/icon';
 
 /**
  * One vertical in the Twinscape chooser. Presentational: it renders a Vertical and reports the
@@ -8,7 +9,7 @@ import { Vertical, canOpenVertical } from '../verticals/vertical.model';
  */
 @Component({
   selector: 'app-vertical-card',
-  imports: [SpotlightBorder, StatusBadge],
+  imports: [TsIcon, SpotlightBorder, StatusBadge],
   templateUrl: './vertical-card.html',
   styleUrl: './vertical-card.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

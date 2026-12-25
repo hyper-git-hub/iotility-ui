@@ -16,7 +16,7 @@ const PAGE = 30;
 
 /**
  * Alerts raised by the tracking rules: zone breaches, wandering patients, missing tags, overdue
- * returns, service, warranty, WMS conflicts, readers and contracts. Each is handled per occurrence:
+ * returns, service, warranty, WMS conflicts, and readers. Each is handled per occurrence:
  * acknowledged, snoozed or resolved, and it opens again if the condition returns.
  */
 @Component({
@@ -73,9 +73,9 @@ export class AtAlertsPage {
     };
   });
 
-  /** Kinds that can fire in this facility: clinical ones in hospitals, client ones in warehouses. */
+  /** Kinds that can fire in this facility: clinical ones in hospitals, WMS ones in warehouses. */
   private readonly kinds = computed(() =>
-    (Object.keys(ALERT_KIND) as AlertKind[]).filter((kind) => (this.store.kind() === 'hospital' ? kind !== 'wms' && kind !== 'contract' : kind !== 'wander')),
+    (Object.keys(ALERT_KIND) as AlertKind[]).filter((kind) => (this.store.kind() === 'hospital' ? kind !== 'wms' : kind !== 'wander')),
   );
 
   protected readonly dropdowns = computed<FilterDropdown[]>(() => {

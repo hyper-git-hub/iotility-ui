@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, input, output, si
 import { Modal } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { zoneOffset } from '../workspace/sb.seed';
-import { Building, NewBuildingDraft, createBuilding } from '../buildings.data';
+import { Building, NewBuildingDraft, createBuilding, isAddedBuilding, updateBuilding } from '../buildings.data';
 
 const TYPES = [
   { id: 'mixed', label: 'Mixed use' },
@@ -30,8 +30,11 @@ const CERTIFICATIONS = ['LEED Gold', 'LEED Silver', 'BREEAM Excellent', 'GSAS 3-
 })
 export class BuildingEditor {
   readonly open = input(false);
+  /** Set to edit that building; null adds a new one. */
+  readonly building = input<Building | null>(null);
   readonly closed = output<void>();
   readonly created = output<Building>();
+  readonly saved = output<string>();
 
   protected readonly types = TYPES;
   protected readonly certifications = CERTIFICATIONS;
@@ -49,6 +52,8 @@ export class BuildingEditor {
   protected readonly units = signal('40');
   protected readonly occupied = signal('0');
   protected readonly tried = signal(false);
+  /** A demo building's floors come from its plans, so the count can't be typed over. */
+  protected readonly floorsLocked = computed(() => !!this.building() && !isAddedBuilding(this.building()!.slug));
 
   constructor() {
     effect(() => {
@@ -88,6 +93,12 @@ export class BuildingEditor {
       units: Number(this.units()) || 1,
       occupied: Number(this.occupied()) || 0,
     };
+    const current = this.building();
+    if (current) {
+      updateBuilding(current.slug, this.floorsLocked() ? { ...draft, floors: current.floors } : draft);
+      this.saved.emit(current.slug);
+      return;
+    }
     this.created.emit(createBuilding(draft));
     this.reset();
   }
@@ -96,17 +107,20 @@ export class BuildingEditor {
     this.closed.emit();
   }
 
+  /** Empty for a new building, or the edited building's facts. */
   private reset(): void {
-    this.name.set('');
-    this.address.set('');
-    this.location.set('');
-    this.timeZone.set(LOCAL_ZONE);
-    this.type.set('mixed');
-    this.certification.set('LEED Gold');
-    this.floors.set('12');
-    this.area.set('20000');
-    this.units.set('40');
-    this.occupied.set('0');
+    const b = this.building();
+    const units = b ? b.occupancy.occupied + b.occupancy.vacant : 40;
+    this.name.set(b?.name ?? '');
+    this.address.set(b?.address ?? '');
+    this.location.set(b?.location ?? '');
+    this.timeZone.set(b?.timeZone ?? LOCAL_ZONE);
+    this.type.set(b?.type ?? 'mixed');
+    this.certification.set(b?.certification ?? 'LEED Gold');
+    this.floors.set(String(b?.floors ?? 12));
+    this.area.set(String(b?.area ?? 20000));
+    this.units.set(String(units));
+    this.occupied.set(String(b?.occupancy.occupied ?? 0));
     this.tried.set(false);
   }
 

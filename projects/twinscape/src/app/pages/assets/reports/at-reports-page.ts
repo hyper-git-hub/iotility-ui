@@ -27,7 +27,6 @@ const KIND_COLOR: Readonly<Record<AlertKind, string>> = {
   warranty: '#64748b',
   wms: '#14b8a6',
   reader: '#6366f1',
-  contract: '#d946ef',
 };
 
 /**
@@ -64,7 +63,7 @@ export class AtReportsPage {
   });
 
   protected readonly reports = computed<ReportDef[]>(() => [
-    { id: 'register', title: 'Asset register', description: 'Every asset with location, status, holder and book value.', icon: 'list', rows: () => this.store.assets().length, run: () => exportRegister(this.store, this.store.assets(), this.file('asset-register')) },
+    { id: 'register', title: 'Asset register', description: 'Every asset with location, status and holder.', icon: 'list', rows: () => this.store.assets().length, run: () => exportRegister(this.store, this.store.assets(), this.file('asset-register')) },
     { id: 'alerts', title: 'Alert log', description: 'Every alert raised, its severity and who handled it.', icon: 'bell', rows: () => this.store.alerts().length, run: () => this.alertsCsv() },
     { id: 'custody', title: 'Custody history', description: 'Issues and returns, by asset, holder and user.', icon: 'user', rows: () => this.custody().length, run: () => this.auditCsv('custody-history', this.custody()) },
     { id: 'maintenance', title: 'Work orders', description: 'Planned and corrective work, assignees and cost.', icon: 'sliders', rows: () => this.store.workOrders().length, run: () => this.ordersCsv() },

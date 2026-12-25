@@ -1,7 +1,7 @@
 import { LocationParent } from '../../../shared/locations/site-groups';
 /**
  * Indoor Asset Tracker domain. One tracking engine serves every facility; the facility's kind
- * (hospital, warehouse) only switches on the modules that industry needs (patients, clients).
+ * (hospital, warehouse) only switches on the modules that industry needs (patients, WMS).
  * Coordinates are metres on the floor sheet, y pointing down.
  */
 
@@ -65,8 +65,6 @@ export interface Zone {
   readonly y: number;
   readonly w: number;
   readonly h: number;
-  /** Warehouse storage leased to one client: other clients' stock found here is a breach. */
-  readonly clientId?: string;
 }
 
 export interface Reader {
@@ -109,9 +107,8 @@ export interface Asset {
   readonly serial: string;
   readonly model: string;
   readonly manufacturer: string;
-  /** Department (hospital) or client (warehouse) the asset belongs to. */
+  /** Department (hospital) or team (warehouse) the asset belongs to. */
   readonly owner: string;
-  readonly clientId?: string;
   readonly floorId: string;
   readonly zoneId: string;
   readonly homeZoneId: string;
@@ -129,6 +126,18 @@ export interface Asset {
   readonly lastServiceAt: number | null;
   readonly custody?: Custody;
   readonly wms?: WmsRecord;
+  /** Powered vehicles only (forklifts): ignition state from the vehicle's telematics. */
+  readonly power?: AssetPower;
+}
+
+export type PowerState = 'moving' | 'idle' | 'off';
+
+export interface AssetPower {
+  readonly state: PowerState;
+  /** When it entered the current state. */
+  readonly since: number;
+  /** Time switched on since midnight. */
+  readonly onMsToday: number;
 }
 
 export interface Movement {
@@ -186,7 +195,7 @@ export interface Disposal {
 
 export type PersonRole = 'patient' | 'staff';
 
-/** A tagged person (hospital): patients at risk of wandering and staff with duress badges. */
+/** A tagged person: hospital patients on UWB wristbands, and staff on passive RFID badges at every facility. */
 export interface Person {
   readonly id: string;
   readonly facilityId: string;
@@ -194,15 +203,32 @@ export interface Person {
   readonly role: PersonRole;
   readonly detail: string;
   readonly tagId: string;
+  /** Wristbands are live (UWB); staff badges are passive RFID, read only when they pass a doorway reader. */
+  readonly tech: 'uwb' | 'rfid';
+  /** The reader that last read a badge; live wristbands have none. */
+  readonly readerId?: string;
+  /** Staff only: the zones their work takes them between. */
+  readonly rounds?: readonly string[];
   readonly floorId: string;
   readonly zoneId: string;
   readonly x: number;
   readonly y: number;
   readonly lastSeenAt: number;
-  readonly battery: number;
+  /** Null for passive RFID badges, which have no battery. */
+  readonly battery: number | null;
   /** Patients only: the zones they must stay in. */
   readonly allowedZoneIds?: readonly string[];
   readonly contact?: string;
+}
+
+/** One stay of a person in a zone, opened by the reader that saw them come in. */
+export interface PersonVisit {
+  readonly id: string;
+  readonly personId: string;
+  readonly zoneId: string;
+  readonly readerId?: string;
+  readonly enteredAt: number;
+  readonly leftAt?: number;
 }
 
 export type SafetyRule = 'keep-in' | 'keep-out';
@@ -218,19 +244,15 @@ export interface SafetyZone {
   readonly categories: readonly string[];
   readonly appliesTo: 'assets' | 'people';
   readonly active: boolean;
+  /** Who hears about a breach, and how. Left out, it shows on the Alerts page only. */
+  readonly notify?: SafetyNotify;
 }
 
-export interface Client {
-  readonly id: string;
-  readonly facilityId: string;
-  readonly name: string;
-  readonly industry: string;
-  readonly contact: string;
-  readonly email: string;
-  readonly zoneIds: readonly string[];
-  readonly contractStart: number;
-  readonly contractEnd: number;
-  readonly color: string;
+export type NotifyChannel = 'app' | 'email' | 'sms';
+
+export interface SafetyNotify {
+  readonly recipients: readonly string[];
+  readonly channels: readonly NotifyChannel[];
 }
 
 export type AlertKind =
@@ -242,8 +264,7 @@ export type AlertKind =
   | 'service'
   | 'warranty'
   | 'wms'
-  | 'reader'
-  | 'contract';
+  | 'reader';
 export type AlertSeverity = 'critical' | 'high' | 'medium' | 'low';
 export type AlertStatus = 'open' | 'acknowledged' | 'resolved';
 
@@ -259,6 +280,8 @@ export interface AtAlert {
   readonly assetId?: string;
   readonly personId?: string;
   readonly zoneId?: string;
+  /** The safety rule behind a geofence alert. */
+  readonly ruleId?: string;
   readonly status: AlertStatus;
   readonly handledBy?: string;
   readonly note?: string;
@@ -280,5 +303,4 @@ export interface Thresholds {
   readonly batteryLowPct: number;
   readonly serviceDueDays: number;
   readonly warrantyDays: number;
-  readonly contractDays: number;
 }

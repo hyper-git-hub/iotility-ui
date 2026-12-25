@@ -19,8 +19,12 @@
       <dl class="ui-facts">
         <div><dt>Raised</dt><dd>{{ date(a.createdAt) }}<small>{{ ago(a.createdAt, store.now()) }}</small></dd></div>
         @if (a.zoneId) { <div><dt>Zone</dt><dd>{{ store.zoneName(a.zoneId) }}</dd></div> }
-        @if (asset(); as item) { <div><dt>Asset</dt><dd>{{ item.name }}<small>{{ item.tagId }} · home {{ store.zoneName(item.homeZoneId) }}</small></dd></div> }
+        @if (asset(); as item) { <div><dt>Asset</dt><dd>{{ item.name }}<small>{{ item.tagId }} · zone {{ store.zoneName(item.homeZoneId) }}</small></dd></div> }
         @if (person(); as item) { <div><dt>Person</dt><dd>{{ item.name }}<small>{{ item.detail }}@if (item.contact) { · {{ item.contact }} }</small></dd></div> }
+        @if (rule(); as r) {
+          <div><dt>Rule</dt><dd>{{ r.name }}</dd></div>
+          <div><dt>Notified</dt><dd>@if (r.notify; as n) { {{ notified(n) }}<small>{{ date(a.createdAt) }}</small> } @else { Alerts page only }</dd></div>
+        }
         @if (a.handledBy) { <div><dt>Handled by</dt><dd>{{ a.handledBy }}@if (a.note) { <small>“{{ a.note }}”</small> }</dd></div> }
       </dl>
 
@@ -35,11 +39,8 @@
         @if (a.kind === 'reader') {
           <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="links.go('infrastructure')"><ts-icon name="sensor" />Readers</button>
         }
-        @if (a.kind === 'contract') {
-          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="links.go('clients')"><ts-icon name="building" />Clients</button>
-        }
         @if (canReturnHome() && store.canManage()) {
-          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="returnHome()"><ts-icon name="undo" />Mark returned home</button>
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="returnHome()"><ts-icon name="undo" />Mark returned to zone</button>
         }
       </div>
 

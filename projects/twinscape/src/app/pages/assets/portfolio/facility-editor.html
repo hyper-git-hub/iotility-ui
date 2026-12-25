@@ -1,0 +1,63 @@
+<ui-modal [open]="open()" size="lg" labelledBy="facility-title" (closed)="closed.emit()">
+  <div modal-header>
+    <p class="ui-eyebrow">New facility</p>
+    <h2 id="facility-title" class="be-title">Add a facility</h2>
+  </div>
+
+  <form class="be-form" novalidate (submit)="$event.preventDefault(); save()">
+    <div class="be-grid">
+      <label class="ui-field be-wide">
+        <span>Facility name <b>*</b></span>
+        <input class="ui-control" [class.invalid]="nameError()" [value]="name()" (input)="name.set(value($event))"
+          placeholder="e.g. Metro Logistics Hub 2" maxlength="80" [attr.aria-invalid]="!!nameError()" />
+        @if (nameError()) { <small class="ui-error" role="alert">{{ nameError() }}</small> }
+      </label>
+
+      <label class="ui-field">
+        <span>Short name</span>
+        <input class="ui-control" [value]="short()" (input)="short.set(value($event))" placeholder="e.g. Hub 2" maxlength="24" />
+        <small class="ui-hint">Shown in tight spaces. Defaults to the full name.</small>
+      </label>
+
+      <label class="ui-field">
+        <span>Facility type</span>
+        <select class="ui-control" (change)="kind.set($any(value($event)))">
+          @for (option of kinds; track option.id) {
+            <option [value]="option.id" [selected]="option.id === kind()">{{ option.label }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="ui-field be-wide">
+        <span>Address <b>*</b></span>
+        <input class="ui-control" [class.invalid]="addressError()" [value]="address()" (input)="address.set(value($event))"
+          placeholder="e.g. Port Qasim, Karachi" maxlength="120" [attr.aria-invalid]="!!addressError()" />
+        @if (addressError()) { <small class="ui-error" role="alert">{{ addressError() }}</small> }
+      </label>
+
+      <label class="ui-field">
+        <span>Time zone · {{ zoneOffset() }}</span>
+        <select class="ui-control" (change)="timeZone.set(value($event))">
+          @for (zone of timeZones; track zone.id) {
+            <option [value]="zone.id" [selected]="zone.id === timeZone()">{{ zone.label }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="ui-field">
+        <span>Number of floors <b>*</b></span>
+        <input class="ui-control" type="number" min="1" max="20" [class.invalid]="floorsError()" [value]="floors()"
+          (input)="floors.set(value($event))" [attr.aria-invalid]="!!floorsError()" />
+        @if (floorsError()) { <small class="ui-error" role="alert">{{ floorsError() }}</small> }
+      </label>
+    </div>
+
+    <p class="ui-hint be-note">The facility starts empty: no zones, readers or assets yet.</p>
+    <button type="submit" hidden></button>
+  </form>
+
+  <div modal-footer class="flex w-full justify-end gap-2">
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="closed.emit()">Cancel</button>
+    <button type="button" class="ui-btn ui-btn-primary" (click)="save()">Add facility</button>
+  </div>
+</ui-modal>

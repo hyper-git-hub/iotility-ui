@@ -7,7 +7,7 @@ import { DAY, TECH } from './at.format';
 const DATE = (at: number) => new Date(at).toISOString().slice(0, 10);
 
 /**
- * Register a new asset or edit one: identity, tag, ownership, home zone, value and service
+ * Register a new asset or edit one: identity, tag, ownership, zone and service
  * interval. The tag must be unique across every facility, since one physical tag can only be on
  * one thing.
  */
@@ -39,24 +39,21 @@ export class AssetEditor {
   protected readonly model = signal('');
   protected readonly maker = signal('');
   protected readonly owner = signal('');
-  protected readonly clientId = signal('');
   protected readonly zoneId = signal('');
   protected readonly critical = signal(false);
-  protected readonly cost = signal('');
   protected readonly purchased = signal('');
   protected readonly warranty = signal('');
   protected readonly serviceDays = signal('');
 
   protected readonly errors = computed(() => {
     const errors: Record<string, string> = {};
-    if (!this.name().trim()) errors['name'] = 'Name is required';
+    if (!this.name().trim()) errors['name'] = 'Give the asset a name people will recognise on the map.';
     const tag = this.tagId().trim().toLowerCase();
-    if (!tag) errors['tag'] = 'Tag ID is required';
-    else if (this.tagTaken(tag)) errors['tag'] = 'This tag is already on another asset';
-    if (!this.zoneId()) errors['zone'] = 'Pick the zone it belongs in';
-    if (this.cost() && !(Number(this.cost()) >= 0)) errors['cost'] = 'Enter 0 or more';
-    if (this.serviceDays() && !(Number(this.serviceDays()) >= 7)) errors['service'] = 'At least 7 days, or leave empty';
-    if (Date.parse(this.warranty()) < Date.parse(this.purchased())) errors['warranty'] = 'Warranty ends before purchase';
+    if (!tag) errors['tag'] = 'Enter the ID printed on the tag.';
+    else if (this.tagTaken(tag)) errors['tag'] = 'This tag is already on another asset.';
+    if (!this.zoneId()) errors['zone'] = 'Choose the zone it belongs in.';
+    if (this.serviceDays() && !(Number(this.serviceDays()) >= 7)) errors['service'] = 'Enter at least 7 days, or leave it empty.';
+    if (Date.parse(this.warranty()) < Date.parse(this.purchased())) errors['warranty'] = 'The warranty can\'t end before the purchase date.';
     return errors;
   });
   protected readonly invalid = computed(() => Object.keys(this.errors()).length > 0);
@@ -91,11 +88,11 @@ export class AssetEditor {
       serial: this.serial().trim(),
       model: this.model().trim(),
       manufacturer: this.maker().trim(),
-      owner: this.clientId() ? (this.store.clientById().get(this.clientId())?.name ?? this.owner().trim()) : this.owner().trim() || this.store.facility().short,
-      clientId: this.clientId() || undefined,
+      owner: this.owner().trim() || this.store.facility().short,
       homeZoneId: this.zoneId(),
       critical: this.critical(),
-      cost: Number(this.cost()) || 0,
+      // Asset values are not shown or edited; an edit keeps whatever cost the record already has.
+      cost: this.editing()?.cost ?? 0,
       purchasedAt: Date.parse(this.purchased()) || Date.now(),
       warrantyUntil: Date.parse(this.warranty()) || Date.now() + 365 * DAY,
       serviceEveryDays: this.serviceDays() ? Number(this.serviceDays()) : null,
@@ -129,10 +126,8 @@ export class AssetEditor {
     this.model.set(asset?.model ?? '');
     this.maker.set(asset?.manufacturer ?? '');
     this.owner.set(asset?.owner ?? '');
-    this.clientId.set(asset?.clientId ?? '');
     this.zoneId.set(asset?.homeZoneId ?? '');
     this.critical.set(asset?.critical ?? false);
-    this.cost.set(asset ? String(asset.cost) : '');
     this.purchased.set(DATE(asset?.purchasedAt ?? Date.now()));
     this.warranty.set(DATE(asset?.warrantyUntil ?? Date.now() + 2 * 365 * DAY));
     this.serviceDays.set(asset?.serviceEveryDays ? String(asset.serviceEveryDays) : '');

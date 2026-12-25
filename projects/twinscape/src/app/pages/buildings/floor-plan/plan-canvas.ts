@@ -3,7 +3,6 @@ import { TsIcon } from '../../../shared/ui/icon';
 import { TsFloorDeviceIcon } from '../../../shared/ui/floor-map/floor-device-icon';
 import { buildFloorScene, SceneRoom } from '../../../shared/ui/floor-map/floor-map.layout';
 import { floorDeviceType } from '../../../shared/ui/floor-map/floor-map.devices';
-import { FloorMapTone } from '../../../shared/ui/floor-map/floor-map.model';
 import { areaLabel, niceMetres } from '../../../shared/ui/floor-map/floor-map.rooms';
 import { outlinePath, wallMiddle } from '../../../shared/ui/floor-map/floor-map.outline';
 import { PlanImage } from '../workspace/sb-plan-store';
@@ -81,11 +80,10 @@ const DOUBLE_PRESS_MS = 350;
   templateUrl: './plan-canvas.html',
   styleUrl: './plan-canvas.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[attr.data-ts-tone]': 'tone()', '(document:keydown)': 'onKey($event)', '(document:keyup.space)': 'spaceDown.set(false)' },
+  host: { '(document:keydown)': 'onKey($event)', '(document:keyup.space)': 'spaceDown.set(false)' },
 })
 export class PlanCanvas {
   readonly image = input<PlanImage | null>(null);
-  readonly tone = input<FloorMapTone>('midnight');
   readonly tool = model<PlanTool>('select');
   readonly placing = model<Placing | null>(null);
   readonly fileDropped = output<File>();

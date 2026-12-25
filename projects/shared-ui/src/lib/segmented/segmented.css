@@ -30,6 +30,10 @@
   stroke-linejoin: round;
   stroke-width: 2;
 }
+.ui-seg button svg.filled {
+  fill: currentColor;
+  stroke: none;
+}
 .ui-seg button.active {
   @apply text-ink;
 }

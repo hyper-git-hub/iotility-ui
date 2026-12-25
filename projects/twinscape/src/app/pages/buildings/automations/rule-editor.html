@@ -94,7 +94,7 @@
           <ui-segmented label="Target type" size="sm" [options]="targetKinds" [value]="targetKind()" (valueChange)="setTargetKind($event)" />
         </div>
         <div class="ui-field min-w-0 flex-1">
-          <span>{{ targetKind() === 'group' ? 'Approved group' : 'Choose' }} <b>*</b></span>
+          <span>{{ targetKind() === 'group' ? 'Approved group' : targetKind() === 'floor' ? 'Floor' : targetKind() === 'device' ? 'Device' : 'Room' }} <b>*</b></span>
           <shared-dropdown mode="single" [options]="targetOptions()" [selected]="targetId() ? [targetId()] : []" [searchable]="true" align="left" [matchTriggerWidth]="true" [showOptionIcons]="false" (optionSelected)="targetId.set($event.id)">
             <button dropdown-trigger type="button" class="ui-control re-trigger" [class.invalid]="targetError()"><span [class.text-muted]="!targetLabel()">{{ targetLabel() || 'Select a ' + targetKind() + '…' }}</span></button>
           </shared-dropdown>

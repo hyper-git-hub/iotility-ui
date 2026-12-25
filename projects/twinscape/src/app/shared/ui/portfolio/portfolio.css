@@ -1,4 +1,4 @@
-@reference "../../../styles.css";
+@reference "../../../../styles.css";
 
 :host { @apply block min-h-full bg-canvas dark:bg-dark-canvas; }
 
@@ -7,8 +7,14 @@
 /* ── Header: title, one line of context, then the portfolio's figures on hairlines ───────────── */
 .pf-head { @apply border-b border-line bg-white pb-6 pt-5 dark:border-dark-line dark:bg-dark-surface; }
 .pf-crumbs { @apply mb-2 flex items-center gap-1 text-[11px] font-medium text-muted; }
+/* Way back to the Twinscape chooser, where the verticals are picked. */
+.pf-back { @apply -ml-2 mb-3 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted transition-colors; }
+.pf-back ts-icon { transform: rotate(180deg); }
+@media (hover: hover) and (pointer: fine) {
+  .pf-back:hover { @apply bg-canvas text-ink dark:bg-white/5 dark:text-white; }
+}
 .pf-crumbs button { @apply text-muted transition-colors; }
-.pf-crumbs svg { @apply size-3 opacity-60; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pf-crumbs ts-icon { @apply size-3 opacity-60; }
 .pf-crumbs [aria-current] { @apply text-ink dark:text-white; }
 @media (hover: hover) and (pointer: fine) {
   .pf-crumbs button:hover { @apply text-brand-600 dark:text-white; }
@@ -18,20 +24,31 @@
 .pf-title p { @apply mt-2 text-[13px] text-muted; }
 
 .pf-figures {
-  @apply mt-6 grid grid-cols-2 gap-y-5 border-t border-line pt-5 dark:border-dark-line md:grid-cols-3 xl:grid-cols-5;
+  @apply mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5;
 }
-.pf-figures > div { @apply min-w-0 pr-4; }
-@media (min-width: 80rem) {
-  .pf-figures > div + div { @apply border-l border-line pl-6 dark:border-dark-line; }
+/* One card per figure, tinted by its accent like the summary stat cards. */
+.pf-figure {
+  --accent: var(--color-brand-500);
+  @apply relative min-w-0 rounded-2xl border border-line bg-white p-4 dark:border-dark-line dark:bg-dark-surface;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
 }
-.pf-figures dt { @apply flex items-center gap-1.5 text-xs text-muted; }
+.pf-figure[data-accent='blue'] { --accent: #3b82f6; }
+.pf-figure[data-accent='amber'] { --accent: #f59e0b; }
+.pf-figure[data-accent='emerald'] { --accent: #10b981; }
+.pf-figure[data-accent='red'] { --accent: #ef4444; }
+.pf-figure-icon {
+  @apply absolute right-4 top-4 flex size-8 items-center justify-center rounded-lg text-base;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.pf-figures dt { @apply flex items-center gap-1.5 pr-10 text-xs text-muted; }
 .pf-figures dd {
-  @apply mt-1.5 text-[26px] font-semibold leading-none tracking-[-0.02em] text-ink dark:text-white;
+  @apply mt-3 text-[26px] font-semibold leading-none tracking-[-0.02em] text-ink dark:text-white;
   font-variant-numeric: tabular-nums;
 }
 .pf-figures dd small { @apply ml-1 text-sm font-medium tracking-normal text-muted; }
 .pf-figures dd.danger { @apply text-danger; }
-.pf-figures p { @apply mt-1.5 truncate text-xs text-muted; }
+.pf-figures p { @apply mt-2 truncate text-xs text-muted; }
 .pf-figures p.warn { @apply text-warning; }
 .pf-figures p.danger { @apply text-danger; }
 
@@ -71,7 +88,7 @@
 .sheet-photo {
   @apply m-0 flex min-h-0 flex-col border-r border-line p-2.5 dark:border-dark-line;
 }
-.sheet-photo app-building-photo { @apply min-h-0 flex-1; }
+.sheet-photo ts-photo { @apply min-h-0 flex-1; }
 
 /* Narrow: the facts run long, so the picture becomes a band above them instead of a tall, mostly
    empty column beside them — the band shrinks with the card so the plate never dominates. */
@@ -93,12 +110,7 @@
 
 .sheet-head { @apply flex items-start justify-between gap-3; }
 .sheet-head h3 { @apply text-[17px] font-semibold leading-snug tracking-[-0.01em] text-ink dark:text-white; overflow-wrap: anywhere; }
-.sheet-head h3 a { @apply rounded-sm; text-decoration: none; }
-.sheet-head h3 a:focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
 .sheet-head p { @apply mt-0.5 text-xs text-muted; overflow-wrap: anywhere; }
-@media (hover: hover) and (pointer: fine) {
-  .sheet-head h3 a:hover { @apply underline decoration-line underline-offset-4 dark:decoration-dark-line; }
-}
 
 .sheet-state {
   @apply inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-2.5 text-xs font-medium text-ink dark:border-dark-line dark:text-white;
@@ -116,7 +128,8 @@
 .sheet-meta span + span::before { content: '·'; @apply mr-2 text-line dark:text-dark-line; }
 
 .sheet-figs { @apply grid grid-cols-2 gap-x-4 gap-y-4 border-y border-line py-4 dark:border-dark-line; }
-@container (min-width: 32rem) {
+/* Four across, and the readings in one row, once the card's facts column has room (most desktop cards). */
+@container (min-width: 28rem) {
   .sheet-figs { @apply grid-cols-4; }
 }
 .sheet-figs dt { @apply text-[11px] text-muted; }
@@ -129,7 +142,7 @@
 .sheet-figs p.warn { @apply text-warning; }
 
 .sheet-esg { @apply grid grid-cols-1 gap-3; }
-@container (min-width: 32rem) {
+@container (min-width: 28rem) {
   .sheet-esg { grid-template-columns: 1fr 1fr 1.4fr; }
 }
 .sheet-esg > div { @apply flex min-w-0 flex-wrap items-baseline gap-x-1.5; }
@@ -151,7 +164,7 @@
 .vendor[data-state='gray'] { @apply text-muted; }
 .vendor[data-state='gray']::before { @apply bg-transparent ring-1 ring-muted ring-inset; }
 
-.sheet-actions { @apply mt-auto flex flex-wrap items-center gap-2 pt-1; }
+.sheet-actions { @apply mt-auto flex flex-wrap items-center justify-end gap-2 pt-1; }
 .sheet-actions .ui-btn-primary ts-icon { transition: transform 200ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) {
   .sheet-actions .ui-btn-primary:hover ts-icon { transform: translateX(2px); }
@@ -165,8 +178,19 @@
 @media (hover: hover) and (pointer: fine) {
   .pf-row:hover .pf-row-name { @apply text-brand-700 dark:text-brand-300; }
 }
-.pf-bar { @apply mr-2 inline-block h-1.5 w-16 overflow-hidden rounded-full bg-line align-middle dark:bg-dark-line; }
-.pf-bar i { @apply block h-full rounded-full bg-brand-500; }
+.pf-row-name { @apply text-left; }
+/* Narrow tables drop their less important columns. */
+[data-from] { @apply hidden; }
+@container (min-width: 32rem) { [data-from='lg'] { display: table-cell; } }
+@container (min-width: 42rem) { [data-from='2xl'] { display: table-cell; } }
+@container (min-width: 48rem) { [data-from='3xl'] { display: table-cell; } }
+@container (min-width: 56rem) { [data-from='4xl'] { display: table-cell; } }
+.sheet-name { @apply rounded-sm text-left; }
+.sheet-name:focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+@media (hover: hover) and (pointer: fine) {
+  .sheet-name:hover { @apply underline decoration-line underline-offset-4 dark:decoration-dark-line; }
+}
+.sheet-actions .ui-btn-ghost .text-muted { @apply font-normal; }
 
 @media (prefers-reduced-motion: reduce) {
   .sheet { animation: none; }

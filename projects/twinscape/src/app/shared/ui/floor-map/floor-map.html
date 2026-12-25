@@ -17,11 +17,6 @@
       }
     </div>
     <div class="tools">
-      <div class="ts-tones" role="radiogroup" aria-label="Map colour">
-        @for (option of tones; track option.id) {
-          <button type="button" role="radio" class="ts-tone" [attr.data-ts-tone]="option.id" [attr.aria-checked]="tone() === option.id" [attr.aria-label]="option.label" [title]="option.label" (click)="tone.set(option.id)"></button>
-        }
-      </div>
       @if (canFullscreen) {
         <button type="button" class="ui-icon-btn" [attr.aria-label]="fullscreen() ? 'Exit full screen' : 'Full screen'" [title]="fullscreen() ? 'Exit full screen' : 'Full screen'" (click)="toggleFullscreen()"><ts-icon [name]="fullscreen() ? 'x' : 'fit'" /></button>
       }
@@ -29,7 +24,7 @@
   </div>
 }
 
-  <div class="sheet" [style.aspect-ratio]="frame().w + ' / ' + frame().h" [style.--ratio]="frame().w / frame().h" (pointerleave)="hoverRoom.set(null)" (wheel)="wheel($event)" (click)="clickGround($event)">
+  <div class="sheet" [style.aspect-ratio]="frame().w + ' / ' + frame().h" [style.--ratio]="frame().w / frame().h" (pointerleave)="hoverRoom.set(null); hoverDeviceId.set(null)" (wheel)="wheel($event)" (click)="clickGround($event)">
     @for (key of keys(); track key) {
       <svg
         class="plan"
@@ -47,6 +42,7 @@
       >
         <defs>
           <radialGradient id="ts-map-glow"><stop offset="0" stop-color="#fde68a" stop-opacity="0.85" /><stop offset="0.4" stop-color="#fbbf24" stop-opacity="0.32" /><stop offset="1" stop-color="#f59e0b" stop-opacity="0" /></radialGradient>
+          <pattern id="ts-map-restrict" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V12" class="restrict-line" /></pattern>
           <pattern id="ts-map-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V9" class="hatch" /></pattern>
           @if (projection()) {
             <pattern id="ts-map-grid" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M60 0H0V60" class="grid" /></pattern>
@@ -167,6 +163,9 @@
               @if (overlay.unavailable) {
                 <path [attr.d]="room.path" fill="url(#ts-map-hatch)" />
               }
+              @if (overlay.restricted) {
+                <path class="restricted" [attr.d]="room.path" fill="url(#ts-map-restrict)" />
+              }
             }
             <path class="pick" [attr.d]="room.path" />
           </g>
@@ -254,10 +253,17 @@
                 (click)="chooseDevice(item.device.id, $event)"
                 (keydown.enter)="chooseDevice(item.device.id, $event)"
                 (keydown.space)="chooseDevice(item.device.id, $event)"
+                (pointerenter)="hoverDevice(item.device.id, $event)"
+                (pointerleave)="hoverDevice(null, $event)"
               >
-                <title>{{ item.device.name }}</title>
                 <circle class="chip" [attr.r]="chip / 2" [style.--pin]="pinColor(item.device)" />
-                <svg class="glyph" x="-7.5" y="-7.5" width="15" height="15" [tsFloorDeviceIcon]="item.device.type" />
+                <svg class="glyph" x="-7.5" y="-7.5" width="15" height="15" [tsFloorDeviceIcon]="item.device.type" [glyph]="item.device.icon" />
+                @if (item.device.powerLabel && item.device.on !== undefined) {
+                  <g class="power-tag" [class.off]="!item.device.on" [attr.transform]="'translate(0 ' + (-chip / 2 - 9) + ')'">
+                    <rect x="-12" y="-6.5" width="24" height="13" rx="6.5" />
+                    <text text-anchor="middle" y="3.2">{{ item.device.on ? 'ON' : 'OFF' }}</text>
+                  </g>
+                }
                 @if (item.device.reading && cluster.reading) {
                   <text class="pin-reading" text-anchor="middle" [attr.y]="chip / 2 + 11">{{ item.device.reading }}</text>
                 }
@@ -310,10 +316,30 @@
       <div class="ts-map-scale" aria-hidden="true"><i [style.width.%]="bar.width"></i><span>{{ bar.label }}</span></div>
     }
 
+    @if (peekDevice(); as peek) {
+      <div class="pop peek" aria-hidden="true" [attr.data-align]="peek.align" [class.below]="peek.below" [style.left.%]="peek.left" [style.top.%]="peek.top">
+        <header>
+          <span class="pop-icon"><svg [tsFloorDeviceIcon]="peek.device.type" [glyph]="peek.device.icon" /></span>
+          <div class="min-w-0 flex-1">
+            <strong>{{ peek.device.name }}</strong>
+            <small>{{ peek.room?.name ?? peek.device.zone ?? data().label }}</small>
+          </div>
+        </header>
+        <div class="pop-row">
+          <span class="ui-chip" [attr.data-tone]="peek.device.alarm || !peek.device.online ? 'danger' : 'success'"><i></i>{{ peek.device.alarm ? 'Alarm' : peek.device.online ? 'Online' : 'Offline' }}</span>
+          @if (peek.device.powerLabel && peek.device.on !== undefined) {
+            <span class="ui-chip" [attr.data-tone]="peek.device.on ? 'success' : 'neutral'"><i></i>Ignition {{ peek.device.on ? 'ON' : 'OFF' }}</span>
+          }
+        </div>
+        @if (peek.device.reading) { <p class="pop-reading peek-reading">{{ peek.device.reading }}</p> }
+        <p class="peek-hint">Click for details</p>
+      </div>
+    }
+
     @if (openDevice(); as open) {
       <div class="pop" animate.enter="pop-in" animate.leave="pop-out" role="dialog" [attr.aria-label]="open.device.name" [attr.data-align]="open.align" [class.below]="open.below" [style.left.%]="open.left" [style.top.%]="open.top">
         <header>
-          <span class="pop-icon"><svg [tsFloorDeviceIcon]="open.device.type" /></span>
+          <span class="pop-icon"><svg [tsFloorDeviceIcon]="open.device.type" [glyph]="open.device.icon" /></span>
           <div class="min-w-0 flex-1">
             <strong>{{ open.device.name }}</strong>
             <small>{{ open.room?.name ?? open.device.zone ?? data().label }}</small>
@@ -322,6 +348,9 @@
         </header>
         <div class="pop-row">
           <span class="ui-chip" [attr.data-tone]="open.device.alarm || !open.device.online ? 'danger' : 'success'"><i></i>{{ open.device.alarm ? 'Alarm' : open.device.online ? 'Online' : 'Offline' }}</span>
+          @if (open.device.powerLabel && open.device.on !== undefined) {
+            <span class="ui-chip" [attr.data-tone]="open.device.on ? 'success' : 'neutral'"><i></i>Ignition {{ open.device.on ? 'ON' : 'OFF' }}</span>
+          }
           @if (open.device.reading) { <span class="pop-reading">{{ open.device.reading }}</span> }
           @if (open.device.switchable) {
             <ui-switch size="sm" [checked]="!!open.device.on" [disabled]="!canControl() || !open.device.online" [label]="open.device.name" (checkedChange)="deviceToggled.emit({ id: open.device.id, on: $event })" />
@@ -335,7 +364,7 @@
         }
         @if (open.device.setpoint !== undefined) {
           <div class="pop-stepper">
-            <button type="button" class="ui-icon-btn" aria-label="Lower setpoint" [disabled]="!canControl() || !open.device.online" (click)="stepSetpoint(open.device, -0.5)"><svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg></button>
+            <button type="button" class="ui-icon-btn" aria-label="Lower setpoint" [disabled]="!canControl() || !open.device.online" (click)="stepSetpoint(open.device, -0.5)"><ts-icon name="minus" /></button>
             <output aria-live="polite"><strong>{{ open.device.setpoint.toFixed(1) }}</strong>°C setpoint</output>
             <button type="button" class="ui-icon-btn" aria-label="Raise setpoint" [disabled]="!canControl() || !open.device.online" (click)="stepSetpoint(open.device, 0.5)"><ts-icon name="plus" /></button>
           </div>

@@ -5,7 +5,7 @@ import { Switch } from '@iotility/shared-ui';
 import { TsFloorDeviceIcon } from './floor-device-icon';
 import { FLOOR_DEVICE_TYPES, floorDeviceType, isFloorLight } from './floor-map.devices';
 import { CHIP, FLOOR_MARGIN, SceneRoom, buildFloorScene } from './floor-map.layout';
-import { FloorMapData, FloorMapDevice, FloorMapOverlay, FloorMapSite, FloorMapSiteBuilding, FloorMapTone, FloorPoint, FloorRect, FLOOR_MAP_TONES } from './floor-map.model';
+import { FloorMapData, FloorMapDevice, FloorMapOverlay, FloorMapSite, FloorMapSiteBuilding, FloorPoint, FloorRect } from './floor-map.model';
 import { IDENTITY, Placement, fitInto, outlineCentre, outlinePath, outlinePoints, place } from './floor-map.site';
 import { Projection, TILTED, mullions, planTransform, pointsAttr, prismFaces, project, projectedBounds } from './floor-map.projection';
 import { MAX_ZOOM, MIN_ZOOM, Point, ViewBox, blendView, clampView, clusterPoints, focusView, splitView, zoomView } from './floor-map.viewport';
@@ -74,7 +74,6 @@ let nextMapId = 0;
   styleUrl: './floor-map.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '[attr.data-ts-tone]': 'tone()',
     '[class.fullscreen]': 'fullscreen()',
     '(document:fullscreenchange)': 'syncFullscreen()',
     '(document:keydown.escape)': 'closeDevice()',
@@ -90,7 +89,6 @@ export class TsFloorMap {
   readonly toolbar = input(true);
   /** Open zoomed in on the active building rather than the whole site, for small previews. */
   readonly startFocused = input(false);
-  readonly tone = model<FloorMapTone>('midnight');
   readonly roomSelected = output<string>();
   readonly deviceToggled = output<{ readonly id: string; readonly on: boolean }>();
   /** When set, a device's pop-up offers this action (e.g. "Asset details") and emits deviceOpened. */
@@ -111,7 +109,6 @@ export class TsFloorMap {
   protected readonly uid = `ts-map-${nextMapId++}`;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  protected readonly tones = FLOOR_MAP_TONES;
   protected readonly chip = CHIP;
   protected readonly mixedPin = MIXED_PIN;
   protected readonly alarmPin = ALARM_PIN;
@@ -119,6 +116,7 @@ export class TsFloorMap {
   protected readonly canFullscreen = document.fullscreenEnabled;
   protected readonly hidden = signal<ReadonlySet<string>>(new Set());
   protected readonly openDeviceId = signal<string | null>(null);
+  protected readonly hoverDeviceId = signal<string | null>(null);
   protected readonly hoverRoom = signal<SceneRoom | null>(null);
   protected readonly roomUse = roomUse;
 
@@ -442,8 +440,20 @@ export class TsFloorMap {
   /** Lit lamps on the floor; their glow is drawn with the floor, so lights outdoors are left out. */
   protected readonly lit = computed(() => this.indoorDevices().filter(({ device }) => isFloorLight(device.type) && device.on && device.online));
 
-  protected readonly openDevice = computed(() => {
-    const entry = this.devices().find(({ device }) => device.id === this.openDeviceId());
+  protected readonly openDevice = computed(() => this.deviceCard(this.openDeviceId()));
+  /** A read-only preview of the pin under the mouse; clicking it still opens the full pop-up. */
+  protected readonly peekDevice = computed(() => {
+    const id = this.hoverDeviceId();
+    return id && id !== this.openDeviceId() ? this.deviceCard(id) : null;
+  });
+
+  protected hoverDevice(id: string | null, event: PointerEvent): void {
+    if (event.pointerType === 'mouse') this.hoverDeviceId.set(id);
+  }
+
+  /** Where a device's card sits on screen, or null when the device is out of view. */
+  private deviceCard(id: string | null) {
+    const entry = id ? this.devices().find(({ device }) => device.id === id) : undefined;
     if (!entry) return null;
     const view = this.view();
     const left = ((entry.screen.x - view.x) / view.w) * 100;
@@ -457,7 +467,7 @@ export class TsFloorMap {
       align: left < 18 ? 'start' : left > 82 ? 'end' : 'middle',
       below: top < 45,
     };
-  });
+  }
 
   protected readonly selectedRoom = computed(() => this.scene().rooms.find((room) => room.id === this.selectedRoomId()) ?? null);
 
@@ -474,7 +484,7 @@ export class TsFloorMap {
   /** The name tag over the room under the pointer. */
   protected readonly tip = computed(() => {
     const room = this.hoverRoom();
-    if (!room || this.openDeviceId() || this.far()) return null;
+    if (!room || this.openDeviceId() || this.hoverDeviceId() || this.far()) return null;
     const view = this.view();
     const { x, y, w } = room.bounds;
     const at = this.toScreen(place(this.placement(), { x: x + w / 2, y }));

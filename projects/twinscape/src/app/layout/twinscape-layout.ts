@@ -62,8 +62,12 @@ export class TwinscapeLayout {
     this.closeSidebar();
   }
 
-  /** `/twinscape/vertical/buildings` (federated) and `/vertical/buildings` (standalone) both match. */
+  /** The vertical whose workspace is open; null on pages without a rail (the chooser, a portfolio). */
   private readVerticalId(): string | null {
+    let route = this.router.routerState.snapshot.root;
+    while (route.firstChild) route = route.firstChild;
+    if (route.data['bare']) return null;
+    // `/twinscape/vertical/buildings` (federated) and `/vertical/buildings` (standalone) both match.
     return /\/vertical\/([^/?]+)/.exec(this.router.url)?.[1] ?? null;
   }
 

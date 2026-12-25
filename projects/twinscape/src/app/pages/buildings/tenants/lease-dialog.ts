@@ -23,6 +23,7 @@ const RATE: Readonly<Record<string, number>> = { office: 1500, retail: 2400, res
     .lw-grid { @apply grid gap-3 sm:grid-cols-2; }
     .lw-section { @apply text-[11px] font-semibold uppercase tracking-wider text-muted; }
     .ui-control.invalid { border-color: var(--color-danger); }
+    .ld-renew { @apply flex items-center justify-between gap-4 rounded-xl border border-line p-3 dark:border-dark-line; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

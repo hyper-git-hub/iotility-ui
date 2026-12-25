@@ -5,7 +5,7 @@ import { AtPageHeader } from '../workspace/at-page-header';
 import { AssetStore } from '../workspace/at-store';
 import { AssetLinks } from '../workspace/at-links';
 import { SafetyZone } from '../workspace/at.model';
-import { grouped } from '../workspace/at.format';
+import { grouped, notifyLabel } from '../workspace/at.format';
 import { SafetyZoneEditor } from './safety-zone-editor';
 
 /**
@@ -24,6 +24,7 @@ export class AtZonesPage {
   protected readonly links = inject(AssetLinks);
   private readonly toast = inject(Toaster);
   protected readonly grouped = grouped;
+  protected readonly notified = notifyLabel;
 
   /** undefined: editor closed; null: new rule. */
   protected readonly editing = signal<SafetyZone | null | undefined>(undefined);
@@ -51,7 +52,6 @@ export class AtZonesPage {
         readers: readers.length,
         offline: readers.filter((reader) => !reader.online).length,
         rules: this.store.safetyZones().filter((rule) => rule.zoneIds.includes(zone.id)).length,
-        client: zone.clientId ? this.store.clientById().get(zone.clientId) : undefined,
       };
     });
   });
@@ -61,7 +61,7 @@ export class AtZonesPage {
   }
 
   protected scope(rule: SafetyZone): string {
-    if (rule.appliesTo === 'people') return 'Patients';
+    if (rule.appliesTo === 'people') return 'People';
     if (!rule.categories.length) return 'All assets';
     const categories = this.store.categories();
     return rule.categories.map((id) => categories[id]?.label ?? id).join(', ');

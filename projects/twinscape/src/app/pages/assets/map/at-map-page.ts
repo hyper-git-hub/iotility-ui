@@ -40,14 +40,14 @@ export class AtMapPage {
   protected readonly severity = SEVERITY;
   protected readonly ago = ago;
 
-  protected readonly layers = signal<ReadonlySet<AtMapLayer>>(new Set(['assets', 'readers']));
+  protected readonly layers = signal<ReadonlySet<AtMapLayer>>(new Set(['assets', 'people', 'readers']));
   protected readonly zoneId = signal<string | null>(null);
   protected readonly openId = signal<string | null>(null);
   protected readonly find = signal('');
 
   protected readonly layerOptions = computed<LayerOption[]>(() => [
     { id: 'assets', label: 'Assets' },
-    ...(this.store.kind() === 'hospital' ? [{ id: 'people' as const, label: 'People' }] : []),
+    { id: 'people', label: 'People' },
     { id: 'readers', label: 'Readers' },
   ]);
 
@@ -82,7 +82,6 @@ export class AtMapPage {
       readers: this.store.readers().filter((reader) => reader.zoneId === zone.id),
       rules: this.store.safetyZones().filter((rule) => rule.active && rule.zoneIds.includes(zone.id)),
       alerts: this.store.openAlerts().filter((alert) => alert.zoneId === zone.id),
-      client: zone.clientId ? this.store.clientById().get(zone.clientId) : undefined,
     };
   });
 

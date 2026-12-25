@@ -1,13 +1,13 @@
-<at-page-header title="Overview" subtitle="Where every tracked asset is, what is in use, and what needs attention now." [showFloor]="true">
+<at-page-header title="Live Overview" subtitle="Where every tracked asset is, what is in use, and what needs attention now." [showFloor]="true">
   <a header-actions class="ui-btn ui-btn-secondary" [routerLink]="links.to('alerts')"><ts-icon name="bell" />Alerts</a>
-  <a header-actions class="ui-btn ui-btn-primary" [routerLink]="links.to('map')"><ts-icon name="map" />Open live map</a>
+  <a header-actions class="ui-btn ui-btn-primary" [routerLink]="links.to('map')"><ts-icon name="map" />Open Live Map</a>
 </at-page-header>
 
 <div class="ui-page">
   <section class="kpis ui-stagger" aria-label="Live summary">
-    <ui-stat-card style="--i: 0" label="Assets tracked" [value]="summary().total" tone="brand" [live]="true" [sub]="value() + ' book cost'" [link]="links.to('registry')"><ts-icon stat-card-icon name="target" /></ui-stat-card>
+    <ui-stat-card style="--i: 0" label="Assets tracked" [value]="summary().total" tone="brand" [live]="true" [sub]="grouped(store.floors().length) + (store.floors().length === 1 ? ' floor · ' : ' floors · ') + grouped(store.zones().length) + ' zones'" [link]="links.to('registry')"><ts-icon stat-card-icon name="target" /></ui-stat-card>
     <ui-stat-card style="--i: 1" label="In use" [value]="summary().inUse" tone="info" [sub]="grouped(summary().available) + ' available'" [link]="links.to('registry')" [query]="{ lifecycle: 'in_use' }"><ts-icon stat-card-icon name="user" /></ui-stat-card>
-    <ui-stat-card style="--i: 2" label="Missing" [value]="summary().missing" tone="danger" [sub]="summary().uncertain ? grouped(summary().uncertain) + ' not seen recently' : 'All others seen'" [link]="links.to('registry')" [query]="{ connectivity: 'missing' }"><ts-icon stat-card-icon name="search" /></ui-stat-card>
+    <ui-stat-card style="--i: 2" label="Offline" [value]="summary().missing" tone="danger" [sub]="summary().uncertain ? grouped(summary().uncertain) + ' not seen recently' : 'All others reporting'" [link]="links.to('registry')" [query]="{ connectivity: 'missing' }"><ts-icon stat-card-icon name="search" /></ui-stat-card>
     <ui-stat-card style="--i: 3" label="Checked out" [value]="summary().checkedOut" tone="warning" [sub]="summary().overdue ? grouped(summary().overdue) + ' overdue' : 'None overdue'" [link]="links.to('custody')"><ts-icon stat-card-icon name="clock" /></ui-stat-card>
     <ui-stat-card style="--i: 4" label="In maintenance" [value]="summary().maintenance" tone="neutral" sub="Out of service" [link]="links.to('maintenance')"><ts-icon stat-card-icon name="sliders" /></ui-stat-card>
     <ui-stat-card style="--i: 5" label="Open alerts" [value]="summary().alerts" tone="danger" [sub]="summary().critical ? grouped(summary().critical) + ' critical' : 'None critical'" [link]="links.to('alerts')"><ts-icon stat-card-icon name="bell" /></ui-stat-card>
@@ -30,17 +30,17 @@
     <article class="ui-card at-card">
       <header class="ui-card-head">
         <div>
-          <h2 class="ui-card-title">Needs attention</h2>
+          <h2 class="ui-card-title">Recent alerts</h2>
           <p class="ui-card-sub">{{ grouped(summary().alerts) }} open across {{ store.facility().short }}</p>
         </div>
         <a class="ui-btn ui-btn-ghost ui-btn-sm" [routerLink]="links.to('alerts')">View all<ts-icon name="chevron" /></a>
       </header>
-      <ul class="at-list">
+      <ul class="ts-alert-list">
         @for (alert of attention(); track alert.id) {
           <li>
-            <button type="button" class="attn ts-sev" [attr.data-severity]="alert.severity" (click)="openAlert(alert.assetId)">
-              <span class="attn-icon"><ts-icon [name]="alertKind[alert.kind].icon" /></span>
-              <span class="min-w-0 flex-1"><strong>{{ alert.title }}</strong><small>{{ severity[alert.severity] }} · {{ alert.detail }} · {{ ago(alert.createdAt, store.now()) }}</small></span>
+            <button type="button" class="ts-alert-row ts-sev" [attr.data-severity]="alert.severity" (click)="openAlert(alert.assetId)">
+              <span class="min-w-0 flex-1"><strong>{{ alert.title }}</strong><small>{{ alert.detail }} · {{ ago(alert.createdAt, store.now()) }}</small></span>
+              <span class="ui-chip" [attr.data-tone]="alert.severity === 'critical' ? 'critical' : alert.severity === 'high' ? 'danger' : 'warning'">{{ severity[alert.severity] }}</span>
             </button>
           </li>
         } @empty {

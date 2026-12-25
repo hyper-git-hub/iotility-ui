@@ -5,3 +5,4 @@ fieldset legend { @apply mb-1.5 text-xs font-medium text-muted; }
 .sz-grid { @apply grid max-h-48 gap-1 overflow-y-auto rounded-xl border border-line p-2 sm:grid-cols-2 dark:border-dark-line; }
 .sz-option { @apply flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink dark:text-white; }
 .sz-option:hover { @apply bg-canvas dark:bg-white/5; }
+.sz-channels { @apply mt-2 flex flex-wrap gap-1; }

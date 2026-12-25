@@ -1,6 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { Router } from '@angular/router';
 import { DropdownOption, PlatformHeader, secureStorage } from '@iotility/shared-ui';
+import { TsIcon } from '../../shared/ui/icon';
 
 interface StoredUser {
   username?: string | null;
@@ -13,7 +14,7 @@ interface StoredUser {
 
 @Component({
   selector: 'app-twinscape-header',
-  imports: [PlatformHeader],
+  imports: [TsIcon, PlatformHeader],
   templateUrl: './twinscape-header.html',
   styleUrl: './twinscape-header.css',
 })

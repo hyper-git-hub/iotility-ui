@@ -1,13 +1,12 @@
 import { Asset } from './at.model';
 import { AssetStore } from './at-store';
-import { CONNECTIVITY, LIFECYCLE, TECH, bookValue, categoryMeta, downloadText, shortDate, toCsv } from './at.format';
+import { CONNECTIVITY, LIFECYCLE, TECH, categoryMeta, downloadText, shortDate, toCsv } from './at.format';
 
 /** Columns of the asset register export; the import template uses the same names so a round trip works. */
-export const REGISTER_COLUMNS = ['name', 'category', 'tag', 'tech', 'serial', 'model', 'manufacturer', 'owner', 'zone', 'cost', 'purchased', 'warranty', 'service_days', 'critical'] as const;
+export const REGISTER_COLUMNS = ['name', 'category', 'tag', 'tech', 'serial', 'model', 'manufacturer', 'owner', 'zone', 'purchased', 'warranty', 'service_days', 'critical'] as const;
 
-/** One CSV of the register as it is now, with location, status and book value. Shared by Assets and Reports. */
+/** One CSV of the register as it is now, with location and status. Shared by Assets and Reports. */
 export function exportRegister(store: AssetStore, assets: readonly Asset[], name: string): void {
-  const now = store.now();
   const { timeZone } = store.facility();
   const iso = (at: number) => new Date(at).toISOString().slice(0, 10);
   const rows = assets.map((asset) => [
@@ -20,7 +19,6 @@ export function exportRegister(store: AssetStore, assets: readonly Asset[], name
     asset.manufacturer,
     asset.owner,
     store.zoneName(asset.homeZoneId),
-    asset.cost,
     iso(asset.purchasedAt),
     iso(asset.warrantyUntil),
     asset.serviceEveryDays ?? '',
@@ -32,8 +30,7 @@ export function exportRegister(store: AssetStore, assets: readonly Asset[], name
     TECH[asset.tech].label,
     shortDate(asset.lastSeenAt, timeZone),
     asset.custody?.holder ?? '',
-    Math.round(bookValue(asset.cost, asset.purchasedAt, now)),
   ]);
-  const head = [...REGISTER_COLUMNS, 'category_label', 'location', 'status', 'signal', 'tracking', 'last_seen', 'held_by', 'book_value'];
+  const head = [...REGISTER_COLUMNS, 'category_label', 'location', 'status', 'signal', 'tracking', 'last_seen', 'held_by'];
   downloadText(name, toCsv([head, ...rows]));
 }

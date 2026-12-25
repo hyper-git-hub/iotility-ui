@@ -7,15 +7,13 @@
 .summary > div, .summary-link { @apply flex flex-col gap-1.5; }
 .summary strong { @apply text-2xl font-bold leading-none tracking-tight text-ink dark:text-white; font-variant-numeric: tabular-nums; }
 .summary strong small { @apply ml-1 text-sm font-medium text-muted; }
-.summary-link {
-  @apply relative rounded-lg pr-5 text-left;
-}
-.summary-link ts-icon {
-  @apply absolute bottom-0.5 right-0 text-sm text-muted;
-  transition: transform 200ms var(--ease-out);
-}
+/* Offline opens the device list filtered to it; "View" says so. */
+.summary-link { @apply rounded-lg text-left; }
+.summary-view { @apply ml-2 inline-flex items-center gap-0.5 text-xs font-medium tracking-normal text-brand-600 dark:text-brand-300; }
+.summary-view ts-icon { transition: transform 200ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) {
-  .summary-link:hover ts-icon { transform: translateX(3px); }
+  .summary-link:hover .summary-view { @apply underline underline-offset-4; }
+  .summary-link:hover .summary-view ts-icon { transform: translateX(2px); }
 }
 
 .devices { @apply overflow-hidden; }
@@ -52,8 +50,12 @@ tr.offline .dev-name { @apply text-muted; }
 .dev-name { @apply line-clamp-2 max-w-[18rem] @5xl:max-w-[26rem] font-medium text-ink dark:text-white; overflow-wrap: anywhere; }
 .dev-sub { @apply max-w-[18rem] @5xl:max-w-[26rem] truncate text-[11px] text-muted; }
 .dev-state { @apply mt-1 flex flex-wrap items-center gap-y-1 text-xs text-ink dark:text-white; }
+/* The State column takes over once the table is wide enough for it. */
+@container (min-width: 32rem) {
+  .dev-state { display: none; }
+}
 .dev-state .outcome { @apply ml-2; }
-.loc { @apply text-ink no-underline dark:text-white; text-decoration-color: transparent; transition: color 150ms ease; }
+.loc { @apply -my-1 inline-block py-1 text-ink no-underline dark:text-white; text-decoration-color: transparent; transition: color 150ms ease; }
 @media (hover: hover) and (pointer: fine) {
   .loc:hover { @apply text-brand-700 underline underline-offset-2 dark:text-brand-300; }
 }

@@ -2,12 +2,12 @@ import {
   Asset,
   AtFloor,
   AuditEntry,
-  Client,
   Disposal,
   Facility,
   Lifecycle,
   Movement,
   Person,
+  PersonVisit,
   Reader,
   SafetyZone,
   TrackingTech,
@@ -58,7 +58,7 @@ export const FLOORS: readonly AtFloor[] = [
   { id: 'metro-g', facilityId: 'metro', label: 'Warehouse floor', level: 0, width: 120, height: 70 },
 ];
 
-const zone = (floorId: string, id: string, name: string, kind: ZoneKind, x: number, y: number, w: number, h: number, clientId?: string): Zone => ({
+const zone = (floorId: string, id: string, name: string, kind: ZoneKind, x: number, y: number, w: number, h: number): Zone => ({
   id,
   floorId,
   name,
@@ -67,7 +67,6 @@ const zone = (floorId: string, id: string, name: string, kind: ZoneKind, x: numb
   y,
   w,
   h,
-  clientId,
 });
 
 export const ZONES: readonly Zone[] = [
@@ -87,8 +86,8 @@ export const ZONES: readonly Zone[] = [
   zone('alshifa-1', 'ward-a', 'Ward A', 'ward', 0, 34, 50, 26),
   zone('alshifa-1', 'ward-b', 'Ward B', 'ward', 50, 34, 50, 26),
   zone('metro-g', 'receiving', 'Receiving Dock', 'receiving', 0, 0, 30, 30),
-  zone('metro-g', 'store-nutriva', 'Storage — Nutriva Foods', 'storage', 30, 0, 45, 30, 'nutriva'),
-  zone('metro-g', 'store-urban', 'Storage — UrbanThread', 'storage', 75, 0, 45, 30, 'urban'),
+  zone('metro-g', 'store-nutriva', 'Storage A', 'storage', 30, 0, 45, 30),
+  zone('metro-g', 'store-urban', 'Storage B', 'storage', 75, 0, 45, 30),
   zone('metro-g', 'aisle', 'Main Aisle', 'corridor', 0, 30, 120, 8),
   zone('metro-g', 'picking', 'Picking', 'picking', 0, 38, 35, 32),
   zone('metro-g', 'packing', 'Packing', 'packing', 35, 38, 30, 32),
@@ -98,6 +97,18 @@ export const ZONES: readonly Zone[] = [
 
 /** Zones that don't get their own reader: assets pass through, they aren't kept there. */
 const PASSAGE: ReadonlySet<ZoneKind> = new Set(['corridor']);
+
+/** The reader inside a zone; corridors have none, so a badge read there has no reader. */
+export function readerIn(zoneId: string): string | undefined {
+  const zone = zoneById.get(zoneId);
+  return zone && !PASSAGE.has(zone.kind) ? `rdr-${zoneId}` : undefined;
+}
+
+/** Where a badge read at a zone's doorway reader is drawn: just inside, next to the reader. */
+export function readerSpot(zoneId: string, rand: () => number = Math.random): { x: number; y: number } {
+  const zone = zoneById.get(zoneId)!;
+  return readerIn(zoneId) ? { x: zone.x + zone.w - 7 - rand() * 4, y: zone.y + 5 + rand() * 4 } : pointIn(zoneId, rand);
+}
 
 function seedReaders(now: number): Reader[] {
   return ZONES.filter((item) => !PASSAGE.has(item.kind)).map((item) => {
@@ -180,8 +191,8 @@ export interface AtSeed {
   readonly workOrders: WorkOrder[];
   readonly disposals: Disposal[];
   readonly people: Person[];
+  readonly personVisits: PersonVisit[];
   readonly safetyZones: SafetyZone[];
-  readonly clients: Client[];
 }
 
 export function seed(now: number): AtSeed {
@@ -201,21 +212,19 @@ export function seed(now: number): AtSeed {
         const area = zoneById.get(zoneId)!;
         const point = pointIn(zoneId, rand);
         const purchasedAt = now - (200 + Math.floor(rand() * 1800)) * DAY;
-        const clientId = facility.kind === 'warehouse' && spec.category === 'pallet' ? (area.clientId ?? (i % 2 ? 'nutriva' : 'urban')) : undefined;
         const id = `${prefix}-${spec.category}-${String(i).padStart(2, '0')}`;
         const lastService = spec.serviceEveryDays ? now - Math.floor(rand() * spec.serviceEveryDays) * DAY : null;
         assets.push({
           id,
           facilityId: facility.id,
-          name: spec.category === 'pallet' ? `Pallet ${clientId === 'urban' ? 'UT' : 'NF'}-${1040 + i}` : `${spec.label} ${String(i).padStart(2, '0')}`,
+          name: spec.category === 'pallet' ? `Pallet P-${1040 + i}` : `${spec.label} ${String(i).padStart(2, '0')}`,
           category: spec.category,
           tagId: `${spec.tech.toUpperCase()}-${(4096 + n * 37).toString(16).toUpperCase()}`,
           tech: spec.tech,
           serial: `${spec.maker.slice(0, 3).toUpperCase()}${100000 + Math.floor(rand() * 899999)}`,
           model: spec.model,
           manufacturer: spec.maker,
-          owner: facility.kind === 'hospital' ? (DEPARTMENTS[zoneId] ?? 'Biomedical') : clientId === 'nutriva' ? 'Nutriva Foods' : clientId === 'urban' ? 'UrbanThread' : 'Metro Logistics',
-          clientId,
+          owner: facility.kind === 'hospital' ? (DEPARTMENTS[zoneId] ?? 'Biomedical') : 'Metro Logistics',
           floorId: area.floorId,
           zoneId,
           homeZoneId: zoneId,
@@ -232,7 +241,7 @@ export function seed(now: number): AtSeed {
           lastServiceAt: lastService,
           wms:
             spec.category === 'pallet'
-              ? { code: `${clientId === 'urban' ? 'URB' : 'NUT'}-${String.fromCharCode(65 + (i % 4))}${(i % 6) + 1}-${String(i).padStart(2, '0')}`, zoneId, syncedAt: now - 2 * HOUR }
+              ? { code: `WH-${String.fromCharCode(65 + (i % 4))}${(i % 6) + 1}-${String(i).padStart(2, '0')}`, zoneId, syncedAt: now - 2 * HOUR }
               : undefined,
         });
         audit.push({ id: `au-${id}-0`, assetId: id, at: purchasedAt, actor: 'System', action: 'created', detail: `Registered with tag ${spec.tech.toUpperCase()}` });
@@ -287,9 +296,8 @@ export function seed(now: number): AtSeed {
   patch('hs-stretcher-06', { lifecycle: 'pending_disposal' });
   patch('hs-wheelchair-10', { lifecycle: 'retired', zoneId: 'store', floorId: 'alshifa-g', ...pointIn('store', rand) });
 
-  // Warehouse: client stock in the wrong storage, WMS out of step, a forklift running flat.
+  // Warehouse: a pallet put away in the wrong storage, WMS out of step, a forklift running flat.
   move('wh-pallet-03', 'store-urban');
-  patch('wh-pallet-03', { clientId: 'nutriva', owner: 'Nutriva Foods' });
   const conflict = assets.find((asset) => asset.id === 'wh-pallet-08');
   if (conflict?.wms) patch('wh-pallet-08', { wms: { ...conflict.wms, zoneId: 'store-nutriva' }, zoneId: 'packing', floorId: 'metro-g', ...pointIn('packing', rand) });
   const second = assets.find((asset) => asset.id === 'wh-pallet-14');
@@ -297,6 +305,12 @@ export function seed(now: number): AtSeed {
   patch('wh-forklift-02', { battery: 12 });
   patch('wh-scanner-05', { lastSeenAt: now - 2 * HOUR - 40 * MIN });
   patch('wh-forklift-04', { lifecycle: 'maintenance', lastServiceAt: now - 95 * DAY });
+  // Ignition: two at work, one idling on a flat battery, the one in the workshop switched off.
+  const shift = now - new Date(now).setHours(6, 0, 0, 0);
+  patch('wh-forklift-01', { power: { state: 'moving', since: now - 38 * MIN, onMsToday: Math.max(0, shift - 50 * MIN) } });
+  patch('wh-forklift-02', { power: { state: 'idle', since: now - 12 * MIN, onMsToday: Math.max(0, shift - 2 * HOUR) } });
+  patch('wh-forklift-03', { power: { state: 'moving', since: now - 7 * MIN, onMsToday: Math.max(0, shift - 3 * HOUR) } });
+  patch('wh-forklift-04', { power: { state: 'off', since: now - 26 * HOUR, onMsToday: 0 } });
   checkout('wh-scanner-01', 'Faisal Khan', 'Picker', 'Picking', 9, -1);
   checkout('wh-tool-02', 'Kamran Ali', 'Technician', 'Maintenance', 26, 22);
 
@@ -323,9 +337,28 @@ export function seed(now: number): AtSeed {
     { id: 'au-dp-2', assetId: 'hs-wheelchair-10', at: now - 21 * DAY, actor: 'Ali Mujtaba', action: 'retired', detail: 'Donated and retired' },
   );
 
+  const facilityOf = (zoneId: string) => FLOORS.find((floor) => floor.id === zoneById.get(zoneId)!.floorId)!.facilityId;
   const person = (id: string, name: string, role: Person['role'], detail: string, zoneId: string, allowed?: string[], contact?: string, battery = 80): Person => {
     const area = zoneById.get(zoneId)!;
-    return { id, facilityId: 'alshifa', name, role, detail, tagId: `UWB-P${id.slice(-3)}`, floorId: area.floorId, zoneId, ...pointIn(zoneId, rand), lastSeenAt: now - 30_000, battery, allowedZoneIds: allowed, contact };
+    return { id, facilityId: facilityOf(zoneId), name, role, detail, tagId: `UWB-P${id.slice(-3)}`, tech: 'uwb', floorId: area.floorId, zoneId, ...pointIn(zoneId, rand), lastSeenAt: now - 30_000, battery, allowedZoneIds: allowed, contact };
+  };
+  // Staff badges are passive RFID: they sit where a doorway reader last read them, with no battery.
+  const personVisits: PersonVisit[] = [];
+  const staff = (id: string, name: string, detail: string, rounds: string[]): Person => {
+    const area = zoneById.get(rounds[0])!;
+    // Earlier stays, walked back from now: in their first zone for the last few minutes, before that
+    // alternating through their other zones, every stay 20–90 minutes.
+    const entered = now - (4 + Math.floor(rand() * 30)) * MIN;
+    personVisits.push({ id: `pv-${id}-now`, personId: id, zoneId: rounds[0], readerId: readerIn(rounds[0]), enteredAt: entered });
+    let left = entered;
+    for (let step = 1; step <= 3 + Math.floor(rand() * 3); step++) {
+      const zoneId = rounds[step % rounds.length];
+      const start = left - (20 + Math.floor(rand() * 70)) * MIN;
+      personVisits.push({ id: `pv-${id}-${step}`, personId: id, zoneId, readerId: readerIn(zoneId), enteredAt: start, leftAt: left });
+      left = start;
+    }
+    const at = entered;
+    return { id, facilityId: facilityOf(rounds[0]), name, role: 'staff', detail, tagId: `RFID-S${id.slice(-3)}`, tech: 'rfid', readerId: readerIn(rounds[0]), rounds, floorId: area.floorId, zoneId: rounds[0], ...readerSpot(rounds[0], rand), lastSeenAt: at, battery: null };
   };
   const people: Person[] = [
     person('pat-001', 'M. Farooq', 'patient', 'ICU · Bed 3', 'icu', ['icu']),
@@ -334,22 +367,28 @@ export function seed(now: number): AtSeed {
     person('pat-004', 'Nasreen Akhtar', 'patient', 'Ward B · Bed 5 · post-op', 'ward-b', ['ward-b']),
     person('pat-005', 'Ahmed Raza', 'patient', 'Day Care · Chair 4', 'daycare', ['daycare', 'radiology', 'corridor-g']),
     person('pat-006', 'Child — Aliya (6)', 'patient', 'Ward B · Paediatric bay', 'ward-b', ['ward-b'], 'Mother — 0321 555 0199', 18),
-    ...STAFF.slice(0, 5).map((name, index) => person(`stf-00${index + 1}`, name, 'staff', ['Staff Nurse', 'Consultant', 'Ward Clerk', 'Charge Nurse', 'Porter'][index], ['icu', 'er', 'nurses', 'ward-b', 'lobby'][index])),
+    staff('stf-001', STAFF[0], 'Staff Nurse', ['icu', 'nurses', 'corridor-1']),
+    staff('stf-002', STAFF[1], 'Consultant', ['er', 'radiology', 'corridor-g']),
+    staff('stf-003', STAFF[2], 'Ward Clerk', ['nurses', 'ward-a']),
+    staff('stf-004', STAFF[3], 'Charge Nurse', ['ward-b', 'nurses', 'corridor-1']),
+    staff('stf-005', STAFF[4], 'Porter', ['lobby', 'corridor-g', 'er', 'store']),
+    staff('stf-101', 'Kamran Ali', 'Shift Supervisor', ['receiving', 'aisle', 'shipping']),
+    staff('stf-102', 'Faisal Khan', 'Picker', ['picking', 'store-nutriva', 'store-urban']),
+    staff('stf-103', 'Nadia Hussain', 'Packer', ['packing', 'picking']),
+    staff('stf-104', 'Tariq Mehmood', 'Forklift Driver', ['receiving', 'aisle', 'shipping']),
+    staff('stf-105', 'Saima Iqbal', 'Dock Loader', ['shipping', 'receiving']),
+    staff('stf-106', 'Javed Akram', 'Security Guard', ['aisle', 'receiving', 'shipping']),
   ];
 
   const safetyZones: SafetyZone[] = [
-    { id: 'sz-1', facilityId: 'alshifa', name: 'Ventilators stay in critical areas', rule: 'keep-in', zoneIds: ['icu', 'ot1', 'ot2', 'biomed'], categories: ['ventilator'], appliesTo: 'assets', active: true },
-    { id: 'sz-2', facilityId: 'alshifa', name: 'No wheelchairs in theatres', rule: 'keep-out', zoneIds: ['ot1', 'ot2'], categories: ['wheelchair', 'stretcher'], appliesTo: 'assets', active: true },
-    { id: 'sz-3', facilityId: 'alshifa', name: 'Pharmacy restricted', rule: 'keep-out', zoneIds: ['pharmacy'], categories: [], appliesTo: 'people', active: true },
-    { id: 'sz-4', facilityId: 'metro', name: 'Forklifts off packing floor', rule: 'keep-out', zoneIds: ['packing'], categories: ['forklift'], appliesTo: 'assets', active: false },
+    { id: 'sz-1', facilityId: 'alshifa', name: 'Ventilators stay in critical areas', rule: 'keep-in', zoneIds: ['icu', 'ot1', 'ot2', 'biomed'], categories: ['ventilator'], appliesTo: 'assets', active: true, notify: { recipients: ['Biomedical team', 'Charge nurse'], channels: ['app', 'sms'] } },
+    { id: 'sz-2', facilityId: 'alshifa', name: 'No wheelchairs in theatres', rule: 'keep-out', zoneIds: ['ot1', 'ot2'], categories: ['wheelchair', 'stretcher'], appliesTo: 'assets', active: true, notify: { recipients: ['Charge nurse'], channels: ['app'] } },
+    { id: 'sz-3', facilityId: 'alshifa', name: 'Pharmacy restricted', rule: 'keep-out', zoneIds: ['pharmacy'], categories: [], appliesTo: 'people', active: true, notify: { recipients: ['Security desk', 'Charge nurse'], channels: ['app', 'sms', 'email'] } },
+    { id: 'sz-4', facilityId: 'metro', name: 'Forklifts off packing floor', rule: 'keep-out', zoneIds: ['packing'], categories: ['forklift'], appliesTo: 'assets', active: true, notify: { recipients: ['Shift supervisor', 'Safety officer'], channels: ['app', 'sms'] } },
+    { id: 'sz-5', facilityId: 'metro', name: 'Equipment Yard: authorised staff only', rule: 'keep-out', zoneIds: ['yard'], categories: [], appliesTo: 'people', active: true, notify: { recipients: ['Security desk', 'Shift supervisor'], channels: ['app', 'sms'] } },
   ];
 
-  const clients: Client[] = [
-    { id: 'nutriva', facilityId: 'metro', name: 'Nutriva Foods', industry: 'FMCG', contact: 'Fahad Qureshi', email: 'fahad.qureshi@nutriva.example', zoneIds: ['store-nutriva'], contractStart: now - 470 * DAY, contractEnd: now + 260 * DAY, color: '#0ea5e9' },
-    { id: 'urban', facilityId: 'metro', name: 'UrbanThread', industry: 'Apparel', contact: 'Mehwish Anwar', email: 'mehwish@urbanthread.example', zoneIds: ['store-urban'], contractStart: now - 700 * DAY, contractEnd: now + 41 * DAY, color: '#d946ef' },
-  ];
-
-  return { readers: seedReaders(now), assets, movements, audit, workOrders, disposals, people, safetyZones, clients };
+  return { readers: seedReaders(now), assets, movements, audit, workOrders, disposals, people, personVisits, safetyZones };
 }
 
 export const LIFECYCLES: readonly Lifecycle[] = ['available', 'in_use', 'maintenance', 'pending_disposal', 'retired'];

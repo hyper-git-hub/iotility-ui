@@ -72,13 +72,13 @@
           </div>
           <span class="vw-pos" [class.playback]="offset() < 0">{{ position() }}</span>
           <div class="vw-tools">
-            <button type="button" class="ui-icon-btn" aria-label="Zoom out" [disabled]="zoom() === 1" (click)="zoomBy(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35M8 11h6" /></svg></button>
+            <button type="button" class="ui-icon-btn" aria-label="Zoom out" [disabled]="zoom() === 1" (click)="zoomBy(-1)"><ts-icon name="zoomOut" /></button>
             <span class="vw-zoom tabular-nums" [attr.aria-label]="'Zoom ' + zoom() + ' times'">{{ zoom() }}×</span>
-            <button type="button" class="ui-icon-btn" aria-label="Zoom in" [disabled]="zoom() === 4" (click)="zoomBy(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35M11 8v6M8 11h6" /></svg></button>
+            <button type="button" class="ui-icon-btn" aria-label="Zoom in" [disabled]="zoom() === 4" (click)="zoomBy(1)"><ts-icon name="zoomIn" /></button>
             <span class="vw-divider" aria-hidden="true"></span>
             <button type="button" class="ui-icon-btn" aria-label="Save snapshot" [disabled]="cam.status === 'offline' && offset() === 0" (click)="snapshot()"><ts-icon name="photo" /></button>
             @if (canFullscreen) {
-              <button type="button" class="ui-icon-btn" aria-label="Full screen" (click)="fullscreen()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg></button>
+              <button type="button" class="ui-icon-btn" aria-label="Full screen" (click)="fullscreen()"><ts-icon name="expand" /></button>
             }
           </div>
         </div>

@@ -11,7 +11,7 @@
   @if (!series().length) {
     <section class="ui-card">
       <div class="ui-empty">
-        <svg viewBox="0 0 24 24"><path [attr.d]="meta().icon" /></svg>
+        <ts-icon [name]="meta().icon" />
         <strong>No {{ meta().label.toLowerCase() }} readings yet</strong>
         <p>Reports start once this building's meters have reported for a while. Meters placed on a floor plan are listed below.</p>
       </div>
@@ -89,7 +89,7 @@
         </div>
       } @else {
         <div class="ui-empty">
-          <svg viewBox="0 0 24 24"><path [attr.d]="meta().icon" /></svg>
+          <ts-icon [name]="meta().icon" />
           @if (series().length) {
             <strong>Not metered by floor</strong>
             <p>{{ meta().label }} is measured for the {{ store.site().grounds ? 'grounds as a whole' : 'whole building only' }}, so floors and zones can't be compared.</p>

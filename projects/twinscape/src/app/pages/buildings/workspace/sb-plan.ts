@@ -1,4 +1,4 @@
-import { ICON } from '../../../shared/ui/icons';
+import { segmentIcon } from '../../../shared/ui/icon';
 import { SmartBuildingStore } from './sb-store';
 import { Alert, MapLayer, Room, RoomKind } from './sb.model';
 import { airBand } from './sb.format';
@@ -61,7 +61,7 @@ export function planRooms(store: SmartBuildingStore, rooms: readonly Room[], lay
 }
 
 export const LAYER_OPTIONS = [
-  { id: 'occupancy', label: 'Occupancy', icon: 'M16 19v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M20 19v-1a4 4 0 0 0-3-3.9' },
-  { id: 'lighting', label: 'Lighting', icon: ICON.bulb },
-  { id: 'air', label: 'Air quality', icon: ICON.wind },
+  { id: 'occupancy', label: 'Occupancy', ...segmentIcon('occupancy') },
+  { id: 'lighting', label: 'Lighting', ...segmentIcon('bulb') },
+  { id: 'air', label: 'Air quality', ...segmentIcon('wind') },
 ] as const;

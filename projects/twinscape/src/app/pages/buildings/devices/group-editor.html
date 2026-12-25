@@ -7,7 +7,7 @@
   <form class="ge-form" novalidate (submit)="$event.preventDefault(); save()">
     <div class="grid gap-4 sm:grid-cols-2">
       <label class="ui-field">
-        <span>Name <b>*</b></span>
+        <span>Group name <b>*</b></span>
         <input class="ui-control" [class.invalid]="nameError()" [value]="name()" (input)="name.set(value($event))" placeholder="e.g. Level 12 meeting rooms" maxlength="60" [attr.aria-invalid]="!!nameError()" />
         @if (nameError()) { <small class="ui-error" role="alert">{{ nameError() }}</small> }
       </label>

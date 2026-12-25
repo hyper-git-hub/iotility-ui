@@ -11,7 +11,7 @@ import { MapLayer, Room, Rule } from '../workspace/sb.model';
 import { ago, airBand, count, grouped } from '../workspace/sb.format';
 import { NoPlan } from '../workspace/no-plan';
 import { WorkspaceLinks } from '../workspace/sb-links';
-import { TsIcon } from '../../../shared/ui/icon';
+import { TsIcon, segmentIcon } from '../../../shared/ui/icon';
 import { RoomPanel } from './room-panel';
 import { CameraViewer } from '../cameras/camera-viewer';
 import { AlertDrawer } from '../alerts/alert-drawer';
@@ -21,8 +21,8 @@ import { Drawer, Segmented, Toaster } from '@iotility/shared-ui';
 
 type MapView = 'plan' | 'list';
 const VIEW_OPTIONS = [
-  { id: 'plan', label: 'Plan', icon: 'M4 4h16v16H4zM4 10h16M14 10v10' },
-  { id: 'list', label: 'List', icon: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01' },
+  { id: 'plan', label: 'Plan', ...segmentIcon('floorPlan') },
+  { id: 'list', label: 'List', ...segmentIcon('list') },
 ];
 const LAYERS: MapLayer[] = ['occupancy', 'lighting', 'air'];
 

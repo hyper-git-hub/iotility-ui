@@ -42,7 +42,7 @@ import {
   zoneOffset,
 } from './sb.seed';
 import { Camera, analyticsCamera, camerasFor } from './sb.cameras';
-import { ADDED_BUILDINGS, Building } from '../buildings.data';
+import { ADDED_BUILDINGS, BUILDING_EDITS, Building, REMOVED_BUILDINGS } from '../buildings.data';
 import { FloorPlanStore } from './sb-plan-store';
 import { CAMPUSES, Campus, campusCamerasFor, campusOf, campusDevicesFor, campusOfGrounds, campusRoomsFor, groundsCamera, groundsFloor, groundsZone } from './sb.campus';
 import { FloorMapMode } from '../../../shared/ui/floor-map/floor-map';
@@ -98,7 +98,13 @@ export class SmartBuildingStore {
   /** Dev-only stress datasets (`?data=worst|empty`); production always gets the demo seed. */
   private readonly seed = buildDemo(this.started);
 
-  readonly sites = computed<readonly BuildingSite[]>(() => [...SITES, ...ADDED_BUILDINGS().map(siteOf)]);
+  /** Demo sites keep their own floors; the operator's renames and deletions still apply to them. */
+  readonly sites = computed<readonly BuildingSite[]>(() => {
+    const removed = new Set(REMOVED_BUILDINGS());
+    const edits = BUILDING_EDITS();
+    const named = SITES.map((site) => (edits[site.slug] ? { ...site, name: edits[site.slug].name, short: edits[site.slug].name } : site));
+    return [...named, ...ADDED_BUILDINGS().map(siteOf)].filter((site) => !removed.has(site.slug));
+  });
   /** Every building's floors, and each campus's grounds as its one floor. */
   readonly floors = computed<Readonly<Record<string, readonly Floor[]>>>(() =>
     Object.fromEntries([...this.sites().map((site) => [site.slug, floorsFor(site)]), ...CAMPUSES.map((campus) => [campus.id, [groundsFloor(campus)]])]),

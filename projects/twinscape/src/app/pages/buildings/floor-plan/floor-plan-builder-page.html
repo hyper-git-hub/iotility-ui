@@ -1,4 +1,4 @@
-<ts-page-header title="Floor plan editor" subtitle="Trace a plan image or draw the rooms, hang the devices, then publish the floor to the map." [showFloor]="true" wholeSiteOption="campus">
+<ts-page-header title="Floor Plan Editor" subtitle="Trace a plan image or draw the rooms, hang the devices, then publish the floor to the map." wholeSiteOption="campus">
   <div header-actions class="fpb-actions">
     @if (editor.canEdit()) {
       <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="editor.undo()" [disabled]="!editor.canUndo()" aria-label="Undo" title="Undo — Ctrl+Z"><ts-icon name="undo" /></button>
@@ -51,25 +51,18 @@
           <button type="button" class="fpb-tool" [disabled]="!editor.versions().length" (click)="dialog.set('versions')" title="Published versions"><ts-icon name="history" /><span>Versions</span></button>
         </div>
       }
-      @if (view() === 'draw') {
-        <div class="ts-tones ml-auto" role="radiogroup" aria-label="Plan colour">
-          @for (option of tones; track option.id) {
-            <button type="button" role="radio" class="ts-tone" [attr.data-ts-tone]="option.id" [attr.aria-checked]="tone() === option.id" [attr.aria-label]="option.label" [title]="option.label" (click)="tone.set(option.id)"></button>
-          }
-        </div>
-      }
       <ui-segmented [class.ml-auto]="view() !== 'draw'" label="View" size="sm" [options]="viewOptions" [value]="view()" (valueChange)="setView($event)" />
     </header>
 
     <div class="fpb-stage" [class.is-map]="view() === 'preview'">
       @if (view() === 'preview') {
         @if (editor.plan().rooms.length) {
-          <ts-floor-map [data]="preview()" [site]="previewSite()" [canControl]="false" [(tone)]="tone" />
+          <ts-floor-map [data]="preview()" [site]="previewSite()" [canControl]="false" />
         } @else {
           <div class="ui-empty"><strong>Nothing to preview</strong><p>Draw a room first.</p></div>
         }
       } @else {
-        <app-plan-canvas [image]="image()" [tone]="tone()" [(tool)]="tool" [(placing)]="placing" (fileDropped)="useFile($event)" />
+        <app-plan-canvas [image]="image()" [(tool)]="tool" [(placing)]="placing" (fileDropped)="useFile($event)" />
         @if (readingPdf()) {
           <p class="fpb-hint" role="status">Reading the PDF…</p>
         } @else if (finding()) {

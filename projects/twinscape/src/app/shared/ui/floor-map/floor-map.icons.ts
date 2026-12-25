@@ -1,3 +1,5 @@
+import { ICON_FILL, IconName } from '../icons';
+
 // Artwork exported from the Figma design; each box crops away the white tile the map draws itself.
 
 /** One shape of an icon. Without a colour it takes the device type's colour. */
@@ -14,8 +16,23 @@ export interface FloorIcon {
   readonly shapes: readonly FloorIconShape[];
 }
 
-/** A single-path icon from the shared 24 × 24 stroke set. */
+/** A single-path icon from the designer's 24 × 24 stroke set. */
 export const line = (d: string): FloorIcon => ({ box: '0 0 24 24', strokeWidth: 2.1, shapes: [{ d }] });
+
+/** A solid icon from the app's Phosphor set (Indoor assets, people, readers). */
+export const solid = (name: IconName): FloorIcon => ({ box: '0 0 256 256', strokeWidth: 0, shapes: [{ d: ICON_FILL[name], filled: true }] });
+
+/** The designer's 24 × 24 line icons for building devices, drawn with `line()`. */
+export const FLOOR_LINE = {
+  bulb: 'M18.22 9.22C18.22 8.36 18.05 7.52 17.74 6.73C17.42 5.94 16.95 5.22 16.36 4.62C15.77 4.02 15.08 3.55 14.31 3.23C13.54 2.91 12.72 2.76 11.9 2.77C10.32 2.82 8.81 3.49 7.68 4.64C6.55 5.79 5.87 7.34 5.79 8.98C5.76 10.08 5.99 11.16 6.47 12.14C6.95 13.12 7.66 13.95 8.54 14.56C8.78 14.73 8.99 14.96 9.13 15.23C9.27 15.5 9.34 15.8 9.34 16.1V17.51H14.67V16.1C14.67 15.8 14.74 15.5 14.88 15.23C15.02 14.96 15.22 14.73 15.47 14.56C16.31 13.98 17 13.18 17.48 12.25C17.96 11.32 18.22 10.28 18.22 9.22zM14.67 20.28C13.9 20.88 12.97 21.21 12.01 21.21C11.05 21.21 10.11 20.88 9.34 20.28',
+  switch: 'M7 5h10a7 7 0 0 1 0 14H7A7 7 0 0 1 7 5zM16 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  people: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
+  wind: 'M8.01 12.57H14.8M4.62 9.04H17.63C19.19 9.04 20.45 7.73 20.45 6.11C20.45 4.49 19.19 3.17 17.63 3.17M3.49 16.09H18.19C19.44 16.09 20.45 17.14 20.45 18.44C20.45 19.74 19.44 20.79 18.19 20.79',
+  smoke: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+  meter: 'M12 14l4-4M3.34 19a10 10 0 1 1 17.32 0',
+  drop: 'M17.75 14.46C17.75 18.09 15.53 20.37 11.99 20.37C8.46 20.37 6.24 18.09 6.24 14.46C6.24 10.57 10.37 5.32 11.63 3.8C11.68 3.75 11.73 3.71 11.79 3.68C11.86 3.65 11.93 3.63 12 3.63C12.06 3.63 12.13 3.65 12.2 3.68C12.26 3.71 12.31 3.75 12.36 3.8C13.62 5.32 17.75 10.57 17.75 14.46zM15.45 14.39C15.45 15.34 15.21 16.25 14.77 16.93C14.34 17.6 13.76 17.98 13.15 17.98',
+  flame: 'M12 22a7 7 0 0 0 7-7c0-4-3-6.5-4-10-2 2-2.5 4-2.5 5.5C11 9 9.5 7.5 9 6c-2 2.5-4 5.5-4 9a7 7 0 0 0 7 7z',
+} as const;
 
 export const COLOR_BULB: FloorIcon = {
   box: '.5 3.4 23 23',

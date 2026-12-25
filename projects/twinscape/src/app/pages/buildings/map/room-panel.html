@@ -120,7 +120,7 @@
         }
       </header>
       <div class="rp-stepper" [class.locked]="!store.canControl()">
-        <button type="button" class="ui-icon-btn" aria-label="Lower setpoint" [disabled]="!store.canControl()" (click)="stepSetpoint(-0.5)"><svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg></button>
+        <button type="button" class="ui-icon-btn" aria-label="Lower setpoint" [disabled]="!store.canControl()" (click)="stepSetpoint(-0.5)"><ts-icon name="minus" /></button>
         <output aria-live="polite"><strong>{{ shownSetpoint().toFixed(1) }}</strong>°C setpoint</output>
         <button type="button" class="ui-icon-btn" aria-label="Raise setpoint" [disabled]="!store.canControl()" (click)="stepSetpoint(0.5)"><ts-icon name="plus" /></button>
       </div>

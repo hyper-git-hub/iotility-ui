@@ -1,4 +1,8 @@
-<at-page-header title="Infrastructure" subtitle="Readers that locate tags, coverage gaps and tag batteries." />
+<at-page-header title="Infrastructure" subtitle="Readers that locate tags, coverage gaps and tag batteries.">
+  @if (store.canManage()) {
+    <button header-actions type="button" class="ui-btn ui-btn-primary" (click)="editingReader.set(null)"><ts-icon name="plus" />Add reader</button>
+  }
+</at-page-header>
 
 <div class="ui-page">
   <section class="at-summary" aria-label="Infrastructure summary">
@@ -13,7 +17,7 @@
       <header class="ui-card-head"><div><h2 class="ui-card-title">Readers</h2><p class="ui-card-sub">Gateways and anchors, offline first</p></div></header>
       <div class="at-table-wrap">
         <table class="ts-table">
-          <thead><tr><th>Reader</th><th>Zone</th><th>Tech</th><th>Heartbeat</th><th>Status</th></tr></thead>
+          <thead><tr><th>Reader</th><th>Zone</th><th>Tech</th><th>Heartbeat</th><th>Status</th>@if (store.canManage()) { <th><span class="sr-only">Actions</span></th> }</tr></thead>
           <tbody>
             @for (reader of readers(); track reader.id) {
               <tr [class.selected]="highlight() === reader.id">
@@ -22,6 +26,12 @@
                 <td class="muted">{{ tech[reader.tech].label }}</td>
                 <td class="nowrap muted">{{ ago(reader.lastHeartbeatAt, store.now()) }}</td>
                 <td><span class="ui-chip" [attr.data-tone]="reader.online ? 'success' : 'danger'"><i></i>{{ reader.online ? 'Online' : 'Offline' }}</span></td>
+                @if (store.canManage()) {
+                  <td class="nowrap text-right">
+                    <button type="button" class="ui-icon-btn" [attr.aria-label]="'Edit ' + reader.name" (click)="editingReader.set(reader)"><ts-icon name="edit" /></button>
+                    <button type="button" class="ui-icon-btn" [attr.aria-label]="'Remove ' + reader.name" (click)="removingReader.set(reader)"><ts-icon name="trash" /></button>
+                  </td>
+                }
               </tr>
             }
           </tbody>
@@ -85,3 +95,14 @@
 
 <at-asset-dialog [action]="action()" (closed)="action.set(null)" />
 <at-asset-drawer [assetId]="openId()" (closed)="openId.set(null)" />
+
+<at-reader-editor [reader]="editingReader()" (closed)="editingReader.set(undefined)" (saved)="onReaderSaved($event)" />
+
+<ui-modal [open]="!!removingReader()" size="sm" labelledBy="reader-remove" (closed)="removingReader.set(null)">
+  <div modal-header><h2 id="reader-remove" class="ad-title">Remove “{{ removingReader()?.name }}”?</h2></div>
+  <p class="ad-text">Tags in {{ store.zoneName(removingReader()?.zoneId ?? '') }} may lose their location if no other reader covers it.</p>
+  <div modal-footer class="ad-foot">
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="removingReader.set(null)">Cancel</button>
+    <button type="button" class="ui-btn ui-btn-danger" (click)="removeReader()">Remove reader</button>
+  </div>
+</ui-modal>

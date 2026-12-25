@@ -1,27 +1,49 @@
 import { Component, computed, effect, inject, input, untracked } from '@angular/core';
-import { Router } from '@angular/router';
-import { Breadcrumb, Dropdown, DropdownOption, PageHeader, Segmented } from '@iotility/shared-ui';
+import { Breadcrumb, DropdownOption } from '@iotility/shared-ui';
 import { SmartBuildingStore } from '../../../pages/buildings/workspace/sb-store';
+import { WorkspaceLinks } from '../../../pages/buildings/workspace/sb-links';
 import { campusGroups } from '../../../pages/buildings/workspace/sb.campus';
 import { PeriodId, Role } from '../../../pages/buildings/workspace/sb.model';
 import { PERIODS } from '../../../pages/buildings/workspace/sb.utilities';
 import { ROLE_LABEL, clock, count } from '../../../pages/buildings/workspace/sb.format';
+import { HeaderPicker, TsWorkspaceHeader } from './workspace-header';
 
-/**
- * The shared page header (ui-page-header, bar variant) with the Buildings workspace around it: the
- * breadcrumb runs through the portfolio, the site and the building; under the title sits the context the
- * page is filtered by — site, building (when the site has several), floor and reporting period — plus the building's local time and the demo
- * role (so the viewer/operator acceptance checks can be tried). The context lives in the store, so
- * it follows the operator from page to page.
- */
 /** The building picker's entry for the whole campus. */
 const WHOLE_SITE = 'whole-site';
+const ROLE_OPTIONS: DropdownOption[] = (['admin', 'operator', 'viewer'] as Role[]).map((role) => ({
+  id: role,
+  label: ROLE_LABEL[role],
+  description: role === 'admin' ? 'Everything, including users' : role === 'operator' ? 'Control devices, rules and alerts' : 'Read-only for assigned locations',
+}));
 
+/**
+ * The Buildings workspace header: the shared workspace header fed from the Buildings store. The building
+ * comes from the portfolio (and the URL); a campus adds its sub-building picker. The context lives in
+ * the store, so it follows the operator from page to page.
+ */
 @Component({
   selector: 'ts-page-header',
-  imports: [Dropdown, PageHeader, Segmented],
-  templateUrl: './page-header.html',
-  styleUrl: './page-header.css',
+  imports: [TsWorkspaceHeader],
+  template: `
+    <ts-workspace-header
+      [title]="title()"
+      [subtitle]="subtitle()"
+      [crumbs]="crumbs()"
+      [building]="buildingPicker()"
+      [floor]="floorPicker()"
+      [period]="periodPicker()"
+      [localTime]="localTime()"
+      [zoneLabel]="store.site().zoneLabel"
+      [roles]="rolePicker()"
+      (buildingChange)="selectBuilding($event)"
+      (floorChange)="store.setFloor($event)"
+      (periodChange)="store.setPeriod($any($event))"
+      (roleChange)="store.setRole($any($event))"
+    >
+      <ng-content select="[header-actions]" ngProjectAs="[header-actions]" />
+      <ng-content select="[header-context]" ngProjectAs="[header-context]" />
+    </ts-workspace-header>
+  `,
 })
 export class TsPageHeader {
   readonly title = input.required<string>();
@@ -37,65 +59,58 @@ export class TsPageHeader {
   readonly wholeSiteOption = input<'campus' | 'grounds' | null>(null);
 
   protected readonly store = inject(SmartBuildingStore);
-  protected readonly wholeSiteId = WHOLE_SITE;
-  private readonly router = inject(Router);
+  private readonly links = inject(WorkspaceLinks);
 
-  /** Top-level locations: standalone buildings, and each campus as one entry. */
-  protected readonly groups = computed(() => campusGroups(this.store.sites()));
-  /** The location the current building belongs to. */
-  protected readonly group = computed(() => this.groups().find((group) => group.members.includes(this.store.buildingSlug())) ?? this.groups()[0]);
-  protected readonly siteOptions = computed<DropdownOption[]>(() =>
-    this.groups().map((group) => {
-      if (!group.parent) {
-        const site = this.siteBySlug().get(group.id);
-        return { id: group.id, label: group.name, description: site ? `${count(site.floors + 1, 'floor')} · ${site.zoneLabel}` : undefined };
-      }
-      return { id: group.id, label: group.name, description: `Campus · ${count(group.members.length, 'building')}` };
-    }),
-  );
-  /** Buildings inside the current location; offered only when there is more than one. */
-  protected readonly buildingOptions = computed<DropdownOption[]>(() => {
-    const buildings = this.group().members.flatMap((slug) => {
+  /** The location the current building belongs to: itself, or its campus. */
+  private readonly group = computed(() => {
+    const groups = campusGroups(this.store.sites());
+    return groups.find((group) => group.members.includes(this.store.buildingSlug())) ?? groups[0];
+  });
+  private readonly siteBySlug = computed(() => new Map(this.store.sites().map((site) => [site.slug, site])));
+  /** The whole campus is shown: only where the page offers it. */
+  private readonly wholeSite = computed(() => !!this.wholeSiteOption() && this.store.wholeSite() && !!this.group().parent);
+
+  /** A campus's buildings (plus the whole campus where the page can show it); none for a single building. */
+  protected readonly buildingPicker = computed<HeaderPicker | null>(() => {
+    if (!this.group().parent) return null;
+    const buildings: DropdownOption[] = this.group().members.flatMap((slug) => {
       const site = this.siteBySlug().get(slug);
       return site ? [{ id: slug, label: site.short, description: count(site.floors + 1, 'floor') }] : [];
     });
-    const whole =
-      this.wholeSiteOption() === 'grounds'
+    const option = this.wholeSiteOption();
+    const whole: DropdownOption =
+      option === 'grounds'
         ? { id: WHOLE_SITE, label: 'Campus grounds', description: 'Outside the buildings' }
         : { id: WHOLE_SITE, label: 'Whole campus', description: count(buildings.length, 'building') };
-    return this.wholeSiteOption() && buildings.length > 1 ? [whole, ...buildings] : buildings;
+    const wholeLabel = option === 'grounds' ? 'Campus grounds' : 'Whole campus';
+    return {
+      options: option ? [whole, ...buildings] : buildings,
+      selected: this.wholeSite() ? WHOLE_SITE : this.store.buildingSlug(),
+      label: this.wholeSite() ? wholeLabel : this.store.site().short,
+    };
   });
-  /** The whole campus is shown: only where the page offers it. */
-  protected readonly wholeSite = computed(() => this.wholeSiteOption() && this.store.wholeSite() && !!this.group().parent);
-  private readonly siteBySlug = computed(() => new Map(this.store.sites().map((site) => [site.slug, site])));
-  protected readonly floorOptions = computed<DropdownOption[]>(() =>
-    this.store
-      .siteFloors()
-      .slice()
-      .reverse()
-      .map((floor) => ({ id: floor.id, label: floor.label })),
+  protected readonly floorPicker = computed<HeaderPicker | null>(() =>
+    this.showFloor() && !this.wholeSite()
+      ? {
+          options: this.store.siteFloors().slice().reverse().map((floor) => ({ id: floor.id, label: floor.label })),
+          selected: this.store.floorId(),
+          label: this.store.floor().label,
+        }
+      : null,
   );
-  protected readonly periodOptions = computed(() => PERIODS.filter((period) => this.periods().includes(period.id)).map((period) => ({ id: period.id, label: period.label })));
-  protected readonly roleOptions: DropdownOption[] = (['admin', 'operator', 'viewer'] as Role[]).map((role) => ({
-    id: role,
-    label: ROLE_LABEL[role],
-    description: role === 'admin' ? 'Everything, including users' : role === 'operator' ? 'Control devices, rules and alerts' : 'Read-only for assigned locations',
-  }));
+  protected readonly periodPicker = computed(() =>
+    this.showPeriod()
+      ? { options: PERIODS.filter((period) => this.periods().includes(period.id)).map((period) => ({ id: period.id, label: period.label })), selected: this.store.period() }
+      : null,
+  );
+  protected readonly rolePicker = computed<HeaderPicker>(() => ({ options: ROLE_OPTIONS, selected: this.store.role(), label: ROLE_LABEL[this.store.role()] }));
+  /** Back up the trail: the portfolio, the campus, then the building's summary. */
   protected readonly crumbs = computed<Breadcrumb[]>(() => [
-    { label: 'Buildings', link: this.router.url.startsWith('/twinscape') ? '/twinscape/vertical/buildings' : '/vertical/buildings' },
+    { label: 'Buildings', link: this.links.portfolio() },
     ...(this.group().parent ? [{ label: this.group().name }] : []),
-    ...(this.wholeSite() ? [] : [{ label: this.store.site().short }]),
+    ...(this.wholeSite() ? [] : [{ label: this.store.site().short, link: this.links.to('') }]),
   ]);
   protected readonly localTime = computed(() => clock(this.store.now(), this.store.site().timeZone));
-  protected readonly roleLabel = computed(() => ROLE_LABEL[this.store.role()]);
-
-  /** A campus opens whole where the page can show it, otherwise on its first building. */
-  protected selectSite(id: string): void {
-    const group = this.groups().find((entry) => entry.id === id);
-    if (!group || group.id === this.group().id) return;
-    this.store.setBuilding(group.members[0]);
-    if (group.parent && this.wholeSiteOption() === 'campus') this.store.wholeSite.set(true);
-  }
 
   constructor() {
     // A page that shows one building at a time never keeps the campus another page left open.
@@ -107,9 +122,5 @@ export class TsPageHeader {
   protected selectBuilding(id: string): void {
     if (id === WHOLE_SITE) this.store.wholeSite.set(true);
     else this.store.setBuilding(id);
-  }
-
-  protected selectPeriod(id: string): void {
-    this.store.setPeriod(id as PeriodId);
   }
 }

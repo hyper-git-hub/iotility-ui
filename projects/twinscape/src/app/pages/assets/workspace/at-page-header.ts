@@ -1,23 +1,38 @@
 import { Component, computed, inject, input } from '@angular/core';
-import { Router } from '@angular/router';
-import { Breadcrumb, Dropdown, DropdownOption, PageHeader } from '@iotility/shared-ui';
+import { Breadcrumb, DropdownOption } from '@iotility/shared-ui';
 import { AssetStore } from './at-store';
-import { AtRole, Facility } from './at.model';
+import { AtBreachNotifier } from './at-breach-notifier';
+import { AssetLinks } from './at-links';
+import { AtRole } from './at.model';
 import { ROLE } from './at.format';
-import { clock, count } from '../../buildings/workspace/sb.format';
-import { siteGroups } from '../../../shared/locations/site-groups';
+import { clock } from '../../buildings/workspace/sb.format';
+import { HeaderPicker, TsWorkspaceHeader } from '../../../shared/ui/page-header/workspace-header';
+
+const ROLE_OPTIONS: DropdownOption[] = (Object.keys(ROLE) as AtRole[]).map((role) => ({ id: role, label: ROLE[role].label, description: ROLE[role].description }));
 
 /**
- * The Indoor Asset Tracker's page header: breadcrumb through the vertical, the site and the facility,
- * and under the title the context every page is filtered by — site, facility (when the site holds
- * several), optionally floor — the
- * facility's local time and the demo role, so permission rules can be tried from any page.
+ * The Indoor Asset Tracker's page header: the shared workspace header fed from the asset store. The
+ * facility is picked on the portfolio (and kept in the URL), so only the floor is picked here.
  */
 @Component({
   selector: 'at-page-header',
-  imports: [Dropdown, PageHeader],
-  templateUrl: './at-page-header.html',
-  styleUrl: '../../../shared/ui/page-header/page-header.css',
+  imports: [TsWorkspaceHeader],
+  template: `
+    <ts-workspace-header
+      [title]="title()"
+      [subtitle]="subtitle()"
+      [crumbs]="crumbs()"
+      [floor]="floorPicker()"
+      [localTime]="localTime()"
+      [zoneLabel]="store.facility().zoneLabel"
+      [roles]="rolePicker()"
+      (floorChange)="store.setFloor($event)"
+      (roleChange)="store.setRole($any($event))"
+    >
+      <ng-content select="[header-actions]" ngProjectAs="[header-actions]" />
+      <ng-content select="[header-context]" ngProjectAs="[header-context]" />
+    </ts-workspace-header>
+  `,
 })
 export class AtPageHeader {
   readonly title = input.required<string>();
@@ -25,47 +40,27 @@ export class AtPageHeader {
   readonly showFloor = input(false);
 
   protected readonly store = inject(AssetStore);
-  private readonly router = inject(Router);
+  private readonly links = inject(AssetLinks);
 
-  /** Top-level locations: standalone facilities, and each site holding several as one entry. */
-  private readonly groups = computed(() => siteGroups(this.store.facilities, (facility) => facility.id, (facility) => facility.short, (facility) => facility.site));
-  protected readonly group = computed(() => this.groups().find((group) => group.members.includes(this.store.facilityId())) ?? this.groups()[0]);
-  protected readonly siteOptions = computed<DropdownOption[]>(() =>
-    this.groups().map((group) => {
-      const facility = this.store.facilities.find((item) => item.id === group.id);
-      return { id: group.id, label: group.name, description: facility ? this.describe(facility) : `Site · ${count(group.members.length, 'facility', 'facilities')}` };
-    }),
+  constructor() {
+    // Every Indoor page has this header, so breach pop-ups start with the first page opened.
+    inject(AtBreachNotifier);
+  }
+
+  protected readonly floorPicker = computed<HeaderPicker | null>(() =>
+    this.showFloor() && this.store.floors().length > 1
+      ? {
+          options: this.store.floors().slice().reverse().map((floor) => ({ id: floor.id, label: floor.label })),
+          selected: this.store.floorId(),
+          label: this.store.floor().label,
+        }
+      : null,
   );
-  /** Facilities on the current site; offered only when there is more than one. */
-  protected readonly facilityOptions = computed<DropdownOption[]>(() =>
-    this.group().members.flatMap((id) => {
-      const facility = this.store.facilities.find((item) => item.id === id);
-      return facility ? [{ id, label: facility.short, description: this.describe(facility) }] : [];
-    }),
-  );
-  protected readonly floorOptions = computed<DropdownOption[]>(() =>
-    this.store
-      .floors()
-      .slice()
-      .reverse()
-      .map((floor) => ({ id: floor.id, label: floor.label })),
-  );
-  protected readonly roleOptions: DropdownOption[] = (Object.keys(ROLE) as AtRole[]).map((role) => ({ id: role, label: ROLE[role].label, description: ROLE[role].description }));
+  protected readonly rolePicker = computed<HeaderPicker>(() => ({ options: ROLE_OPTIONS, selected: this.store.role(), label: ROLE[this.store.role()].label }));
+  /** Back up the trail: the facilities portfolio, then the facility's summary. */
   protected readonly crumbs = computed<Breadcrumb[]>(() => [
-    { label: 'Indoor Assets', link: `${this.router.url.startsWith('/twinscape') ? '/twinscape' : ''}/vertical/assets` },
-    ...(this.group().parent ? [{ label: this.group().name }] : []),
-    { label: this.store.facility().short },
+    { label: 'Indoor Assets', link: this.links.portfolio() },
+    { label: this.store.facility().short, link: this.links.to('') },
   ]);
   protected readonly localTime = computed(() => clock(this.store.now(), this.store.facility().timeZone));
-  protected readonly roleLabel = computed(() => ROLE[this.store.role()].label);
-
-  /** A site opens on its first facility. */
-  protected selectSite(id: string): void {
-    const group = this.groups().find((entry) => entry.id === id);
-    if (group && group.id !== this.group().id) this.store.setFacility(group.members[0]);
-  }
-
-  private describe(facility: Facility): string {
-    return `${facility.kind === 'hospital' ? 'Hospital' : 'Warehouse'} · ${facility.address}`;
-  }
 }

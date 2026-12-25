@@ -16,6 +16,7 @@
         @if (a.lifecycle !== 'retired') {
           <span class="ui-chip" [attr.data-tone]="connectivityMeta[state()].tone"><i></i>{{ connectivityMeta[state()].label }} {{ ago(a.lastSeenAt, store.now()) }}</span>
         }
+        @if (a.power; as p) { <span class="ui-chip" [attr.data-tone]="powerMeta[p.state].tone"><i></i>{{ powerMeta[p.state].label }}</span> }
         @if (a.critical) { <span class="ui-chip" data-tone="critical">Critical</span> }
       </div>
 
@@ -56,12 +57,18 @@
             </dd>
           </div>
         }
+        @if (a.power; as p) {
+          <div>
+            <dt>Ignition</dt>
+            <dd>{{ powerMeta[p.state].short }} <small>{{ p.state === 'off' ? 'Switched off' : 'Switched on' }} {{ ago(p.since, store.now()) }} · on for {{ hours(p.onMsToday) }} today</small></dd>
+          </div>
+        }
         <div><dt>Make &amp; model</dt><dd>{{ a.manufacturer }} {{ a.model }} <small class="font-mono">SN {{ a.serial }}</small></dd></div>
         @if (a.battery !== null) {
           <div><dt>Tag battery</dt><dd [class.text-danger]="a.battery <= store.thresholds().batteryLowPct">{{ a.battery }}%</dd></div>
         }
         @if (facts(); as f) {
-          <div><dt>Value</dt><dd>{{ f.value }} <small>Book value {{ f.book }} · bought {{ f.purchased }}</small></dd></div>
+          <div><dt>Purchased</dt><dd>{{ f.purchased }}</dd></div>
           <div><dt>Warranty</dt><dd [class.text-muted]="f.warrantyEnded">{{ f.warranty }}</dd></div>
           <div><dt>Service</dt><dd [class.text-danger]="f.serviceOverdue">{{ f.service }}</dd></div>
         }
@@ -129,7 +136,7 @@
           <button type="button" class="ui-btn ui-btn-secondary" (click)="run('work')"><ts-icon name="sliders" />Maintenance</button>
         }
         @if (awayFromHome()) {
-          <button type="button" class="ui-btn ui-btn-secondary" (click)="returnHome()"><ts-icon name="target" />Returned home</button>
+          <button type="button" class="ui-btn ui-btn-secondary" (click)="returnHome()"><ts-icon name="target" />Returned to zone</button>
         }
         <span class="flex-1"></span>
         <button type="button" class="ui-icon-btn" aria-label="Print label" title="Print label" (click)="print()"><ts-icon name="copy" /></button>

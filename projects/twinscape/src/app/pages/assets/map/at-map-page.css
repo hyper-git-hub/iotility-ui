@@ -1,6 +1,11 @@
 @reference "../../../../styles.css";
 
-.map-layout { @apply grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]; }
+/* The zone panel appears only with a zone picked: beside the map on wide screens, below it otherwise (as on the Building Map). */
+.map-layout { @apply grid items-start gap-5; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1440px) {
+  .map-layout.has-zone { grid-template-columns: minmax(0, 1fr) 23rem; }
+  .zone-panel { @apply sticky top-4; }
+}
 .map-card { @apply flex min-w-0 flex-col; }
 .map-tools { @apply flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 dark:border-dark-line; }
 .find { @apply relative flex min-w-[16rem] flex-1 items-center; }
@@ -31,16 +36,20 @@
 .swatch { @apply size-3 rounded-sm; }
 .swatch-alert { background: rgb(239 68 68 / 0.5); }
 
-.zone-panel { @apply flex max-h-[calc(100dvh-12rem)] min-h-[24rem] flex-col overflow-hidden xl:sticky xl:top-4; }
+.zone-panel { @apply flex max-h-[calc(100dvh-7rem)] flex-col overflow-hidden; }
 .zone-body { @apply flex flex-1 flex-col gap-5 overflow-y-auto px-5 pb-5; }
 .zone-body section { @apply flex flex-col gap-2; }
 .zone-list { @apply flex flex-col gap-2; }
 .zone-list li { @apply flex items-center gap-2; }
-.zone-client { @apply flex items-center gap-2 text-xs text-muted; }
-.zone-client i { @apply size-2.5 rounded-full; }
-.zone-client strong { @apply text-ink dark:text-white; }
 .zone-alert { @apply relative flex w-full items-center gap-3 rounded-xl border border-line py-2 pl-4 pr-3 text-left text-muted dark:border-dark-line; }
 .zone-alert::before { content: ''; @apply absolute bottom-2 left-1.5 top-2 w-[3px] rounded-full; background: var(--sev); }
 .zone-alert strong { @apply block truncate text-xs font-semibold text-ink dark:text-white; }
 .zone-alert small { @apply block text-[11px] text-muted; }
-.zone-empty { @apply m-auto max-w-xs text-2xl; }
+.dock-in { animation: dock-in 320ms var(--ease-drawer) both; }
+@keyframes dock-in {
+  from { opacity: 0; transform: translateX(16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-in { animation: fade 160ms ease both; }
+  @keyframes fade { from { opacity: 0; } }
+}

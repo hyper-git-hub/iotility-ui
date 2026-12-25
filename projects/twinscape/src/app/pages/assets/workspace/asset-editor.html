@@ -7,7 +7,7 @@
   <form class="ad-form" novalidate (submit)="$event.preventDefault(); save()">
     <div class="grid gap-4 sm:grid-cols-2">
       <label class="ui-field">
-        <span>Name <b>*</b></span>
+        <span>Asset name <b>*</b></span>
         <input class="ui-control" [class.invalid]="error('name')" [value]="name()" (input)="name.set(value($event))" placeholder="e.g. Infusion Pump 13" maxlength="60" />
         @if (error('name')) { <small class="ui-error" role="alert">{{ error('name') }}</small> }
       </label>
@@ -23,33 +23,23 @@
         @if (error('tag')) { <small class="ui-error" role="alert">{{ error('tag') }}</small> }
       </label>
       <label class="ui-field">
-        <span>Tracking</span>
+        <span>Tracking technology</span>
         <select class="ui-control" [value]="tech()" (change)="tech.set($any(value($event)))">
           @for (entry of techs; track entry[0]) { <option [value]="entry[0]">{{ entry[1].label }} · {{ entry[1].accuracy }}</option> }
         </select>
       </label>
       <label class="ui-field">
-        <span>Home zone <b>*</b></span>
+        <span>Zone <b>*</b></span>
         <select class="ui-control" [class.invalid]="error('zone')" [value]="zoneId()" (change)="zoneId.set(value($event))">
           <option value="">Choose…</option>
           @for (zone of store.zones(); track zone.id) { <option [value]="zone.id">{{ zone.name }}</option> }
         </select>
         @if (error('zone')) { <small class="ui-error" role="alert">{{ error('zone') }}</small> }
       </label>
-      @if (store.kind() === 'warehouse') {
-        <label class="ui-field">
-          <span>Client</span>
-          <select class="ui-control" [value]="clientId()" (change)="clientId.set(value($event))">
-            <option value="">Metro Logistics (own equipment)</option>
-            @for (client of store.clients(); track client.id) { <option [value]="client.id">{{ client.name }}</option> }
-          </select>
-        </label>
-      } @else {
-        <label class="ui-field">
-          <span>Department</span>
-          <input class="ui-control" [value]="owner()" (input)="owner.set(value($event))" placeholder="e.g. Critical Care" maxlength="40" />
-        </label>
-      }
+      <label class="ui-field">
+        <span>{{ store.kind() === 'hospital' ? 'Department' : 'Team' }}</span>
+        <input class="ui-control" [value]="owner()" (input)="owner.set(value($event))" [placeholder]="store.kind() === 'hospital' ? 'e.g. Critical Care' : 'e.g. Inbound'" maxlength="40" />
+      </label>
       <label class="ui-field">
         <span>Manufacturer</span>
         <input class="ui-control" [value]="maker()" (input)="maker.set(value($event))" maxlength="40" />
@@ -63,21 +53,16 @@
         <input class="ui-control font-mono" [value]="serial()" (input)="serial.set(value($event))" maxlength="40" />
       </label>
       <label class="ui-field">
-        <span>Purchase cost ({{ store.facility().currency }})</span>
-        <input class="ui-control" type="number" min="0" [class.invalid]="error('cost')" [value]="cost()" (input)="cost.set(value($event))" />
-        @if (error('cost')) { <small class="ui-error" role="alert">{{ error('cost') }}</small> }
-      </label>
-      <label class="ui-field">
-        <span>Purchased</span>
+        <span>Purchase date</span>
         <input class="ui-control" type="date" [value]="purchased()" (input)="purchased.set(value($event))" />
       </label>
       <label class="ui-field">
-        <span>Warranty until</span>
+        <span>Warranty end date</span>
         <input class="ui-control" type="date" [class.invalid]="error('warranty')" [value]="warranty()" (input)="warranty.set(value($event))" />
         @if (error('warranty')) { <small class="ui-error" role="alert">{{ error('warranty') }}</small> }
       </label>
       <label class="ui-field">
-        <span>Service every (days)</span>
+        <span>Service interval (days)</span>
         <input class="ui-control" type="number" min="7" [class.invalid]="error('service')" [value]="serviceDays()" (input)="serviceDays.set(value($event))" placeholder="No planned service" />
         @if (error('service')) { <small class="ui-error" role="alert">{{ error('service') }}</small> }
       </label>

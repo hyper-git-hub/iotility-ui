@@ -3,7 +3,7 @@ import { Drawer, Toaster } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { AssetStore } from '../workspace/at-store';
 import { AssetLinks } from '../workspace/at-links';
-import { ALERT_KIND, SEVERITY, ago, shortDate } from '../workspace/at.format';
+import { ALERT_KIND, SEVERITY, ago, notifyLabel, shortDate } from '../workspace/at.format';
 
 /** Snooze lengths offered on an alert, in minutes. */
 const SNOOZE = [15, 60, 240] as const;
@@ -36,6 +36,8 @@ export class AtAlertDrawer {
   protected readonly alert = computed(() => this.store.alerts().find((item) => item.id === this.alertId()));
   protected readonly asset = computed(() => (this.alert()?.assetId ? this.store.assetById().get(this.alert()!.assetId!) : undefined));
   protected readonly person = computed(() => (this.alert()?.personId ? this.store.people().find((item) => item.id === this.alert()!.personId) : undefined));
+  protected readonly rule = computed(() => (this.alert()?.ruleId ? this.store.safetyZones().find((item) => item.id === this.alert()!.ruleId) : undefined));
+  protected readonly notified = notifyLabel;
   protected readonly canReturnHome = computed(() => {
     const alert = this.alert();
     const asset = this.asset();
@@ -76,6 +78,6 @@ export class AtAlertDrawer {
     const asset = this.asset();
     if (!asset) return;
     this.store.markReturnedHome(asset.id);
-    this.toast.success('Returned home', `${asset.name} is back in ${this.store.zoneName(asset.homeZoneId)}`);
+    this.toast.success('Returned to zone', `${asset.name} is back in ${this.store.zoneName(asset.homeZoneId)}`);
   }
 }

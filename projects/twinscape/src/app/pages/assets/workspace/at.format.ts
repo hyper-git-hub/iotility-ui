@@ -8,12 +8,15 @@ import {
   DisposalStatus,
   FacilityKind,
   Lifecycle,
+  NotifyChannel,
+  PowerState,
+  SafetyNotify,
   TrackingTech,
   WorkOrderKind,
   WorkOrderStatus,
 } from './at.model';
 
-export { ago, count, grouped, stamp } from '../../buildings/workspace/sb.format';
+export { ago, clock, count, grouped, stamp } from '../../buildings/workspace/sb.format';
 
 export type ChipTone = 'success' | 'info' | 'warning' | 'danger' | 'neutral' | 'critical';
 
@@ -25,22 +28,22 @@ export interface CategoryMeta {
 /** Asset categories per industry; the registry form offers the facility's own list. */
 export const CATEGORIES: Readonly<Record<FacilityKind, Readonly<Record<string, CategoryMeta>>>> = {
   hospital: {
-    bed: { label: 'Bed', icon: 'door' },
-    'infusion-pump': { label: 'Infusion pump', icon: 'drop' },
-    ventilator: { label: 'Ventilator', icon: 'wind' },
-    defibrillator: { label: 'Defibrillator', icon: 'bolt' },
-    monitor: { label: 'Patient monitor', icon: 'sensor' },
-    ultrasound: { label: 'Ultrasound', icon: 'target' },
-    wheelchair: { label: 'Wheelchair', icon: 'user' },
-    stretcher: { label: 'Stretcher', icon: 'layers' },
+    bed: { label: 'Bed', icon: 'bed' },
+    'infusion-pump': { label: 'Infusion pump', icon: 'infusion' },
+    ventilator: { label: 'Ventilator', icon: 'lungs' },
+    defibrillator: { label: 'Defibrillator', icon: 'heartPulse' },
+    monitor: { label: 'Patient monitor', icon: 'monitor' },
+    ultrasound: { label: 'Ultrasound', icon: 'ultrasound' },
+    wheelchair: { label: 'Wheelchair', icon: 'wheelchair' },
+    stretcher: { label: 'Stretcher', icon: 'stretcher' },
   },
   warehouse: {
-    pallet: { label: 'Pallet', icon: 'layers' },
-    cage: { label: 'Roll cage', icon: 'grid' },
-    container: { label: 'Container', icon: 'building' },
-    forklift: { label: 'Forklift', icon: 'power' },
-    scanner: { label: 'Handheld scanner', icon: 'target' },
-    tool: { label: 'Tool kit', icon: 'sliders' },
+    pallet: { label: 'Pallet', icon: 'pallet' },
+    cage: { label: 'Roll cage', icon: 'rollCage' },
+    container: { label: 'Container', icon: 'container' },
+    forklift: { label: 'Forklift', icon: 'forklift' },
+    scanner: { label: 'Handheld scanner', icon: 'scanner' },
+    tool: { label: 'Tool kit', icon: 'wrench' },
   },
 };
 
@@ -58,10 +61,39 @@ export const LIFECYCLE: Readonly<Record<Lifecycle, { label: string; tone: ChipTo
   retired: { label: 'Retired', tone: 'neutral' },
 };
 
+/** Categories that report ignition, so they show on/off; the rest are unpowered or untracked. */
+export const POWERED_CATEGORIES: ReadonlySet<string> = new Set(['forklift']);
+
+/** `label` stands alone (chips, map); `short` sits under an "Ignition" heading. */
+export const POWER: Readonly<Record<PowerState, { label: string; short: string; tone: ChipTone }>> = {
+  moving: { label: 'Ignition on · moving', short: 'On · moving', tone: 'success' },
+  idle: { label: 'Ignition on · idle', short: 'On · idle', tone: 'warning' },
+  off: { label: 'Ignition off', short: 'Off', tone: 'neutral' },
+};
+
+/** "3 h 20 min" from a duration. */
+export function hoursLabel(ms: number): string {
+  const minutes = Math.floor(ms / MIN);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+export const NOTIFY_CHANNEL: Readonly<Record<NotifyChannel, string>> = { app: 'In-app pop-up', email: 'Email', sms: 'SMS' };
+
+/** Roles a safety rule can notify, per facility kind. */
+export const NOTIFY_RECIPIENTS: Readonly<Record<FacilityKind, readonly string[]>> = {
+  hospital: ['Security desk', 'Charge nurse', 'Biomedical team', 'Facility manager'],
+  warehouse: ['Security desk', 'Shift supervisor', 'Safety officer', 'Facility manager'],
+};
+
+/** "Security desk, Shift supervisor · In-app pop-up, SMS" */
+export function notifyLabel(notify: SafetyNotify): string {
+  return `${notify.recipients.join(', ')} · ${notify.channels.map((channel) => NOTIFY_CHANNEL[channel]).join(', ')}`;
+}
+
 export const CONNECTIVITY: Readonly<Record<Connectivity, { label: string; tone: ChipTone }>> = {
   online: { label: 'Seen', tone: 'success' },
   uncertain: { label: 'Uncertain', tone: 'warning' },
-  missing: { label: 'Missing', tone: 'danger' },
+  missing: { label: 'Offline', tone: 'danger' },
 };
 
 export const TECH: Readonly<Record<TrackingTech, { label: string; accuracy: string; live: boolean }>> = {
@@ -74,14 +106,13 @@ export const TECH: Readonly<Record<TrackingTech, { label: string; accuracy: stri
 export const ALERT_KIND: Readonly<Record<AlertKind, { label: string; icon: IconName }>> = {
   geofence: { label: 'Zone breach', icon: 'shield' },
   wander: { label: 'Patient left safe zone', icon: 'user' },
-  missing: { label: 'Missing asset', icon: 'search' },
+  missing: { label: 'Offline asset', icon: 'search' },
   battery: { label: 'Low battery', icon: 'power' },
   overdue: { label: 'Overdue return', icon: 'clock' },
   service: { label: 'Service due', icon: 'sliders' },
   warranty: { label: 'Warranty ending', icon: 'calendar' },
   wms: { label: 'WMS location conflict', icon: 'copy' },
   reader: { label: 'Reader offline', icon: 'wifiOff' },
-  contract: { label: 'Client contract ending', icon: 'calendar' },
 };
 
 export const SEVERITY: Readonly<Record<AlertSeverity, string>> = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' };
@@ -117,6 +148,7 @@ export const ROLE: Readonly<Record<AtRole, { label: string; description: string 
 };
 
 export const DAY = 86_400_000;
+const MIN = 60_000;
 
 /** Whole days from `now` to `at`; negative when it has passed. */
 export function daysUntil(at: number, now: number): number {
@@ -135,12 +167,6 @@ export function money(value: number, currency: string): string {
 
 export function shortDate(at: number, timeZone: string): string {
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone }).format(at);
-}
-
-/** Straight-line book value: cost spread evenly over the asset's useful life. */
-export function bookValue(cost: number, purchasedAt: number, now: number, lifeYears = 7): number {
-  const used = (now - purchasedAt) / (365 * DAY);
-  return Math.max(0, cost * (1 - used / lifeYears));
 }
 
 /** Minimal CSV writer (quotes every cell) shared by the registry export and reports. */

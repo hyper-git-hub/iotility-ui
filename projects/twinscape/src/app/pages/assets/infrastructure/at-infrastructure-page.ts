@@ -1,13 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
+import { Modal, Toaster } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
+import { ReaderEditor } from './reader-editor';
 import { AtPageHeader } from '../workspace/at-page-header';
 import { AssetStore } from '../workspace/at-store';
 import { AssetLinks } from '../workspace/at-links';
 import { AssetAction, AssetDialog } from '../workspace/asset-dialog';
 import { AssetDrawer } from '../workspace/asset-drawer';
-import { Asset } from '../workspace/at.model';
+import { Asset, Reader } from '../workspace/at.model';
 import { TECH, ago, grouped } from '../workspace/at.format';
 
 /**
@@ -16,9 +18,9 @@ import { TECH, ago, grouped } from '../workspace/at.format';
  */
 @Component({
   selector: 'app-at-infrastructure-page',
-  imports: [TsIcon, AtPageHeader, AssetDialog, AssetDrawer],
+  imports: [Modal, TsIcon, AtPageHeader, AssetDialog, AssetDrawer, ReaderEditor],
   templateUrl: './at-infrastructure-page.html',
-  styleUrl: '../workspace/at-shared.css',
+  styleUrls: ['../workspace/at-shared.css', '../workspace/asset-dialog.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AtInfrastructurePage {
@@ -33,6 +35,10 @@ export class AtInfrastructurePage {
   protected readonly highlight = signal<string | null>(null);
   protected readonly action = signal<AssetAction | null>(null);
   protected readonly openId = signal<string | null>(null);
+  private readonly toast = inject(Toaster);
+  /** undefined = form closed, null = adding a new reader. */
+  protected readonly editingReader = signal<Reader | null | undefined>(undefined);
+  protected readonly removingReader = signal<Reader | null>(null);
 
   constructor() {
     effect(() => {
@@ -81,5 +87,19 @@ export class AtInfrastructurePage {
 
   protected swap(asset: Asset): void {
     this.action.set({ kind: 'work', asset, title: `Replace tag battery (${asset.tagId})`, workKind: 'corrective' });
+  }
+
+  protected onReaderSaved(reader: Reader): void {
+    this.toast.success(this.editingReader() ? 'Reader saved' : 'Reader added', reader.name);
+    this.editingReader.set(undefined);
+    this.highlight.set(reader.id);
+  }
+
+  protected removeReader(): void {
+    const reader = this.removingReader();
+    if (!reader) return;
+    this.store.removeReader(reader.id);
+    this.removingReader.set(null);
+    this.toast.success('Reader removed', reader.name);
   }
 }

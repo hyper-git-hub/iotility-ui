@@ -39,7 +39,7 @@ export class ImportDialog {
   protected template(): void {
     const zone = this.store.zones().find((item) => item.kind !== 'corridor')?.name ?? '';
     const category = Object.keys(this.store.categories())[0] ?? '';
-    const example = ['Example asset', category, 'TAG-0001', 'ble', 'SN-0001', 'Model', 'Maker', 'Department', zone, 1000, '2025-01-15', '2028-01-15', 180, 'no'];
+    const example = ['Example asset', category, 'TAG-0001', 'ble', 'SN-0001', 'Model', 'Maker', 'Department', zone, '2025-01-15', '2028-01-15', 180, 'no'];
     downloadText('asset-import-template.csv', toCsv([[...REGISTER_COLUMNS], example]));
   }
 
@@ -85,7 +85,6 @@ export class ImportDialog {
     const tech = (record['tech'] ?? 'ble').toLowerCase() as TrackingTech;
     const purchased = Date.parse(record['purchased'] ?? '');
     const warranty = Date.parse(record['warranty'] ?? '');
-    const cost = Number(record['cost'] || 0);
     const service = record['service_days'] ? Number(record['service_days']) : null;
     const now = Date.now();
     const draft: AssetDraft = {
@@ -99,7 +98,7 @@ export class ImportDialog {
       owner: record['owner'] ?? '',
       homeZoneId: zone?.id ?? '',
       critical: /^(yes|true|1)$/i.test(record['critical'] ?? ''),
-      cost: Number.isFinite(cost) ? cost : 0,
+      cost: 0,
       purchasedAt: Number.isFinite(purchased) ? purchased : now,
       warrantyUntil: Number.isFinite(warranty) ? warranty : now + 365 * DAY,
       serviceEveryDays: service && service > 0 ? service : null,
@@ -113,7 +112,6 @@ export class ImportDialog {
     if (!draft.category) return `unknown category "${record['category'] ?? ''}"`;
     if (!draft.homeZoneId) return `unknown zone "${record['zone'] ?? ''}"`;
     if (record['tech'] && !(record['tech'].toLowerCase() in TECH)) return `unknown tech "${record['tech']}"`;
-    if (draft.cost < 0 || !Number.isFinite(Number(record['cost'] || 0))) return 'cost must be a positive number';
     if (draft.warrantyUntil < draft.purchasedAt) return 'warranty ends before purchase';
     const tag = draft.tagId.toLowerCase();
     if (this.store.allTags().some((item) => item.tag === tag)) return `tag ${draft.tagId} is already registered`;

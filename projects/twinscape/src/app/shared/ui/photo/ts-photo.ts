@@ -1,19 +1,19 @@
 import { ChangeDetectionStrategy, Component, ElementRef, input, output, signal, viewChild } from '@angular/core';
-import { TsIcon } from '../../../../shared/ui/icon';
+import { TsIcon } from '../icon';
 
 /**
- * A building's picture on the portfolio card: the photo the operator uploaded, lifted off the
+ * A building's or facility's picture on its portfolio card: the photo the operator uploaded, lifted off the
  * card with a slight perspective tilt, or the mock's gradient placeholder until one exists.
  * Display only — reading the file, storing it and the toast live in the page.
  */
 @Component({
-  selector: 'app-building-photo',
+  selector: 'ts-photo',
   imports: [TsIcon],
-  templateUrl: './building-photo.html',
-  styleUrl: './building-photo.css',
+  templateUrl: './ts-photo.html',
+  styleUrl: './ts-photo.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class BuildingPhoto {
+export class TsPhoto {
   readonly name = input.required<string>();
   readonly image = input<string | null>(null);
   readonly upload = output<File>();

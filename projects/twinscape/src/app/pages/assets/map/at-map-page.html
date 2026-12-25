@@ -1,7 +1,7 @@
 <at-page-header title="Live Map" subtitle="Tags, people and readers where they are now. Select a zone to see what is in it." [showFloor]="true" />
 
 <div class="ui-page">
-  <section class="map-layout">
+  <section class="map-layout" [class.has-zone]="!!zoneDetail()">
     <article class="ui-card map-card">
       <header class="map-tools">
         <div class="find" role="search">
@@ -36,14 +36,14 @@
       <footer class="legend" aria-label="Legend">
         <span><i class="dot dot-asset"></i>Asset</span>
         <span><i class="dot dot-critical"></i>Critical asset</span>
-        @if (store.kind() === 'hospital') { <span><i class="dot dot-person"></i>Person</span> }
+        <span><i class="dot dot-person"></i>Person</span>
         <span><i class="dot dot-reader"></i>Reader</span>
         <span><i class="swatch swatch-alert"></i>Zone needs attention</span>
       </footer>
     </article>
 
-    <aside class="ui-card zone-panel" aria-live="polite">
-      @if (zoneDetail(); as detail) {
+    @if (zoneDetail(); as detail) {
+      <aside class="ui-card zone-panel" animate.enter="dock-in" aria-live="polite" aria-label="Zone details">
         <header class="ui-card-head">
           <div class="min-w-0">
             <p class="ui-eyebrow">{{ store.floor().label }}</p>
@@ -53,9 +53,6 @@
           <button type="button" class="ui-icon-btn" aria-label="Close zone" (click)="selectZone(null)"><ts-icon name="x" /></button>
         </header>
         <div class="zone-body">
-          @if (detail.client; as client) {
-            <p class="zone-client"><i [style.background]="client.color"></i>Leased to <strong>{{ client.name }}</strong></p>
-          }
           @if (detail.alerts.length) {
             <section>
               <h3 class="ui-eyebrow">Needs attention</h3>
@@ -108,14 +105,8 @@
             </ul>
           </section>
         </div>
-      } @else {
-        <div class="ui-empty zone-empty">
-          <ts-icon name="map" />
-          <strong>Select a zone</strong>
-          <p>Click a zone on the map to see its assets, people, readers and rules, or find an asset above.</p>
-        </div>
-      }
-    </aside>
+      </aside>
+    }
   </section>
 </div>
 

@@ -1,3 +1,5 @@
+import { IconName } from '../icons';
+
 /**
  * What the floor map needs to draw a floor. It is plain JSON, so an API can return it as is.
  * Only `rooms` is required: walls, doors, windows, furniture and device positions are worked out
@@ -48,6 +50,8 @@ export interface FloorMapDevice {
   readonly name: string;
   /** Key into FLOOR_DEVICE_TYPES; unknown types get a generic icon. */
   readonly type: string;
+  /** Draws this icon instead of the type's, e.g. a wheelchair among assets; colour and filter still follow the type. */
+  readonly icon?: IconName;
   /** Null for floor-level devices such as meters. */
   readonly roomId: string | null;
   /** Where it is installed. Left out, the map finds it a place in its room. */
@@ -55,6 +59,8 @@ export interface FloorMapDevice {
   readonly online: boolean;
   /** On/off for switchable devices; undefined when it doesn't apply. */
   readonly on?: boolean;
+  /** Show the on/off state as a small ON/OFF label above the pin, e.g. a forklift's ignition. */
+  readonly powerLabel?: boolean;
   /** 0–100 brightness, drives the glow. */
   readonly level?: number;
   readonly alarm?: boolean;
@@ -105,14 +111,6 @@ export type FittingKind =
   | 'lift';
 
 /** Sheet colour of the blueprint. */
-export type FloorMapTone = 'midnight' | 'indigo' | 'violet';
-/** The plan colours people can pick; the paper colour of each lives in twinscape-globals.css. */
-export const FLOOR_MAP_TONES: readonly { readonly id: FloorMapTone; readonly label: string }[] = [
-  { id: 'midnight', label: 'Midnight' },
-  { id: 'indigo', label: 'Indigo' },
-  { id: 'violet', label: 'Violet' },
-];
-
 /** Live data drawn over a room; kept apart from the plan so a layer change never redraws walls. */
 export interface FloorMapOverlay {
   readonly fill: string;
@@ -122,6 +120,8 @@ export interface FloorMapOverlay {
   readonly value: string;
   readonly unavailable?: boolean;
   readonly alert?: boolean;
+  /** A keep-out area: drawn with red hatching so it reads as off limits. */
+  readonly restricted?: boolean;
 }
 
 

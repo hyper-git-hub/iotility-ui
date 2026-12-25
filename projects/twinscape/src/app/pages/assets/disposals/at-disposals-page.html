@@ -6,13 +6,12 @@
     <div><span class="ui-eyebrow">Approved, not done</span><strong>{{ grouped(figures().approved) }}</strong></div>
     <div><span class="ui-eyebrow">Completed</span><strong>{{ grouped(figures().completed) }}</strong></div>
     <div><span class="ui-eyebrow">Recovered</span><strong>{{ figures().recovered }}</strong></div>
-    <div><span class="ui-eyebrow">Book value written off</span><strong>{{ figures().writtenOff }}</strong></div>
   </section>
 
   <section class="ui-card at-card">
     <div class="at-table-wrap">
       <table class="ts-table">
-        <thead><tr><th>Asset</th><th>Reason</th><th>Method</th><th>Requested</th><th class="text-right">Book value</th><th>Status</th><th class="text-right">Actions</th></tr></thead>
+        <thead><tr><th>Asset</th><th>Reason</th><th>Method</th><th>Requested</th><th>Status</th><th class="text-right">Actions</th></tr></thead>
         <tbody>
           @for (item of rows(); track item.id) {
             @let target = asset(item);
@@ -28,7 +27,6 @@
               <td class="max-w-[16rem]">{{ item.reason }}</td>
               <td class="nowrap muted">{{ method[item.method] }}</td>
               <td class="nowrap muted">{{ date(item.requestedAt) }}<small class="block text-[11px]">by {{ item.requestedBy }}</small></td>
-              <td class="num text-right nowrap">{{ target ? book(target) : '—' }}</td>
               <td class="nowrap">
                 <span class="ui-chip" [attr.data-tone]="status[item.status].tone"><i></i>{{ status[item.status].label }}</span>
                 @if (item.decidedBy) { <small class="block text-[11px] text-muted">by {{ item.decidedBy }}</small> }
@@ -47,7 +45,7 @@
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="7"><div class="ui-empty"><strong>No disposals</strong><p>Request one from an asset's record when it reaches end of life.</p></div></td></tr>
+            <tr><td colspan="6"><div class="ui-empty"><strong>No disposals</strong><p>Request one from an asset's record when it reaches end of life.</p></div></td></tr>
           }
         </tbody>
       </table>

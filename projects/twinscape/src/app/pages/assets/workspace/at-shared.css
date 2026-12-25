@@ -26,7 +26,7 @@
 .asset-icon.critical { @apply text-danger; }
 .asset-name { @apply max-w-[18rem] truncate font-medium text-ink dark:text-white; }
 .asset-sub { @apply max-w-[18rem] truncate text-[11px] text-muted; }
-.row-btn { @apply text-left text-ink no-underline dark:text-white; }
+.row-btn { @apply -my-1 py-1 text-left text-ink no-underline dark:text-white; }
 @media (hover: hover) and (pointer: fine) {
   .row-btn:hover .asset-name { @apply text-brand-700 underline underline-offset-2 dark:text-brand-300; }
 }

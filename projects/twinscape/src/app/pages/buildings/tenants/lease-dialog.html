@@ -40,17 +40,17 @@
     <p class="lw-section">Terms</p>
     <div class="lw-grid">
       <label class="ui-field">
-        <span>Starts <b>*</b></span>
+        <span>Start date <b>*</b></span>
         <input class="ui-control" type="date" [class.invalid]="errors().start" [value]="start()" (input)="start.set(textOf($event))" />
         @if (errors().start) { <small class="ui-error" role="alert">{{ errors().start }}</small> }
       </label>
       <label class="ui-field">
-        <span>Term (months) <b>*</b></span>
+        <span>Lease term (months) <b>*</b></span>
         <input class="ui-control" type="number" min="1" max="120" [class.invalid]="errors().term" [value]="months()" (input)="months.set(numberOf($event))" />
         @if (errors().term) { <small class="ui-error" role="alert">{{ errors().term }}</small> }
       </label>
       <label class="ui-field">
-        <span>Rent a year ({{ tenancy.currency() }}) <b>*</b></span>
+        <span>Annual rent ({{ tenancy.currency() }}) <b>*</b></span>
         <input class="ui-control" type="number" min="0" step="100" [class.invalid]="errors().rent" [value]="rent()" (input)="rent.set(numberOf($event))" />
         @if (errors().rent) { <small class="ui-error" role="alert">{{ errors().rent }}</small> } @else { <small class="ui-hint">Suggested from the unit's size and use.</small> }
       </label>
@@ -59,7 +59,7 @@
         <input class="ui-control" type="number" min="0" step="100" [value]="deposit()" (input)="deposit.set(numberOf($event))" />
       </label>
       <div class="ui-field">
-        <span>Paid</span>
+        <span>Payment frequency</span>
         <ui-segmented label="Payment frequency" size="sm" [options]="frequencyOptions" [value]="frequency()" (valueChange)="frequency.set($any($event))" />
       </div>
       <label class="ui-field">
@@ -67,7 +67,13 @@
         <input class="ui-control" type="number" min="0" [value]="noticeDays()" (input)="noticeDays.set(numberOf($event))" />
       </label>
     </div>
-    <ui-switch label="Renew automatically unless notice is given" [(checked)]="autoRenew" />
+    <div class="ld-renew">
+      <div class="min-w-0">
+        <p class="text-sm font-medium text-ink dark:text-white">Auto-renew</p>
+        <p class="ui-hint">Renews at the end of the term unless notice is given.</p>
+      </div>
+      <ui-switch label="Auto-renew" [(checked)]="autoRenew" />
+    </div>
     <button type="submit" hidden></button>
   </form>
 

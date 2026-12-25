@@ -70,19 +70,19 @@ export class AssetDialog {
     if (!action) return errors;
     const due = Date.parse(this.due());
     if (action.kind === 'checkout') {
-      if (!this.holder().trim()) errors['holder'] = 'Who is taking it?';
-      if (!this.department().trim()) errors['department'] = 'Department is required';
+      if (!this.holder().trim()) errors['holder'] = 'Enter who is taking it.';
+      if (!this.department().trim()) errors['department'] = 'Enter their department.';
     }
     if (action.kind === 'checkout' || action.kind === 'extend') {
-      if (Number.isNaN(due)) errors['due'] = 'Pick a return date';
-      else if (due <= Date.now()) errors['due'] = 'Return date must be in the future';
+      if (Number.isNaN(due)) errors['due'] = 'Choose a return date.';
+      else if (due <= Date.now()) errors['due'] = 'Choose a return date in the future.';
     }
     if (action.kind === 'work') {
-      if (!this.workTitle().trim()) errors['title'] = 'Describe the work';
-      if (Number.isNaN(due)) errors['due'] = 'Pick a due date';
+      if (!this.workTitle().trim()) errors['title'] = 'Describe the work needed.';
+      if (Number.isNaN(due)) errors['due'] = 'Choose a due date.';
     }
-    if (action.kind === 'complete' && this.cost() && !(Number(this.cost()) >= 0)) errors['cost'] = 'Enter a cost of 0 or more';
-    if (action.kind === 'dispose' && this.note().trim().length < 10) errors['note'] = 'Give the reason in a sentence (10+ characters)';
+    if (action.kind === 'complete' && this.cost() && !(Number(this.cost()) >= 0)) errors['cost'] = 'Enter a cost of 0 or more.';
+    if (action.kind === 'dispose' && this.note().trim().length < 10) errors['note'] = 'Give the reason in a sentence (at least 10 characters).';
     return errors;
   });
   protected readonly invalid = computed(() => Object.keys(this.errors()).length > 0);
