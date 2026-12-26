@@ -27,12 +27,7 @@
           <ts-icon name="search" />
           <input class="ui-control" type="search" placeholder="Search name or ID" [value]="query()" (input)="setQuery(value($event))" aria-label="Search devices" />
         </div>
-        <select class="ui-control ge-floor" [value]="floorFilter()" (change)="setFloor(value($event))" aria-label="Floor">
-          <option value="">All floors</option>
-          @for (floor of store.siteFloors(); track floor.id) {
-            <option [value]="floor.id">{{ floor.label }}</option>
-          }
-        </select>
+        <ts-select class="ge-floor" [options]="floorOptions()" [value]="floorFilter()" ariaLabel="Floor" (valueChange)="setFloor($event)" />
         <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="toggleAllVisible()">{{ allVisibleChosen() ? 'Clear shown' : 'Select shown' }}</button>
       </div>
       <ul class="ge-list" [class.invalid]="devicesError()">

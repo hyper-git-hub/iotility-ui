@@ -140,3 +140,6 @@ ts-floor-map, app-plan-canvas { --paper: #94a3b8; --ink: #0f172a; }
     outline-offset: 2px;
   }
 }
+
+/* The shared date picker renders its own trigger, so a form's error state is set on the host. */
+shared-date-time-picker.invalid .picker-trigger { border-color: var(--color-danger); }

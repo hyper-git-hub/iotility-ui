@@ -21,16 +21,11 @@
       </div>
     </div>
 
-    <label class="ui-field">
+    <div class="ui-field">
       <span>Zone covered <b>*</b></span>
-      <select class="ui-control" [class.invalid]="zoneError()" (change)="zoneId.set(value($event))" [attr.aria-invalid]="!!zoneError()">
-        <option value="" [selected]="!zoneId()">Pick a zone</option>
-        @for (zone of store.zones(); track zone.id) {
-          <option [value]="zone.id" [selected]="zone.id === zoneId()">{{ zone.name }}</option>
-        }
-      </select>
+      <ts-select [options]="zoneOptions()" [value]="zoneId()" [invalid]="!!zoneError()" placeholder="Pick a zone" ariaLabel="Zone" (valueChange)="zoneId.set($event)" />
       @if (zoneError()) { <small class="ui-error" role="alert">{{ zoneError() }}</small> }
-    </label>
+    </div>
     <button type="submit" hidden></button>
   </form>
 

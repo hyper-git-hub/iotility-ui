@@ -19,6 +19,7 @@ import { DEVICE_DRAG, Placing, PlanCanvas, PlanTool } from './plan-canvas';
 import { PdfPageDialog } from './pdf-page-dialog';
 import { FloorStatus, PlanEditor, planDeviceLabel } from './plan-editor';
 import { VersionsDialog } from './versions-dialog';
+import { TsSelect } from '../../../shared/ui/select/select';
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 /** Only one page is kept, as an image, so a PDF may be larger. */
@@ -57,7 +58,7 @@ const nextArchSide = (side: RoomSide | null): RoomSide => (side ? ({ n: 'e', e: 
 
 @Component({
   selector: 'app-floor-plan-builder-page',
-  imports: [TsPageHeader, Segmented, TsIcon, TsFloorMap, TsFloorDeviceIcon, PlanCanvas, CopyFloorDialog, VersionsDialog, PdfPageDialog],
+  imports: [TsPageHeader, Segmented, TsIcon, TsFloorMap, TsFloorDeviceIcon, PlanCanvas, CopyFloorDialog, VersionsDialog, PdfPageDialog, TsSelect],
   templateUrl: './floor-plan-builder-page.html',
   styleUrl: './floor-plan-builder-page.css',
   providers: [PlanEditor],
@@ -83,6 +84,11 @@ export class FloorPlanBuilderPage {
   });
   protected readonly isFixed = (room: PlannedRoom) => FIXED_KINDS.has(room.kind);
   protected readonly deviceTypes = DEVICE_TYPES;
+  protected readonly deviceTypeOptions = DEVICE_TYPES.map((id) => ({ id, label: planDeviceLabel(id) }));
+  /** Room kinds flattened for the picker; the group shows as each option's second line. */
+  protected readonly kindOptions = computed(() =>
+    this.kindGroups().flatMap((group) => group.kinds.map((kind) => ({ id: kind, label: ROOM_KIND_LABEL[kind], description: group.label }))),
+  );
   protected readonly shapes: readonly { readonly id: RoomShapeChoice; readonly label: string }[] = [
     { id: 'box', label: 'Rectangle' },
     { id: 'nw', label: 'L-shape, top left cut out' },
@@ -119,6 +125,7 @@ export class FloorPlanBuilderPage {
 
   protected readonly floors = computed(() => (this.editor.campus() ? [this.editor.floor()] : this.store.siteFloors()).map((floor) => ({ ...floor, status: this.editor.statusOf(floor.id) })));
   protected readonly copySources = computed(() => this.floors().filter((floor) => floor.id !== this.editor.floorId() && floor.status !== 'empty'));
+  protected readonly copyOptions = computed(() => this.copySources().map((floor) => ({ id: floor.id, label: floor.label })));
   protected readonly blank = computed(() => !this.image() && !this.editor.plan().rooms.length && this.tool() === 'select');
   protected readonly shapeKind = computed(() => {
     const room = this.editor.room();
@@ -195,10 +202,10 @@ export class FloorPlanBuilderPage {
     else (event.target as HTMLInputElement).value = this.editor.room()?.name ?? '';
   }
 
-  protected setKind(event: Event): void {
+  protected setKind(id: string): void {
     const room = this.editor.room();
     if (!room) return;
-    const kind = value(event) as RoomKind;
+    const kind = id as RoomKind;
     // A capacity someone typed in stays.
     const usual = room.capacity === usualCapacity(room.kind, room.shape);
     this.patchRoom({ kind, capacity: usual ? usualCapacity(kind, room.shape) : room.capacity });
@@ -261,9 +268,10 @@ export class FloorPlanBuilderPage {
     else (event.target as HTMLInputElement).value = device?.name ?? '';
   }
 
-  protected setDeviceType(event: Event): void {
+  protected setDeviceType(id: string): void {
     const device = this.editor.device();
-    if (device) this.editor.commit(updateDevice(this.editor.plan(), device.id, { type: value(event) as PlanDeviceType }));
+    const type = this.deviceTypes.find((t) => t === id);
+    if (device && type) this.editor.commit(updateDevice(this.editor.plan(), device.id, { type }));
   }
 
   protected setDeviceId(event: Event): void {

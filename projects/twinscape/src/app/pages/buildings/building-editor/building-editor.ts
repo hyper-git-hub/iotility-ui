@@ -3,6 +3,7 @@ import { Modal } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { zoneOffset } from '../workspace/sb.seed';
 import { Building, NewBuildingDraft, createBuilding, isAddedBuilding, updateBuilding } from '../buildings.data';
+import { TsSelect } from '../../../shared/ui/select/select';
 
 const TYPES = [
   { id: 'mixed', label: 'Mixed use' },
@@ -23,7 +24,7 @@ const CERTIFICATIONS = ['LEED Gold', 'LEED Silver', 'BREEAM Excellent', 'GSAS 3-
  */
 @Component({
   selector: 'app-building-editor',
-  imports: [Modal, TsIcon],
+  imports: [Modal, TsIcon, TsSelect],
   templateUrl: './building-editor.html',
   styleUrl: './building-editor.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,7 +38,7 @@ export class BuildingEditor {
   readonly saved = output<string>();
 
   protected readonly types = TYPES;
-  protected readonly certifications = CERTIFICATIONS;
+  protected readonly certifications = CERTIFICATIONS.map((id) => ({ id, label: id }));
   protected readonly timeZones = TIME_ZONES;
 
   protected readonly name = signal('');

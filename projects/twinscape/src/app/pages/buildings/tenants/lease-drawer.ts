@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { Drawer, Segmented } from '@iotility/shared-ui';
+import { Drawer, Segmented, DateTimePicker } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { TenancyStore } from '../workspace/sb-tenancy-store';
@@ -13,7 +13,7 @@ const DAY = 86_400_000;
 /** One lease: tenant, terms and rent schedule, with the actions a property manager takes on it. */
 @Component({
   selector: 'app-lease-drawer',
-  imports: [Drawer, Segmented, TsIcon],
+  imports: [Drawer, Segmented, TsIcon, DateTimePicker],
   templateUrl: './lease-drawer.html',
   styleUrl: './lease-drawer.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

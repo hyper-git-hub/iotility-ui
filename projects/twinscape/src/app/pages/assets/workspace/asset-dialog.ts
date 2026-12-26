@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { Modal, Toaster } from '@iotility/shared-ui';
+import { Modal, Toaster, DateTimePicker } from '@iotility/shared-ui';
 import { Asset, DisposalMethod, WorkOrder, WorkOrderKind } from './at.model';
 import { AssetStore } from './at-store';
 import { DAY, DISPOSAL_METHOD, WORK_KIND } from './at.format';
+import { TsSelect } from '../../../shared/ui/select/select';
 
 export type AssetAction =
   | { readonly kind: 'checkout'; readonly asset: Asset }
@@ -33,7 +34,7 @@ function localInput(at: number): string {
  */
 @Component({
   selector: 'at-asset-dialog',
-  imports: [Modal],
+  imports: [Modal, DateTimePicker, TsSelect],
   templateUrl: './asset-dialog.html',
   styleUrl: './asset-dialog.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,8 +45,8 @@ export class AssetDialog {
 
   protected readonly store = inject(AssetStore);
   private readonly toast = inject(Toaster);
-  protected readonly workKinds = Object.entries(WORK_KIND) as [WorkOrderKind, string][];
-  protected readonly methods = Object.entries(DISPOSAL_METHOD) as [DisposalMethod, string][];
+  protected readonly workKinds = (Object.entries(WORK_KIND) as [WorkOrderKind, string][]).map(([id, label]) => ({ id, label }));
+  protected readonly methods = (Object.entries(DISPOSAL_METHOD) as [DisposalMethod, string][]).map(([id, label]) => ({ id, label }));
 
   /** Kept while the dialog closes so its content doesn't vanish mid-animation. */
   protected readonly view = signal<AssetAction | null>(null);
@@ -63,6 +64,14 @@ export class AssetDialog {
   protected readonly assignee = signal('');
   protected readonly cost = signal('');
   protected readonly method = signal<DisposalMethod>('recycle');
+  protected setWorkKind(id: string): void {
+    const pick = this.workKinds.find((option) => option.id === id);
+    if (pick) this.workKind.set(pick.id);
+  }
+  protected setMethod(id: string): void {
+    const pick = this.methods.find((option) => option.id === id);
+    if (pick) this.method.set(pick.id);
+  }
 
   protected readonly errors = computed(() => {
     const action = this.view();

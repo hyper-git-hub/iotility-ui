@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { Modal, Segmented, Switch } from '@iotility/shared-ui';
+import { Modal, Segmented, Switch, DateTimePicker } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { TenancyStore } from '../workspace/sb-tenancy-store';
 import { FREQUENCY_LABEL, RentFrequency, USE_LABEL } from '../workspace/sb.tenancy';
+import { TsSelect } from '../../../shared/ui/select/select';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /** Yearly rent per m² suggested for a new lease, by use. */
@@ -14,7 +15,7 @@ const RATE: Readonly<Record<string, number>> = { office: 1500, retail: 2400, res
  */
 @Component({
   selector: 'app-lease-dialog',
-  imports: [Modal, Segmented, Switch, TsIcon],
+  imports: [Modal, Segmented, Switch, TsIcon, DateTimePicker, TsSelect],
   templateUrl: './lease-dialog.html',
   styles: `
     @reference "../../../../styles.css";

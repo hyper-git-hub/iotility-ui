@@ -25,11 +25,11 @@
               <input class="ui-control" [class.invalid]="error('department')" [value]="department()" (input)="department.set(value($event))" maxlength="40" />
               @if (error('department')) { <small class="ui-error" role="alert">{{ error('department') }}</small> }
             </label>
-            <label class="ui-field">
+            <div class="ui-field">
               <span>Return date <b>*</b></span>
-              <input class="ui-control" type="datetime-local" [class.invalid]="error('due')" [value]="due()" (input)="due.set(value($event))" />
+              <shared-date-time-picker mode="datetime" [class.invalid]="!!error('due')" [value]="due()" ariaLabel="Return date" (valueChange)="due.set($event)" />
               @if (error('due')) { <small class="ui-error" role="alert">{{ error('due') }}</small> }
-            </label>
+            </div>
           </div>
           <label class="ui-field">
             <span>Note</span>
@@ -44,25 +44,23 @@
           </div>
         }
         @case ('extend') {
-          <label class="ui-field">
+          <div class="ui-field">
             <span>New return date <b>*</b></span>
-            <input class="ui-control" type="datetime-local" [class.invalid]="error('due')" [value]="due()" (input)="due.set(value($event))" />
+            <shared-date-time-picker mode="datetime" [class.invalid]="!!error('due')" [value]="due()" ariaLabel="New return date" (valueChange)="due.set($event)" />
             @if (error('due')) { <small class="ui-error" role="alert">{{ error('due') }}</small> }
-          </label>
+          </div>
         }
         @case ('work') {
           <div class="grid gap-4 sm:grid-cols-2">
-            <label class="ui-field">
+            <div class="ui-field">
               <span>Work type</span>
-              <select class="ui-control" [value]="workKind()" (change)="workKind.set($any(value($event)))">
-                @for (entry of workKinds; track entry[0]) { <option [value]="entry[0]">{{ entry[1] }}</option> }
-              </select>
-            </label>
-            <label class="ui-field">
+              <ts-select [options]="workKinds" [value]="workKind()" ariaLabel="Work type" (valueChange)="setWorkKind($event)" />
+            </div>
+            <div class="ui-field">
               <span>Due date <b>*</b></span>
-              <input class="ui-control" type="datetime-local" [class.invalid]="error('due')" [value]="due()" (input)="due.set(value($event))" />
+              <shared-date-time-picker mode="datetime" [class.invalid]="!!error('due')" [value]="due()" ariaLabel="Due date" (valueChange)="due.set($event)" />
               @if (error('due')) { <small class="ui-error" role="alert">{{ error('due') }}</small> }
-            </label>
+            </div>
           </div>
           <label class="ui-field">
             <span>Task <b>*</b></span>
@@ -93,12 +91,10 @@
             <textarea class="ui-control" rows="3" [class.invalid]="error('note')" [value]="note()" (input)="note.set(value($event))" placeholder="Why it should leave the register" maxlength="240"></textarea>
             @if (error('note')) { <small class="ui-error" role="alert">{{ error('note') }}</small> }
           </label>
-          <label class="ui-field">
+          <div class="ui-field">
             <span>Disposal method</span>
-            <select class="ui-control" [value]="method()" (change)="method.set($any(value($event)))">
-              @for (entry of methods; track entry[0]) { <option [value]="entry[0]">{{ entry[1] }}</option> }
-            </select>
-          </label>
+            <ts-select [options]="methods" [value]="method()" ariaLabel="Disposal method" (valueChange)="setMethod($event)" />
+          </div>
           <p class="ui-hint">The asset is taken out of service now. An administrator other than you approves the disposal.</p>
         }
       }

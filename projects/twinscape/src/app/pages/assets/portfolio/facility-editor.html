@@ -19,14 +19,10 @@
         <small class="ui-hint">Shown in tight spaces. Defaults to the full name.</small>
       </label>
 
-      <label class="ui-field">
+      <div class="ui-field">
         <span>Facility type</span>
-        <select class="ui-control" (change)="kind.set($any(value($event)))">
-          @for (option of kinds; track option.id) {
-            <option [value]="option.id" [selected]="option.id === kind()">{{ option.label }}</option>
-          }
-        </select>
-      </label>
+        <ts-select [options]="kinds" [value]="kind()" ariaLabel="Facility type" (valueChange)="setKind($event)" />
+      </div>
 
       <label class="ui-field be-wide">
         <span>Address <b>*</b></span>
@@ -35,14 +31,10 @@
         @if (addressError()) { <small class="ui-error" role="alert">{{ addressError() }}</small> }
       </label>
 
-      <label class="ui-field">
+      <div class="ui-field">
         <span>Time zone · {{ zoneOffset() }}</span>
-        <select class="ui-control" (change)="timeZone.set(value($event))">
-          @for (zone of timeZones; track zone.id) {
-            <option [value]="zone.id" [selected]="zone.id === timeZone()">{{ zone.label }}</option>
-          }
-        </select>
-      </label>
+        <ts-select [options]="timeZones" [value]="timeZone()" [searchable]="true" ariaLabel="Time zone" (valueChange)="timeZone.set($event)" />
+      </div>
 
       <label class="ui-field">
         <span>Number of floors <b>*</b></span>

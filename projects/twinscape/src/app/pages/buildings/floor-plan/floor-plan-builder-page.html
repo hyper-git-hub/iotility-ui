@@ -81,13 +81,10 @@
               <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="setTool('room')"><ts-icon name="edit" />Draw rooms</button>
             </div>
             @if (copySources().length) {
-              <label>
+              <div>
                 <span>or copy</span>
-                <select class="ui-control" (change)="editor.copyFrom($any($event.target).value)">
-                  <option value="" selected disabled>another floor…</option>
-                  @for (floor of copySources(); track floor.id) { <option [value]="floor.id">{{ floor.label }}</option> }
-                </select>
-              </label>
+                <ts-select [options]="copyOptions()" placeholder="another floor…" ariaLabel="Copy rooms from another floor" (valueChange)="editor.copyFrom($event)" />
+              </div>
             }
           </div>
         }
@@ -130,17 +127,10 @@
           <fieldset class="fpb-fields" [disabled]="!editor.canEdit()">
             <label class="ui-field"><span>Name</span><input class="ui-control" [value]="room.name" [disabled]="room.kind === 'building'" (change)="renameRoom($event)" maxlength="40" /></label>
             <div class="fpb-row">
-              <label class="ui-field">
+              <div class="ui-field">
                 <span>Type</span>
-                <select class="ui-control" [value]="room.kind" [disabled]="isFixed(room)" (change)="setKind($event)">
-                  @if (isFixed(room)) { <option [value]="room.kind" selected>{{ kindLabel[room.kind] }}</option> }
-                  @for (group of kindGroups(); track group.label) {
-                    <optgroup [label]="group.label">
-                      @for (kind of group.kinds; track kind) { <option [value]="kind" [selected]="kind === room.kind">{{ kindLabel[kind] }}</option> }
-                    </optgroup>
-                  }
-                </select>
-              </label>
+                <ts-select [options]="isFixed(room) ? [{ id: room.kind, label: kindLabel[room.kind] }] : kindOptions()" [value]="room.kind" [disabled]="isFixed(room)" [searchable]="true" ariaLabel="Room type" (valueChange)="setKind($event)" />
+              </div>
               @if (!editor.campus()) { <label class="ui-field"><span>Capacity</span><input class="ui-control" type="number" inputmode="numeric" min="0" [value]="room.capacity" (change)="setCapacity($event)" /></label> }
             </div>
             <div class="ui-field">
@@ -198,12 +188,10 @@
           </header>
           <fieldset class="fpb-fields" [disabled]="!editor.canEdit()">
             <label class="ui-field"><span>Name</span><input class="ui-control" [value]="device.name" (change)="renameDevice($event)" maxlength="60" /></label>
-            <label class="ui-field">
+            <div class="ui-field">
               <span>Type</span>
-              <select class="ui-control" [value]="device.type" (change)="setDeviceType($event)">
-                @for (type of deviceTypes; track type) { <option [value]="type" [selected]="type === device.type">{{ planDeviceLabel(type) }}</option> }
-              </select>
-            </label>
+              <ts-select [options]="deviceTypeOptions" [value]="device.type" ariaLabel="Device type" (valueChange)="setDeviceType($event)" />
+            </div>
             <label class="ui-field"><span>Device ID</span><input class="ui-control" [value]="device.id" (change)="setDeviceId($event)" maxlength="40" /><small class="ui-hint">The ID on the device, or the one its gateway reports.</small></label>
             <div class="flex flex-wrap gap-2">
               @if (device.roomId) { <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="takeOffPlan(device.id)">Take off plan</button> }

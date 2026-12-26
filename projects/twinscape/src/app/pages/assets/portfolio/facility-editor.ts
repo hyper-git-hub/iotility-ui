@@ -3,6 +3,7 @@ import { Modal } from '@iotility/shared-ui';
 import { zoneOffset } from '../../buildings/workspace/sb.seed';
 import { AssetStore } from '../workspace/at-store';
 import { Facility, FacilityKind } from '../workspace/at.model';
+import { TsSelect } from '../../../shared/ui/select/select';
 
 const KINDS: readonly { id: FacilityKind; label: string }[] = [
   { id: 'warehouse', label: 'Warehouse' },
@@ -15,7 +16,7 @@ const MAX_FLOORS = 20;
 /** The Add facility form: the new facility starts empty, ready for its zones, readers and assets. */
 @Component({
   selector: 'at-facility-editor',
-  imports: [Modal],
+  imports: [Modal, TsSelect],
   templateUrl: './facility-editor.html',
   styleUrl: '../../buildings/building-editor/building-editor.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,6 +33,10 @@ export class FacilityEditor {
   protected readonly name = signal('');
   protected readonly short = signal('');
   protected readonly kind = signal<FacilityKind>('warehouse');
+  protected setKind(id: string): void {
+    const pick = KINDS.find((option) => option.id === id);
+    if (pick) this.kind.set(pick.id);
+  }
   protected readonly address = signal('');
   protected readonly timeZone = signal(LOCAL_ZONE);
   protected readonly zoneOffset = computed(() => zoneOffset(this.timeZone()));

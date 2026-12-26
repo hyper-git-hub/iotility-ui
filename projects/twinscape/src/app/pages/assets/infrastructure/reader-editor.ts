@@ -3,6 +3,7 @@ import { Modal } from '@iotility/shared-ui';
 import { AssetStore } from '../workspace/at-store';
 import { Reader, TrackingTech } from '../workspace/at.model';
 import { TECH } from '../workspace/at.format';
+import { TsSelect } from '../../../shared/ui/select/select';
 
 /** Barcode is scanned by hand, so it never has a fixed reader. */
 const READER_TECH: readonly TrackingTech[] = ['ble', 'uwb', 'rfid'];
@@ -10,7 +11,7 @@ const READER_TECH: readonly TrackingTech[] = ['ble', 'uwb', 'rfid'];
 /** Add a reader to a zone, or rename and move one. `reader` undefined = closed, null = new. */
 @Component({
   selector: 'at-reader-editor',
-  imports: [Modal],
+  imports: [Modal, TsSelect],
   templateUrl: './reader-editor.html',
   styleUrl: '../workspace/asset-dialog.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,6 +26,7 @@ export class ReaderEditor {
   protected readonly name = signal('');
   protected readonly tech = signal<TrackingTech>('ble');
   protected readonly zoneId = signal('');
+  protected readonly zoneOptions = computed(() => this.store.zones().map((zone) => ({ id: zone.id, label: zone.name })));
   protected readonly tried = signal(false);
 
   protected readonly nameError = computed(() => (this.tried() && !this.name().trim() ? 'Name the reader so installers can find it, e.g. “BLE gateway · Dock 3”.' : ''));
