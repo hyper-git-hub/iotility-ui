@@ -107,8 +107,18 @@ export const routes: Routes = [
           {
             path: '',
             pathMatch: 'full',
-            title: 'Twinscape | Facility Summary',
+            title: 'Twinscape | Facility Overview',
             loadComponent: () => import('./pages/assets/summary/at-summary-page').then((module) => module.AtSummaryPage),
+          },
+          {
+            path: 'dashboard',
+            title: 'Twinscape | Asset Dashboard',
+            loadComponent: () => import('./pages/assets/dashboard/at-dashboard-page').then((module) => module.AtDashboardPage),
+          },
+          {
+            path: 'playback',
+            title: 'Twinscape | Playback',
+            loadComponent: () => import('./pages/assets/playback/at-playback-page').then((module) => module.AtPlaybackPage),
           },
           {
             path: 'overview',

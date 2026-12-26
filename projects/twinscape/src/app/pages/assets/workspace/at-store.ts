@@ -490,6 +490,22 @@ export class AssetStore {
     }),
   );
 
+  /** Every facility's active stock, zones, readers and open alerts, for views across facilities (the dashboard). */
+  readonly estate = computed(() =>
+    this.facilities().map((facility) => {
+      const scope = this.scopeOf(facility.id);
+      return {
+        facility,
+        assets: scope.activeAssets,
+        zones: scope.zones,
+        readers: scope.readers,
+        alerts: this.decided(this.raise(scope)).filter((alert) => alert.status === 'open'),
+      };
+    }),
+  );
+  /** Zone moves across every facility; `movements` is the open facility's. */
+  readonly allMovements = this.movementsState.asReadonly();
+
   // ── Context ────────────────────────────────────────────────────────────────────────────────────
 
   setFacility(id: string): void {

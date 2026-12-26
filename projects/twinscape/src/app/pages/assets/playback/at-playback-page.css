@@ -1,0 +1,94 @@
+@reference "../../../../styles.css";
+
+:host { @apply block min-h-full bg-canvas dark:bg-dark-canvas; }
+
+.pb { @apply flex flex-col gap-5 p-4 sm:p-6; }
+
+/* ── Controls: transport and scrubber on one line, then the window, speed and asset ─────────── */
+.pb-controls { @apply flex flex-col gap-4 p-4; }
+.pb-transport { @apply flex flex-wrap items-center gap-x-3 gap-y-3; }
+
+.pb-play {
+  @apply grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-brand-600 text-lg text-white;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 4px 12px -4px rgb(124 58 237 / 0.5);
+  transition: background-color var(--duration-hover) ease, scale var(--duration-press) var(--ease-out);
+}
+.pb-play ts-icon { translate: 1px 0; }
+@media (hover: hover) and (pointer: fine) {
+  .pb-play:hover { @apply bg-brand-700; }
+}
+.pb-play:active { scale: 0.94; }
+.pb-play:focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+/* Two bars for pause, drawn rather than an icon so they sit optically centred. */
+.pb-pause-glyph { @apply flex gap-[5px]; }
+.pb-pause-glyph i { @apply block h-4 w-[5px] rounded-[1.5px] bg-current; }
+
+.pb-time { @apply flex min-w-[5.5rem] flex-col leading-tight; }
+.pb-time strong {
+  @apply text-xl font-semibold tracking-[-0.01em] text-ink dark:text-white;
+  font-variant-numeric: tabular-nums;
+}
+.pb-time small { @apply text-xs text-muted; font-variant-numeric: tabular-nums; }
+
+/* Scrubber: a native range for input and keyboard, over a drawn track with the trail's events. */
+.pb-scrub { @apply relative h-9 min-w-[12rem] flex-1 basis-full sm:basis-auto; }
+.pb-track {
+  @apply pointer-events-none absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-full bg-line dark:bg-dark-line;
+}
+.pb-fill { @apply absolute inset-y-0 left-0 bg-brand-500/35 dark:bg-brand-400/30; }
+.pb-tick { @apply absolute inset-y-0 w-[2px] -translate-x-1/2 bg-brand-600 dark:bg-brand-300; }
+.pb-tick.audit { @apply bg-warning; }
+
+.pb-range {
+  @apply absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none bg-transparent;
+}
+.pb-range:focus-visible { outline: none; }
+.pb-range::-webkit-slider-runnable-track { @apply h-full bg-transparent; }
+.pb-range::-moz-range-track { @apply bg-transparent; }
+.pb-range::-webkit-slider-thumb {
+  @apply mt-[9px] size-[18px] appearance-none rounded-full border-2 border-white bg-brand-600 dark:border-dark-surface;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  transition: scale var(--duration-press) var(--ease-out);
+}
+.pb-range::-moz-range-thumb {
+  @apply size-[14px] rounded-full border-2 border-white bg-brand-600 dark:border-dark-surface;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
+.pb-range:active::-webkit-slider-thumb { scale: 1.15; }
+.pb-range:focus-visible::-webkit-slider-thumb { @apply outline-2 outline-offset-2 outline-brand-500; }
+.pb-range:focus-visible::-moz-range-thumb { @apply outline-2 outline-offset-2 outline-brand-500; }
+
+.pb-options { @apply flex flex-wrap items-center gap-3 border-t border-line pt-4 dark:border-dark-line; }
+.pb-asset { @apply w-full sm:ml-auto sm:w-72; }
+
+/* ── Map beside the audit trail ───────────────────────────────────────────────────────────── */
+.pb-body { @apply grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]; }
+.pb-map { @apply min-w-0 p-4; }
+
+.pb-trail-card { @apply flex min-w-0 flex-col; }
+@media (min-width: 80rem) {
+  .pb-trail-card { @apply sticky top-4 max-h-[calc(100vh-2rem)]; }
+}
+.pb-trail { @apply relative max-h-[28rem] flex-1 overflow-y-auto px-2 pb-3 xl:max-h-none; }
+
+.pb-event {
+  @apply flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left opacity-55;
+  transition: opacity var(--duration-hover) ease, background-color var(--duration-hover) ease;
+}
+.pb-event.past { @apply opacity-100; }
+.pb-event[data-current] { @apply bg-brand-50 dark:bg-brand-500/10; }
+@media (hover: hover) and (pointer: fine) {
+  .pb-event:hover { @apply bg-canvas opacity-100 dark:bg-white/[0.04]; }
+  .pb-event[data-current]:hover { @apply bg-brand-50 dark:bg-brand-500/15; }
+}
+.pb-event:focus-visible { @apply outline-2 -outline-offset-2 outline-brand-500; }
+.pb-event time {
+  @apply w-10 shrink-0 pt-px text-xs text-muted;
+  font-variant-numeric: tabular-nums;
+}
+.pb-event-icon {
+  @apply grid size-6 shrink-0 place-items-center rounded-lg bg-warning/15 text-[13px] text-warning;
+}
+.pb-event-icon.move { @apply bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300; }
+.pb-event strong { @apply block truncate text-[13px] font-semibold text-ink dark:text-white; }
+.pb-event small { @apply mt-0.5 block text-xs text-muted; overflow-wrap: anywhere; }

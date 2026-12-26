@@ -1,0 +1,33 @@
+@reference "../../../../styles.css";
+
+:host { @apply block min-h-full bg-canvas dark:bg-dark-canvas; }
+
+.dash { @apply flex flex-col gap-5 p-4 sm:p-6; }
+
+/* Five headline figures: two across on phones (the fifth spans the row), then all five in a row. */
+.dash-kpis { @apply grid grid-cols-2 gap-4 lg:grid-cols-5; }
+.dash-kpis > :last-child:nth-child(odd) { @apply col-span-2 lg:col-span-1; }
+
+.dash-row { @apply grid grid-cols-1 gap-4 xl:grid-cols-2; }
+/* The hourly chart needs width for its 24 bars; the status donut needs little. */
+.dash-row-wide { @apply xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]; }
+
+/* ── Facilities, side by side ──────────────────────────────────────────────────────────────── */
+.dash-table-wrap { @apply overflow-x-auto pb-2; }
+.dash-table-wrap .num { @apply text-right tabular-nums; }
+.dash-table-wrap td.warn { @apply text-warning; }
+.dash-table-wrap .danger { @apply font-semibold text-danger; }
+
+.dash-facility {
+  @apply -mx-2 -my-1 flex flex-col items-start rounded-lg px-2 py-1 text-left;
+  transition: background-color var(--duration-hover) ease;
+}
+.dash-facility strong { @apply text-[13px] font-semibold text-ink dark:text-white; }
+.dash-facility small { @apply text-xs font-normal text-muted; }
+@media (hover: hover) and (pointer: fine) {
+  .dash-facility:hover { @apply bg-canvas dark:bg-white/[0.04]; }
+}
+.dash-facility:focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+
+.dash-urgent { @apply ml-1.5 text-xs text-danger; }
+.dash-open { @apply w-px whitespace-nowrap text-right; }

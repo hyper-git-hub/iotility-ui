@@ -14,14 +14,14 @@ const KIND_LABEL = { hospital: 'Hospital', warehouse: 'Warehouse' } as const;
 const SHOWN_ALERTS = 4;
 
 /**
- * The Facility Summary, where opening a facility from the portfolio lands: the same tiles, alerts and
+ * The Facility Overview, where opening a facility from the portfolio lands: the same tiles, alerts and
  * at-a-glance facts as the Building Summary, from the facility's live tracking state.
  */
 @Component({
   selector: 'at-summary-page',
   imports: [AtPageHeader, TsIcon, StatTileComponent, AlarmsCard, GlanceCard],
   template: `
-    <at-page-header title="Facility Summary" [subtitle]="subtitle()">
+    <at-page-header title="Facility Overview" [subtitle]="subtitle()">
       <button header-actions type="button" class="ui-btn ui-btn-primary" (click)="links.go('map')"><ts-icon name="map" />Open Live Map</button>
     </at-page-header>
     <div class="flex flex-col gap-5 p-4 sm:p-6">
