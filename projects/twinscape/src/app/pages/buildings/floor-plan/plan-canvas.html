@@ -1,0 +1,100 @@
+<svg
+  class="surface"
+  role="group"
+  aria-label="Floor plan drawing"
+  [attr.viewBox]="viewBox()"
+  [style.cursor]="cursor()"
+  [class.dropping]="dropping()"
+  [class.on-image]="image()"
+  (pointerdown)="onDown($event)"
+  (pointermove)="onMove($event)"
+  (pointerup)="onUp()"
+  (pointercancel)="onCancel()"
+  (wheel)="onWheel($event)"
+  (dragover)="onDragOver($event)"
+  (dragleave)="dropping.set(false)"
+  (drop)="onDrop($event)"
+>
+  <defs>
+    <pattern id="plan-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path class="grid-line" d="M20 0H0V20" [attr.stroke-width]="px() * 0.6" /></pattern>
+  </defs>
+  <rect class="sheet" [attr.width]="sheet.w" [attr.height]="sheet.h" [attr.stroke-width]="px()" />
+  @if (image(); as scan) {
+    <image [attr.href]="scan.src" [attr.width]="sheet.w" [attr.height]="sheet.h" [attr.opacity]="scan.opacity" preserveAspectRatio="xMidYMid meet" />
+  }
+  <rect class="grid" [attr.width]="sheet.w" [attr.height]="sheet.h" fill="url(#plan-grid)" />
+
+  @for (room of rooms(); track room.id) {
+    <g
+      class="room"
+      role="button"
+      tabindex="0"
+      [class.selected]="room.selected"
+      [class.faulty]="room.faulty"
+      [attr.data-kind]="room.kind"
+      [attr.data-room]="room.id"
+      [attr.aria-label]="room.name"
+      [attr.aria-pressed]="room.selected"
+      (keydown.enter)="selectByKey('room', room.id, $event)"
+      (keydown.space)="selectByKey('room', room.id, $event)"
+    >
+      @if (image()) {
+        <path class="casing" [attr.d]="room.path" />
+      }
+      <path class="wall" [attr.d]="room.path" />
+      @for (line of room.lines; track $index) {
+        <text [attr.x]="line.x" [attr.y]="line.y" [attr.text-anchor]="room.anchor">{{ line.text }}</text>
+      }
+      @if (room.area; as area) {
+        <text class="area" [attr.x]="area.x" [attr.y]="area.y" [attr.text-anchor]="room.anchor">{{ area.text }}</text>
+      }
+    </g>
+  }
+
+  @for (device of devices(); track device.id) {
+    <g
+      class="device"
+      role="button"
+      tabindex="0"
+      [class.selected]="device.selected"
+      [attr.data-device]="device.id"
+      [attr.aria-label]="device.name"
+      [attr.aria-pressed]="device.selected"
+      [attr.transform]="'translate(' + device.x + ' ' + device.y + ')'"
+      (keydown.enter)="selectByKey('device', device.id, $event)"
+      (keydown.space)="selectByKey('device', device.id, $event)"
+    >
+      <title>{{ device.name }}</title>
+      <circle class="pin" [attr.r]="chip / 2" [style.fill]="device.color" />
+      <svg class="glyph" [tsFloorDeviceIcon]="device.type" x="-7.5" y="-7.5" width="15" height="15"></svg>
+    </g>
+  }
+
+  @if (draft(); as shape) {
+    @if (image()) {
+      <rect class="casing" [attr.x]="shape.x" [attr.y]="shape.y" [attr.width]="shape.w" [attr.height]="shape.h" />
+    }
+    <rect class="draft" [attr.x]="shape.x" [attr.y]="shape.y" [attr.width]="shape.w" [attr.height]="shape.h" [attr.stroke-width]="px() * 2" [attr.stroke-dasharray]="px() * 6 + ' ' + px() * 4" />
+  }
+  @for (x of guides().x; track x) {
+    <path class="guide" [attr.d]="'M' + x + ' 0V' + sheet.h" [attr.stroke-width]="px()" />
+  }
+  @for (y of guides().y; track y) {
+    <path class="guide" [attr.d]="'M0 ' + y + 'H' + sheet.w" [attr.stroke-width]="px()" />
+  }
+  @for (handle of handles(); track handle.id) {
+    <!-- A wide invisible ring makes the handle easy to grab with a finger. -->
+    <circle class="handle" [attr.data-handle]="handle.id" [attr.cx]="handle.x" [attr.cy]="handle.y" [attr.r]="px() * 5" [attr.stroke-width]="px() * 14" />
+    <circle class="handle-dot" [class.corner]="handle.kind === 'corner'" [attr.cx]="handle.x" [attr.cy]="handle.y" [attr.r]="px() * (handle.kind === 'wall' ? 4 : 5)" [attr.stroke-width]="px() * 2" />
+  }
+</svg>
+
+<div class="ts-map-zoom" role="group" aria-label="Zoom">
+  <button type="button" class="ts-map-zoom-btn" aria-label="Zoom in" title="Zoom in (or scroll over the plan)" [disabled]="atMax()" (click)="zoomBy(1.25)"><ts-icon name="zoomIn" /></button>
+  <button type="button" class="ts-map-zoom-btn ts-map-zoom-level" [attr.aria-label]="'Zoom ' + zoomLabel() + ', fit the plan'" title="Fit the plan" (click)="fit()">{{ zoomLabel() }}</button>
+  <button type="button" class="ts-map-zoom-btn" aria-label="Zoom out" title="Zoom out" [disabled]="atMin()" (click)="zoomBy(0.8)"><ts-icon name="zoomOut" /></button>
+</div>
+
+@if (scaleBar(); as bar) {
+  <div class="ts-map-scale" aria-hidden="true"><i [style.width.%]="bar.width"></i><span>{{ bar.label }}</span></div>
+}

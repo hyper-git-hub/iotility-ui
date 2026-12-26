@@ -1,4 +1,4 @@
-<ts-page-header title="Devices & Groups" subtitle="Every connected device with its state, latest reading and the controls your role permits.">
+<ts-page-header title="Devices & Groups" wholeSiteOption="grounds" subtitle="Every connected device with its state, latest reading and the controls your role permits.">
   @if (store.canControl()) {
     <button header-actions type="button" class="ui-btn ui-btn-primary" (click)="editing.set(null)"><ts-icon name="plus" />New group</button>
   }
@@ -9,7 +9,7 @@
     <div style="--i: 0"><span class="ui-eyebrow">Devices</span><strong>{{ grouped(counts().total) }}</strong></div>
     <div style="--i: 1"><span class="ui-eyebrow">Online</span><strong class="text-success">{{ grouped(counts().online) }}</strong></div>
     <button type="button" style="--i: 2" class="summary-link" (click)="showOffline()">
-      <span class="ui-eyebrow">Offline</span><strong [class.text-danger]="counts().offline">{{ grouped(counts().offline) }}</strong><ts-icon name="chevron" />
+      <span class="ui-eyebrow">Offline</span><strong [class.text-danger]="counts().offline">{{ grouped(counts().offline) }}<span class="summary-view">View<ts-icon name="chevron" /></span></strong>
     </button>
     <div style="--i: 3"><span class="ui-eyebrow">Lights on</span><strong>{{ grouped(counts().lightsOn) }}<small>/ {{ grouped(counts().lights) }}</small></strong></div>
     <div class="summary-tabs" style="--i: 4">
@@ -111,7 +111,7 @@
               <tr>
                 <td colspan="7">
                   <div class="ui-empty">
-                    <svg viewBox="0 0 24 24"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35" /></svg>
+                    <ts-icon name="search" />
                     <strong>No devices match</strong>
                     <p>Try another location or type, or clear the filters.</p>
                     <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm mt-2" (click)="clear()">Clear filters</button>

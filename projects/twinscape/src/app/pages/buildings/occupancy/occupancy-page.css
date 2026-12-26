@@ -35,7 +35,7 @@
 .chips .ui-chip + .ui-chip { @apply ml-1; }
 .view-in { animation: view-in 260ms var(--ease-out) both; }
 @keyframes view-in { from { opacity: 0; transform: translateY(5px); } }
-.row-btn { @apply text-left font-semibold text-ink no-underline dark:text-white; transition: color 150ms ease; }
+.row-btn { @apply -my-1 py-1 text-left font-semibold text-ink no-underline dark:text-white; transition: color 150ms ease; }
 @media (hover: hover) and (pointer: fine) {
   .row-btn:hover { @apply text-brand-700 dark:text-brand-300; }
 }
@@ -49,7 +49,7 @@ td ts-icon { @apply align-[-2px]; }
 
 .breach-list { @apply flex flex-1 flex-col gap-1 px-2 pb-2; }
 .breach {
-  @apply relative flex items-center gap-3 rounded-xl py-2.5 pl-4 pr-3 no-underline;
+  @apply relative flex w-full items-center gap-3 rounded-xl bg-transparent py-2.5 pl-4 pr-3 text-left no-underline;
   transition: background-color 150ms ease;
 }
 .breach::before { content: ''; @apply absolute bottom-2.5 left-1.5 top-2.5 w-[3px] rounded-full; background: var(--sev); }

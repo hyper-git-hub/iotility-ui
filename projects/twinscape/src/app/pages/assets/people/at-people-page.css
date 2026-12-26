@@ -1,0 +1,8 @@
+@reference "../../../../styles.css";
+
+/* Today's movement: one row per stay, time on the left. */
+.pv-list { @apply m-0 flex list-none flex-col gap-2 p-0; }
+.pv-list li { @apply flex gap-3 text-sm text-ink dark:text-white; }
+.pv-list strong { @apply block font-medium; }
+.pv-list small { @apply block text-[11px] text-muted; }
+.pv-time { @apply w-24 shrink-0 text-xs text-muted; font-variant-numeric: tabular-nums; }

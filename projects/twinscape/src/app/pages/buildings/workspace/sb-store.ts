@@ -29,18 +29,29 @@ import {
   alertsFor,
   auditSeed,
   devicesFor,
+  floorLightGroup,
+  floorLightGroupId,
   floorsFor,
   groupsFor,
   overridesFor,
   roomsFor,
   rulesFor,
   runsFor,
+  siteCode,
   usersSeed,
+  zoneOffset,
 } from './sb.seed';
-import { Camera, camerasFor } from './sb.cameras';
+import { Camera, analyticsCamera, camerasFor } from './sb.cameras';
+import { ADDED_BUILDINGS, BUILDING_EDITS, Building, REMOVED_BUILDINGS } from '../buildings.data';
+import { FloorPlanStore } from './sb-plan-store';
+import { CAMPUSES, Campus, campusCamerasFor, campusOf, campusDevicesFor, campusOfGrounds, campusRoomsFor, groundsCamera, groundsFloor, groundsZone } from './sb.campus';
+import { FloorMapMode } from '../../../shared/ui/floor-map/floor-map';
+import { liveDevice, liveRoom, planOfFloor } from './sb.plan-live';
+import { FloorPlan } from './sb.plans';
+import { CampusFigures, liveGroundsDevices, toFloorMapLevels, toFloorMapSite } from './sb-floor-map';
+
 /** Everything the store starts from: the demo portfolio until real APIs replace it. */
 interface Dataset {
-  sites: BuildingSite[];
   rooms: Room[];
   devices: Device[];
   groups: DeviceGroup[];
@@ -82,12 +93,22 @@ export class SmartBuildingStore {
   private readonly toast = inject(Toaster);
   private readonly intents = new Map<string, (device: Device) => DeviceState>();
   private readonly started = Date.now();
+  private readonly plans = inject(FloorPlanStore);
 
   /** Dev-only stress datasets (`?data=worst|empty`); production always gets the demo seed. */
   private readonly seed = buildDemo(this.started);
 
-  readonly sites: readonly BuildingSite[] = this.seed.sites;
-  readonly floors: Readonly<Record<string, readonly Floor[]>> = Object.fromEntries(SITES.map((site) => [site.slug, floorsFor(site)]));
+  /** Demo sites keep their own floors; the operator's renames and deletions still apply to them. */
+  readonly sites = computed<readonly BuildingSite[]>(() => {
+    const removed = new Set(REMOVED_BUILDINGS());
+    const edits = BUILDING_EDITS();
+    const named = SITES.map((site) => (edits[site.slug] ? { ...site, name: edits[site.slug].name, short: edits[site.slug].name } : site));
+    return [...named, ...ADDED_BUILDINGS().map(siteOf)].filter((site) => !removed.has(site.slug));
+  });
+  /** Every building's floors, and each campus's grounds as its one floor. */
+  readonly floors = computed<Readonly<Record<string, readonly Floor[]>>>(() =>
+    Object.fromEntries([...this.sites().map((site) => [site.slug, floorsFor(site)]), ...CAMPUSES.map((campus) => [campus.id, [groundsFloor(campus)]])]),
+  );
 
   private readonly roomsState = signal<readonly Room[]>(this.seed.rooms);
   private readonly devicesState = signal<readonly Device[]>(this.seed.devices);
@@ -116,24 +137,36 @@ export class SmartBuildingStore {
   // ── Context ────────────────────────────────────────────────────────────────────────────────────
   readonly buildingSlug = signal(SITES[0].slug);
   readonly floorId = signal<string>(`${SITES[0].slug}:L12`);
+  /** The whole campus around the building is shown, no building open (the Building Map only). */
+  readonly wholeSite = signal(false);
+  /** Kept here so the map stays in 3D when the user leaves and comes back. */
+  readonly mapMode = signal<FloorMapMode>('2d');
   readonly period = signal<PeriodId>('today');
   readonly role = signal<Role>('admin');
   readonly userName = readUserName();
 
-  readonly site = computed<BuildingSite>(() => this.sites.find((site) => site.slug === this.buildingSlug()) ?? this.sites[0]);
-  readonly siteFloors = computed(() => this.floors[this.buildingSlug()] ?? []);
+  private readonly building = computed<BuildingSite>(() => this.sites().find((site) => site.slug === this.buildingSlug()) ?? this.sites()[0]);
+  /** The building, or its campus's grounds when they are picked: the grounds keep the building's clock. */
+  readonly site = computed<BuildingSite>(() => {
+    const building = this.building();
+    const campus = this.scopeSlug() === building.slug ? undefined : campusOf(building.slug);
+    return campus ? { ...building, slug: campus.id, name: `${campus.name} grounds`, short: 'Campus grounds', floors: 0, grounds: true } : building;
+  });
+  /** The building, or its campus's grounds when the whole campus is picked: what the building lists show. */
+  readonly scopeSlug = computed(() => (this.wholeSite() ? (campusOf(this.buildingSlug())?.id ?? this.buildingSlug()) : this.buildingSlug()));
+  readonly siteFloors = computed(() => this.floors()[this.scopeSlug()] ?? []);
   readonly floor = computed(() => this.siteFloors().find((floor) => floor.id === this.floorId()) ?? this.siteFloors()[0]);
   readonly canControl = computed(() => this.role() !== 'viewer');
   readonly isAdmin = computed(() => this.role() === 'admin');
 
   // ── Scoped views ───────────────────────────────────────────────────────────────────────────────
-  readonly rooms = computed(() => this.roomsState().filter((room) => room.buildingSlug === this.buildingSlug()));
+  readonly rooms = computed(() => this.roomsState().filter((room) => room.buildingSlug === this.scopeSlug()));
   readonly floorRooms = computed(() => this.rooms().filter((room) => room.floorId === this.floorId()));
-  readonly devices = computed(() => this.devicesState().filter((device) => device.buildingSlug === this.buildingSlug()));
-  readonly groups = computed(() => this.groupsState().filter((group) => group.buildingSlug === this.buildingSlug()));
-  readonly alerts = computed(() => this.alertsState().filter((alert) => alert.buildingSlug === this.buildingSlug()).slice().sort((a, b) => b.createdAt - a.createdAt));
+  readonly devices = computed(() => this.devicesState().filter((device) => device.buildingSlug === this.scopeSlug()));
+  readonly groups = computed(() => this.groupsState().filter((group) => group.buildingSlug === this.scopeSlug()));
+  readonly alerts = computed(() => this.alertsState().filter((alert) => alert.buildingSlug === this.scopeSlug()).slice().sort((a, b) => b.createdAt - a.createdAt));
   readonly openAlerts = computed(() => this.alerts().filter((alert) => alert.status !== 'resolved'));
-  readonly rules = computed(() => this.rulesState().filter((rule) => rule.buildingSlug === this.buildingSlug()));
+  readonly rules = computed(() => this.rulesState().filter((rule) => rule.buildingSlug === this.scopeSlug()));
   readonly ruleRuns = computed(() => {
     const ids = new Set(this.rules().map((rule) => rule.id));
     // Newest first, whatever order runs arrived in.
@@ -141,7 +174,7 @@ export class SmartBuildingStore {
       .filter((run) => ids.has(run.ruleId))
       .sort((a, b) => b.at - a.at);
   });
-  readonly overrides = computed(() => this.overridesState().filter((item) => item.buildingSlug === this.buildingSlug() && item.expiresAt > this.now()));
+  readonly overrides = computed(() => this.overridesState().filter((item) => item.buildingSlug === this.scopeSlug() && item.expiresAt > this.now()));
   readonly audit = computed(() => this.auditState().slice().sort((a, b) => b.at - a.at));
   readonly users = computed(() => this.usersState());
   readonly commandRuns = this.commandRunsState.asReadonly();
@@ -161,7 +194,7 @@ export class SmartBuildingStore {
   readonly cameras = computed<readonly Camera[]>(() => {
     const devices = this.deviceById();
     return this.camerasState()
-      .filter((camera) => camera.buildingSlug === this.buildingSlug())
+      .filter((camera) => camera.buildingSlug === this.scopeSlug())
       .map((camera) => this.withDevice(camera, devices));
   });
 
@@ -169,13 +202,24 @@ export class SmartBuildingStore {
    * Every building at once, live: people per floor, open alerts and where they are, device and camera
    * health. The portfolio reads this, so it never depends on the workspace's selected building.
    */
+  /** The campus around the open building, for every floor map that shows it; null off campus. */
+  readonly mapSite = computed(() => {
+    const figures = new Map<string, CampusFigures>(
+      this.portfolio().map((entry) => [entry.site.slug, { name: entry.site.short, floors: entry.floors.length, levels: toFloorMapLevels(entry.floors), devices: entry.devices, offline: entry.devices - entry.online, alerts: entry.alerts }]),
+    );
+    return toFloorMapSite(this.buildingSlug(), figures, (campus) => {
+      const floorId = groundsFloor(campus).id;
+      return { plan: this.planOf(floorId), devices: liveGroundsDevices(this.devicesOn(floorId)) };
+    }, this.wholeSite());
+  });
+
   readonly portfolio = computed(() => {
     const rooms = this.roomsState();
     const devices = this.devicesState();
     const deviceById = this.deviceById();
     const alerts = this.alertsState().filter((alert) => alert.status !== 'resolved');
     const cameras = this.camerasState();
-    return this.sites.map((site) => {
+    return this.sites().map((site) => {
       const byFloor = new Map<string, { people: number; capacity: number }>();
       for (const room of rooms) {
         if (room.buildingSlug !== site.slug || room.source === 'none' || room.people === null || room.countStatus === 'unavailable') continue;
@@ -187,6 +231,8 @@ export class SmartBuildingStore {
       const siteAlerts = alerts.filter((alert) => alert.buildingSlug === site.slug);
       const alertsByFloor = new Map<string, number>();
       for (const alert of siteAlerts) alertsByFloor.set(alert.floorId, (alertsByFloor.get(alert.floorId) ?? 0) + 1);
+      const urgentByFloor = new Map<string, number>();
+      for (const alert of siteAlerts) if (alert.severity === 'critical' || alert.severity === 'high') urgentByFloor.set(alert.floorId, (urgentByFloor.get(alert.floorId) ?? 0) + 1);
       const siteDevices = devices.filter((device) => device.buildingSlug === site.slug);
       const siteCameras = cameras.filter((camera) => camera.buildingSlug === site.slug).map((camera) => this.withDevice(camera, deviceById));
       let people = 0;
@@ -197,9 +243,9 @@ export class SmartBuildingStore {
       }
       return {
         site,
-        floors: (this.floors[site.slug] ?? []).map((floor) => {
+        floors: (this.floors()[site.slug] ?? []).map((floor) => {
           const entry = byFloor.get(floor.id);
-          return { floor, people: entry?.people ?? 0, share: entry?.capacity ? entry.people / entry.capacity : null, alerts: alertsByFloor.get(floor.id) ?? 0 };
+          return { floor, people: entry?.people ?? 0, share: entry?.capacity ? entry.people / entry.capacity : null, alerts: alertsByFloor.get(floor.id) ?? 0, urgent: urgentByFloor.get(floor.id) ?? 0 };
         }),
         people,
         capacity,
@@ -214,8 +260,13 @@ export class SmartBuildingStore {
   });
 
   readonly roomById = computed(() => new Map(this.roomsState().map((room) => [room.id, room])));
+  /** Every camera by id, campus grounds included, so a feed opens wherever its pin is. */
+  readonly cameraById = computed(() => {
+    const devices = this.deviceById();
+    return new Map(this.camerasState().map((camera) => [camera.id, this.withDevice(camera, devices)]));
+  });
   readonly deviceById = computed(() => new Map(this.devicesState().map((device) => [device.id, device])));
-  readonly floorById = computed(() => new Map(Object.values(this.floors).flat().map((floor) => [floor.id, floor])));
+  readonly floorById = computed(() => new Map(Object.values(this.floors()).flat().map((floor) => [floor.id, floor])));
 
   /** Live building summary: the Overview cards and the sidebar badge read this. */
   readonly summary = computed(() => {
@@ -238,6 +289,7 @@ export class SmartBuildingStore {
   });
 
   constructor() {
+    for (const [floorId, { versions }] of Object.entries(this.plans.records())) if (versions.length) this.applyPlan(floorId, versions[0].plan);
     this.restore();
     const destroyRef = inject(DestroyRef);
     const clock = setInterval(() => {
@@ -253,16 +305,25 @@ export class SmartBuildingStore {
 
   // ── Context actions ────────────────────────────────────────────────────────────────────────────
   setBuilding(slug: string): void {
-    if (!SITES.some((site) => site.slug === slug) || slug === this.buildingSlug()) return;
+    this.wholeSite.set(false);
+    const site = this.sites().find((entry) => entry.slug === slug);
+    if (!site || slug === this.buildingSlug()) return;
     this.buildingSlug.set(slug);
-    const floors = this.floors[slug];
-    this.floorId.set(floors[Math.min(5, floors.length - 1)].id);
+    const floors = this.floors()[slug];
+    this.floorId.set(floors[site.commissioning ? 0 : Math.min(5, floors.length - 1)].id);
     this.persist();
   }
 
   setFloor(floorId: string): void {
     const floor = this.floorById().get(floorId);
     if (!floor) return;
+    // The grounds belong to the campus, not a building: they open as the whole campus.
+    const campus = campusOfGrounds(floorId);
+    if (campus) {
+      if (campusOf(this.buildingSlug())?.id !== campus.id) this.setBuilding(campus.buildings[0].slug);
+      return this.wholeSite.set(true);
+    }
+    this.wholeSite.set(false);
     if (floor.buildingSlug !== this.buildingSlug()) this.buildingSlug.set(floor.buildingSlug);
     this.floorId.set(floorId);
     this.persist();
@@ -281,6 +342,17 @@ export class SmartBuildingStore {
     } catch {
       /* ignore */
     }
+  }
+
+  /** The live devices on any floor, a campus's grounds included. */
+  devicesOn(floorId: string): Device[] {
+    return this.devicesState().filter((device) => device.floorId === floorId);
+  }
+
+  /** The camera that streams for a device, on any building or campus. */
+  cameraOfDevice(deviceId: string): Camera | undefined {
+    for (const camera of this.cameraById().values()) if (camera.deviceId === deviceId) return camera;
+    return undefined;
   }
 
   floorLabel(floorId: string): string {
@@ -587,6 +659,97 @@ export class SmartBuildingStore {
     else this.toast.warning('Recording stopped', `${camera.name} is live only until recording is turned back on.`);
   }
 
+  // ── Floor plans ────────────────────────────────────────────────────────────────────────────────
+  /** The floor as it is live now, in the form the editor works on. */
+  planOf(floorId: string): FloorPlan {
+    return planOfFloor(
+      this.roomsState().filter((room) => room.floorId === floorId),
+      this.devicesOn(floorId),
+    );
+  }
+
+  /** Makes a plan live on every page. The plan it replaces stays available as an earlier version. */
+  publishPlan(floorId: string, plan: FloorPlan): boolean {
+    const floor = this.floorById().get(floorId);
+    if (!floor || !this.isAdmin()) return false;
+    const before = this.planOf(floorId);
+    this.applyPlan(floorId, plan);
+    this.plans.addVersion(floorId, plan, this.userName, before.rooms.length ? before : undefined);
+    this.log('settings', 'Published floor plan', `${this.site().name}, ${floor.label}`, `${plan.rooms.length} rooms · ${plan.devices.length} devices`);
+    return true;
+  }
+
+  private applyPlan(floorId: string, plan: FloorPlan): void {
+    const floor = this.floorById().get(floorId);
+    if (!floor) return;
+    const now = Date.now();
+    const known = this.deviceById();
+    const devices = plan.devices.map((device) => liveDevice(device, floor, known.get(device.id), now));
+    const rooms = plan.rooms.map((room) => liveRoom(room, floor, plan.devices, this.roomById().get(room.id), now));
+    this.roomsState.update((list) => [...list.filter((room) => room.floorId !== floorId), ...rooms]);
+    this.devicesState.update((list) => [...list.filter((device) => device.floorId !== floorId), ...devices]);
+    this.dropStaleReferences();
+    this.syncLightGroup(floor, devices);
+    const campus = campusOfGrounds(floorId);
+    if (campus) this.syncGroundsCameras(campus, plan, devices, now);
+    else this.syncAnalyticsCameras(floor, rooms, devices, now);
+  }
+
+  /** Outdoor cameras keep their feed; a camera newly placed on the grounds gets one. */
+  private syncGroundsCameras(campus: Campus, plan: FloorPlan, devices: readonly Device[], now: number): void {
+    const floorId = groundsFloor(campus).id;
+    const current = new Map(this.camerasState().flatMap((camera) => (camera.deviceId ? [[camera.deviceId, camera] as const] : [])));
+    const cameras = devices
+      .filter((device) => device.type === 'occupancy-camera')
+      .map((device) => {
+        const zone = groundsZone(plan.rooms, device.roomId) ?? campus.name;
+        const known = current.get(device.id);
+        return known ? { ...known, name: device.name, zone } : groundsCamera(campus, device, zone, `${device.id}-CAM`, now);
+      });
+    this.camerasState.update((list) => [...list.filter((camera) => camera.floorId !== floorId), ...cameras]);
+  }
+
+  /** Groups, overrides, alerts and cameras must not point at rooms or devices a new plan removed. */
+  private dropStaleReferences(): void {
+    const rooms = this.roomById();
+    const devices = this.deviceById();
+    this.groupsState.update((list) => list.map((group) => (group.deviceIds.every((id) => devices.has(id)) ? group : { ...group, deviceIds: group.deviceIds.filter((id) => devices.has(id)) })));
+    this.overridesState.update((list) => list.filter((item) => !item.roomId || rooms.has(item.roomId)));
+    this.alertsState.update((list) =>
+      list.map((alert) => {
+        const roomId = alert.roomId && rooms.has(alert.roomId) ? alert.roomId : null;
+        const deviceId = alert.deviceId && devices.has(alert.deviceId) ? alert.deviceId : null;
+        return roomId === alert.roomId && deviceId === alert.deviceId ? alert : { ...alert, roomId, deviceId };
+      }),
+    );
+    this.camerasState.update((list) =>
+      list.filter((camera) => !camera.deviceId || devices.has(camera.deviceId)).map((camera) => (camera.roomId && !rooms.has(camera.roomId) ? { ...camera, roomId: null } : camera)),
+    );
+  }
+
+  /** New lights join the floor's lighting group, which is made for floors that had none. */
+  private syncLightGroup(floor: Floor, devices: readonly Device[]): void {
+    const id = floorLightGroupId(floor);
+    const lights = devices.filter((device) => device.groupIds.includes(id)).map((device) => device.id);
+    if (!lights.length) return;
+    this.groupsState.update((list) =>
+      list.some((group) => group.id === id)
+        ? list.map((group) => (group.id === id ? { ...group, deviceIds: [...new Set([...group.deviceIds, ...lights])] } : group))
+        : [...list, floorLightGroup(floor, lights)],
+    );
+  }
+
+  private syncAnalyticsCameras(floor: Floor, rooms: readonly Room[], devices: readonly Device[], now: number): void {
+    const current = new Map(this.camerasState().flatMap((camera) => (camera.deviceId ? [[camera.deviceId, camera.id] as const] : [])));
+    const cameras = devices.flatMap((device) => {
+      const room = device.type === 'occupancy-camera' ? rooms.find((entry) => entry.id === device.roomId) : undefined;
+      return room ? [analyticsCamera(current.get(device.id) ?? `${device.id}-CAM`, floor, room, device, now)] : [];
+    });
+    const placed = new Set(cameras.map((camera) => camera.deviceId));
+    const kept = this.camerasState().filter((camera) => camera.floorId !== floor.id || !camera.deviceId);
+    if (placed.size || kept.length !== this.camerasState().length) this.camerasState.set([...kept, ...cameras]);
+  }
+
   // ── Simulation ─────────────────────────────────────────────────────────────────────────────────
   /** People drift a little every few seconds; a few rooms empty out or fill up, which drives the rules. */
   private simulate(): void {
@@ -671,7 +834,7 @@ export class SmartBuildingStore {
       if (room.people === null || room.capacity === 0 || room.people < room.capacity * 1.15 || room.people <= room.capacity || open.has(room.id)) continue;
       if (room.kind === 'corridor' || room.kind === 'core') continue;
       const alert: Alert = {
-        id: `${room.buildingSlug === 'nakheel-a' ? 'NMT' : 'RAR'}-AL-${String(Date.now()).slice(-5)}`,
+        id: `${siteCode(this.site())}-AL-${String(Date.now()).slice(-5)}`,
         severity: 'medium',
         category: 'occupancy',
         title: `Over capacity — ${room.name}`,
@@ -722,7 +885,7 @@ export class SmartBuildingStore {
   private restore(): void {
     try {
       const saved = JSON.parse(sessionStorage.getItem(CONTEXT_KEY) || '{}') as { building?: string; floor?: string; period?: PeriodId };
-      if (saved.building && SITES.some((site) => site.slug === saved.building)) this.buildingSlug.set(saved.building);
+      if (saved.building && this.sites().some((site) => site.slug === saved.building)) this.buildingSlug.set(saved.building);
       if (saved.floor && this.floorById().get(saved.floor)?.buildingSlug === this.buildingSlug()) this.floorId.set(saved.floor);
       if (saved.period) this.period.set(saved.period);
       const role = sessionStorage.getItem(ROLE_KEY) as Role | null;
@@ -731,6 +894,12 @@ export class SmartBuildingStore {
       /* ignore */
     }
   }
+}
+
+/** A building from the Add building form; its ground floor counts as one of its floors. */
+function siteOf(building: Building): BuildingSite {
+  const timeZone = building.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return { slug: building.slug, name: building.name, short: building.name, floors: building.floors - 1, timeZone, zoneLabel: zoneOffset(timeZone), commissioning: true, residential: building.type === 'residential' };
 }
 
 function readUserName(): string {
@@ -748,13 +917,14 @@ function buildDemo(now: number): Dataset {
   const rooms = SITES.flatMap((site) => roomsFor(site, floors[site.slug], now));
   const bySite = <T extends { buildingSlug: string }>(list: readonly T[], slug: string) => list.filter((item) => item.buildingSlug === slug);
   const devices = SITES.flatMap((site) => devicesFor(site, floors[site.slug], bySite(rooms, site.slug), now));
+  const outdoor = CAMPUSES.flatMap((campus) => campusDevicesFor(campus, now));
+  const grounds = CAMPUSES.flatMap((campus) => campusRoomsFor(campus, now));
   const groups = SITES.flatMap((site) => groupsFor(site, floors[site.slug], bySite(devices, site.slug), bySite(rooms, site.slug)));
   const alerts = SITES.flatMap((site) => alertsFor(site, floors[site.slug], bySite(rooms, site.slug), bySite(devices, site.slug), now));
   const rules = SITES.flatMap((site) => rulesFor(site, floors[site.slug], bySite(rooms, site.slug), now));
   return {
-    sites: [...SITES],
-    rooms,
-    devices,
+    rooms: [...rooms, ...grounds],
+    devices: [...devices, ...outdoor],
     groups,
     alerts,
     rules,
@@ -762,6 +932,9 @@ function buildDemo(now: number): Dataset {
     overrides: overridesFor(rooms, now),
     audit: auditSeed(now),
     users: usersSeed(now),
-    cameras: SITES.flatMap((site) => camerasFor(site, floors[site.slug], bySite(rooms, site.slug), bySite(devices, site.slug), now)),
+    cameras: [
+      ...SITES.flatMap((site) => camerasFor(site, floors[site.slug], bySite(rooms, site.slug), bySite(devices, site.slug), now)),
+      ...CAMPUSES.flatMap((campus) => campusCamerasFor(campus, now)),
+    ],
   };
 }

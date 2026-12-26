@@ -1,0 +1,113 @@
+<at-page-header title="People & Staff" [subtitle]="hospital() ? 'Patient wristbands and staff RFID badges on the floor. Patients outside their safe area raise an alert at once.' : 'Staff RFID badges, read at each doorway reader as people move between zones.'">
+  @if (store.canManage()) {
+    <button header-actions type="button" class="ui-btn ui-btn-primary" (click)="issuing.set(true)"><ts-icon name="plus" />Issue badge</button>
+  }
+</at-page-header>
+
+<div class="ui-page">
+  <section class="at-summary" aria-label="People summary">
+    @if (hospital()) {
+      <div><span class="ui-eyebrow">Patients tagged</span><strong>{{ grouped(figures().patients) }}</strong></div>
+    }
+    <div><span class="ui-eyebrow">Staff on shift</span><strong>{{ grouped(figures().staff) }}</strong></div>
+    <div><span class="ui-eyebrow">In restricted areas</span><strong [class.text-danger]="figures().restricted">{{ grouped(figures().restricted) }}</strong></div>
+    @if (hospital()) {
+      <div><span class="ui-eyebrow">Outside safe area</span><strong [class.text-danger]="figures().outside">{{ grouped(figures().outside) }}</strong></div>
+      <div><span class="ui-eyebrow">Band battery low</span><strong [class.text-warning]="figures().lowBand">{{ grouped(figures().lowBand) }}</strong></div>
+      <div class="at-summary-end"><ui-segmented label="Who" size="sm" [options]="roleOptions" [value]="role()" (valueChange)="setRole($event)" /></div>
+    }
+  </section>
+
+  <section class="ui-card at-card">
+    <div class="at-table-wrap">
+      <table class="ts-table">
+        <thead><tr><th>Name</th><th>Role</th><th>Now in</th><th>{{ hospital() ? 'Allowed / usual zones' : 'Usual zones' }}</th><th>Last read</th><th class="text-right">Tag</th></tr></thead>
+        <tbody>
+          @for (person of rows(); track person.id) {
+            <tr [class.selected]="openId() === person.id">
+              <td>
+                <button type="button" class="row-btn asset-cell" (click)="open(person.id)">
+                  <span class="asset-icon" [class.critical]="hasAlert(person)"><ts-icon name="user" /></span>
+                  <span class="min-w-0"><span class="asset-name block">{{ person.name }}</span><span class="asset-sub block font-mono">{{ person.tagId }}</span></span>
+                </button>
+              </td>
+              <td class="nowrap"><span class="ui-chip" [attr.data-tone]="person.role === 'patient' ? 'brand' : 'info'">{{ person.role === 'patient' ? 'Patient' : 'Staff' }}</span><small class="block text-[11px] text-muted">{{ person.detail }}</small></td>
+              <td class="nowrap" [class.text-danger]="outside(person) || hasAlert(person)">
+                {{ store.zoneName(person.zoneId) }}
+                @if (outside(person)) { <small class="block text-[11px]">Outside safe area</small> }
+                @else if (person.readerId) { <small class="block text-[11px] text-muted">via {{ readerName(person.readerId) }}</small> }
+              </td>
+              <td class="muted max-w-[14rem]">{{ zonesOf(person) }}</td>
+              <td class="nowrap muted">{{ ago(person.lastSeenAt, store.now()) }}</td>
+              <td class="num text-right nowrap" [class.text-danger]="lowBattery(person)">{{ person.battery === null ? 'RFID badge' : person.battery + '%' }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6"><div class="ui-empty"><strong>No one tagged</strong><p>Issue a wristband or badge to see people here.</p></div></td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<ui-drawer [open]="!!person()" label="Person details" width="26rem" (closed)="open(null)">
+  @if (person(); as p) {
+    <div drawer-header class="dr-head">
+      <span class="asset-icon" [class.critical]="!!personAlert()"><ts-icon name="user" /></span>
+      <div class="min-w-0">
+        <p class="ui-eyebrow">{{ p.role === 'patient' ? 'Patient' : 'Staff' }} · <span class="font-mono">{{ p.tagId }}</span></p>
+        <h2 class="dr-title">{{ p.name }}</h2>
+      </div>
+    </div>
+  }
+  @if (person(); as p) {
+    <div class="dr-body">
+      @if (personAlert(); as alert) {
+        <button type="button" class="dr-alert ts-sev text-left" [attr.data-severity]="alert.severity" (click)="links.go('alerts', { alert: alert.id })">
+          <ts-icon name="bell" />
+          <span class="min-w-0 flex-1"><strong>{{ alert.title }}</strong><small>{{ alert.detail }}</small></span>
+        </button>
+      }
+      <dl class="ui-facts">
+        <div><dt>Now in</dt><dd>{{ store.zoneName(p.zoneId) }}<small>{{ p.readerId ? 'read by ' + readerName(p.readerId) + ' · ' : 'seen ' }}{{ ago(p.lastSeenAt, store.now()) }}</small></dd></div>
+        <div><dt>{{ p.role === 'patient' ? 'Ward / condition' : 'Role' }}</dt><dd>{{ p.detail }}</dd></div>
+        <div><dt>{{ p.role === 'patient' ? 'Safe area' : 'Usual zones' }}</dt><dd>{{ zonesOf(p) }}</dd></div>
+        @if (p.contact) { <div><dt>Contact</dt><dd>{{ p.contact }}</dd></div> }
+        <div><dt>Tag</dt><dd [class.text-danger]="lowBattery(p)">{{ p.battery === null ? 'Passive RFID badge' : 'UWB wristband · ' + p.battery + '%' }}</dd></div>
+      </dl>
+
+      @if (p.tech === 'rfid') {
+        <h3 class="ui-eyebrow mt-5 mb-2">Today's movement</h3>
+        <ol class="pv-list">
+          @for (visit of visits(); track visit.id) {
+            <li>
+              <span class="pv-time">{{ time(visit.enteredAt) }}–{{ visit.leftAt ? time(visit.leftAt) : 'now' }}</span>
+              <span class="min-w-0"><strong>{{ store.zoneName(visit.zoneId) }}</strong><small>{{ visit.readerId ? readerName(visit.readerId) : 'No reader in this zone' }} · {{ stay(visit) }}</small></span>
+            </li>
+          } @empty {
+            <li class="text-muted">No reads today.</li>
+          }
+        </ol>
+      }
+    </div>
+  }
+  @if (person(); as p) {
+    <div drawer-footer class="dr-foot">
+      @if (p.tech === 'rfid' && store.canManage()) {
+        <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm text-danger" (click)="returning.set(p)"><ts-icon name="trash" />Return badge</button>
+      }
+      <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="links.go('map', { zone: p.zoneId })"><ts-icon name="map" />Show on map</button>
+    </div>
+  }
+</ui-drawer>
+
+<at-badge-editor [open]="issuing()" (closed)="issuing.set(false)" (issued)="onIssued($event)" />
+
+<ui-modal [open]="!!returning()" size="sm" labelledBy="badge-return" (closed)="returning.set(null)">
+  <div modal-header><h2 id="badge-return" class="ad-title">Return {{ returning()?.name }}’s badge?</h2></div>
+  <p class="ad-text">They stop being tracked and today's movement is cleared. The tag can then be issued again.</p>
+  <div modal-footer class="ad-foot">
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="returning.set(null)">Cancel</button>
+    <button type="button" class="ui-btn ui-btn-danger" (click)="returnBadge()">Return badge</button>
+  </div>
+</ui-modal>

@@ -50,11 +50,11 @@
   @if (alerts().length) {
     <section class="rp-section">
       @for (alert of alerts(); track alert.id) {
-        <a class="rp-alert ts-sev" [attr.data-severity]="alert.severity" [routerLink]="links.to('alerts')" [queryParams]="{ alert: alert.id }">
+        <button type="button" class="rp-alert ts-sev" [attr.data-severity]="alert.severity" (click)="openAlert.emit(alert.id)">
           <ts-icon name="bell" />
           <span class="min-w-0 flex-1"><strong>{{ alert.title }}</strong><small>{{ severityLabel[alert.severity] }} · {{ ago(alert.createdAt, store.now()) }}</small></span>
           <ts-icon name="chevron" />
-        </a>
+        </button>
       }
     </section>
   }
@@ -62,12 +62,12 @@
   @if (cameras().length) {
     <section class="rp-section rp-cams">
       @for (camera of cameras(); track camera.id) {
-        <a class="ui-btn ui-btn-secondary ui-btn-sm" [routerLink]="links.to('cameras')" [queryParams]="{ camera: camera.id }">
+        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="openCamera.emit(camera.id)">
           <ts-icon name="camera" /><span class="truncate">{{ cameras().length > 1 ? camera.name : 'View live camera' }}</span>
           @if (camera.status === 'offline') {
             <span class="text-danger">· offline</span>
           }
-        </a>
+        </button>
       }
     </section>
   }
@@ -120,7 +120,7 @@
         }
       </header>
       <div class="rp-stepper" [class.locked]="!store.canControl()">
-        <button type="button" class="ui-icon-btn" aria-label="Lower setpoint" [disabled]="!store.canControl()" (click)="stepSetpoint(-0.5)"><svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg></button>
+        <button type="button" class="ui-icon-btn" aria-label="Lower setpoint" [disabled]="!store.canControl()" (click)="stepSetpoint(-0.5)"><ts-icon name="minus" /></button>
         <output aria-live="polite"><strong>{{ shownSetpoint().toFixed(1) }}</strong>°C setpoint</output>
         <button type="button" class="ui-icon-btn" aria-label="Raise setpoint" [disabled]="!store.canControl()" (click)="stepSetpoint(0.5)"><ts-icon name="plus" /></button>
       </div>
@@ -131,7 +131,7 @@
   @if (room().automation) {
     <section class="rp-section">
       <header class="rp-section-head"><h3>Automation</h3>
-        <a class="ui-btn ui-btn-ghost ui-btn-sm" [routerLink]="links.to('automations')" [queryParams]="{ room: room().id, new: '1' }"><ts-icon name="plus" />Automate room</a>
+        <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="automate.emit()"><ts-icon name="plus" />Automate room</button>
       </header>
       @if (override(); as item) {
         <div class="rp-auto" data-state="override">

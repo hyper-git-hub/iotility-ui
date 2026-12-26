@@ -1,0 +1,80 @@
+<ui-modal [open]="asset() !== undefined" size="lg" labelledBy="at-editor-title" (closed)="closed.emit()">
+  <div modal-header>
+    <p class="ui-eyebrow">{{ editing() ? 'Edit asset' : 'Register asset' }} · {{ store.facility().short }}</p>
+    <h2 id="at-editor-title" class="ad-title">{{ name() || (editing() ? 'Untitled asset' : 'New asset') }}</h2>
+  </div>
+
+  <form class="ad-form" novalidate (submit)="$event.preventDefault(); save()">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <label class="ui-field">
+        <span>Asset name <b>*</b></span>
+        <input class="ui-control" [class.invalid]="error('name')" [value]="name()" (input)="name.set(value($event))" placeholder="e.g. Infusion Pump 13" maxlength="60" />
+        @if (error('name')) { <small class="ui-error" role="alert">{{ error('name') }}</small> }
+      </label>
+      <label class="ui-field">
+        <span>Category</span>
+        <select class="ui-control" [value]="category()" (change)="category.set(value($event))">
+          @for (entry of categoryList(); track entry[0]) { <option [value]="entry[0]">{{ entry[1].label }}</option> }
+        </select>
+      </label>
+      <label class="ui-field">
+        <span>Tag ID <b>*</b></span>
+        <input class="ui-control font-mono" [class.invalid]="error('tag')" [value]="tagId()" (input)="tagId.set(value($event))" placeholder="Printed on the tag" maxlength="32" />
+        @if (error('tag')) { <small class="ui-error" role="alert">{{ error('tag') }}</small> }
+      </label>
+      <label class="ui-field">
+        <span>Tracking technology</span>
+        <select class="ui-control" [value]="tech()" (change)="tech.set($any(value($event)))">
+          @for (entry of techs; track entry[0]) { <option [value]="entry[0]">{{ entry[1].label }} · {{ entry[1].accuracy }}</option> }
+        </select>
+      </label>
+      <label class="ui-field">
+        <span>Zone <b>*</b></span>
+        <select class="ui-control" [class.invalid]="error('zone')" [value]="zoneId()" (change)="zoneId.set(value($event))">
+          <option value="">Choose…</option>
+          @for (zone of store.zones(); track zone.id) { <option [value]="zone.id">{{ zone.name }}</option> }
+        </select>
+        @if (error('zone')) { <small class="ui-error" role="alert">{{ error('zone') }}</small> }
+      </label>
+      <label class="ui-field">
+        <span>{{ store.kind() === 'hospital' ? 'Department' : 'Team' }}</span>
+        <input class="ui-control" [value]="owner()" (input)="owner.set(value($event))" [placeholder]="store.kind() === 'hospital' ? 'e.g. Critical Care' : 'e.g. Inbound'" maxlength="40" />
+      </label>
+      <label class="ui-field">
+        <span>Manufacturer</span>
+        <input class="ui-control" [value]="maker()" (input)="maker.set(value($event))" maxlength="40" />
+      </label>
+      <label class="ui-field">
+        <span>Model</span>
+        <input class="ui-control" [value]="model()" (input)="model.set(value($event))" maxlength="40" />
+      </label>
+      <label class="ui-field">
+        <span>Serial number</span>
+        <input class="ui-control font-mono" [value]="serial()" (input)="serial.set(value($event))" maxlength="40" />
+      </label>
+      <label class="ui-field">
+        <span>Purchase date</span>
+        <input class="ui-control" type="date" [value]="purchased()" (input)="purchased.set(value($event))" />
+      </label>
+      <label class="ui-field">
+        <span>Warranty end date</span>
+        <input class="ui-control" type="date" [class.invalid]="error('warranty')" [value]="warranty()" (input)="warranty.set(value($event))" />
+        @if (error('warranty')) { <small class="ui-error" role="alert">{{ error('warranty') }}</small> }
+      </label>
+      <label class="ui-field">
+        <span>Service interval (days)</span>
+        <input class="ui-control" type="number" min="7" [class.invalid]="error('service')" [value]="serviceDays()" (input)="serviceDays.set(value($event))" placeholder="No planned service" />
+        @if (error('service')) { <small class="ui-error" role="alert">{{ error('service') }}</small> }
+      </label>
+      <label class="ad-check">
+        <input type="checkbox" class="ui-checkbox" [checked]="critical()" (change)="critical.set(!critical())" />
+        <span><strong>Critical equipment</strong><small>Raises its alerts one level higher</small></span>
+      </label>
+    </div>
+  </form>
+
+  <div modal-footer class="ad-foot">
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="closed.emit()">Cancel</button>
+    <button type="button" class="ui-btn ui-btn-primary" [disabled]="!store.canManage() || (submitted() && invalid())" (click)="save()">{{ editing() ? 'Save' : 'Register' }}</button>
+  </div>
+</ui-modal>

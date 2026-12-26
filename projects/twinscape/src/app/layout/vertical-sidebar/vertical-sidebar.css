@@ -55,13 +55,8 @@
     transform var(--sidebar-motion),
     color 160ms ease;
 }
-.brand-toggle svg {
+.brand-toggle ts-icon {
   @apply size-4;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
   transition: transform var(--sidebar-motion);
 }
 .vertical-sidebar.collapsed .brand {
@@ -85,7 +80,7 @@
   @apply ml-0 shrink-0;
   transform: none;
 }
-.vertical-sidebar.collapsed .brand-toggle svg {
+.vertical-sidebar.collapsed .brand-toggle ts-icon {
   transform: rotate(180deg);
 }
 
@@ -149,11 +144,6 @@ nav .nav-item.active:hover {
 }
 .nav-icon {
   @apply size-[18px] shrink-0;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.6;
   transition: transform 0.3s var(--ease-out);
 }
 .nav-label {
@@ -217,11 +207,6 @@ nav em {
 }
 .footer-icon {
   @apply size-4 shrink-0;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.6;
 }
 .footer-label {
   @apply min-w-0 truncate;

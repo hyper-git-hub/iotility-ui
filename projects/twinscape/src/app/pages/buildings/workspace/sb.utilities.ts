@@ -1,25 +1,26 @@
+import { IconName } from '../../../shared/ui/icons';
 import { PeriodId, UsagePoint, Utility } from './sb.model';
 import { BuildingSite, dayCurve, localHour, seeded } from './sb.seed';
 
 /** Units, colours and copy for the three metered utilities; used by every chart and card. */
-export const UTILITY_META: Record<Utility, { label: string; unit: string; color: string; icon: string }> = {
+export const UTILITY_META: Record<Utility, { label: string; unit: string; color: string; icon: IconName }> = {
   electricity: {
     label: 'Electricity',
     unit: 'kWh',
     color: '#f59e0b',
-    icon: 'M13 2 4 14h7l-1 8 9-12h-7z',
+    icon: 'bolt',
   },
   water: {
     label: 'Water',
     unit: 'm³',
     color: '#0ea5e9',
-    icon: 'M12 2.7s6 6.3 6 11.3a6 6 0 0 1-12 0c0-5 6-11.3 6-11.3z',
+    icon: 'drop',
   },
   gas: {
     label: 'Gas',
     unit: 'm³',
     color: '#6366f1',
-    icon: 'M12 22a7 7 0 0 0 7-7c0-4-3-6.5-4-10-2 2-2.5 4-2.5 5.5C11 9 9.5 7.5 9 6c-2 2.5-4 5.5-4 9a7 7 0 0 0 7 7z',
+    icon: 'flame',
   },
 };
 
@@ -31,7 +32,11 @@ export const PERIODS: readonly { id: PeriodId; label: string; long: string }[] =
 ];
 
 /** Daily base load per utility and building (kWh / m³), scaled by building size. */
+/** A day's use on a campus's grounds: the substation feeding street lights and pumps, and irrigation. */
+const GROUNDS_DAILY: Readonly<Record<Utility, number>> = { electricity: 2400, water: 21, gas: 0 };
+
 function base(site: BuildingSite, utility: Utility): number {
+  if (site.grounds) return GROUNDS_DAILY[utility];
   const scale = site.floors / 35;
   return utility === 'electricity' ? 9200 * scale + 600 : utility === 'water' ? 48 * scale + 4 : 26 * scale + 6;
 }
@@ -42,8 +47,10 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  * A utility's series for the period. Some points come back `null`: those are gaps in the meter
  * readings, which the reports must flag rather than draw as zero.
  * `share` narrows the series to part of the building (a floor band) when metering allows it.
+ * A building that has only just been added has no readings at all.
  */
 export function usageSeries(site: BuildingSite, utility: Utility, period: PeriodId, share = 1, now = Date.now()): UsagePoint[] {
+  if (site.commissioning || base(site, utility) === 0) return [];
   const rand = seeded(`usage:${site.slug}:${utility}:${period}:${share.toFixed(3)}`);
   const daily = base(site, utility) * share;
   const points: UsagePoint[] = [];
@@ -87,7 +94,7 @@ function round(value: number, utility: Utility): number {
 
 /** Floor bands the main meters can break down (water is only metered for the whole building). */
 export function meteredBands(site: BuildingSite, utility: Utility): { label: string; share: number }[] {
-  if (utility === 'water') return [];
+  if (utility === 'water' || site.commissioning || site.grounds) return [];
   if (utility === 'gas') return [
     { label: 'Ground kitchen', share: 0.78 },
     { label: 'Plant room', share: 0.22 },

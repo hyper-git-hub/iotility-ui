@@ -8,26 +8,13 @@
     <span class="card-icon" aria-hidden="true">
       @switch (vertical().icon) {
         @case ('building') {
-          <svg viewBox="0 0 24 24">
-            <path d="M4 21V6a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15" />
-            <path d="M13 10h5a1 1 0 0 1 1 1v10" />
-            <path d="M2 21h20" />
-            <path d="M7 9h2M7 13h2M7 17h2M16 14h1M16 17h1" />
-          </svg>
+          <ts-icon name="building" />
         }
         @case ('city') {
-          <svg viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M3 12h18" />
-            <path d="M12 3a13 13 0 0 1 0 18 13 13 0 0 1 0-18Z" />
-          </svg>
+          <ts-icon name="globe" />
         }
         @case ('asset') {
-          <svg viewBox="0 0 24 24">
-            <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" />
-            <path d="M4 7.5 12 12l8-4.5" />
-            <path d="M12 12v9" />
-          </svg>
+          <ts-icon name="cube" />
         }
       }
     </span>
@@ -51,10 +38,7 @@
   <ul class="card-features">
     @for (feature of vertical().features; track feature) {
       <li>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <path d="m8.5 12 2.5 2.5 4.5-5" />
-        </svg>
+        <ts-icon name="checkCircle" />
         <span>{{ feature }}</span>
       </li>
     }
@@ -77,10 +61,7 @@
   >
     {{ vertical().cta }}
     @if (openable()) {
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M5 12h14" />
-        <path d="m13 6 6 6-6 6" />
-      </svg>
+      <ts-icon name="arrow" />
     }
   </button>
 </article>

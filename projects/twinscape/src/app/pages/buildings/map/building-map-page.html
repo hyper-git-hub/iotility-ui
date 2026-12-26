@@ -1,11 +1,33 @@
-<ts-page-header title="Building Map" subtitle="Pick a floor, read it through a layer, and select a room to see and control what is in it." [showFloor]="true" />
+<ts-page-header title="Building Map" subtitle="Pick a floor, read it through a layer, and select a room to see and control what is in it." [showFloor]="true" wholeSiteOption="campus" />
 
-<div class="ui-page map-page" [class.has-room]="!!selected() && wide()">
+<div class="ui-page map-page" [class.has-dock]="!!docked()">
   <!-- Elevation rail: floors stacked as the building stands, each showing its live load. -->
+  @if (whole()) {
+  <nav class="ui-card rail" aria-label="Buildings">
+    <header class="rail-head">
+      <p class="ui-eyebrow">{{ site()!.name }}</p>
+      <p class="rail-sub">{{ count(campusBuildings().length, 'building') }}</p>
+    </header>
+    <ol class="rail-list">
+      @for (building of campusBuildings(); track building.slug) {
+        <li>
+          <button type="button" class="rail-floor" [title]="building.name + ' · ' + count(building.devices, 'device')" (click)="store.setBuilding(building.slug)">
+            <span class="rail-tag">{{ building.code }}</span>
+            <span class="rail-load" aria-hidden="true"><i [style.transform]="'scaleX(' + building.share + ')'"></i></span>
+            <span class="rail-count" [title]="building.people.toLocaleString() + ' people'">{{ compact(building.people) }}</span>
+            @if (building.alerts) {
+              <span class="rail-alert" [attr.aria-label]="building.alerts + ' open alerts'"></span>
+            }
+          </button>
+        </li>
+      }
+    </ol>
+  </nav>
+  } @else {
   <nav class="ui-card rail" aria-label="Floors">
     <header class="rail-head">
       <p class="ui-eyebrow">{{ store.site().short }}</p>
-      <p class="rail-sub">{{ floors().length }} floors</p>
+      <p class="rail-sub">{{ count(floors().length, 'floor') }}</p>
     </header>
     <ol class="rail-list" (keydown)="rail($event)">
       @for (floor of floors(); track floor.id) {
@@ -30,27 +52,61 @@
       }
     </ol>
   </nav>
+  }
 
   <section class="ui-card stage">
     <header class="stage-head">
       <div class="min-w-0">
-        <h2 class="ui-card-title">{{ store.floor().label }}</h2>
+      @if (whole()) {
+        <h2 class="ui-card-title">{{ site()!.name }}</h2>
         <p class="ui-card-sub">
-          {{ count(floorTotals().people, 'person', 'people') }} · {{ floorTotals().lit }} of {{ count(floorTotals().rooms, 'room') }} lit
-          @if (floorTotals().poorAir) {
-            · <span class="text-danger">{{ floorTotals().poorAir }} with poor air</span>
+          {{ count(campusBuildings().length, 'building') }} · {{ count(campusTotals().people, 'person', 'people') }} · {{ count(campusTotals().devices, 'device') }}
+          @if (campusTotals().alerts) {
+            · <span class="text-danger">{{ count(campusTotals().alerts, 'open alert') }}</span>
           }
         </p>
+      } @else {
+        <h2 class="ui-card-title">{{ store.floor().label }}</h2>
+        @if (store.floorRooms().length) {
+          <p class="ui-card-sub">
+            {{ count(floorTotals().people, 'person', 'people') }} · {{ floorTotals().lit }} of {{ count(floorTotals().rooms, 'room') }} lit
+            @if (floorTotals().poorAir) {
+              · <span class="text-danger">{{ floorTotals().poorAir }} with poor air</span>
+            }
+          </p>
+        }
+      }
       </div>
-      <div class="stage-tools">
-        <ui-segmented label="Map layer" size="sm" [options]="layerOptions" [value]="layer()" (valueChange)="setLayer($event)" />
-        <ui-segmented label="View" size="sm" [options]="viewOptions" [value]="view()" (valueChange)="setView($event)" />
-      </div>
+      @if (store.floorRooms().length && !whole()) {
+        <div class="stage-tools">
+          @if (store.isAdmin()) {
+            <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="links.go('floor-plan')"><ts-icon name="edit" />Edit plan</button>
+          }
+          <ui-segmented label="Map layer" size="sm" [options]="layerOptions" [value]="layer()" (valueChange)="setLayer($event)" />
+          <ui-segmented label="View" size="sm" [options]="viewOptions" [value]="view()" (valueChange)="setView($event)" />
+        </div>
+      }
     </header>
 
-    @if (view() === 'plan') {
+    @if (!store.floorRooms().length && !whole()) {
+      <app-no-plan />
+    } @else if (view() === 'plan' || whole()) {
       <div class="stage-plan" animate.enter="view-in">
-        <ts-floor-plan [rooms]="plan()" [layer]="layer()" [selectedId]="selectedId()" [planKey]="store.floorId()" (selected)="select($event)" />
+        <ts-floor-map
+          [data]="floorMap()"
+          [overlays]="overlays()"
+          [selectedRoomId]="selectedId()"
+          [canControl]="store.canControl()"
+          [site]="site()"
+          [(mode)]="store.mapMode"
+          (buildingSelected)="store.setBuilding($event)"
+          (siteCleared)="showWholeSite()"
+          (roomSelected)="select($event)"
+          (deviceToggled)="toggleDevice($event)"
+          (deviceLevelChanged)="store.setLevel($event.id, $event.level)"
+          (deviceSetpointChanged)="setSetpoint($event)"
+          (deviceOpened)="openFeed($event)"
+        />
       </div>
     } @else {
       <div class="stage-list @container" animate.enter="view-in">
@@ -103,40 +159,44 @@
       </div>
     }
 
-    <footer class="legend" aria-label="Legend">
-      @switch (layer()) {
-        @case ('occupancy') {
-          <span><i class="sw sw-ramp"></i>Empty → full</span>
-          <span><i class="sw" style="background: var(--color-danger)"></i>Over capacity</span>
-          <span><i class="sw sw-hatch"></i>Count unavailable</span>
+    @if (store.floorRooms().length) {
+      <footer class="legend" aria-label="Legend">
+        @switch (layer()) {
+          @case ('occupancy') {
+            <span><i class="sw sw-ramp"></i>Empty → full</span>
+            <span><i class="sw" style="background: var(--color-danger)"></i>Over capacity</span>
+            <span><i class="sw sw-hatch"></i>Count unavailable</span>
+          }
+          @case ('lighting') {
+            <span><i class="sw sw-light"></i>Lit (brighter = higher level)</span>
+            <span><i class="sw sw-off"></i>Off</span>
+          }
+          @case ('air') {
+            <span><i class="sw" style="background: var(--color-success)"></i>Good · under 800 ppm</span>
+            <span><i class="sw" style="background: var(--color-warning)"></i>Fair · 800–1,100</span>
+            <span><i class="sw" style="background: var(--color-danger)"></i>Poor · over 1,100</span>
+          }
         }
-        @case ('lighting') {
-          <span><i class="sw sw-light"></i>Lit (brighter = higher level)</span>
-          <span><i class="sw sw-off"></i>Off</span>
-        }
-        @case ('air') {
-          <span><i class="sw" style="background: var(--color-success)"></i>Good · under 800 ppm</span>
-          <span><i class="sw" style="background: var(--color-warning)"></i>Fair · 800–1,100</span>
-          <span><i class="sw" style="background: var(--color-danger)"></i>Poor · over 1,100</span>
-        }
-      }
-      <span class="legend-hint">Hover a room for readings · click, Enter or Space to open it</span>
-    </footer>
+        <span class="legend-hint">Click a room or a device to open it</span>
+      </footer>
+    }
   </section>
 
-  @if (wide()) {
-    @if (selected(); as room) {
-      <aside class="ui-card room-dock" animate.enter="dock-in" animate.leave="dock-out" aria-label="Room details">
-        <app-room-panel [room]="room" (closed)="select(null)" />
-      </aside>
-    }
+  @if (docked(); as room) {
+    <aside class="ui-card room-dock" animate.enter="dock-in" aria-live="polite" aria-label="Room details">
+      <app-room-panel [room]="room" (closed)="select(null)" (openCamera)="cameraId.set($event)" (openAlert)="alertId.set($event)" (automate)="automate(room)" />
+    </aside>
   }
 </div>
 
 @if (!wide()) {
   <ui-drawer [open]="!!selected()" label="Room details" width="26rem" (closed)="select(null)">
     @if (selected(); as room) {
-      <app-room-panel [room]="room" (closed)="select(null)" />
+      <app-room-panel [room]="room" (closed)="select(null)" (openCamera)="cameraId.set($event)" (openAlert)="alertId.set($event)" (automate)="automate(room)" />
     }
   </ui-drawer>
 }
+
+<ts-camera-viewer [camera]="camera()" [cameras]="roomCameras()" [mapLink]="false" (select)="cameraId.set($event)" (closed)="cameraId.set(null)" />
+<app-alert-drawer [alertId]="alertId()" (closed)="alertId.set(null)" />
+<app-rule-editor [draft]="draft()" (closed)="draft.set(null)" (saved)="ruleSaved($event)" />

@@ -10,7 +10,9 @@
 
   <section class="grid-a">
     <ui-chart-card class="history" title="People in the building" [subtitle]="periodLong()" [height]="300" [skeleton]="historyBars() ? 'bar' : 'line'">
-      @if (historyBars()) {
+      @if (store.site().commissioning) {
+        <div class="ui-empty"><strong>No history yet</strong><p>Counts are kept from the day the first people counter reports.</p></div>
+      } @else if (historyBars()) {
         <ui-bar-chart [categories]="history().labels" [series]="history().series" [legend]="false" [maxVisible]="31" />
       } @else {
         <ui-line-chart [categories]="history().labels" [series]="history().series" [legend]="history().series.length > 1" />
@@ -21,22 +23,26 @@
       <header class="ui-card-head">
         <div>
           <h2 class="ui-card-title">Peak periods</h2>
-          <p class="ui-card-sub">Typical utilisation, last 4 weeks · busiest {{ peakSlot().day }} {{ peakSlot().hour }}:00</p>
+          <p class="ui-card-sub">Typical utilisation, last 4 weeks@if (!store.site().commissioning) { · busiest {{ peakSlot().day }} {{ peakSlot().hour }}:00 }</p>
         </div>
       </header>
-      <div class="heat" role="img" [attr.aria-label]="'Busiest period is ' + peakSlot().day + ' at ' + peakSlot().hour + ':00'">
-        <span></span>
-        @for (hour of hours; track hour) {
-          <span class="heat-hour">{{ hour % 3 === 1 ? hour : '' }}</span>
-        }
-        @for (row of heat(); track row.day) {
-          <span class="heat-day">{{ row.day }}</span>
-          @for (value of row.cells; track $index) {
-            <i [style.--v]="value" [tooltip]="heatLabel(row.day, hours[$index], value)"></i>
+      @if (store.site().commissioning) {
+        <div class="ui-empty"><strong>No pattern yet</strong><p>Peak periods need four weeks of counts.</p></div>
+      } @else {
+        <div class="heat" role="img" [attr.aria-label]="'Busiest period is ' + peakSlot().day + ' at ' + peakSlot().hour + ':00'">
+          <span></span>
+          @for (hour of hours; track hour) {
+            <span class="heat-hour">{{ hour % 3 === 1 ? hour : '' }}</span>
           }
-        }
-      </div>
-      <p class="heat-legend"><span>Quiet</span><i></i><span>Busy</span></p>
+          @for (row of heat(); track row.day) {
+            <span class="heat-day">{{ row.day }}</span>
+            @for (value of row.cells; track $index) {
+              <i [style.--v]="value" [tooltip]="heatLabel(row.day, hours[$index], value)"></i>
+            }
+          }
+        </div>
+        <p class="heat-legend"><span>Quiet</span><i></i><span>Busy</span></p>
+      }
     </article>
   </section>
 
@@ -118,16 +124,18 @@
       <ul class="breach-list">
         @for (alert of breaches(); track alert.id) {
           <li animate.enter="view-in">
-            <a [routerLink]="links.to('alerts')" [queryParams]="{ alert: alert.id }" class="breach ts-sev" [attr.data-severity]="alert.severity">
+            <button type="button" class="breach ts-sev" [attr.data-severity]="alert.severity" (click)="alertId.set(alert.id)">
               <span class="min-w-0 flex-1"><strong [title]="alert.title">{{ alert.title }}</strong><small>{{ store.locationLabel(alert.floorId, alert.roomId) }} · {{ ago(alert.createdAt, store.now()) }}</small></span>
               <span class="ui-chip" [attr.data-tone]="alert.status === 'resolved' ? 'success' : alert.status === 'acknowledged' ? 'info' : 'warning'">{{ alert.status === 'active' ? 'Open' : alert.status === 'acknowledged' ? 'Acknowledged' : 'Resolved' }}</span>
-            </a>
+            </button>
           </li>
         } @empty {
-          <li class="ui-empty"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg><strong>No breaches</strong><p>Every room has stayed within capacity.</p></li>
+          <li class="ui-empty"><ts-icon name="check" /><strong>No breaches</strong><p>Every room has stayed within capacity.</p></li>
         }
       </ul>
       <p class="privacy"><ts-icon name="shield" />Counts are anonymous totals. No images or identities are stored.</p>
     </article>
   </section>
 </div>
+
+<app-alert-drawer [alertId]="alertId()" (closed)="alertId.set(null)" />

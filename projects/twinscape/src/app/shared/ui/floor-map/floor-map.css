@@ -1,0 +1,283 @@
+@reference "../../../../styles.css";
+
+:host {
+  @apply block;
+}
+:host-context(.dark) .sheet { border-color: rgb(255 255 255 / 0.14); }
+
+/* Toolbar: one white chip per device type, as on the map itself. */
+.bar { @apply mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2; }
+.filters { @apply flex flex-wrap items-center gap-1.5; }
+.filter {
+  @apply inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-2 text-[11px] font-semibold text-ink;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 2px rgb(30 10 50 / 0.1);
+  transition: opacity 180ms ease, box-shadow 180ms ease, scale 160ms var(--ease-out), border-color 180ms ease;
+}
+:host-context(.dark) .filter { @apply border-dark-line bg-dark-surface text-white; box-shadow: none; }
+.filter svg, .pop-icon svg {
+  @apply size-[18px];
+}
+.filter.off { @apply border-dashed opacity-45; box-shadow: none; }
+@media (hover: hover) and (pointer: fine) {
+  .filter:hover { @apply border-brand-300; box-shadow: 0 4px 12px -4px rgb(76 29 149 / 0.35); }
+}
+.tools { @apply ml-auto flex items-center gap-2; }
+
+/* Sheet: fits the card at any width; small screens read detail by zooming, so the controls stay on screen. */
+.sheet {
+  @apply relative mx-auto rounded-[26px];
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  transition: background-color 420ms var(--ease-out);
+}
+.plan { @apply block size-full select-none; }
+.plan path { fill: none; stroke: none; }
+.passive { pointer-events: none; }
+
+.plan .dims { stroke: var(--ink); stroke-width: 0.8; opacity: 0.65; }
+.plan .walls { stroke: var(--ink); stroke-width: 8; stroke-linejoin: miter; }
+.plan .gaps { stroke: var(--paper); stroke-width: 9; transition: stroke 420ms var(--ease-out); }
+.plan .glazing { stroke: var(--ink); stroke-width: 5; opacity: 0.55; }
+.plan .leaves { stroke: var(--ink); stroke-width: 3; }
+.plan .swings { stroke: var(--ink); stroke-width: 1; }
+.plan .fitting { stroke: var(--ink); stroke-width: 1; opacity: 0.6; }
+.plan .fitting.dashed { stroke-dasharray: 3 3; opacity: 0.45; }
+.restrict-line { stroke: #dc2626; stroke-width: 3; opacity: 0.55; }
+.restricted { pointer-events: none; stroke: #dc2626; stroke-width: 3; stroke-dasharray: 10 6; }
+.plan .hatch { stroke: var(--ink); stroke-width: 1.5; opacity: 0.28; }
+
+.room { cursor: pointer; outline: none; }
+.plan .floor { fill: var(--paper); transition: fill 420ms var(--ease-out); }
+.plan .tint { transition: fill 420ms var(--ease-out), fill-opacity 420ms var(--ease-out); }
+.plan .pick { fill: var(--use, var(--ink)); fill-opacity: 0; transition: fill-opacity 220ms ease; }
+.room[data-use='work'] { --use: #60a5fa; }
+.room[data-use='meet'] { --use: #a78bfa; }
+.room[data-use='social'] { --use: #fb923c; }
+.room[data-use='support'] { --use: #facc15; }
+.room[data-use='care'] { --use: #2dd4bf; }
+.room[data-use='rest'] { --use: #f472b6; }
+.room[data-use='circulate'] { --use: #ffffff; }
+@media (hover: hover) and (pointer: fine) {
+  .room:hover .pick { fill-opacity: 0.42; }
+}
+.room:focus-visible .pick { fill-opacity: 0.2; }
+.plan .room.selected .pick { fill-opacity: 0.24; }
+
+.badge { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.code, .name, .reading { fill: var(--ink); font-family: var(--font-sans); }
+.code { font-size: 11px; font-weight: 700; }
+.name { font-size: 12px; font-weight: 650; }
+.reading { font-size: 11px; font-weight: 500; opacity: 0.82; font-variant-numeric: tabular-nums; }
+
+/* Devices */
+.device { cursor: pointer; outline: none; transition: scale 180ms var(--ease-out); }
+.chip { fill: #fff; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35)); transition: fill 200ms ease; }
+/* A device is a round pin in its own colour with a white icon, like a live viewer's markers. */
+.device:not(.cluster) .chip { fill: var(--pin); stroke: #fff; stroke-width: 2; }
+.device:not(.cluster) .glyph { filter: brightness(0) invert(1); }
+.pin-reading { font-size: 9px; font-weight: 600; fill: #fff; font-family: var(--font-sans); paint-order: stroke; stroke: rgb(11 8 32 / 0.8); stroke-width: 2.5px; stroke-linejoin: round; pointer-events: none; font-variant-numeric: tabular-nums; }
+.power-tag { pointer-events: none; }
+.power-tag rect { fill: #16a34a; stroke: #fff; stroke-width: 1.5; }
+.power-tag.off rect { fill: #6b7280; }
+.power-tag text { font-size: 8px; font-weight: 700; letter-spacing: 0.04em; fill: #fff; font-family: var(--font-sans); }
+.state { fill: #6f6880; stroke: #fff; stroke-width: 1.5; }
+.state.alarm { fill: var(--color-danger); }
+@media (hover: hover) and (pointer: fine) {
+  .device:hover { scale: 1.14; }
+}
+.device.open { scale: 1.14; }
+.device.open .chip, .device:focus-visible .chip { stroke: #fbbf24; stroke-width: 2.5; }
+
+.glow { opacity: var(--glow); transition: opacity 400ms ease; mix-blend-mode: screen; }
+.ping-dot { fill: var(--color-danger); stroke: #fff; stroke-width: 1.5; }
+.ping {
+  fill: var(--color-danger);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: motion-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Hover tag over a room, as on the plan viewers people know. */
+.tip {
+  @apply pointer-events-none absolute z-10 flex items-baseline gap-1.5 whitespace-nowrap rounded-md border border-ink/80 bg-white px-2 py-1 text-[11px] text-muted;
+  transform: translate(-50%, calc(-100% - 6px));
+  animation: fade-in 140ms ease both;
+}
+.tip strong { @apply text-xs font-semibold text-ink; }
+
+.pop {
+  --dx: -50%;
+  --dy: calc(-100% - 1.25rem);
+  @apply absolute z-20 w-60 rounded-xl border border-line bg-white p-3 dark:border-dark-line dark:bg-dark-surface;
+  box-shadow: var(--shadow-popover);
+  transform: translate(var(--dx), var(--dy));
+}
+.pop.below { --dy: 1.25rem; }
+/* The hover preview: no controls, so it never catches the pointer. */
+.pop.peek { @apply pointer-events-none w-56; }
+.peek-reading { @apply mt-2 block text-xs; }
+.peek-hint { @apply mt-2 text-[11px] text-muted; }
+.pop[data-align='start'] { --dx: -1.25rem; }
+.pop[data-align='end'] { --dx: calc(-100% + 1.25rem); }
+.pop header { @apply flex items-start gap-2.5; }
+.pop strong { @apply block truncate text-[13px] font-semibold text-ink dark:text-white; }
+.pop small { @apply block truncate text-[11px] text-muted; }
+/* Device controls in the pop-up: brightness and a setpoint stepper, as in the room panel. */
+.pop-control { @apply mb-2 block text-[11px] text-muted; }
+.pop-control span { @apply flex justify-between; }
+.pop-control output { @apply font-semibold text-ink dark:text-white; font-variant-numeric: tabular-nums; }
+.pop-dim { @apply mt-1.5 h-1 w-full; accent-color: var(--color-brand-600); }
+.pop-stepper { @apply mb-2 flex items-center justify-between rounded-lg border border-line px-1 py-1 dark:border-dark-line; }
+.pop-stepper output { @apply text-[11px] text-muted; }
+.pop-stepper strong { @apply mr-0.5 text-base font-semibold text-ink dark:text-white; font-variant-numeric: tabular-nums; }
+.pop-icon { @apply grid size-8 shrink-0 place-items-center rounded-lg bg-canvas dark:bg-white/10; }
+.pop-close { @apply -mr-1 -mt-1 grid size-7 shrink-0 place-items-center rounded-lg text-sm text-muted; transition: color 150ms ease, rotate 240ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .pop-close:hover { @apply text-danger; rotate: 90deg; }
+}
+.pop-row { @apply my-3 flex flex-wrap items-center gap-2; }
+.pop-row ui-switch { @apply ml-auto; }
+.pop-reading { @apply truncate text-xs font-medium text-ink dark:text-white; font-variant-numeric: tabular-nums; }
+
+/* Full screen: the largest sheet that fits under the toolbar. */
+:host(.fullscreen) { @apply flex flex-col justify-center bg-white p-6 dark:bg-dark-canvas; }
+:host(.fullscreen) .sheet { width: min(100%, calc((100dvh - 7rem) * var(--ratio))); }
+
+/* Motion */
+/* A floor change crossfades: the old plan stays on top of the new one, fading out in place. */
+.plan-in { animation: plan-in 420ms var(--ease-out) both; }
+.plan-out { position: absolute; inset: 0; pointer-events: none; animation: fade-out 320ms ease both; }
+.device-in { animation: device-in 320ms var(--ease-out) both; animation-delay: calc(min(var(--i), 40) * 9ms); }
+.device-out { animation: device-out 160ms ease both; }
+/* Pins glide out of the count they split from, and into the count they merge with. */
+.device-split { animation: device-split 380ms var(--ease-out) both; }
+.device-merge { animation: device-merge 280ms ease-in both; }
+.glow-in { animation: fade-in 420ms ease both; }
+.glow-out { animation: fade-out 320ms ease both; }
+.pop-in { animation: pop-in 220ms var(--ease-out) both; }
+.pop-out { animation: fade-out 130ms ease both; }
+@keyframes plan-in {
+  from { opacity: 0; transform: scale(0.99); }
+}
+@keyframes device-in {
+  from { opacity: 0; transform: scale(0.4); }
+}
+@keyframes device-out {
+  to { opacity: 0; transform: scale(0.4); }
+}
+@keyframes device-split {
+  from { opacity: 0.3; transform: translate(var(--gx), var(--gy)) scale(0.5); }
+}
+@keyframes device-merge {
+  to { opacity: 0; transform: translate(var(--gx), var(--gy)) scale(0.5); }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.94); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-in, .device-in, .device-split, .pop-in { animation: fade-in 160ms ease both; }
+  .plan-out { animation: fade-out 120ms ease both; }
+  .device-out, .device-merge { animation: fade-out 120ms ease both; }
+  .ping { animation: none; opacity: 0; }
+  .sheet, .device, .plan .floor, .plan .tint, .plan .gaps { transition: none; }
+}
+
+/* Zoom & pan */
+.plan { touch-action: pan-y; }
+.plan.zoomed { cursor: grab; touch-action: none; }
+.plan.panning { cursor: grabbing; }
+.plan.panning .room, .plan.panning .device { cursor: grabbing; }
+/* A cluster is a larger pin in its devices' colour, a soft halo round it and the count in white. */
+.cluster-halo { fill: var(--pin); opacity: 0.28; transition: opacity 200ms ease; }
+.cluster-chip { fill: var(--pin); stroke: #fff; stroke-width: 2.5; filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.4)); }
+.cluster-count { font-size: 13px; font-weight: 750; fill: #fff; font-family: var(--font-sans); font-variant-numeric: tabular-nums; pointer-events: none; }
+.cluster:hover .cluster-halo, .cluster:focus-visible .cluster-halo { opacity: 0.45; }
+.cluster:focus-visible .cluster-chip { stroke: #fbbf24; }
+
+/* Site plan: grounds, boundary wall and the other buildings' roofs around the active floor. */
+.plan .ground { fill: rgb(15 23 42 / 0.035); }
+.plan .boundary { stroke: var(--ink); stroke-width: 10; stroke-linejoin: miter; opacity: 0.85; }
+.plan .area[data-kind='lawn'] { fill: rgb(74 222 128 / 0.14); }
+.plan .area[data-kind='trees'] { fill: rgb(74 222 128 / 0.1); }
+.plan .area[data-kind='sports'] { fill: rgb(34 197 94 / 0.22); stroke: var(--ink); stroke-width: 2; stroke-opacity: 0.5; }
+.plan .area[data-kind='road'] { fill: rgb(15 23 42 / 0.09); }
+.plan .area[data-kind='path'] { fill: rgb(15 23 42 / 0.06); }
+.plan .area[data-kind='plaza'] { fill: rgb(15 23 42 / 0.07); stroke: var(--ink); stroke-width: 1; stroke-opacity: 0.25; stroke-dasharray: 6 5; }
+.plan .area[data-kind='parking'] { fill: rgb(15 23 42 / 0.05); stroke: var(--ink); stroke-width: 1.5; stroke-opacity: 0.4; }
+.plan .area[data-kind='water'] { fill: rgb(56 189 248 / 0.24); }
+.plan .bay { stroke: var(--ink); stroke-width: 1.2; opacity: 0.35; }
+.plan .tree { fill: rgb(74 222 128 / 0.2); stroke: rgb(187 247 208 / 0.25); stroke-width: 1; }
+.area-name, .gate-name, .roof-code, .roof-name, .roof-detail { fill: var(--ink); font-family: var(--font-sans); }
+.area-name { font-size: 13px; font-weight: 500; opacity: 0.6; letter-spacing: 0.04em; }
+.plan .gate { fill: #fbbf24; }
+.gate-name { font-size: 10px; font-weight: 700; fill: #1e1b2e; }
+
+.plan .footprint { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
+.roof { cursor: pointer; outline: none; }
+.plan .roof-top {
+  fill: rgb(15 23 42 / 0.1);
+  stroke: var(--ink);
+  stroke-width: 4;
+  transition: fill 180ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .roof:hover .roof-top { fill: rgb(15 23 42 / 0.18); }
+}
+.roof:focus-visible .roof-top { stroke: #fbbf24; }
+.roof-code { font-size: 20px; font-weight: 800; letter-spacing: 0.08em; }
+.roof-name { font-size: 13px; font-weight: 600; }
+.roof-detail { font-size: 11px; opacity: 0.7; }
+.plan .tag { fill: #fbbf24; }
+.tag-text { font-size: 12px; font-weight: 600; fill: #1e1b2e; font-family: var(--font-sans); }
+.tag-code { font-weight: 800; letter-spacing: 0.06em; }
+
+/* Zoomed out over the site, room text is too small to read: the building is the unit. */
+.floor-layer.far :is(.name, .reading, .code, .badge, .ping, .ping-dot) { display: none; }
+
+/* 3D: walls stand as stacked outlines, darker below and capped light; storeys are coloured bands. */
+.zoom-mode { @apply h-8 text-[11px] font-bold tracking-wide; }
+.zoom-mode[aria-pressed='true'] { @apply text-amber-300; }
+.plan .grid { stroke: var(--ink); stroke-width: 1; opacity: 0.07; }
+.plan .cut-walls { stroke: var(--ink); stroke-width: 12; }
+.plan .cut-gaps { stroke: #000; stroke-width: 9; }
+.plan .wall3d { stroke: color-mix(in srgb, var(--ink) 55%, var(--paper)); stroke-width: 8; stroke-linejoin: miter; }
+.plan .wall3d.top { stroke: var(--ink); }
+.plan .boundary.wall3d { stroke-width: 10; opacity: 1; }
+.plan .boundary.base { opacity: 0.4; }
+
+.face, .slab {
+  /* Blueprint like the plan: slate paper, navy edges; only floors needing attention take a tint. */
+  --tint: var(--paper);
+  fill: color-mix(in srgb, color-mix(in srgb, var(--tint) 30%, var(--paper)) calc((1 - var(--shade, 0)) * 100%), #0b0820);
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  stroke-opacity: 0.55;
+  stroke-linejoin: round;
+  transition: fill 300ms ease;
+}
+.face[data-tone='busy'] { --tint: #f59e0b; }
+.face[data-tone='alert'] { --tint: #ef4444; }
+.slab { fill: color-mix(in srgb, var(--ink) 18%, var(--paper)); }
+.plan .mullions { stroke: var(--ink); stroke-width: 1; opacity: 0.18; }
+.deck { fill: var(--paper); stroke: var(--ink); stroke-width: 2; stroke-opacity: 0.5; }
+.roof3d { fill: color-mix(in srgb, var(--ink) 10%, var(--paper)); stroke: var(--ink); stroke-width: 4; transition: fill 180ms ease; }
+.block, .pin { cursor: pointer; outline: none; }
+@media (hover: hover) and (pointer: fine) {
+  .block:hover .roof3d { fill: color-mix(in srgb, var(--ink) 18%, var(--paper)); }
+  .block:hover .face { --shade: 0 !important; }
+  .plan .pin:hover .pin-body { fill: #fbbf24; }
+}
+.block:focus-visible .roof3d { stroke: #fbbf24; stroke-width: 3; }
+.plan .pin-body { fill: #fff; stroke: #1e1b2e; stroke-width: 1.5; transition: fill 160ms ease; }
+.pin-hole { fill: #1e1b2e; }
+.plan .pin:focus-visible .pin-body { fill: #fbbf24; }
+.pin-name, .pin-detail { fill: var(--ink); font-family: var(--font-sans); paint-order: stroke; stroke: rgb(11 8 32 / 0.75); stroke-width: 3px; stroke-linejoin: round; }
+.pin-name { font-size: 15px; font-weight: 700; }
+.pin-detail { font-size: 12px; font-weight: 600; opacity: 0.85; }

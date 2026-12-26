@@ -1,0 +1,108 @@
+<at-page-header title="Infrastructure" subtitle="Readers that locate tags, coverage gaps and tag batteries.">
+  @if (store.canManage()) {
+    <button header-actions type="button" class="ui-btn ui-btn-primary" (click)="editingReader.set(null)"><ts-icon name="plus" />Add reader</button>
+  }
+</at-page-header>
+
+<div class="ui-page">
+  <section class="at-summary" aria-label="Infrastructure summary">
+    <div><span class="ui-eyebrow">Readers</span><strong>{{ grouped(figures().readers) }} <small>{{ figures().offline }} offline</small></strong></div>
+    <div><span class="ui-eyebrow">Zones without coverage</span><strong [class.text-warning]="gaps().length">{{ gaps().length }}</strong></div>
+    <div><span class="ui-eyebrow">Tags</span><strong>{{ grouped(figures().tags) }} <small>{{ figures().live }} live</small></strong></div>
+    <div><span class="ui-eyebrow">Avg. live tag battery</span><strong>{{ figures().avgBattery }}%</strong></div>
+  </section>
+
+  <section class="at-grid">
+    <article class="ui-card at-card">
+      <header class="ui-card-head"><div><h2 class="ui-card-title">Readers</h2><p class="ui-card-sub">Gateways and anchors, offline first</p></div></header>
+      <div class="at-table-wrap">
+        <table class="ts-table">
+          <thead><tr><th>Reader</th><th>Zone</th><th>Tech</th><th>Heartbeat</th><th>Status</th>@if (store.canManage()) { <th><span class="sr-only">Actions</span></th> }</tr></thead>
+          <tbody>
+            @for (reader of readers(); track reader.id) {
+              <tr [class.selected]="highlight() === reader.id">
+                <td class="font-medium text-ink dark:text-white">{{ reader.name }}<small class="block font-mono text-[11px] font-normal text-muted">{{ reader.id }}</small></td>
+                <td><button type="button" class="row-btn" (click)="links.go('map', { zone: reader.zoneId })">{{ store.zoneName(reader.zoneId) }}</button></td>
+                <td class="muted">{{ tech[reader.tech].label }}</td>
+                <td class="nowrap muted">{{ ago(reader.lastHeartbeatAt, store.now()) }}</td>
+                <td><span class="ui-chip" [attr.data-tone]="reader.online ? 'success' : 'danger'"><i></i>{{ reader.online ? 'Online' : 'Offline' }}</span></td>
+                @if (store.canManage()) {
+                  <td class="nowrap text-right">
+                    <button type="button" class="ui-icon-btn" [attr.aria-label]="'Edit ' + reader.name" (click)="editingReader.set(reader)"><ts-icon name="edit" /></button>
+                    <button type="button" class="ui-icon-btn" [attr.aria-label]="'Remove ' + reader.name" (click)="removingReader.set(reader)"><ts-icon name="trash" /></button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <div class="flex flex-col gap-5">
+      <article class="ui-card at-card">
+        <header class="ui-card-head"><div><h2 class="ui-card-title">Coverage gaps</h2><p class="ui-card-sub">Zones with no online reader: tags there go uncertain</p></div></header>
+        <ul class="at-list">
+          @for (zone of gaps(); track zone.id) {
+            <li><ts-icon name="wifiOff" class="text-warning" /><span class="min-w-0 flex-1"><strong>{{ zone.name }}</strong><small class="capitalize">{{ zone.kind }}</small></span><button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="links.go('map', { zone: zone.id })">Map</button></li>
+          } @empty {
+            <li class="ui-empty"><strong>Fully covered</strong><p>Every zone has an online reader.</p></li>
+          }
+        </ul>
+      </article>
+
+      <article class="ui-card at-card">
+        <header class="ui-card-head"><div><h2 class="ui-card-title">Tracking technology</h2><p class="ui-card-sub">Tags by type and how precisely they locate</p></div></header>
+        <ul class="at-list">
+          @for (item of techMix(); track item.key) {
+            <li><span class="min-w-0 flex-1"><strong>{{ item.label }}</strong><small>{{ item.accuracy }} · {{ item.live ? 'live position' : 'last read only' }}</small></span><span class="num text-sm font-semibold text-ink dark:text-white">{{ grouped(item.count) }}</span></li>
+          }
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="ui-card at-card mt-5">
+    <header class="ui-card-head"><div><h2 class="ui-card-title">Tag batteries</h2><p class="ui-card-sub">Below {{ store.thresholds().batteryLowPct }}% raises an alert; nearly-low tags are listed too</p></div></header>
+    <div class="at-table-wrap">
+      <table class="ts-table">
+        <thead><tr><th>Asset</th><th>Tag</th><th>Location</th><th class="text-right">Battery</th><th class="text-right">Action</th></tr></thead>
+        <tbody>
+          @for (row of lowTags(); track row.asset.id) {
+            <tr>
+              <td><button type="button" class="row-btn" (click)="openId.set(row.asset.id)"><span class="asset-name block">{{ row.asset.name }}</span></button></td>
+              <td class="nowrap font-mono text-xs">{{ row.asset.tagId }}</td>
+              <td class="nowrap">{{ store.locationLabel(row.asset) }}</td>
+              <td class="num text-right" [class.text-danger]="row.low" [class.text-warning]="!row.low">{{ row.asset.battery }}%</td>
+              <td>
+                <div class="at-actions">
+                  @if (row.booked) {
+                    <span class="ui-chip" data-tone="info">Swap booked</span>
+                  } @else if (store.canManage()) {
+                    <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="swap(row.asset)">Book swap</button>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5"><div class="ui-empty"><strong>Batteries healthy</strong><p>No tag is close to the low-battery threshold.</p></div></td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<at-asset-dialog [action]="action()" (closed)="action.set(null)" />
+<at-asset-drawer [assetId]="openId()" (closed)="openId.set(null)" />
+
+<at-reader-editor [reader]="editingReader()" (closed)="editingReader.set(undefined)" (saved)="onReaderSaved($event)" />
+
+<ui-modal [open]="!!removingReader()" size="sm" labelledBy="reader-remove" (closed)="removingReader.set(null)">
+  <div modal-header><h2 id="reader-remove" class="ad-title">Remove “{{ removingReader()?.name }}”?</h2></div>
+  <p class="ad-text">Tags in {{ store.zoneName(removingReader()?.zoneId ?? '') }} may lose their location if no other reader covers it.</p>
+  <div modal-footer class="ad-foot">
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="removingReader.set(null)">Cancel</button>
+    <button type="button" class="ui-btn ui-btn-danger" (click)="removeReader()">Remove reader</button>
+  </div>
+</ui-modal>

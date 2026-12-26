@@ -1,4 +1,4 @@
-<ts-page-header title="Alerts & Events" subtitle="Fire, air quality, leaks, abnormal use, outages and occupancy breaches. Open one to trace it to its room and device.">
+<ts-page-header title="Alerts & Events" wholeSiteOption="grounds" subtitle="Fire, air quality, leaks, abnormal use, outages and occupancy breaches. Open one to trace it to its room and device.">
   <button header-actions type="button" class="ui-btn ui-btn-secondary" (click)="configOpen.set(true)"><ts-icon name="sliders" />Thresholds &amp; recipients</button>
 </ts-page-header>
 
@@ -42,7 +42,7 @@
         </li>
       } @empty {
         <li class="ui-empty">
-          <svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+          <ts-icon name="check" />
           @if (store.alerts().length) {
             <strong>Nothing here</strong>
             <p>No alerts match these filters.</p>

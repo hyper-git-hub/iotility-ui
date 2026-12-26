@@ -1,0 +1,97 @@
+<at-page-header title="Maintenance" subtitle="Work orders and planned service. Assets in work are out of service until the order is completed." />
+
+<div class="ui-page">
+  <section class="at-summary" aria-label="Maintenance summary">
+    <button type="button" (click)="setView('open')"><span class="ui-eyebrow">Open orders</span><strong>{{ grouped(open().length) }} <small>{{ figures().inProgress }} in progress</small></strong></button>
+    <button type="button" (click)="setView('open')"><span class="ui-eyebrow">Overdue</span><strong [class.text-danger]="figures().overdue">{{ grouped(figures().overdue) }}</strong></button>
+    <button type="button" (click)="setView('due')"><span class="ui-eyebrow">Service due, not booked</span><strong [class.text-warning]="figures().due">{{ grouped(figures().due) }}</strong></button>
+    <button type="button" (click)="setView('done')"><span class="ui-eyebrow">Done · 30 days</span><strong>{{ grouped(figures().done) }} <small>{{ figures().spend }}</small></strong></button>
+    <div class="at-summary-end"><ui-segmented label="Maintenance view" size="sm" [options]="viewOptions" [value]="view()" (valueChange)="setView($event)" /></div>
+  </section>
+
+  <section class="ui-card at-card view-in">
+    <div class="at-table-wrap">
+      @switch (view()) {
+        @case ('due') {
+          <table class="ts-table">
+            <thead><tr><th>Asset</th><th>Location</th><th>Interval</th><th>Last service</th><th>Due</th><th class="text-right">Actions</th></tr></thead>
+            <tbody>
+              @for (item of due().slice(0, limit()); track item.asset.id) {
+                <tr>
+                  <td>
+                    <button type="button" class="row-btn asset-cell" (click)="openId.set(item.asset.id)">
+                      <span class="asset-icon" [class.critical]="item.asset.critical"><ts-icon [name]="iconFor(item.asset)" /></span>
+                      <span class="min-w-0"><span class="asset-name block">{{ item.asset.name }}</span><span class="asset-sub block">{{ item.asset.tagId }} · {{ item.asset.manufacturer }}</span></span>
+                    </button>
+                  </td>
+                  <td class="nowrap">{{ store.locationLabel(item.asset) }}</td>
+                  <td class="muted nowrap">Every {{ item.asset.serviceEveryDays }} days</td>
+                  <td class="muted nowrap">{{ item.asset.lastServiceAt ? date(item.asset.lastServiceAt) : '—' }}</td>
+                  <td><span class="ui-chip" [attr.data-tone]="item.next < store.now() ? 'danger' : 'warning'"><i></i>{{ dueLabel(item.next, store.now()) }}</span></td>
+                  <td><div class="at-actions">@if (store.canManage()) { <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="schedule(item.asset)">Schedule</button> }</div></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6"><div class="ui-empty"><strong>Nothing due</strong><p>Every planned service in the next {{ store.thresholds().serviceDueDays }} days is booked.</p></div></td></tr>
+              }
+            </tbody>
+          </table>
+        }
+        @default {
+          @let orders = view() === 'open' ? open() : done();
+          <table class="ts-table">
+            <thead><tr><th>Asset</th><th>Work</th><th>Assignee</th><th>{{ view() === 'open' ? 'Due' : 'Closed' }}</th><th>Status</th><th class="text-right">{{ view() === 'open' ? 'Actions' : 'Cost' }}</th></tr></thead>
+            <tbody>
+              @for (order of orders.slice(0, limit()); track order.id) {
+                @let item = asset(order);
+                <tr>
+                  <td>
+                    @if (item) {
+                      <button type="button" class="row-btn asset-cell" (click)="openId.set(item.id)">
+                        <span class="asset-icon" [class.critical]="item.critical"><ts-icon [name]="iconFor(item)" /></span>
+                        <span class="min-w-0"><span class="asset-name block">{{ item.name }}</span><span class="asset-sub block">{{ item.tagId }} · {{ store.locationLabel(item) }}</span></span>
+                      </button>
+                    }
+                  </td>
+                  <td>{{ order.title }}<small class="block text-[11px] text-muted">{{ workKind[order.kind] }}@if (order.note) { · {{ order.note }} }</small></td>
+                  <td class="nowrap muted">{{ order.assignee }}</td>
+                  <td class="nowrap">
+                    @if (view() === 'open') {
+                      <span [class.text-danger]="order.dueAt < store.now()">{{ dueLabel(order.dueAt, store.now()) }}</span>
+                    } @else {
+                      <span class="muted">{{ date(order.completedAt ?? order.dueAt) }}</span>
+                    }
+                  </td>
+                  <td><span class="ui-chip" [attr.data-tone]="workStatus[order.status].tone"><i></i>{{ workStatus[order.status].label }}</span></td>
+                  <td>
+                    <div class="at-actions">
+                      @if (view() === 'done') {
+                        <span class="num muted">{{ order.cost ? store.facility().currency + ' ' + grouped(order.cost) : '—' }}</span>
+                      } @else if (store.canManage()) {
+                        @if (order.status === 'scheduled') {
+                          <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="cancel(order)">Cancel</button>
+                          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="start(order)">Start</button>
+                        }
+                        <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="complete(order)">Complete</button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6"><div class="ui-empty"><strong>{{ view() === 'open' ? 'No open work orders' : 'Nothing completed yet' }}</strong><p>Create an order from an asset's record, or schedule service due.</p></div></td></tr>
+              }
+            </tbody>
+          </table>
+        }
+      }
+    </div>
+    @if (count()) {
+      <ts-list-foot [shown]="visibleCount()" [total]="count()" (more)="limit.set(limit() + 30)" />
+    }
+  </section>
+  @if (!store.canManage()) {
+    <p class="at-readonly"><ts-icon name="lock" />Viewers can see maintenance but not create or close orders.</p>
+  }
+</div>
+
+<at-asset-drawer [assetId]="openId()" (closed)="openId.set(null)" />
+<at-asset-dialog [action]="action()" (closed)="action.set(null)" />

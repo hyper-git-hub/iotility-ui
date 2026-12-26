@@ -19,7 +19,26 @@ export interface Floor {
   readonly level: number;
 }
 
+export type HomeRoomKind =
+  | 'living'
+  | 'dining'
+  | 'kitchen'
+  | 'bedroom'
+  | 'bathroom'
+  | 'wardrobe'
+  | 'laundry'
+  | 'storage'
+  | 'balcony'
+  | 'garage';
+
+/** Parts of a campus's grounds plan: its boundary, building footprints, gates and outdoor areas. */
+export const GROUNDS_KINDS = ['site', 'building', 'gate', 'road', 'path', 'plaza', 'lawn', 'water', 'trees', 'parking', 'sports'] as const;
+export type GroundsKind = (typeof GROUNDS_KINDS)[number];
+export const isGroundsKind = (kind: RoomKind): kind is GroundsKind => (GROUNDS_KINDS as readonly RoomKind[]).includes(kind);
+
 export type RoomKind =
+  | HomeRoomKind
+  | GroundsKind
   | 'office'
   | 'meeting'
   | 'open-plan'
@@ -40,6 +59,8 @@ export interface RoomShape {
   readonly h: number;
 }
 
+export type RoomCorner = 'nw' | 'ne' | 'sw' | 'se';
+
 /** Where a room's people count comes from. */
 export type CountSource = 'camera' | 'sensor' | 'none';
 /** A count is live, late (past the freshness threshold) or missing entirely. */
@@ -52,6 +73,8 @@ export interface Room {
   readonly name: string;
   readonly kind: RoomKind;
   readonly shape: RoomShape;
+  /** Corner points from the shape's top left, unless the room is a plain rectangle. `bend` curves the wall to the next corner. */
+  readonly corners?: readonly { readonly x: number; readonly y: number; readonly bend?: number }[];
   readonly capacity: number;
   readonly source: CountSource;
   /** Site-approved for lighting automation. */
@@ -73,6 +96,7 @@ export type DeviceType =
   | 'gas-meter'
   | 'switch'
   | 'light'
+  | 'socket'
   | 'thermostat'
   | 'occupancy-camera'
   | 'occupancy-sensor'
@@ -86,6 +110,8 @@ export interface DeviceState {
   readonly on?: boolean;
   /** Dimmer level 0–100. */
   readonly level?: number;
+  /** Hex colour; only colour-changing lights have one. */
+  readonly color?: string;
   readonly setpoint?: number;
   readonly temperature?: number;
   /** Meter / sensor reading for the latest interval. */
@@ -102,6 +128,8 @@ export interface Device {
   readonly buildingSlug: string;
   readonly floorId: string;
   readonly roomId: string | null;
+  /** Where it hangs, in floor-plan units; the map finds a place when there is none. */
+  readonly position?: { readonly x: number; readonly y: number };
   readonly groupIds: readonly string[];
   readonly connectivity: Connectivity;
   readonly state: DeviceState;
@@ -219,7 +247,7 @@ export interface ManualOverride {
   readonly expiresAt: number;
 }
 
-export type AuditCategory = 'command' | 'rule' | 'alert' | 'permission' | 'settings';
+export type AuditCategory = 'command' | 'rule' | 'alert' | 'permission' | 'settings' | 'tenancy';
 
 export interface AuditEntry {
   readonly id: string;

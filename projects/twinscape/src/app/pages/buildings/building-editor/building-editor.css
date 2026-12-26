@@ -1,0 +1,7 @@
+@reference "../../../../styles.css";
+
+.be-title { @apply text-lg font-semibold text-ink dark:text-white; }
+.be-form { @apply flex flex-col gap-4; }
+.be-grid { @apply grid gap-4 sm:grid-cols-2; }
+.be-wide { @apply sm:col-span-2; }
+.be-note { @apply rounded-xl border border-line bg-canvas px-3 py-2.5 leading-relaxed dark:border-dark-line dark:bg-dark-surface; }

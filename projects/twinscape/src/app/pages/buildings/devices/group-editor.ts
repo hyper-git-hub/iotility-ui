@@ -100,10 +100,10 @@ export class GroupEditor {
     if (this.nameError() || this.devicesError()) return;
     const existing = this.group();
     this.store.saveGroup({
-      id: existing?.id ?? `${this.store.buildingSlug()}:grp:${Date.now()}`,
+      id: existing?.id ?? `${this.store.scopeSlug()}:grp:${Date.now()}`,
       name: this.name().trim(),
       description: this.description().trim(),
-      buildingSlug: this.store.buildingSlug(),
+      buildingSlug: this.store.scopeSlug(),
       deviceIds: [...this.chosen()],
       automationApproved: this.store.isAdmin() ? this.approved() : (existing?.automationApproved ?? false),
     });

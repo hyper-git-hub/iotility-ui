@@ -1,0 +1,134 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Drawer, Modal, Segmented, Toaster } from '@iotility/shared-ui';
+import { TsIcon } from '../../../shared/ui/icon';
+import { AtPageHeader } from '../workspace/at-page-header';
+import { BadgeEditor } from './badge-editor';
+import { AssetStore } from '../workspace/at-store';
+import { AssetLinks } from '../workspace/at-links';
+import { Person, PersonVisit } from '../workspace/at.model';
+import { ago, clock, grouped, hoursLabel } from '../workspace/at.format';
+
+type RoleFilter = 'all' | 'patient' | 'staff';
+
+/**
+ * People at every facility: hospital patients on wristbands, and staff on passive RFID badges read at
+ * doorway readers. Anyone with an alert shows first; a staff member's drawer has today's moves.
+ */
+@Component({
+  selector: 'app-at-people-page',
+  imports: [Drawer, Modal, Segmented, TsIcon, AtPageHeader, BadgeEditor],
+  templateUrl: './at-people-page.html',
+  styleUrls: ['../workspace/at-shared.css', '../workspace/asset-drawer.css', '../workspace/asset-dialog.css', './at-people-page.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AtPeoplePage {
+  protected readonly store = inject(AssetStore);
+  protected readonly links = inject(AssetLinks);
+  private readonly router = inject(Router);
+  private readonly toast = inject(Toaster);
+  protected readonly issuing = signal(false);
+  protected readonly returning = signal<Person | null>(null);
+  private readonly route = inject(ActivatedRoute);
+  private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
+  protected readonly ago = ago;
+  protected readonly grouped = grouped;
+
+  protected readonly hospital = computed(() => this.store.kind() === 'hospital');
+  protected readonly role = signal<RoleFilter>('all');
+  protected readonly openId = signal<string | null>(null);
+  protected readonly roleOptions = [
+    { id: 'all', label: 'Everyone' },
+    { id: 'patient', label: 'Patients' },
+    { id: 'staff', label: 'Staff' },
+  ];
+
+  constructor() {
+    effect(() => {
+      const id = this.query().get('person');
+      untracked(() => this.openId.set(id));
+    });
+  }
+
+  /** People with an open alert, keyed by person id. */
+  private readonly alerting = computed(() => new Map(this.store.openAlerts().flatMap((alert) => (alert.personId ? [[alert.personId, alert] as const] : []))));
+
+  protected readonly rows = computed(() =>
+    this.store
+      .people()
+      .filter((person) => !this.hospital() || this.role() === 'all' || person.role === this.role())
+      .slice()
+      .sort((a, b) => Number(this.alerting().has(b.id)) - Number(this.alerting().has(a.id)) || a.name.localeCompare(b.name)),
+  );
+
+  protected readonly figures = computed(() => {
+    const people = this.store.people();
+    return {
+      patients: people.filter((person) => person.role === 'patient').length,
+      staff: people.filter((person) => person.role === 'staff').length,
+      outside: people.filter((person) => this.outside(person)).length,
+      lowBand: people.filter((person) => this.lowBattery(person)).length,
+      restricted: this.store.openAlerts().filter((alert) => alert.personId && alert.ruleId).length,
+    };
+  });
+
+  protected readonly person = computed(() => this.store.people().find((item) => item.id === this.openId()));
+  protected readonly visits = computed(() => (this.openId() ? this.store.visitsFor(this.openId()!) : []));
+  private readonly readerNames = computed(() => new Map(this.store.readers().map((reader) => [reader.id, reader.name])));
+  protected readonly personAlert = computed(() => (this.openId() ? this.alerting().get(this.openId()!) : undefined));
+
+  protected outside(person: Person): boolean {
+    return !!person.allowedZoneIds && !person.allowedZoneIds.includes(person.zoneId);
+  }
+
+  protected hasAlert(person: Person): boolean {
+    return this.alerting().has(person.id);
+  }
+
+  /** A patient's safe area, or the zones a member of staff works between. */
+  protected zonesOf(person: Person): string {
+    const ids = person.allowedZoneIds ?? person.rounds;
+    return ids?.map((id) => this.store.zoneName(id)).join(', ') ?? 'Anywhere';
+  }
+
+  protected lowBattery(person: Person): boolean {
+    return person.battery !== null && person.battery <= this.store.thresholds().batteryLowPct;
+  }
+
+  protected readerName(id: string): string {
+    return this.readerNames().get(id) ?? id;
+  }
+
+  protected time(at: number): string {
+    return clock(at, this.store.facility().timeZone);
+  }
+
+  protected stay(visit: PersonVisit): string {
+    return hoursLabel((visit.leftAt ?? this.store.now()) - visit.enteredAt);
+  }
+
+  protected setRole(value: string): void {
+    this.role.set(value as RoleFilter);
+  }
+
+  protected onIssued(person: Person): void {
+    this.issuing.set(false);
+    this.toast.success('Badge issued', `${person.name} · ${person.tagId}`);
+    this.open(person.id);
+  }
+
+  protected returnBadge(): void {
+    const person = this.returning();
+    if (!person) return;
+    this.store.removeBadge(person.id);
+    this.returning.set(null);
+    this.open(null);
+    this.toast.success('Badge returned', person.name);
+  }
+
+  protected open(id: string | null): void {
+    this.openId.set(id);
+    void this.router.navigate([], { relativeTo: this.route, replaceUrl: true, queryParams: { person: id } });
+  }
+}

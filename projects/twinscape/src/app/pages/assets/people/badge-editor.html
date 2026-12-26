@@ -1,0 +1,51 @@
+<ui-modal [open]="open()" size="lg" labelledBy="badge-title" (closed)="closed.emit()">
+  <div modal-header>
+    <p class="ui-eyebrow">Staff RFID badge</p>
+    <h2 id="badge-title" class="ad-title">Issue a badge</h2>
+  </div>
+
+  <form class="ad-form" novalidate (submit)="$event.preventDefault(); save()">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <label class="ui-field">
+        <span>Full name <b>*</b></span>
+        <input class="ui-control" [class.invalid]="nameError()" [value]="name()" (input)="name.set(value($event))"
+          placeholder="e.g. Imran Qureshi" maxlength="60" [attr.aria-invalid]="!!nameError()" />
+        @if (nameError()) { <small class="ui-error" role="alert">{{ nameError() }}</small> }
+      </label>
+      <label class="ui-field">
+        <span>Job title <b>*</b></span>
+        <input class="ui-control" [class.invalid]="detailError()" [value]="detail()" (input)="detail.set(value($event))"
+          placeholder="e.g. Forklift operator" maxlength="60" [attr.aria-invalid]="!!detailError()" />
+        @if (detailError()) { <small class="ui-error" role="alert">{{ detailError() }}</small> }
+      </label>
+      <label class="ui-field sm:col-span-2">
+        <span>Badge tag ID <b>*</b></span>
+        <input class="ui-control font-mono" [class.invalid]="tagError()" [value]="tagId()" (input)="tagId.set(value($event))"
+          placeholder="e.g. RF-STF-107" maxlength="32" [attr.aria-invalid]="!!tagError()" />
+        @if (tagError()) { <small class="ui-error" role="alert">{{ tagError() }}</small> }
+        @else { <small class="ui-hint">Printed on the back of the badge.</small> }
+      </label>
+    </div>
+
+    <fieldset class="ui-field">
+      <legend>Usual zones <b>*</b></legend>
+      @if (store.zones().length) {
+        <div class="sz-grid">
+          @for (zone of store.zones(); track zone.id) {
+            <label class="sz-option"><input type="checkbox" class="ui-checkbox" [checked]="zoneIds().includes(zone.id)" (change)="toggle(zone.id)" />{{ zone.name }}</label>
+          }
+        </div>
+        <small class="ui-hint">They start in the first zone you pick, until a reader sees them.</small>
+      } @else {
+        <small class="ui-hint">This facility has no zones yet.</small>
+      }
+      @if (zonesError()) { <small class="ui-error" role="alert">{{ zonesError() }}</small> }
+    </fieldset>
+    <button type="submit" hidden></button>
+  </form>
+
+  <div modal-footer class="flex w-full justify-end gap-2">
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="closed.emit()">Cancel</button>
+    <button type="button" class="ui-btn ui-btn-primary" (click)="save()">Issue badge</button>
+  </div>
+</ui-modal>

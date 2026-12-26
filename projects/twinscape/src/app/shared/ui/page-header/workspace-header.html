@@ -1,0 +1,61 @@
+<ui-page-header variant="bar" [title]="title()" [subtitle]="subtitle()" [breadcrumbs]="breadcrumbs()">
+  <ng-container ngProjectAs="[page-actions]"><ng-content select="[header-actions]" /></ng-container>
+  <ng-container ngProjectAs="[page-context]">
+    @if (building(); as picker) {
+      <shared-dropdown
+        class="ph-building ph-picker"
+        [options]="picker.options"
+        mode="single"
+        align="left"
+        [showOptionIcons]="false"
+        [selected]="[picker.selected]"
+        (optionSelected)="buildingChange.emit($event.id)"
+      >
+        <button dropdown-trigger type="button" aria-label="Building">
+          <ts-icon class="ph-lead" name="building" />
+          <span>{{ picker.label }}</span>
+        </button>
+      </shared-dropdown>
+    }
+    @if (floor(); as picker) {
+      <shared-dropdown
+        class="ph-floor ph-picker"
+        [options]="picker.options"
+        mode="single"
+        align="left"
+        [searchable]="picker.options.length > 8"
+        searchPlaceholder="Find a floor"
+        [showOptionIcons]="false"
+        [selected]="[picker.selected]"
+        (optionSelected)="floorChange.emit($event.id)"
+      >
+        <button dropdown-trigger type="button" aria-label="Floor">
+          <ts-icon class="ph-lead" name="layers" />
+          <span>{{ picker.label }}</span>
+        </button>
+      </shared-dropdown>
+    }
+    @if (period(); as picker) {
+      <ui-segmented label="Reporting period" size="sm" [options]="picker.options" [value]="picker.selected" (valueChange)="periodChange.emit($event)" />
+    }
+    <ng-content select="[header-context]" />
+
+    <div class="ph-meta">
+      <span class="ph-live"><i class="live-dot"></i>Live · {{ localTime() }} <small>{{ zoneLabel() }}</small></span>
+      <shared-dropdown
+        class="ph-role"
+        [options]="roles().options"
+        mode="single"
+        align="right"
+        density="compact"
+        [showOptionIcons]="false"
+        [selected]="[roles().selected]"
+        (optionSelected)="roleChange.emit($event.id)"
+      >
+        <button dropdown-trigger type="button" aria-label="Demo role">
+          <span><em>Viewing as</em> {{ roles().label }}</span>
+        </button>
+      </shared-dropdown>
+    </div>
+  </ng-container>
+</ui-page-header>

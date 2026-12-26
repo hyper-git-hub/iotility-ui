@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { DateTimePicker, Dropdown, DropdownOption, Modal, Segmented } from '@iotility/shared-ui';
-import { TsIcon } from '../../../shared/ui/icon';
+import { TsIcon, segmentIcon } from '../../../shared/ui/icon';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { Rule, RuleActionKind, RuleTargetKind } from '../workspace/sb.model';
 import { WEEKDAYS } from './rule-schedule';
@@ -49,8 +49,8 @@ export class RuleEditor {
   protected readonly tried = signal(false);
 
   protected readonly triggerOptions = [
-    { id: 'schedule', label: 'Schedule', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2' },
-    { id: 'occupancy', label: 'Occupancy', icon: 'M16 19v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7' },
+    { id: 'schedule', label: 'Schedule', ...segmentIcon('clock') },
+    { id: 'occupancy', label: 'Occupancy', ...segmentIcon('occupancy') },
   ];
   protected readonly eventOptions = [
     { id: 'vacancy', label: 'Room becomes empty' },
@@ -205,9 +205,9 @@ export class RuleEditor {
     if (this.nameError() || this.daysError() || this.targetError() || this.delayError()) return;
     const existing = this.draft()?.rule;
     const rule: Rule = {
-      id: existing?.id ?? `${this.store.buildingSlug()}:rule:${Date.now()}`,
+      id: existing?.id ?? `${this.store.scopeSlug()}:rule:${Date.now()}`,
       name: this.name().trim(),
-      buildingSlug: this.store.buildingSlug(),
+      buildingSlug: this.store.scopeSlug(),
       enabled: existing?.enabled ?? true,
       trigger:
         this.triggerKind() === 'schedule'

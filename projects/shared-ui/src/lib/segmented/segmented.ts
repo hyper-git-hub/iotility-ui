@@ -4,8 +4,10 @@ import { TabIndicator } from '../tab-indicator/tab-indicator';
 export interface SegmentOption<T extends string = string> {
   readonly id: T;
   readonly label: string;
-  /** Optional SVG path drawn before the label. */
+  /** Optional SVG path drawn before the label: a 24 × 24 stroke icon by default. */
   readonly icon?: string;
+  /** The icon is a filled 256 × 256 path (e.g. Phosphor) instead. */
+  readonly iconFilled?: boolean;
 }
 
 /**
@@ -33,7 +35,7 @@ export interface SegmentOption<T extends string = string> {
           (click)="value.set(option.id)"
         >
           @if (option.icon) {
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="option.icon" /></svg>
+            <svg [attr.viewBox]="option.iconFilled ? '0 0 256 256' : '0 0 24 24'" [class.filled]="option.iconFilled" aria-hidden="true"><path [attr.d]="option.icon" /></svg>
           }
           <span>{{ option.label }}</span>
         </button>

@@ -1,5 +1,5 @@
 <ts-page-header
-  title="Overview"
+  title="Live Overview"
   subtitle="Live conditions across the building. Cards open the page behind them, already filtered."
   [showFloor]="true"
   [showPeriod]="true"
@@ -35,7 +35,11 @@
         <ui-segmented label="Map layer" size="sm" [options]="layerOptions" [value]="layer()" (valueChange)="setLayer($event)" />
       </header>
       <div class="plan-wrap">
-        <ts-floor-plan [rooms]="plan()" [layer]="layer()" [planKey]="store.floorId()" (selected)="openRoom($event)" />
+        @if (plan().rooms.length) {
+          <ts-floor-map [data]="plan()" [overlays]="overlays()" [toolbar]="false" [startFocused]="true" [site]="store.mapSite()" [(mode)]="store.mapMode" (buildingSelected)="store.setBuilding($event)" (roomSelected)="openRoom($event)" />
+        } @else {
+          <app-no-plan />
+        }
       </div>
       <footer class="floor-stats">
         <div><span class="ui-eyebrow">People</span><strong>{{ grouped(floorStats().people) }}</strong></div>
@@ -56,11 +60,10 @@
         </div>
         <a class="ui-btn ui-btn-ghost ui-btn-sm" [routerLink]="links.to('alerts')">View all<ts-icon name="chevron" /></a>
       </header>
-      <ul class="alert-list">
+      <ul class="ts-alert-list">
         @for (alert of recentAlerts(); track alert.id) {
           <li>
-            <button type="button" class="alert-row ts-sev" [attr.data-severity]="alert.severity" (click)="openAlert(alert.id)">
-              <span class="sev-rail" aria-hidden="true"></span>
+            <button type="button" class="ts-alert-row ts-sev" [attr.data-severity]="alert.severity" (click)="openAlert(alert.id)">
               <span class="min-w-0 flex-1">
                 <strong>{{ alert.title }}</strong>
                 <small>{{ store.locationLabel(alert.floorId, alert.roomId) }} · {{ ago(alert.createdAt, store.now()) }}</small>
@@ -71,7 +74,7 @@
             </button>
           </li>
         } @empty {
-          <li class="ui-empty"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg><strong>All clear</strong><p>No open alerts in this building.</p></li>
+          <li class="ui-empty"><ts-icon name="check" /><strong>All clear</strong><p>No open alerts in this building.</p></li>
         }
       </ul>
     </article>
@@ -80,7 +83,9 @@
   <section class="grid-lower">
     <ui-chart-card class="trend-card" [title]="'Consumption · ' + trendTotal()" [subtitle]="periodLabel()" [height]="330" [badge]="trendGaps() ? trendGaps() + (trendGaps() === 1 ? ' gap' : ' gaps') + ' in readings' : ''" [skeleton]="useBars() ? 'bar' : 'line'">
       <ui-segmented chart-actions label="Utility" size="sm" [options]="utilityOptions" [value]="utility()" (valueChange)="setUtility($event)" />
-      @if (useBars()) {
+      @if (!trend().length) {
+        <div class="ui-empty"><strong>No readings yet</strong><p>Consumption shows here once the building's meters have reported for a while.</p></div>
+      } @else if (useBars()) {
         <ui-bar-chart [categories]="trendCategories()" [series]="trendSeries()" [legend]="false" />
       } @else {
         <ui-line-chart [categories]="trendCategories()" [series]="trendSeries()" [legend]="false" [showPoints]="trendGaps() > 0" />
@@ -110,7 +115,7 @@
       </ol>
       } @else {
         <div class="ui-empty">
-          <svg viewBox="0 0 24 24"><path d="M12 8V4H8M4 12a8 8 0 0 1 8-8M20 12a8 8 0 0 1-8 8M16 20h-4v-4" /></svg>
+          <ts-icon name="automation" />
           <strong>No rule runs yet</strong>
           <p>Schedules and occupancy rules report here each time they act.</p>
         </div>

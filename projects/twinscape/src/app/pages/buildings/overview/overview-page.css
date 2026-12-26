@@ -32,21 +32,6 @@
   @apply ml-auto flex items-center gap-1.5 text-xs font-medium text-warning;
 }
 
-.alert-list { @apply flex flex-1 flex-col gap-1 px-2 pb-3; }
-.alert-row {
-  @apply relative flex w-full items-center gap-3 rounded-xl py-2.5 pl-4 pr-3 text-left;
-  transition: background-color 150ms ease;
-}
-@media (hover: hover) and (pointer: fine) {
-  .alert-row:hover { @apply bg-canvas dark:bg-white/[0.03]; }
-}
-.sev-rail {
-  @apply absolute bottom-2.5 left-1.5 top-2.5 w-[3px] rounded-full;
-  background: var(--sev);
-}
-.alert-row strong { @apply block truncate text-[13px] font-semibold text-ink dark:text-white; }
-.alert-row small { @apply mt-0.5 block truncate text-xs text-muted; }
-
 .runs { @apply relative flex flex-col gap-4 px-5 pb-5; }
 .runs::before {
   content: '';

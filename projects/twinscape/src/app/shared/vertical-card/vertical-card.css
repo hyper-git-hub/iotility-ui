@@ -19,16 +19,7 @@
   background: color-mix(in srgb, var(--va-accent) 18%, transparent);
   color: var(--va-accent);
 }
-.card-icon svg,
-.card-features svg,
-.card-cta svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.6;
-}
-.card-icon svg {
+.card-icon ts-icon {
   @apply size-5;
 }
 .card-identity {
@@ -61,7 +52,7 @@
 .card-features li {
   @apply flex items-start gap-2 text-xs leading-5 text-muted dark:text-brand-300;
 }
-.card-features svg {
+.card-features ts-icon {
   @apply mt-0.5 size-3.5 shrink-0;
   color: var(--va-accent);
 }
@@ -84,7 +75,7 @@
   @apply inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white transition;
   background: var(--va-accent);
 }
-.card-cta svg {
+.card-cta ts-icon {
   @apply size-4;
 }
 .card-cta:disabled {

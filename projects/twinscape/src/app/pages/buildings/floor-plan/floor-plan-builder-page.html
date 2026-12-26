@@ -1,0 +1,274 @@
+<ts-page-header title="Floor Plan Editor" subtitle="Trace a plan image or draw the rooms, hang the devices, then publish the floor to the map." wholeSiteOption="campus">
+  <div header-actions class="fpb-actions">
+    @if (editor.canEdit()) {
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="editor.undo()" [disabled]="!editor.canUndo()" aria-label="Undo" title="Undo — Ctrl+Z"><ts-icon name="undo" /></button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="editor.redo()" [disabled]="!editor.canRedo()" aria-label="Redo" title="Redo — Ctrl+Shift+Z"><ts-icon name="redo" /></button>
+      @if (editor.status() === 'draft') {
+        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="discard()">Discard draft</button>
+      }
+      @if (editor.drafts().length > 1) {
+        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="publishAll()">Publish {{ editor.drafts().length }} drafts</button>
+      }
+    }
+    @if (editor.status() === 'live') {
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="links.go('map')"><ts-icon name="map" />View on map</button>
+    }
+    @if (editor.canEdit()) {
+      <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="editor.status() !== 'draft' || editor.blocked()" (click)="publish()"><ts-icon name="check" />Publish {{ editor.floor().short }}</button>
+    }
+  </div>
+</ts-page-header>
+
+<div class="ui-page fpb-page">
+  <nav class="ui-card fpb-floors" aria-label="Floors">
+    <div #floorStrip class="fpb-strip">
+      @for (floor of floors(); track floor.id) {
+        <button type="button" class="fpb-floor" [class.active]="floor.id === editor.floorId()" [attr.aria-current]="floor.id === editor.floorId() ? 'true' : null" [attr.data-status]="floor.status" [attr.title]="floor.label + ' · ' + statusLabel[floor.status]" (click)="editor.campus() || store.setFloor(floor.id)">
+          <i aria-hidden="true"></i>{{ floor.short }}<span class="sr-only">{{ statusLabel[floor.status] }}</span>
+        </button>
+      }
+    </div>
+    <p class="fpb-key" aria-hidden="true"><span data-status="live"><i></i>Published</span><span data-status="draft"><i></i>Draft</span><span data-status="empty"><i></i>No plan</span></p>
+  </nav>
+
+  @if (!editor.canEdit()) {
+    <p class="fpb-readonly" role="note"><ts-icon name="lock" />Only administrators can change floor plans. You can look at every floor here.</p>
+  }
+
+  <section class="ui-card fpb-work">
+    <header class="fpb-bar">
+      @if (editor.canEdit()) {
+        <div class="fpb-tools" role="group" aria-label="Tools">
+          <button type="button" class="fpb-tool" [class.active]="tool() === 'select' && !placing() && view() === 'draw'" [attr.aria-pressed]="tool() === 'select'" (click)="setTool('select')" title="Select and move — V"><ts-icon name="cursor" /><span>Select</span></button>
+          <button type="button" class="fpb-tool" [class.active]="tool() === 'room'" [attr.aria-pressed]="tool() === 'room'" (click)="setTool('room')" title="Draw a room — R"><ts-icon name="edit" /><span>Draw room</span></button>
+          <button type="button" class="fpb-tool" [class.active]="tool() === 'erase'" [attr.aria-pressed]="tool() === 'erase'" (click)="setTool('erase')" title="Erase — E"><ts-icon name="trash" /><span>Erase</span></button>
+          <span class="fpb-sep" aria-hidden="true"></span>
+          <button type="button" class="fpb-tool" (click)="pickImage()" title="Upload a plan image or PDF to trace"><ts-icon name="upload" /><span>Image or PDF</span></button>
+          @if (image()) {
+            <button type="button" class="fpb-tool" [disabled]="finding()" (click)="findRooms()" title="Draw the rooms from the walls on the image"><ts-icon name="target" /><span>Find rooms</span></button>
+          }
+          <button type="button" class="fpb-tool" [disabled]="!editor.plan().rooms.length || floors().length < 2" (click)="dialog.set('copy')" title="Copy this floor to others"><ts-icon name="copy" /><span>Copy floor</span></button>
+          <button type="button" class="fpb-tool" [disabled]="!editor.versions().length" (click)="dialog.set('versions')" title="Published versions"><ts-icon name="history" /><span>Versions</span></button>
+        </div>
+      }
+      <ui-segmented [class.ml-auto]="view() !== 'draw'" label="View" size="sm" [options]="viewOptions" [value]="view()" (valueChange)="setView($event)" />
+    </header>
+
+    <div class="fpb-stage" [class.is-map]="view() === 'preview'">
+      @if (view() === 'preview') {
+        @if (editor.plan().rooms.length) {
+          <ts-floor-map [data]="preview()" [site]="previewSite()" [canControl]="false" />
+        } @else {
+          <div class="ui-empty"><strong>Nothing to preview</strong><p>Draw a room first.</p></div>
+        }
+      } @else {
+        <app-plan-canvas [image]="image()" [(tool)]="tool" [(placing)]="placing" (fileDropped)="useFile($event)" />
+        @if (readingPdf()) {
+          <p class="fpb-hint" role="status">Reading the PDF…</p>
+        } @else if (finding()) {
+          <p class="fpb-hint" role="status">Finding rooms on the image…</p>
+        } @else if (placing()) {
+          <p class="fpb-hint" role="status">{{ placingLabel() }}<button type="button" (click)="placing.set(null)">Done</button></p>
+        } @else if (tool() === 'room' && view() === 'draw') {
+          <p class="fpb-hint" role="status">Drag from corner to corner of a room<button type="button" (click)="setTool('select')">Done</button></p>
+        }
+        @if (blank() && editor.canEdit() && view() === 'draw') {
+          <div class="fpb-start">
+            <strong>Start {{ editor.floor().label }}</strong>
+            <p>Trace an architect's drawing, or draw the rooms yourself.</p>
+            <div>
+              <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="pickImage()"><ts-icon name="upload" />Upload image or PDF</button>
+              <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="setTool('room')"><ts-icon name="edit" />Draw rooms</button>
+            </div>
+            @if (copySources().length) {
+              <label>
+                <span>or copy</span>
+                <select class="ui-control" (change)="editor.copyFrom($any($event.target).value)">
+                  <option value="" selected disabled>another floor…</option>
+                  @for (floor of copySources(); track floor.id) { <option [value]="floor.id">{{ floor.label }}</option> }
+                </select>
+              </label>
+            }
+          </div>
+        }
+      }
+    </div>
+    <input #fileInput type="file" accept="image/*,application/pdf,.pdf" class="sr-only" (change)="onPick($event)" tabindex="-1" aria-hidden="true" />
+  </section>
+
+  <aside class="ui-card fpb-panel" aria-label="Plan details">
+    <section class="fpb-block">
+      <header class="fpb-block-head">
+        <p class="ui-eyebrow">{{ editor.floor().label }}</p>
+        <span class="ui-chip" [attr.data-tone]="editor.status() === 'live' ? 'success' : editor.status() === 'draft' ? 'warning' : ''">{{ statusLabel[editor.status()] }}</span>
+      </header>
+      <ul class="fpb-checks">
+        @for (issue of editor.issues(); track issue.text) {
+          <li [attr.data-level]="issue.level"><ts-icon [name]="issue.level === 'error' ? 'x' : 'bell'" />{{ issue.text }}</li>
+        }
+        @if (editor.coreMisplaced() && editor.coreReference(); as reference) {
+          <li data-level="warning">
+            <ts-icon name="stairs" />
+            <span>Stairs and lifts aren't in the same place as on {{ reference.label }}@if (editor.canEdit()) { <button type="button" (click)="editor.alignCores()">Use {{ reference.short }}'s position</button> }</span>
+          </li>
+        }
+        @if (!editor.blocked()) {
+          <li data-level="ok"><ts-icon name="check" />{{ editor.status() === 'draft' ? 'Ready to publish' : 'Live on the map' }}</li>
+        }
+      </ul>
+    </section>
+
+    <ui-segmented label="Plan contents" size="sm" [options]="panelOptions()" [value]="panel()" (valueChange)="setPanel($event)" />
+
+    @if (panel() === 'rooms') {
+      @if (editor.room(); as room) {
+        <section class="fpb-block">
+          <header class="fpb-block-head">
+            <p class="ui-eyebrow">Selected room</p>
+            <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="editor.selection.set(null)">All rooms</button>
+          </header>
+          <fieldset class="fpb-fields" [disabled]="!editor.canEdit()">
+            <label class="ui-field"><span>Name</span><input class="ui-control" [value]="room.name" [disabled]="room.kind === 'building'" (change)="renameRoom($event)" maxlength="40" /></label>
+            <div class="fpb-row">
+              <label class="ui-field">
+                <span>Type</span>
+                <select class="ui-control" [value]="room.kind" [disabled]="isFixed(room)" (change)="setKind($event)">
+                  @if (isFixed(room)) { <option [value]="room.kind" selected>{{ kindLabel[room.kind] }}</option> }
+                  @for (group of kindGroups(); track group.label) {
+                    <optgroup [label]="group.label">
+                      @for (kind of group.kinds; track kind) { <option [value]="kind" [selected]="kind === room.kind">{{ kindLabel[kind] }}</option> }
+                    </optgroup>
+                  }
+                </select>
+              </label>
+              @if (!editor.campus()) { <label class="ui-field"><span>Capacity</span><input class="ui-control" type="number" inputmode="numeric" min="0" [value]="room.capacity" (change)="setCapacity($event)" /></label> }
+            </div>
+            <div class="ui-field">
+              <span id="fpb-shape">Shape</span>
+              <div class="fpb-shapes" role="group" aria-labelledby="fpb-shape">
+                @for (shape of shapes; track shape.id) {
+                  <button type="button" [class.active]="shapeKind() === shape.id" [attr.aria-pressed]="shapeKind() === shape.id" [attr.aria-label]="shape.label" [title]="shape.label" (click)="setShape(shape.id)"><i [attr.data-shape]="shape.id"></i></button>
+                }
+              </div>
+              @if (room.corners) { <small class="ui-hint">Drag a corner or a wall to reshape. Hold Alt while dragging a wall to curve it. Double-click a wall to add a corner, or a corner to remove it.</small> }
+            </div>
+            @if (!isFixed(room)) { <button type="button" class="ui-btn ui-btn-danger ui-btn-sm" (click)="deleteRoom(room.id)"><ts-icon name="trash" />Delete room</button> }
+          </fieldset>
+        </section>
+      } @else {
+        <section class="fpb-block">
+          <header class="fpb-block-head">
+            <p class="ui-eyebrow">Rooms</p>
+            @if (editor.canEdit() && editor.plan().rooms.length) { <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="deleteAllRooms()"><ts-icon name="trash" />Delete all</button> }
+          </header>
+          <ul class="fpb-list">
+            @for (room of editor.plan().rooms; track room.id) {
+              <li><button type="button" (click)="editor.selection.set({ kind: 'room', id: room.id })"><strong>{{ room.name }}</strong><small>{{ kindLabel[room.kind] }}@if (room.capacity) { · {{ count(room.capacity, 'person', 'people') }} }</small></button></li>
+            } @empty {
+              <li class="fpb-none">No rooms yet. Pick <b>Draw room</b> and drag on the plan.</li>
+            }
+          </ul>
+        </section>
+        @if (editor.canEdit()) {
+          <section class="fpb-block">
+            <p class="ui-eyebrow">Plan image</p>
+            @if (image(); as scan) {
+              <div class="fpb-thumb" [style.background-image]="'url(' + scan.src + ')'" role="img" [attr.aria-label]="scan.name"></div>
+              <div class="fpb-block-head">
+                <span class="fpb-file" [title]="scan.name">{{ scan.name }}</span>
+                <span class="flex flex-none">
+                  <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="pickImage()">Replace</button>
+                  <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="clearImage()">Remove</button>
+                </span>
+              </div>
+              <label class="fpb-range"><span>Visibility</span><input type="range" min="10" max="100" [value]="scan.opacity * 100" (input)="setOpacity($event)" (change)="setOpacity($event)" /></label>
+              <p class="ui-hint">Only a guide for drawing. It isn't shown on the map.</p>
+            } @else {
+              <button type="button" class="fpb-drop" (click)="pickImage()"><ts-icon name="upload" /><strong>Drop or choose a plan</strong><span>PDF, PNG, JPG or SVG</span></button>
+            }
+          </section>
+        }
+      }
+    } @else {
+      @if (editor.device(); as device) {
+        <section class="fpb-block">
+          <header class="fpb-block-head">
+            <p class="ui-eyebrow">Selected device</p>
+            <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="editor.selection.set(null)">All devices</button>
+          </header>
+          <fieldset class="fpb-fields" [disabled]="!editor.canEdit()">
+            <label class="ui-field"><span>Name</span><input class="ui-control" [value]="device.name" (change)="renameDevice($event)" maxlength="60" /></label>
+            <label class="ui-field">
+              <span>Type</span>
+              <select class="ui-control" [value]="device.type" (change)="setDeviceType($event)">
+                @for (type of deviceTypes; track type) { <option [value]="type" [selected]="type === device.type">{{ planDeviceLabel(type) }}</option> }
+              </select>
+            </label>
+            <label class="ui-field"><span>Device ID</span><input class="ui-control" [value]="device.id" (change)="setDeviceId($event)" maxlength="40" /><small class="ui-hint">The ID on the device, or the one its gateway reports.</small></label>
+            <div class="flex flex-wrap gap-2">
+              @if (device.roomId) { <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="takeOffPlan(device.id)">Take off plan</button> }
+              @else { <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="pickUp({ id: device.id })">Place on plan</button> }
+              <button type="button" class="ui-btn ui-btn-danger ui-btn-sm" (click)="deleteDevice(device.id)"><ts-icon name="trash" />Delete device</button>
+            </div>
+          </fieldset>
+        </section>
+      } @else {
+        @if (editor.canEdit()) {
+          <section class="fpb-block">
+            <p class="ui-eyebrow">Add a device</p>
+            <p class="ui-hint">Pick a type, then click in a room. Or drag it there.</p>
+            <div class="fpb-palette">
+              @for (type of deviceTypes; track type) {
+                <button type="button" draggable="true" [class.active]="isPlacing(type)" [attr.aria-pressed]="isPlacing(type)" [disabled]="!editor.plan().rooms.length" (click)="pickUp({ type })" (dragstart)="dragDevice($event, { type })">
+                  <svg [tsFloorDeviceIcon]="type" width="20" height="20"></svg>{{ planDeviceLabel(type) }}
+                </button>
+              }
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <label class="ui-btn ui-btn-secondary ui-btn-sm fpb-upload"><ts-icon name="upload" />Import list (CSV)<input type="file" accept=".csv,text/csv" class="sr-only" (change)="importList($event)" /></label>
+              <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="downloadTemplate()"><ts-icon name="download" />Template</button>
+            </div>
+            @if (importIssues().length) {
+              <ul class="fpb-checks" role="alert">
+                @for (issue of importIssues(); track $index) { <li data-level="warning"><ts-icon name="bell" />{{ issue }}</li> }
+              </ul>
+            }
+          </section>
+        }
+        @if (unplaced().length) {
+          <section class="fpb-block">
+            <header class="fpb-block-head">
+              <p class="ui-eyebrow">Not on the plan yet · {{ unplaced().length }}</p>
+              @if (editor.canEdit()) { <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" aria-label="Delete all devices that are not on the plan" (click)="deleteDevices(unplaced())"><ts-icon name="trash" />Delete all</button> }
+            </header>
+            <ul class="fpb-list">
+              @for (device of unplaced(); track device.id) {
+                <li class="fpb-tray" draggable="true" (dragstart)="dragDevice($event, { id: device.id })">
+                  <button type="button" (click)="editor.selection.set({ kind: 'device', id: device.id })"><svg [tsFloorDeviceIcon]="device.type" width="18" height="18"></svg><strong>{{ device.name }}</strong><small>{{ device.id }}</small></button>
+                  @if (editor.canEdit()) { <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" [disabled]="!editor.plan().rooms.length" (click)="pickUp({ id: device.id })">Place</button> }
+                </li>
+              }
+            </ul>
+          </section>
+        }
+        <section class="fpb-block">
+          <header class="fpb-block-head">
+            <p class="ui-eyebrow">On this floor</p>
+            @if (editor.canEdit() && placed().length) { <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" aria-label="Delete all devices on this floor" (click)="deleteDevices(placed())"><ts-icon name="trash" />Delete all</button> }
+          </header>
+          <ul class="fpb-list">
+            @for (device of placed(); track device.id) {
+              <li><button type="button" (click)="editor.selection.set({ kind: 'device', id: device.id })"><svg [tsFloorDeviceIcon]="device.type" width="18" height="18"></svg><strong>{{ device.name }}</strong><small>{{ device.place }}</small></button></li>
+            } @empty {
+              <li class="fpb-none">No devices on this floor yet.</li>
+            }
+          </ul>
+        </section>
+      }
+    }
+  </aside>
+</div>
+
+<app-copy-floor-dialog [open]="dialog() === 'copy'" (closed)="dialog.set(null)" (copied)="onCopied($event)" />
+<app-versions-dialog [open]="dialog() === 'versions'" (closed)="dialog.set(null)" (restored)="restore($event)" />
+<app-pdf-page-dialog [pdf]="choosingPage()" [floor]="editor.floor().label" (closed)="closePdf()" (picked)="usePage($event)" />

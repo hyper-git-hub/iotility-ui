@@ -1,4 +1,4 @@
-<ts-page-header title="Automations" [subtitle]="'Rules, schedules and manual overrides. Times are building local: ' + store.site().zoneLabel + '.'">
+<ts-page-header title="Automations" wholeSiteOption="grounds" [subtitle]="'Rules, schedules and manual overrides. Times are building local: ' + store.site().zoneLabel + '.'">
   @if (store.canControl()) {
     <button header-actions type="button" class="ui-btn ui-btn-primary" (click)="newRule()"><ts-icon name="plus" />New rule</button>
   }
@@ -67,7 +67,7 @@
           </article>
         } @empty {
           <div class="ui-card ui-empty">
-            <svg viewBox="0 0 24 24"><path d="M12 8V4H8M4 12a8 8 0 0 1 8-8M20 12a8 8 0 0 1-8 8M16 20h-4v-4" /></svg>
+            <ts-icon name="automation" />
             <strong>{{ roomFilter() ? 'No rules cover this room' : 'No rules yet' }}</strong>
             <p>{{ roomFilter() ? 'Create one to switch its lights off when it empties.' : 'Rules switch lights and set temperatures on a schedule or when occupancy changes.' }}</p>
             @if (store.canControl()) { <button type="button" class="ui-btn ui-btn-primary ui-btn-sm mt-2" (click)="newRule()"><ts-icon name="plus" />New rule</button> }
@@ -101,7 +101,7 @@
               <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!store.canControl()" (click)="store.clearOverride(item.id)">End now</button>
             </li>
           } @empty {
-            <li class="ui-empty"><svg viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 1 1 8 0v4" /></svg><strong>No active overrides</strong><p>Rules are running everywhere they apply.</p></li>
+            <li class="ui-empty"><ts-icon name="lock" /><strong>No active overrides</strong><p>Rules are running everywhere they apply.</p></li>
           }
         </ul>
         @if (store.overrides().length > overrideLimit()) {

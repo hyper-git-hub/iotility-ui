@@ -1,11 +1,10 @@
 <main class="home-page">
+  @if (hosted) {
+    <button type="button" class="host-back" (click)="backToHost()"><ts-icon name="arrow" />Back to IoTility</button>
+  }
   <header class="page-head">
     <span class="page-logo" aria-hidden="true">
-      <svg viewBox="0 0 24 24">
-        <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" />
-        <path d="M4 7.5 12 12l8-4.5" />
-        <path d="M12 12v9" />
-      </svg>
+      <ts-icon name="cube" />
     </span>
     <div class="page-identity">
       <h1>Twinscape</h1>

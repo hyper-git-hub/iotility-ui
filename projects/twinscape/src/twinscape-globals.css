@@ -44,6 +44,23 @@
   .ts-sev[data-severity='medium'] { --sev: var(--color-warning); }
   .ts-sev[data-severity='low'] { --sev: var(--color-info); }
 
+  /* Alert list on an overview card: severity rail, title and place, status chip. Both verticals use it. */
+  .ts-alert-list { @apply flex flex-1 flex-col gap-1 px-2 pb-3; }
+  .ts-alert-row {
+    @apply relative flex w-full items-center gap-3 rounded-xl py-2.5 pl-4 pr-3 text-left;
+    transition: background-color 150ms ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ts-alert-row:hover { @apply bg-canvas dark:bg-white/[0.03]; }
+  }
+  .ts-alert-row::before {
+    content: '';
+    @apply absolute bottom-2.5 left-1.5 top-2.5 w-[3px] rounded-full;
+    background: var(--sev);
+  }
+  .ts-alert-row strong { @apply block truncate text-[13px] font-semibold text-ink dark:text-white; }
+  .ts-alert-row small { @apply mt-0.5 block truncate text-xs text-muted; }
+
   /* Plain table used inside cards (the shared data table is for full-page lists). */
   .ts-table {
     @apply w-full border-separate border-spacing-0 text-left text-[13px];
@@ -88,5 +105,38 @@
   }
   .ts-list-foot.bare {
     @apply mt-3 border-t-0 px-0 py-0;
+  }
+}
+
+/* Plan colours, zoom buttons and scale bar, shared by the floor map and the floor plan editor. */
+/* One plan colour for every map and the editor: slate paper with navy lines (6.9:1 for labels). */
+ts-floor-map, app-plan-canvas { --paper: #94a3b8; --ink: #0f172a; }
+.ts-map-zoom {
+  @apply absolute bottom-3 right-3 z-10 flex flex-col overflow-hidden rounded-xl border border-white/15 shadow-lg;
+  background: rgb(15 12 30 / 0.78);
+  backdrop-filter: blur(6px);
+}
+.ts-map-zoom-btn { @apply grid h-8 w-9 place-items-center text-sm text-white/85; transition: background-color 150ms ease, color 150ms ease; }
+.ts-map-zoom-btn + .ts-map-zoom-btn { @apply border-t border-white/10; }
+.ts-map-zoom-btn:disabled { @apply cursor-default text-white/30; }
+.ts-map-zoom-level { @apply h-7 text-[10px] font-semibold; font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) {
+  .ts-map-zoom-btn:not(:disabled):hover { @apply bg-white/10 text-white; }
+}
+.ts-map-scale { @apply pointer-events-none absolute bottom-3 left-3 flex items-end gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/80; width: 40%; }
+.ts-map-scale i { @apply block h-1.5 border-x border-b border-white/80; transition: width 200ms ease; }
+
+/* Keyboard users need a visible focus ring on every control; :where keeps it lowest priority so component focus styles still win. */
+@layer components {
+  /* Shared-ui sizes the old inline <svg> icons; give the ts-icon host the same box. */
+  :where(.ui-empty) > ts-icon { @apply mb-1 size-9 text-brand-300 dark:text-brand-700; }
+  :where(.ui-btn, .ui-icon-btn) > ts-icon { @apply size-4; }
+  :where(.ui-empty, .ui-btn, .ui-icon-btn) > ts-icon > svg { margin: 0; }
+}
+
+@layer base {
+  :where(app-twinscape-layout) :where(a[href], button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
   }
 }

@@ -1,0 +1,144 @@
+<ui-modal [open]="open()" size="lg" labelledBy="building-title" (closed)="cancel()">
+  <div modal-header>
+    <p class="ui-eyebrow">{{ building() ? 'Edit building' : 'New building' }}</p>
+    <h2 id="building-title" class="be-title">{{ building()?.name ?? 'Add a building' }}</h2>
+  </div>
+
+  <form class="be-form" novalidate (submit)="$event.preventDefault(); save()">
+    <div class="be-grid">
+      <label class="ui-field be-wide">
+        <span>Building name <b>*</b></span>
+        <input
+          class="ui-control"
+          [class.invalid]="nameError()"
+          [value]="name()"
+          (input)="name.set(value($event))"
+          placeholder="e.g. Marina Gate Tower B"
+          maxlength="80"
+          [attr.aria-invalid]="!!nameError()"
+        />
+        @if (nameError()) { <small class="ui-error" role="alert">{{ nameError() }}</small> }
+      </label>
+
+      <label class="ui-field be-wide">
+        <span>Street address <b>*</b></span>
+        <input
+          class="ui-control"
+          [class.invalid]="addressError()"
+          [value]="address()"
+          (input)="address.set(value($event))"
+          placeholder="e.g. Marina Promenade, Dubai Marina"
+          maxlength="120"
+          [attr.aria-invalid]="!!addressError()"
+        />
+        @if (addressError()) { <small class="ui-error" role="alert">{{ addressError() }}</small> }
+      </label>
+
+      <label class="ui-field">
+        <span>City and country <b>*</b></span>
+        <input
+          class="ui-control"
+          [class.invalid]="locationError()"
+          [value]="location()"
+          (input)="location.set(value($event))"
+          placeholder="e.g. Dubai, UAE"
+          maxlength="60"
+          [attr.aria-invalid]="!!locationError()"
+        />
+        @if (locationError()) { <small class="ui-error" role="alert">{{ locationError() }}</small> }
+      </label>
+
+      <label class="ui-field">
+        <span>Time zone · {{ zoneOffset() }}</span>
+        <select class="ui-control" [value]="timeZone()" (change)="timeZone.set(value($event))">
+          @for (zone of timeZones; track zone.id) {
+            <option [value]="zone.id" [selected]="zone.id === timeZone()">{{ zone.label }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="ui-field">
+        <span>Building type</span>
+        <select class="ui-control" [value]="type()" (change)="type.set(value($event))">
+          @for (option of types; track option.id) {
+            <option [value]="option.id">{{ option.label }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="ui-field">
+        <span>Certification</span>
+        <select class="ui-control" [value]="certification()" (change)="certification.set(value($event))">
+          @for (option of certifications; track option) {
+            <option [value]="option">{{ option }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="ui-field">
+        <span>Number of floors</span>
+        <input
+          class="ui-control"
+          [class.invalid]="floorsError()"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max="200"
+          [value]="floors()"
+          [disabled]="floorsLocked()"
+          (input)="floors.set(value($event))"
+          [attr.aria-invalid]="!!floorsError()"
+        />
+        <small class="ui-hint">{{ floorsLocked() ? 'Set by the building\'s floor plans' : 'Including the ground floor' }}</small>
+        @if (floorsError()) { <small class="ui-error" role="alert">{{ floorsError() }}</small> }
+      </label>
+
+      <label class="ui-field">
+        <span>Gross area (m²)</span>
+        <input class="ui-control" type="number" inputmode="numeric" min="0" step="100" [value]="area()" (input)="area.set(value($event))" />
+      </label>
+
+      <label class="ui-field">
+        <span>Total units</span>
+        <input
+          class="ui-control"
+          [class.invalid]="unitsError()"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          [value]="units()"
+          (input)="units.set(value($event))"
+          [attr.aria-invalid]="!!unitsError()"
+        />
+        @if (unitsError()) { <small class="ui-error" role="alert">{{ unitsError() }}</small> }
+      </label>
+
+      <label class="ui-field">
+        <span>Occupied units</span>
+        <input
+          class="ui-control"
+          [class.invalid]="occupiedError()"
+          type="number"
+          inputmode="numeric"
+          min="0"
+          [value]="occupied()"
+          (input)="occupied.set(value($event))"
+          [attr.aria-invalid]="!!occupiedError()"
+        />
+        @if (occupiedError()) { <small class="ui-error" role="alert">{{ occupiedError() }}</small> }
+      </label>
+    </div>
+
+    @if (!building()) {
+      <p class="ui-hint be-note">
+        Next you draw the floors and place their devices. Until then, people, power and device figures stay at zero.
+      </p>
+    }
+    <button type="submit" hidden></button>
+  </form>
+
+  <div modal-footer class="flex w-full justify-end gap-2">
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="cancel()">Cancel</button>
+    <button type="button" class="ui-btn ui-btn-primary" (click)="save()"><ts-icon name="check" />{{ building() ? 'Save changes' : 'Add and create floor plan' }}</button>
+  </div>
+</ui-modal>

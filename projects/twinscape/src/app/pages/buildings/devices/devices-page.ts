@@ -17,10 +17,11 @@ import { GroupEditor } from './group-editor';
 
 type Tab = 'devices' | 'groups';
 const PAGE = 30;
-const TYPES: DeviceType[] = ['light', 'switch', 'thermostat', 'electricity-meter', 'water-meter', 'gas-meter', 'occupancy-camera', 'occupancy-sensor', 'air-quality', 'fire-detector'];
+const TYPES: DeviceType[] = ['light', 'switch', 'socket', 'thermostat', 'electricity-meter', 'water-meter', 'gas-meter', 'occupancy-camera', 'occupancy-sensor', 'air-quality', 'fire-detector'];
 const TYPE_ICON: Record<DeviceType, IconName> = {
   light: 'bulb',
   switch: 'switch',
+  socket: 'socket',
   thermostat: 'thermo',
   'electricity-meter': 'bolt',
   'water-meter': 'drop',

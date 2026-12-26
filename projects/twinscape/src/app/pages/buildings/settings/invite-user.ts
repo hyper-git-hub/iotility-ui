@@ -35,7 +35,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
         <fieldset class="ui-field">
           <span>Location access <b>*</b></span>
           <div class="iu-locs">
-            @for (site of store.sites; track site.slug) {
+            @for (site of store.sites(); track site.slug) {
               <label><input type="checkbox" class="ui-checkbox" [checked]="locations().has(site.slug)" (change)="toggle(site.slug)" />{{ site.name }}</label>
             }
           </div>

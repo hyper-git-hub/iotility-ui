@@ -1,0 +1,83 @@
+<at-page-header title="Live Overview" subtitle="Where every tracked asset is, what is in use, and what needs attention now." [showFloor]="true">
+  <a header-actions class="ui-btn ui-btn-secondary" [routerLink]="links.to('alerts')"><ts-icon name="bell" />Alerts</a>
+  <a header-actions class="ui-btn ui-btn-primary" [routerLink]="links.to('map')"><ts-icon name="map" />Open Live Map</a>
+</at-page-header>
+
+<div class="ui-page">
+  <section class="kpis ui-stagger" aria-label="Live summary">
+    <ui-stat-card style="--i: 0" label="Assets tracked" [value]="summary().total" tone="brand" [live]="true" [sub]="grouped(store.floors().length) + (store.floors().length === 1 ? ' floor · ' : ' floors · ') + grouped(store.zones().length) + ' zones'" [link]="links.to('registry')"><ts-icon stat-card-icon name="target" /></ui-stat-card>
+    <ui-stat-card style="--i: 1" label="In use" [value]="summary().inUse" tone="info" [sub]="grouped(summary().available) + ' available'" [link]="links.to('registry')" [query]="{ lifecycle: 'in_use' }"><ts-icon stat-card-icon name="user" /></ui-stat-card>
+    <ui-stat-card style="--i: 2" label="Offline" [value]="summary().missing" tone="danger" [sub]="summary().uncertain ? grouped(summary().uncertain) + ' not seen recently' : 'All others reporting'" [link]="links.to('registry')" [query]="{ connectivity: 'missing' }"><ts-icon stat-card-icon name="search" /></ui-stat-card>
+    <ui-stat-card style="--i: 3" label="Checked out" [value]="summary().checkedOut" tone="warning" [sub]="summary().overdue ? grouped(summary().overdue) + ' overdue' : 'None overdue'" [link]="links.to('custody')"><ts-icon stat-card-icon name="clock" /></ui-stat-card>
+    <ui-stat-card style="--i: 4" label="In maintenance" [value]="summary().maintenance" tone="neutral" sub="Out of service" [link]="links.to('maintenance')"><ts-icon stat-card-icon name="sliders" /></ui-stat-card>
+    <ui-stat-card style="--i: 5" label="Open alerts" [value]="summary().alerts" tone="danger" [sub]="summary().critical ? grouped(summary().critical) + ' critical' : 'None critical'" [link]="links.to('alerts')"><ts-icon stat-card-icon name="bell" /></ui-stat-card>
+  </section>
+
+  <section class="at-grid">
+    <article class="ui-card plan-card">
+      <header class="ui-card-head">
+        <div>
+          <h2 class="ui-card-title">{{ store.floor().label }} <span class="muted">· assets per zone</span></h2>
+          <p class="ui-card-sub">Red zones hold something that needs attention. Select an asset for its details.</p>
+        </div>
+        <a class="ui-btn ui-btn-ghost ui-btn-sm" [routerLink]="links.to('map')">Live map<ts-icon name="chevron" /></a>
+      </header>
+      <div class="plan-wrap">
+        <ts-floor-map [data]="plan()" [overlays]="overlays()" [(mode)]="store.mapMode" [toolbar]="false" [canControl]="false" deviceAction="Asset details" (deviceOpened)="openAsset.set($event)" (roomSelected)="links.go('map', { zone: $event })" />
+      </div>
+    </article>
+
+    <article class="ui-card at-card">
+      <header class="ui-card-head">
+        <div>
+          <h2 class="ui-card-title">Recent alerts</h2>
+          <p class="ui-card-sub">{{ grouped(summary().alerts) }} open across {{ store.facility().short }}</p>
+        </div>
+        <a class="ui-btn ui-btn-ghost ui-btn-sm" [routerLink]="links.to('alerts')">View all<ts-icon name="chevron" /></a>
+      </header>
+      <ul class="ts-alert-list">
+        @for (alert of attention(); track alert.id) {
+          <li>
+            <button type="button" class="ts-alert-row ts-sev" [attr.data-severity]="alert.severity" (click)="openAlert(alert.assetId)">
+              <span class="min-w-0 flex-1"><strong>{{ alert.title }}</strong><small>{{ alert.detail }} · {{ ago(alert.createdAt, store.now()) }}</small></span>
+              <span class="ui-chip" [attr.data-tone]="alert.severity === 'critical' ? 'critical' : alert.severity === 'high' ? 'danger' : 'warning'">{{ severity[alert.severity] }}</span>
+            </button>
+          </li>
+        } @empty {
+          <li class="ui-empty"><strong>All clear</strong><p>Nothing needs attention right now.</p></li>
+        }
+      </ul>
+    </article>
+  </section>
+
+  <section class="at-grid-even mt-5">
+    <ui-chart-card title="Use by category" subtitle="In use, available and in maintenance, right now" [height]="280">
+      <ui-bar-chart [categories]="usage().categories" [series]="usage().series" [stacked]="true" [horizontal]="true" />
+    </ui-chart-card>
+
+    <article class="ui-card at-card">
+      <header class="ui-card-head">
+        <div>
+          <h2 class="ui-card-title">Service due in 30 days</h2>
+          <p class="ui-card-sub">Planned maintenance, soonest first</p>
+        </div>
+        <a class="ui-btn ui-btn-ghost ui-btn-sm" [routerLink]="links.to('maintenance')">Maintenance<ts-icon name="chevron" /></a>
+      </header>
+      <ul class="at-list">
+        @for (item of upcoming(); track item.asset.id) {
+          <li>
+            <button type="button" class="row-btn min-w-0 flex-1" (click)="openAsset.set(item.asset.id)">
+              <strong class="asset-name">{{ item.asset.name }}</strong>
+              <small>{{ store.locationLabel(item.asset) }} · every {{ item.asset.serviceEveryDays }} days</small>
+            </button>
+            <span class="ui-chip" [attr.data-tone]="item.next < store.now() ? 'danger' : 'warning'">{{ dueLabel(item.next, store.now()) }}</span>
+          </li>
+        } @empty {
+          <li class="ui-empty"><strong>Nothing due</strong><p>No planned service in the next 30 days.</p></li>
+        }
+      </ul>
+    </article>
+  </section>
+</div>
+
+<at-asset-drawer [assetId]="openAsset()" (closed)="openAsset.set(null)" />

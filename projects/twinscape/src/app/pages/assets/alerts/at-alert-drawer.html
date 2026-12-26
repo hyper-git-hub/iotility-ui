@@ -1,0 +1,73 @@
+<ui-drawer [open]="!!alert()" label="Alert details" width="28rem" (closed)="closed.emit()">
+  @if (alert(); as a) {
+    <div drawer-header class="dr-head">
+      <span class="asset-icon" [class.critical]="a.severity === 'critical' || a.severity === 'high'"><ts-icon [name]="kind[a.kind].icon" /></span>
+      <div class="min-w-0">
+        <p class="ui-eyebrow">{{ kind[a.kind].label }} · {{ severity[a.severity] }}</p>
+        <h2 class="dr-title">{{ a.title }}</h2>
+      </div>
+    </div>
+  }
+
+  @if (alert(); as a) {
+    <div class="dr-body">
+      <div class="dr-chips">
+        <span class="ui-chip" [attr.data-tone]="a.severity === 'critical' ? 'critical' : a.severity === 'high' ? 'danger' : a.severity === 'medium' ? 'warning' : 'info'"><i></i>{{ severity[a.severity] }}</span>
+        <span class="ui-chip" [attr.data-tone]="a.status === 'open' ? 'danger' : a.status === 'acknowledged' ? 'info' : 'success'"><i></i>{{ a.status === 'open' ? 'Open' : a.status === 'acknowledged' ? 'Acknowledged' : 'Resolved' }}</span>
+      </div>
+      <p class="ad-text text-sm text-ink dark:text-white">{{ a.detail }}</p>
+      <dl class="ui-facts">
+        <div><dt>Raised</dt><dd>{{ date(a.createdAt) }}<small>{{ ago(a.createdAt, store.now()) }}</small></dd></div>
+        @if (a.zoneId) { <div><dt>Zone</dt><dd>{{ store.zoneName(a.zoneId) }}</dd></div> }
+        @if (asset(); as item) { <div><dt>Asset</dt><dd>{{ item.name }}<small>{{ item.tagId }} · zone {{ store.zoneName(item.homeZoneId) }}</small></dd></div> }
+        @if (person(); as item) { <div><dt>Person</dt><dd>{{ item.name }}<small>{{ item.detail }}@if (item.contact) { · {{ item.contact }} }</small></dd></div> }
+        @if (rule(); as r) {
+          <div><dt>Rule</dt><dd>{{ r.name }}</dd></div>
+          <div><dt>Notified</dt><dd>@if (r.notify; as n) { {{ notified(n) }}<small>{{ date(a.createdAt) }}</small> } @else { Alerts page only }</dd></div>
+        }
+        @if (a.handledBy) { <div><dt>Handled by</dt><dd>{{ a.handledBy }}@if (a.note) { <small>“{{ a.note }}”</small> }</dd></div> }
+      </dl>
+
+      <div class="flex flex-wrap gap-2">
+        @if (asset(); as item) {
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="openAsset.emit(item.id)"><ts-icon name="target" />Open asset</button>
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="links.go('map', { asset: item.id })"><ts-icon name="map" />Show on map</button>
+        }
+        @if (person(); as item) {
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="links.go('people', { person: item.id })"><ts-icon name="user" />Open person</button>
+        }
+        @if (a.kind === 'reader') {
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="links.go('infrastructure')"><ts-icon name="sensor" />Readers</button>
+        }
+        @if (canReturnHome() && store.canManage()) {
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="returnHome()"><ts-icon name="undo" />Mark returned to zone</button>
+        }
+      </div>
+
+      @if (a.status !== 'resolved' && store.canManage()) {
+        <label class="ui-field">
+          <span>Note <small class="text-muted">(optional)</small></span>
+          <textarea class="ui-control" rows="2" maxlength="240" placeholder="What was done, or why it can wait" [value]="note()" (input)="note.set($any($event.target).value)"></textarea>
+        </label>
+      }
+    </div>
+  }
+
+  @if (alert(); as a) {
+    <div drawer-footer class="dr-foot">
+      @if (!store.canManage()) {
+        <p class="dr-readonly"><ts-icon name="lock" />Viewers can see alerts but not act on them.</p>
+      } @else if (a.status === 'resolved') {
+        <p class="dr-readonly"><ts-icon name="check" />Resolved. It opens again if the condition comes back.</p>
+      } @else {
+        @if (a.status === 'open') {
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="acknowledge()">Acknowledge</button>
+        }
+        @for (minutes of snooze; track minutes) {
+          <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" [title]="'Hide for ' + snoozeLabel(minutes) + ', then open again if still true'" (click)="acknowledge(minutes)">Snooze {{ snoozeLabel(minutes) }}</button>
+        }
+        <button type="button" class="ui-btn ui-btn-primary ui-btn-sm ml-auto" (click)="resolve()">Resolve</button>
+      }
+    </div>
+  }
+</ui-drawer>

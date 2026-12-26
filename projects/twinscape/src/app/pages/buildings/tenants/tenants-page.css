@@ -1,0 +1,35 @@
+@reference "../../../../styles.css";
+
+:host { @apply block; }
+.kpis { @apply mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4; }
+.kpi-btn { @apply block rounded-[1.25rem] text-left; transition: transform 160ms var(--ease-out); }
+.kpi-btn:active { transform: scale(0.985); }
+.kpi-btn ui-stat-card { @apply pointer-events-none block; }
+.filters { @apply mb-4 block; }
+.list { @apply overflow-hidden; }
+
+.row { @apply cursor-pointer outline-none; transition: background-color 150ms ease; }
+.row td { @apply align-middle; }
+.row td:first-child { @apply relative; }
+/* A left rule flags rows that need someone: red for overdue rent, amber for a lease ending soon. */
+.row.overdue td:first-child::before, .row.soon td:first-child::before {
+  content: '';
+  @apply absolute bottom-2 left-1 top-2 w-[3px] rounded-full;
+}
+.row.overdue td:first-child::before { background: var(--color-danger); }
+.row.soon td:first-child::before { background: var(--color-warning, #f59e0b); }
+.row.selected td { @apply bg-brand-50 dark:bg-brand-500/10; }
+.row:focus-visible td { @apply bg-brand-50 dark:bg-brand-500/10; }
+@media (hover: hover) and (pointer: fine) {
+  .row:not(.selected):hover td { @apply bg-canvas dark:bg-white/[0.03]; }
+}
+.row strong { @apply block text-[13px] font-semibold text-ink dark:text-white; }
+.row small { @apply block text-[11px] text-muted; }
+.unit { font-variant-numeric: tabular-nums; }
+.tenant { @apply max-w-[16rem] truncate; }
+.let-link { @apply font-semibold text-brand-600 dark:text-brand-300; }
+.num { @apply text-right; font-variant-numeric: tabular-nums; }
+.wide { @apply hidden; }
+@container (min-width: 46rem) {
+  .wide { display: table-cell; }
+}

@@ -2,37 +2,48 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
-import { TsFloorPlan } from '../../../shared/ui/floor-plan/floor-plan';
+import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { LAYER_OPTIONS, planRooms } from '../workspace/sb-plan';
-import { MapLayer, Room } from '../workspace/sb.model';
+import { toFloorMap, toFloorOverlays } from '../workspace/sb-floor-map';
+import { campusOfGrounds } from '../workspace/sb.campus';
+import { MapLayer, Room, Rule } from '../workspace/sb.model';
 import { ago, airBand, count, grouped } from '../workspace/sb.format';
+import { NoPlan } from '../workspace/no-plan';
+import { WorkspaceLinks } from '../workspace/sb-links';
+import { TsIcon, segmentIcon } from '../../../shared/ui/icon';
 import { RoomPanel } from './room-panel';
-import { Drawer, Segmented } from '@iotility/shared-ui';
+import { CameraViewer } from '../cameras/camera-viewer';
+import { AlertDrawer } from '../alerts/alert-drawer';
+import { RuleDraft, RuleEditor } from '../automations/rule-editor';
+import { nextRunLabel } from '../automations/rule-schedule';
+import { Drawer, Segmented, Toaster } from '@iotility/shared-ui';
 
 type MapView = 'plan' | 'list';
 const VIEW_OPTIONS = [
-  { id: 'plan', label: 'Plan', icon: 'M4 4h16v16H4zM4 10h16M14 10v10' },
-  { id: 'list', label: 'List', icon: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01' },
+  { id: 'plan', label: 'Plan', ...segmentIcon('floorPlan') },
+  { id: 'list', label: 'List', ...segmentIcon('list') },
 ];
 const LAYERS: MapLayer[] = ['occupancy', 'lighting', 'air'];
 
 /**
  * Building Map: building → floor → room. The elevation rail picks a floor (with its live load), the
- * plan shows the floor under one data layer, and selecting a room opens everything about it. The list
- * view carries the same rooms for keyboard users and for floors without a drawn plan.
+ * floor map shows its rooms and devices under one data layer, and selecting a room opens everything
+ * about it. The list view carries the same rooms for keyboard users and for floors without a drawn plan.
  */
 @Component({
   selector: 'app-building-map-page',
-  imports: [TsPageHeader, TsFloorPlan, Segmented, Drawer, RoomPanel],
+  imports: [TsPageHeader, TsFloorMap, Segmented, Drawer, TsIcon, NoPlan, RoomPanel, CameraViewer, AlertDrawer, RuleEditor],
   templateUrl: './building-map-page.html',
   styleUrl: './building-map-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BuildingMapPage {
   protected readonly store = inject(SmartBuildingStore);
+  protected readonly links = inject(WorkspaceLinks);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly toast = inject(Toaster);
 
   protected readonly layerOptions = LAYER_OPTIONS;
   protected readonly viewOptions = VIEW_OPTIONS;
@@ -50,6 +61,10 @@ export class BuildingMapPage {
   /** Phones start on the list: the plan is legible but small at 375px. */
   protected readonly view = signal<MapView>(window.matchMedia('(max-width: 639px)').matches ? 'list' : 'plan');
   protected readonly selectedId = signal<string | null>(null);
+  /** Opened from the room panel over the map, so the operator never leaves the room. */
+  protected readonly cameraId = signal<string | null>(null);
+  protected readonly alertId = signal<string | null>(null);
+  protected readonly draft = signal<RuleDraft | null>(null);
 
   /** The room panel docks beside the plan on wide screens and becomes a sheet below that. */
   private readonly wideQuery = window.matchMedia('(min-width: 1440px)');
@@ -69,9 +84,20 @@ export class BuildingMapPage {
         if (params.get('view') === 'list') this.view.set('list');
         const roomId = params.get('room');
         const room = roomId ? this.store.roomById().get(roomId) : undefined;
-        if (room) {
+        const groundsId = params.get('floor');
+        if (!room && groundsId && campusOfGrounds(groundsId)) {
+          // Outdoor devices have no room: their link names the grounds floor.
+          this.store.setFloor(groundsId);
+          this.selectedId.set(null);
+        } else if (room && campusOfGrounds(room.floorId)) {
+          // An outdoor area is part of the campus plan, not a room with a panel: show the whole campus.
+          this.store.setFloor(room.floorId);
+          this.selectedId.set(null);
+        } else if (room) {
           if (room.buildingSlug !== this.store.buildingSlug()) this.store.setBuilding(room.buildingSlug);
           if (room.floorId !== this.store.floorId()) this.store.setFloor(room.floorId);
+          // A link to a room opens its building, even when the map was left on the whole campus.
+          this.store.wholeSite.set(false);
           this.selectedId.set(room.id);
         } else if (!roomId) {
           this.selectedId.set(null);
@@ -94,7 +120,49 @@ export class BuildingMapPage {
     return id ? (this.store.roomById().get(id) ?? null) : null;
   });
 
-  protected readonly plan = computed(() => planRooms(this.store, this.store.floorRooms(), this.layer(), this.store.alerts()));
+  protected readonly camera = computed(() => this.store.cameraById().get(this.cameraId() ?? '') ?? null);
+  /** Previous and Next step through the cameras of the room the camera watches. */
+  protected readonly roomCameras = computed(() => {
+    const roomId = this.camera()?.roomId;
+    return roomId ? this.store.cameras().filter((camera) => camera.roomId === roomId) : [];
+  });
+
+  protected automate(room: Room): void {
+    if (!this.store.canControl()) {
+      this.toast.danger('Viewers can’t create rules', 'Ask an administrator for operator access.');
+      return;
+    }
+    this.draft.set({ rule: null, roomId: room.id });
+  }
+
+  protected ruleSaved(rule: Rule): void {
+    this.draft.set(null);
+    this.toast.success('Rule created', `${rule.name} · next: ${nextRunLabel(rule, Date.now(), this.store.site().timeZone)}`);
+  }
+
+  /** The building's storeys for the 3D view when it stands alone (a site gives its own). */
+  protected readonly floorMap = computed(() => toFloorMap(this.store.floor(), this.store.floorRooms(), this.store.devices()));
+  /** The campus around this building, with every building's live device and alert counts. */
+  protected readonly site = this.store.mapSite;
+  /** The whole campus is shown with no building open. */
+  protected readonly whole = computed(() => this.store.wholeSite() && !!this.site());
+  /** The side panel only shows on wide screens with a room picked; narrow screens use the drawer. */
+  protected readonly docked = computed(() => (this.wide() && !this.whole() ? this.selected() : null));
+  /** Whole-campus rail: the campus's buildings with their live load, alerts and devices. */
+  protected readonly campusBuildings = computed(() => {
+    const site = this.site();
+    if (!site) return [];
+    const bySlug = new Map(this.store.portfolio().map((entry) => [entry.site.slug, entry]));
+    return site.buildings.flatMap((building) => {
+      const entry = bySlug.get(building.id);
+      if (!entry) return [];
+      return [{ slug: building.id, code: building.code, name: entry.site.short, people: entry.people, share: Math.min(1, entry.people / Math.max(1, entry.capacity)), alerts: entry.alerts, devices: entry.devices }];
+    });
+  });
+  protected readonly campusTotals = computed(() =>
+    this.campusBuildings().reduce((sum, building) => ({ people: sum.people + building.people, alerts: sum.alerts + building.alerts, devices: sum.devices + building.devices }), { people: 0, alerts: 0, devices: 0 }),
+  );
+  protected readonly overlays = computed(() => toFloorOverlays(planRooms(this.store, this.store.floorRooms(), this.layer(), this.store.alerts()), this.layer()));
 
   /** Elevation rail: every floor, top down, with its live head-count against capacity. */
   protected readonly floors = computed(() => {
@@ -154,6 +222,29 @@ export class BuildingMapPage {
   protected select(id: string | null): void {
     this.selectedId.set(this.selectedId() === id ? null : id);
     this.syncUrl();
+  }
+
+  /** Clicking open ground on the campus closes the building and its room. */
+  protected showWholeSite(): void {
+    this.select(null);
+    this.store.wholeSite.set(true);
+  }
+
+  protected toggleDevice({ id, on }: { readonly id: string; readonly on: boolean }): void {
+    const device = this.store.deviceById().get(id);
+    if (device) this.store.setLights([id], on, `${device.name} ${on ? 'on' : 'off'}`);
+  }
+
+  protected setSetpoint({ id, setpoint }: { readonly id: string; readonly setpoint: number }): void {
+    const device = this.store.deviceById().get(id);
+    if (device) this.store.setSetpoint([id], setpoint, `${device.name} → ${setpoint.toFixed(1)}°C`);
+  }
+
+  /** A camera on the plan opens its live feed. */
+  protected openFeed(deviceId: string): void {
+    const camera = this.store.cameraOfDevice(deviceId);
+    if (camera) this.cameraId.set(camera.id);
+    else this.toast.danger('No live feed', 'This camera is not connected to a video stream yet.');
   }
 
   protected lighting(room: Room) {

@@ -1,9 +1,7 @@
 @if (appearance() === 'inline') {
   <div [class]="'flex items-start gap-3 rounded-2xl border p-4 ' + tone().card">
     <div [class]="'flex size-9 shrink-0 items-center justify-center rounded-xl ' + tone().box">
-      <svg class="size-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path [attr.d]="tile().icon" />
-      </svg>
+      <ts-icon class="size-4 text-white" [name]="tile().icon" />
     </div>
     <div class="min-w-0">
       <div [class]="'text-2xl font-bold leading-none ' + tone().value">{{ tile().value }}</div>
@@ -14,14 +12,10 @@
 } @else {
   <div [class]="'rounded-2xl border p-4 ' + tone().card">
     <div class="mb-3 flex items-center justify-between gap-2">
-      <svg [class]="'size-[18px] shrink-0 ' + tone().glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path [attr.d]="tile().icon" />
-      </svg>
+      <ts-icon [class]="'size-[18px] shrink-0 ' + tone().glyph" [name]="tile().icon" />
       @if (trend(); as item) {
         <div [class]="'flex items-center gap-1 text-xs ' + trendTone(item.tone)">
-          <svg class="size-[11px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path [attr.d]="trendIcon(item.direction)" />
-          </svg>
+          <ts-icon class="size-[11px] shrink-0" [name]="trendIcon(item.direction)" />
           <span>{{ item.label }}</span>
         </div>
       }

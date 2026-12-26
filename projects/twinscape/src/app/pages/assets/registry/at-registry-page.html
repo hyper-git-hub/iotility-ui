@@ -1,0 +1,107 @@
+<at-page-header title="Assets" subtitle="Every tagged asset: where it is, its status, who holds it and when it was last seen.">
+  <button header-actions type="button" class="ui-btn ui-btn-secondary" (click)="exportCsv(rows())"><ts-icon name="download" />Export</button>
+  <ng-container header-actions>
+    @if (store.canManage()) {
+      <button type="button" class="ui-btn ui-btn-secondary" (click)="importing.set(true)"><ts-icon name="upload" />Import CSV</button>
+      <button type="button" class="ui-btn ui-btn-primary" (click)="editing.set(null)"><ts-icon name="plus" />Add asset</button>
+    }
+  </ng-container>
+</at-page-header>
+
+<div class="ui-page">
+  <shared-filter-bar
+    class="at-filters"
+    ariaLabel="Asset filters"
+    searchPlaceholder="Search name, tag, serial, owner or holder…"
+    searchAriaLabel="Search assets"
+    [search]="search()"
+    [dropdowns]="dropdowns()"
+    clearLabel="Clear"
+    (searchChange)="search.set($event)"
+    (filterChange)="filter($event)"
+    (cleared)="clear()"
+  />
+
+  @if (selected().size) {
+    <div class="bulk view-in" role="region" aria-label="Selected assets">
+      <strong>{{ selected().size }} selected</strong>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="print(selectedAssets())"><ts-icon name="list" />Print labels</button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="exportCsv(selectedAssets())"><ts-icon name="download" />Export selected</button>
+      <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="clearSelection()">Clear selection</button>
+    </div>
+  }
+
+  <section class="ui-card at-card">
+    <div class="at-table-wrap">
+      <table class="ts-table">
+        <thead>
+          <tr>
+            <th class="w-10"><input type="checkbox" class="ui-checkbox" aria-label="Select all shown" [checked]="allVisibleSelected()" (change)="toggleVisible()" /></th>
+            <th>Asset</th>
+            <th>Category</th>
+            <th>Location</th>
+            <th>Status</th>
+            <th>Signal</th>
+            <th>Held by</th>
+            <th class="text-right">Battery</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (asset of visible(); track asset.id) {
+            @let state = store.connectivity(asset);
+            <tr [class.selected]="openId() === asset.id">
+              <td><input type="checkbox" class="ui-checkbox" [attr.aria-label]="'Select ' + asset.name" [checked]="selected().has(asset.id)" (change)="toggle(asset.id)" /></td>
+              <td>
+                <button type="button" class="row-btn asset-cell" (click)="open(asset.id)">
+                  <span class="asset-icon" [class.critical]="asset.critical"><ts-icon [name]="iconFor(asset)" /></span>
+                  <span class="min-w-0">
+                    <span class="asset-name block">{{ asset.name }}</span>
+                    <span class="asset-sub block">{{ asset.tagId }} · {{ tech[asset.tech].label }}</span>
+                  </span>
+                </button>
+              </td>
+              <td class="muted">{{ categoryLabel(asset) }}</td>
+              <td class="nowrap">{{ store.locationLabel(asset) }}@if (asset.zoneId !== asset.homeZoneId) { <small class="block text-[11px] text-warning">Home: {{ store.zoneName(asset.homeZoneId) }}</small> }</td>
+              <td><span class="ui-chip" [attr.data-tone]="lifecycleMeta[asset.lifecycle].tone"><i></i>{{ lifecycleMeta[asset.lifecycle].label }}</span></td>
+              <td class="nowrap">
+                <span class="ui-chip" [attr.data-tone]="connectivityMeta[state].tone"><i></i>{{ connectivityMeta[state].label }}</span>
+                <small class="block text-[11px] text-muted">{{ ago(asset.lastSeenAt, store.now()) }}</small>
+              </td>
+              <td class="nowrap">
+                @if (asset.custody; as custody) {
+                  {{ custody.holder }}
+                  <small class="block text-[11px]" [class.text-danger]="custody.dueAt < store.now()" [class.text-muted]="custody.dueAt >= store.now()">{{ dueLabel(custody.dueAt, store.now()) }}</small>
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+              <td class="num text-right" [class.text-danger]="asset.battery !== null && asset.battery < store.thresholds().batteryLowPct">{{ asset.battery === null ? '—' : asset.battery + '%' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8">
+                <div class="ui-empty">
+                  @if (store.assets().length) {
+                    <strong>No assets match</strong>
+                    <p>Try another search or clear the filters.</p>
+                    <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm mt-2" (click)="clear()">Clear filters</button>
+                  } @else {
+                    <strong>No assets yet</strong>
+                    <p>Register one or import a CSV to start tracking.</p>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (rows().length) {
+      <ts-list-foot [shown]="visible().length" [total]="rows().length" (more)="limit.set(limit() + 30)" />
+    }
+  </section>
+</div>
+
+<at-asset-drawer [assetId]="openId()" (closed)="open(null)" />
+<at-asset-editor [asset]="editing()" (closed)="editing.set(undefined)" (saved)="saved($event)" />
+<at-import-dialog [open]="importing()" (closed)="importing.set(false)" />

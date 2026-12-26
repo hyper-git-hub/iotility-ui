@@ -1,0 +1,54 @@
+@reference "../../../../styles.css";
+
+/* Shared by every Indoor Asset Tracker page: summary strip, tables, asset cells and list rows. */
+:host { @apply block; }
+
+.at-summary { @apply mb-5 flex flex-wrap items-end gap-x-8 gap-y-4; }
+.at-summary > div,
+.at-summary > button { @apply flex flex-col gap-1.5 text-left; }
+.at-summary strong { @apply text-2xl font-bold leading-none tracking-tight text-ink dark:text-white; font-variant-numeric: tabular-nums; }
+.at-summary strong small { @apply ml-1 text-sm font-medium text-muted; }
+.at-summary .at-summary-end { @apply w-full self-center sm:ml-auto sm:w-auto; }
+.at-summary > button { @apply rounded-lg; }
+@media (hover: hover) and (pointer: fine) {
+  .at-summary > button:hover .ui-eyebrow { @apply text-brand-600 dark:text-brand-300; }
+}
+
+.at-filters { @apply mb-4 block; }
+.at-card { @apply overflow-hidden; }
+.at-table-wrap { @apply overflow-x-auto; }
+.at-foot { @apply flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 text-xs text-muted dark:border-dark-line; }
+
+.asset-cell { @apply flex min-w-[12rem] items-center gap-3; }
+.asset-icon {
+  @apply grid size-8 shrink-0 place-items-center rounded-lg bg-canvas text-[15px] text-muted dark:bg-white/5;
+}
+.asset-icon.critical { @apply text-danger; }
+.asset-name { @apply max-w-[18rem] truncate font-medium text-ink dark:text-white; }
+.asset-sub { @apply max-w-[18rem] truncate text-[11px] text-muted; }
+.row-btn { @apply -my-1 py-1 text-left text-ink no-underline dark:text-white; }
+@media (hover: hover) and (pointer: fine) {
+  .row-btn:hover .asset-name { @apply text-brand-700 underline underline-offset-2 dark:text-brand-300; }
+}
+.muted { @apply text-muted; }
+.nowrap { @apply whitespace-nowrap; }
+.num { font-variant-numeric: tabular-nums; }
+
+.at-actions { @apply flex items-center justify-end gap-1.5; }
+.at-grid { @apply grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]; }
+.at-grid-even { @apply grid gap-5 lg:grid-cols-2; }
+
+.at-list { @apply divide-y divide-line dark:divide-dark-line; }
+.at-list > li { @apply flex items-center gap-3 px-5 py-3; }
+.at-list strong { @apply block truncate text-[13px] font-medium text-ink dark:text-white; }
+.at-list small { @apply block truncate text-[11px] text-muted; }
+
+.at-readonly { @apply mt-4 flex items-center gap-2 text-xs text-muted; }
+
+.view-in { animation: at-view-in 280ms var(--ease-out) both; }
+@keyframes at-view-in { from { opacity: 0; transform: translateY(6px); } }
+
+.at-search { @apply relative flex max-w-md items-center; }
+.at-search > ts-icon { @apply pointer-events-none absolute left-3 text-muted; }
+.at-search .ui-control { @apply w-full pl-9; }
+tr.selected td { @apply bg-brand-50/60 dark:bg-brand-500/10; }

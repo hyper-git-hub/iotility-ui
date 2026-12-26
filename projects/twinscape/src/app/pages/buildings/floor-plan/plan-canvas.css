@@ -1,0 +1,62 @@
+@reference "../../../../styles.css";
+
+:host { @apply absolute inset-0 block overflow-hidden; background: color-mix(in srgb, var(--paper) 82%, #000); }
+
+.surface { @apply absolute inset-0 size-full select-none; touch-action: none; }
+
+/* ── Sheet: the map's paper and white ink, so drawing looks like what gets published ─────────── */
+.sheet { fill: var(--paper); stroke: rgb(15 23 42 / 0.35); }
+.grid { pointer-events: none; }
+.grid-line { fill: none; stroke: rgb(15 23 42 / 0.09); }
+.surface.dropping .sheet { stroke: #fbbf24; stroke-width: 4; }
+
+/* ── Rooms ────────────────────────────────────────────────────────────────────────────────────── */
+.room, .device { outline: none; }
+.wall {
+  fill: rgb(15 23 42 / 0.04);
+  stroke: var(--ink);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  transition: fill 140ms ease;
+}
+/* A halo in the paper colour keeps names readable over walls and devices. */
+.room text { @apply pointer-events-none text-[12px] font-semibold; fill: var(--ink); stroke: var(--paper); stroke-width: 3px; paint-order: stroke; }
+.room text.area { @apply text-[10px] font-medium; fill: rgb(15 23 42 / 0.7); }
+.room.selected .wall { fill: rgb(15 23 42 / 0.16); stroke-width: 3px; }
+.room:focus-visible .wall { stroke-width: 3px; stroke: #fbbf24; }
+.room.faulty .wall { fill: rgb(239 68 68 / 0.28); stroke: #fca5a5; }
+
+/* Grounds: areas take the map's colours; the site boundary stays an outline under everything. */
+.room[data-kind='site'] .wall { fill: none; stroke-width: 3px; }
+.room[data-kind='lawn'] .wall, .room[data-kind='trees'] .wall { fill: rgb(34 197 94 / 0.2); }
+.room[data-kind='sports'] .wall { fill: rgb(34 197 94 / 0.3); }
+.room[data-kind='water'] .wall { fill: rgb(56 189 248 / 0.35); }
+.room[data-kind='road'] .wall, .room[data-kind='path'] .wall, .room[data-kind='parking'] .wall { fill: rgb(15 23 42 / 0.1); }
+.room[data-kind='building'] .wall { fill: rgb(15 23 42 / 0.12); stroke-width: 3px; }
+.room[data-kind='gate'] .wall { fill: #fbbf24; stroke: #fbbf24; }
+
+/* A scan can be any colour in either theme: a white edge and a pale tint show up on dark paper, the purple line on light paper. */
+.casing { fill: none; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.on-image .wall { fill: rgb(196 181 253 / 0.32); stroke: var(--color-brand-600); stroke-width: 2.5px; }
+.on-image .room.selected .wall { fill: rgb(167 139 250 / 0.5); stroke-width: 3.5px; }
+.on-image .room.faulty .wall { fill: rgb(251 113 133 / 0.45); stroke: var(--color-danger); }
+.on-image .room text { fill: var(--color-ink); stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+
+/* ── Devices: round pins in their type's colour, as on the map ──────────────────────────────── */
+.device .pin { stroke: #fff; stroke-width: 1.5; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4)); }
+.device .glyph { filter: brightness(0) invert(1); pointer-events: none; }
+.device.selected .pin, .device:focus-visible .pin { stroke: #fbbf24; stroke-width: 3; }
+
+/* ── Drawing aids ─────────────────────────────────────────────────────────────────────────────── */
+.draft { fill: rgb(15 23 42 / 0.1); stroke: var(--ink); }
+.on-image .draft { fill: rgb(196 181 253 / 0.32); stroke: var(--color-brand-600); }
+.guide { @apply pointer-events-none; stroke: #f0592d; }
+.handle { fill: transparent; stroke: transparent; pointer-events: all; }
+.handle-dot { @apply pointer-events-none; fill: var(--paper); stroke: #fbbf24; }
+.handle-dot.corner { fill: #fbbf24; }
+[data-handle='n'], [data-handle='s'] { cursor: ns-resize; }
+[data-handle='e'], [data-handle='w'] { cursor: ew-resize; }
+[data-handle='nw'], [data-handle='se'] { cursor: nwse-resize; }
+[data-handle='ne'], [data-handle='sw'] { cursor: nesw-resize; }
+[data-handle^='corner-'] { cursor: move; }
+[data-handle^='wall-'] { cursor: grab; }

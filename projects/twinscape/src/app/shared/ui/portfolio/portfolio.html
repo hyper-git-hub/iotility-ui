@@ -1,0 +1,201 @@
+<header class="pf-head">
+  <div class="pf-wrap">
+    <button type="button" class="pf-back" (click)="goHome()"><ts-icon name="arrow" />All verticals</button>
+    <nav class="pf-crumbs" aria-label="Breadcrumb">
+      <button type="button" (click)="goHome()">Twinscape</button>
+      <ts-icon name="chevron" />
+      <span aria-current="page">{{ vertical() }}</span>
+    </nav>
+    <div class="pf-title">
+      <div class="min-w-0">
+        <h1>Portfolio</h1>
+        <p>{{ lede() }}</p>
+      </div>
+      @if (addLabel(); as label) {
+        <button type="button" class="ui-btn ui-btn-secondary" (click)="add.emit()"><ts-icon name="plus" />{{ label }}</button>
+      }
+    </div>
+
+    <dl class="pf-figures">
+      @for (figure of figures(); track figure.label) {
+        <div class="pf-figure" [attr.data-accent]="figure.accent ?? 'brand'">
+          @if (figure.icon) {
+            <span class="pf-figure-icon" aria-hidden="true"><ts-icon [name]="figure.icon" /></span>
+          }
+          <dt>
+            @if (figure.live) {
+              <i class="live-dot" aria-hidden="true"></i>
+            }
+            {{ figure.label }}
+          </dt>
+          <dd [class.danger]="figure.tone === 'danger'">
+            {{ figure.value }}
+            @if (figure.unit) {
+              <small>{{ figure.unit }}</small>
+            }
+          </dd>
+          @if (figure.note) {
+            <p [class.warn]="figure.tone === 'warn'" [class.danger]="figure.tone === 'danger'">{{ figure.note }}</p>
+          }
+        </div>
+      }
+    </dl>
+  </div>
+</header>
+
+<div class="pf-wrap pf-body">
+  <div class="pf-toolbar">
+    <h2>{{ vertical() }} <span>{{ shown().length }}</span></h2>
+    <div class="pf-tools">
+      <label class="pf-search">
+        <ts-icon name="search" />
+        <input type="search" class="ui-control" [placeholder]="'Find a ' + noun()" [attr.aria-label]="'Find a ' + noun()" [value]="search()" (input)="searchFor($event)" />
+      </label>
+      <shared-dropdown class="pf-sort" [options]="sortOptions()" mode="single" align="right" [showOptionIcons]="false" [selected]="[sort().id]" (optionSelected)="setSort($event)">
+        <button dropdown-trigger type="button" [attr.aria-label]="'Sort ' + vertical()"><span class="text-muted">Sort:</span> {{ sort().label }}</button>
+      </shared-dropdown>
+      <ui-segmented label="View" size="sm" [options]="viewOptions" [value]="view()" (valueChange)="setView($event)" />
+    </div>
+  </div>
+
+  @if (!shown().length) {
+    <div class="pf-empty">
+      <ts-icon name="search" />
+      <strong>No {{ noun() }} matches “{{ search() }}”</strong>
+      <p>Search covers names, addresses and cities.</p>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="search.set('')">Clear search</button>
+    </div>
+  } @else if (view() === 'sheets') {
+    <div class="pf-sheets @container">
+      <div class="pf-grid">
+        @for (card of shown(); track card.id) {
+          <article class="sheet" [style.--i]="$index">
+            <figure class="sheet-photo">
+              <ts-photo [name]="card.name" [image]="photos()[card.id] ?? null" (upload)="onPhotoUpload(card.id, $event)" (remove)="clearPhoto(card.id)" />
+            </figure>
+
+            <div class="sheet-body">
+              <header class="sheet-head">
+                <div class="min-w-0">
+                  <h3><button type="button" class="sheet-name" (click)="open(card)">{{ card.name }}</button></h3>
+                  <p>{{ card.subtitle }}</p>
+                </div>
+                @if (card.alerts) {
+                  <button type="button" class="sheet-state" [class.urgent]="card.urgent" (click)="run(card, 'alerts')">
+                    <i></i>{{ card.alerts }} open {{ card.alerts === 1 ? 'alert' : 'alerts' }}
+                  </button>
+                } @else {
+                  <span class="sheet-state ok"><i></i>All clear</span>
+                }
+              </header>
+
+              <p class="sheet-meta">
+                @for (item of card.meta; track $index) {
+                  <span>{{ item }}</span>
+                }
+              </p>
+
+              <dl class="sheet-figs">
+                @for (figure of card.figures; track figure.label) {
+                  <div>
+                    <dt>{{ figure.label }}</dt>
+                    <dd>
+                      {{ figure.value }}
+                      @if (figure.unit) {
+                        <small>{{ figure.unit }}</small>
+                      }
+                    </dd>
+                    @if (figure.note) {
+                      <p [class.warn]="figure.tone === 'warn'">{{ figure.note }}</p>
+                    }
+                  </div>
+                }
+              </dl>
+
+              @if (card.readings?.length) {
+                <div class="sheet-esg">
+                  @for (reading of card.readings; track reading.label) {
+                    <div [class.sheet-score]="reading.meter">
+                      <span>{{ reading.label }}</span>
+                      <strong [class.below]="reading.below">{{ reading.value }}</strong>
+                      @if (reading.unit) {
+                        <small>{{ reading.unit }}</small>
+                      }
+                      @if (reading.meter; as meter) {
+                        <span class="sheet-meter" role="meter" [attr.aria-label]="reading.label" [attr.aria-valuenow]="meter.value" aria-valuemin="0" aria-valuemax="100">
+                          <i [style.width.%]="meter.value"></i>
+                          <b [style.left.%]="meter.goal" [title]="'Target ' + meter.goal"></b>
+                        </span>
+                        <small class="sheet-goal">Target {{ meter.goal }}</small>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+
+              @if (card.tags; as tags) {
+                <p class="sheet-systems">
+                  <span class="label">{{ tags.label }}</span>
+                  @for (tag of tags.items; track tag.name) {
+                    <span class="vendor" [attr.data-state]="tag.state" [title]="tag.name + ': ' + tag.title">{{ tag.name }}<span class="sr-only"> ({{ tag.title }})</span></span>
+                  }
+                </p>
+              }
+
+              <footer class="sheet-actions">
+                @for (item of card.actions; track item.id) {
+                  <button type="button" class="ui-btn ui-btn-sm" [class.ui-btn-primary]="item.kind === 'primary'" [class.ui-btn-secondary]="item.kind === 'secondary'" [class.ui-btn-ghost]="item.kind === 'ghost'" (click)="run(card, item.id)">
+                    @if (item.icon && item.kind !== 'primary') {
+                      <ts-icon [name]="item.icon" />
+                    }
+                    <span>{{ item.label }}@if (item.hint) {<span class="text-muted"> {{ item.hint }}</span>}</span>
+                    @if (item.kind === 'primary') {
+                      <ts-icon name="arrow" />
+                    }
+                  </button>
+                }
+              </footer>
+            </div>
+          </article>
+        }
+      </div>
+    </div>
+  } @else {
+    <section class="ui-card pf-table @container">
+      <div class="overflow-x-auto">
+        <table class="ts-table">
+          <caption class="sr-only">{{ vertical() }}, sorted by {{ sort().label }}</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="capitalize">{{ noun() }}</th>
+              @for (column of columns(); track column.id) {
+                <th scope="col" [attr.data-from]="column.from ?? null" [class.text-right]="column.numeric">{{ column.label }}</th>
+              }
+              <th scope="col" class="text-right">Alerts</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (card of shown(); track card.id) {
+              <tr class="pf-row" (click)="open(card)">
+                <th scope="row">
+                  <button type="button" class="pf-row-name" (click)="$event.stopPropagation(); open(card)">{{ card.name }}</button>
+                  <span class="pf-row-sub">{{ card.subtitle }}</span>
+                </th>
+                @for (column of columns(); track column.id) {
+                  <td [attr.data-from]="column.from ?? null" [class.text-right]="column.numeric" [class.tabular-nums]="column.numeric">{{ card.cells[column.id] ?? '–' }}</td>
+                }
+                <td class="text-right">
+                  @if (card.alerts) {
+                    <span class="ui-chip" [attr.data-tone]="card.urgent ? 'danger' : 'warning'"><i></i>{{ card.alerts }}</span>
+                  } @else {
+                    <span class="text-muted">–</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>

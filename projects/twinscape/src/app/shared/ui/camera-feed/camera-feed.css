@@ -21,13 +21,8 @@ canvas {
 .lost-note {
   @apply absolute inset-0 flex flex-col items-center justify-center gap-1 px-3 text-center text-white/80;
 }
-.lost-note svg {
+.lost-note ts-icon {
   @apply mb-1 size-[max(18px,7cqw)] max-h-8 max-w-8 text-white/50;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .lost-note strong {
   @apply font-semibold tracking-wide;

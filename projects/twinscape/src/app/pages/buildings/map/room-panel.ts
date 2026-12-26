@@ -1,26 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { Dropdown, DropdownOption, Switch, Tooltip } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { SmartBuildingStore } from '../workspace/sb-store';
-import { WorkspaceLinks } from '../workspace/sb-links';
 import { CommandOutcome, Device, Room } from '../workspace/sb.model';
-import { OUTCOME_LABEL, SEVERITY_LABEL, ago, airBand, deviceReadingText, duration, mmss, until } from '../workspace/sb.format';
+import { OUTCOME_LABEL, ROOM_KIND_LABEL, SEVERITY_LABEL, ago, airBand, deviceReadingText, duration, mmss, until } from '../workspace/sb.format';
 import { deviceTypeLabel } from '../workspace/sb.seed';
-
-const ROOM_KIND: Record<Room['kind'], string> = {
-  office: 'Private office',
-  meeting: 'Meeting room',
-  'open-plan': 'Open-plan workspace',
-  lobby: 'Lobby',
-  pantry: 'Pantry',
-  restroom: 'Restrooms',
-  server: 'Server room',
-  core: 'Core & stairs',
-  focus: 'Focus pods',
-  boardroom: 'Board room',
-  corridor: 'Corridor',
-};
 
 /**
  * Everything about one room: live count with its freshness, comfort readings, the lights and
@@ -29,7 +13,7 @@ const ROOM_KIND: Record<Room['kind'], string> = {
  */
 @Component({
   selector: 'app-room-panel',
-  imports: [RouterLink, Dropdown, Tooltip, TsIcon, Switch],
+  imports: [Dropdown, Tooltip, TsIcon, Switch],
   templateUrl: './room-panel.html',
   styleUrl: './room-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,10 +21,13 @@ const ROOM_KIND: Record<Room['kind'], string> = {
 export class RoomPanel {
   readonly room = input.required<Room>();
   readonly closed = output<void>();
+  /** Camera, alert and new rule open over the map, so the room stays where it is. */
+  readonly openCamera = output<string>();
+  readonly openAlert = output<string>();
+  readonly automate = output<void>();
 
   protected readonly store = inject(SmartBuildingStore);
-  protected readonly links = inject(WorkspaceLinks);
-  protected readonly kindLabel = ROOM_KIND;
+  protected readonly kindLabel = ROOM_KIND_LABEL;
   protected readonly typeLabel = deviceTypeLabel;
   protected readonly reading = deviceReadingText;
   protected readonly outcomeLabel = OUTCOME_LABEL;

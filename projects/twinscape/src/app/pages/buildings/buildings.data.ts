@@ -1,3 +1,6 @@
+import { IconName } from '../../shared/ui/icons';
+import { signal } from '@angular/core';
+
 /** Accent family shared by the portfolio stat row and the building metric tiles. */
 export type StatTone = 'purple' | 'blue' | 'emerald' | 'red' | 'amber';
 
@@ -5,7 +8,8 @@ export type StatTone = 'purple' | 'blue' | 'emerald' | 'red' | 'amber';
 export interface StatTrend {
   readonly label: string;
   readonly direction: 'up' | 'down';
-  readonly tone: 'danger' | 'success';
+  /** Good news is success, bad is danger; a plain change (more people in) is neutral. */
+  readonly tone: 'danger' | 'success' | 'neutral';
 }
 
 /** One bordered stat tile: the portfolio row uses the flat form, details the stacked form. */
@@ -14,8 +18,7 @@ export interface StatTile {
   readonly label: string;
   readonly sub: string;
   readonly tone: StatTone;
-  /** SVG path data drawn with `currentColor`. */
-  readonly icon: string;
+  readonly icon: IconName;
   readonly trend?: StatTrend;
 }
 
@@ -70,6 +73,8 @@ export interface Building {
   readonly address: string;
   /** City line shown on the card, e.g. `Dubai, UAE`. */
   readonly location: string;
+  /** IANA zone; the building's clock and daily readings follow it. */
+  readonly timeZone?: string;
   readonly floors: number;
   /** Card area label, e.g. `49k m²`. */
   readonly areaLabel: string;
@@ -91,17 +96,13 @@ export interface Building {
   readonly energyChart: BuildingChart;
 }
 
-/** SVG path data for the icons passed into `StatTile`. */
+/** The icons passed into `StatTile`. */
 export const STAT_ICONS = {
-  building:
-    'M10 12h4M10 8h4M14 21v-3a2 2 0 0 0-4 0v3M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16',
-  users:
-    'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.128a4 4 0 0 1 0 7.744M22 21v-2a4 4 0 0 0-3-3.87M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
-  cpu:
-    'M12 20v2M12 2v2M17 20v2M17 2v2M2 12h2M2 17h2M2 7h2M20 12h2M20 17h2M20 7h2M7 20v2M7 2v2M4 4h16v16H4zM8 8h8v8H8z',
-  alert: 'm21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01',
-  zap: 'M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z',
-} as const;
+  users: 'people',
+  cpu: 'chip',
+  alert: 'warning',
+  zap: 'bolt',
+} as const satisfies Record<string, IconName>;
 
 /** The two mock buildings, with the portfolio header numbers derived from them. */
 export const BUILDINGS: readonly Building[] = [
@@ -147,7 +148,7 @@ export const BUILDINGS: readonly Building[] = [
         sub: 'of 426 capacity',
         tone: 'blue',
         icon: STAT_ICONS.users,
-        trend: { label: '+12 vs yesterday', direction: 'up', tone: 'danger' },
+        trend: { label: '+12 vs yesterday', direction: 'up', tone: 'neutral' },
       },
       {
         value: '3,835 kW',
@@ -171,7 +172,7 @@ export const BUILDINGS: readonly Building[] = [
         sub: 'of 1,240 total',
         tone: 'purple',
         icon: STAT_ICONS.cpu,
-        trend: { label: '97% uptime', direction: 'up', tone: 'danger' },
+        trend: { label: '97% uptime', direction: 'up', tone: 'success' },
       },
     ],
     glance: [
@@ -236,7 +237,7 @@ export const BUILDINGS: readonly Building[] = [
         sub: 'of 180 capacity',
         tone: 'blue',
         icon: STAT_ICONS.users,
-        trend: { label: '+9 vs yesterday', direction: 'up', tone: 'danger' },
+        trend: { label: '+9 vs yesterday', direction: 'up', tone: 'neutral' },
       },
       {
         value: '980 kW',
@@ -260,7 +261,7 @@ export const BUILDINGS: readonly Building[] = [
         sub: 'of 384 total',
         tone: 'purple',
         icon: STAT_ICONS.cpu,
-        trend: { label: '98% uptime', direction: 'up', tone: 'danger' },
+        trend: { label: '98% uptime', direction: 'up', tone: 'success' },
       },
     ],
     glance: [
@@ -281,4 +282,232 @@ export const BUILDINGS: readonly Building[] = [
       values: [1420, 1580, 1510, 1390, 1440, 1360, 1300],
     },
   },
+];
+
+// ── Add building ────────────────────────────────────────────────────────────────────────────────
+
+/** What the Add building form collects; `createBuilding` fills in the neutral first-run data. */
+export interface NewBuildingDraft {
+  readonly name: string;
+  readonly address: string;
+  /** "City, Country" line shown on the card. */
+  readonly location: string;
+  readonly timeZone: string;
+  readonly type: string;
+  readonly certification: string;
+  readonly floors: number;
+  /** Gross floor area in m². */
+  readonly area: number;
+  readonly units: number;
+  readonly occupied: number;
+}
+
+/** Buildings added by the operator, persisted so the portfolio and the details screens agree across reloads. */
+const ADDED_KEY = 'twinscape:added-buildings';
+/** Operator edits to the demo buildings' facts, and the demo buildings they deleted. */
+const EDITS_KEY = 'twinscape:building-edits';
+const REMOVED_KEY = 'twinscape:removed-buildings';
+
+/** The facts the building form edits; live figures stay with the store. */
+export type BuildingFacts = Pick<Building, 'name' | 'address' | 'location' | 'timeZone' | 'type' | 'certification' | 'floors' | 'area' | 'areaLabel' | 'occupancy'>;
+
+function load<T>(key: string, fallback: T, valid: (value: unknown) => boolean): T {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
+    return valid(parsed) ? (parsed as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function persist(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage full or blocked: the change still lives for this session */
+  }
+}
+
+export const ADDED_BUILDINGS = signal<readonly Building[]>(load(ADDED_KEY, [], Array.isArray));
+export const BUILDING_EDITS = signal<Readonly<Record<string, BuildingFacts>>>(load(EDITS_KEY, {}, (value) => !!value && typeof value === 'object' && !Array.isArray(value)));
+export const REMOVED_BUILDINGS = signal<readonly string[]>(load(REMOVED_KEY, [], Array.isArray));
+
+/** Every building the portfolio shows: the demo set and anything added, with the operator's edits and deletions applied. */
+export function allBuildings(): readonly Building[] {
+  const removed = new Set(REMOVED_BUILDINGS());
+  const edits = BUILDING_EDITS();
+  return [...BUILDINGS, ...CAMPUS_BUILDINGS, ...ADDED_BUILDINGS()]
+    .filter((building) => !removed.has(building.slug))
+    .map((building) => (edits[building.slug] ? { ...building, ...edits[building.slug] } : building));
+}
+
+/** True for a building the operator added, whose floors follow the form (the demo ones come from their plans). */
+export function isAddedBuilding(slug: string): boolean {
+  return ADDED_BUILDINGS().some((building) => building.slug === slug);
+}
+
+export function updateBuilding(slug: string, draft: NewBuildingDraft): void {
+  const facts = factsOf(buildingFromDraft(slug, draft));
+  if (isAddedBuilding(slug)) {
+    ADDED_BUILDINGS.update((list) => list.map((building) => (building.slug === slug ? { ...building, ...facts } : building)));
+    persist(ADDED_KEY, ADDED_BUILDINGS());
+    return;
+  }
+  BUILDING_EDITS.update((edits) => ({ ...edits, [slug]: facts }));
+  persist(EDITS_KEY, BUILDING_EDITS());
+}
+
+export function removeBuilding(slug: string): void {
+  if (isAddedBuilding(slug)) {
+    ADDED_BUILDINGS.update((list) => list.filter((building) => building.slug !== slug));
+    persist(ADDED_KEY, ADDED_BUILDINGS());
+    return;
+  }
+  REMOVED_BUILDINGS.update((list) => [...list, slug]);
+  persist(REMOVED_KEY, REMOVED_BUILDINGS());
+}
+
+function factsOf(building: Building): BuildingFacts {
+  const { name, address, location, timeZone, type, certification, floors, area, areaLabel, occupancy } = building;
+  return { name, address, location, timeZone, type, certification, floors, area, areaLabel, occupancy };
+}
+
+export function buildingBySlug(slug: string): Building | undefined {
+  return allBuildings().find((entry) => entry.slug === slug);
+}
+
+export function registerBuilding(building: Building): void {
+  ADDED_BUILDINGS.update((list) => [...list, building]);
+  persist(ADDED_KEY, ADDED_BUILDINGS());
+}
+
+const HOUR_LABELS = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, '0')}:00`);
+const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/**
+ * A new site starts disconnected: property facts as entered, every live figure at zero and
+ * empty charts, so the portfolio, the details screens and the floor-plan builder all agree
+ * on what a building that has not reported yet looks like.
+ */
+export function createBuilding(draft: NewBuildingDraft): Building {
+  const base = draft.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'building';
+  let slug = base;
+  for (let n = 2; buildingBySlug(slug); n += 1) slug = `${base}-${n}`;
+  return buildingFromDraft(slug, draft);
+}
+
+/** A portfolio entry with empty figures; the live store fills the numbers in. */
+function buildingFromDraft(slug: string, draft: NewBuildingDraft): Building {
+  const units = Math.max(1, Math.round(draft.units));
+  const occupied = Math.min(Math.max(0, Math.round(draft.occupied)), units);
+  const floors = Math.max(1, Math.round(draft.floors));
+  const area = Math.max(0, Math.round(draft.area));
+  const percent = Math.round((occupied / units) * 100);
+  return {
+    slug,
+    name: draft.name.trim(),
+    type: draft.type,
+    certification: draft.certification,
+    address: draft.address.trim(),
+    location: draft.location.trim(),
+    timeZone: draft.timeZone,
+    floors,
+    areaLabel: area >= 1000 ? `${Math.round(area / 1000)}k m²` : `${area} m²`,
+    area,
+    occupancy: { percent, occupied, vacant: units - occupied },
+    devicesOnline: 0,
+    peopleInside: 0,
+    powerKw: 0,
+    alerts: 0,
+    devicesOffline: 0,
+    esg: {
+      note: 'Awaiting first reading',
+      carbon: '0 kg',
+      energy: '0 kWh',
+      score: '—',
+      scoreTone: 'amber',
+      points: 0,
+      goal: 80,
+      target: `${draft.certification} target: 80`,
+      water: '0 L',
+    },
+    vendors: [],
+    metrics: [
+      { value: '0', label: 'People inside', sub: 'No live count yet', tone: 'blue', icon: STAT_ICONS.users },
+      { value: '0 kW', label: 'Power usage', sub: 'No readings yet', tone: 'amber', icon: STAT_ICONS.zap },
+      { value: '0', label: 'Active alarms', sub: 'Nothing reported', tone: 'red', icon: STAT_ICONS.alert },
+      { value: '0', label: 'Devices online', sub: 'Awaiting commissioning', tone: 'purple', icon: STAT_ICONS.cpu },
+    ],
+    glance: [
+      { label: 'Total floors', value: String(floors) },
+      { label: 'Total units', value: String(units) },
+      { label: 'Occupied units', value: `${occupied} (${percent}%)` },
+      { label: 'Vacant units', value: String(units - occupied) },
+      { label: 'Total area', value: `${area.toLocaleString()} m²` },
+      { label: 'Active integrations', value: '0 of 0' },
+    ],
+    alarms: [],
+    occupancyChart: { categories: HOUR_LABELS, values: HOUR_LABELS.map(() => 0) },
+    energyChart: { categories: DAY_LABELS, values: DAY_LABELS.map(() => 0) },
+  };
+}
+
+/** Demo readings for a building that has no live meters in the mock, so its cards and summary show figures. */
+interface DemoFigures {
+  readonly powerKw: number;
+  /** Energy use in kWh per m² a year. */
+  readonly intensity: number;
+  /** ESG score out of 100. */
+  readonly points: number;
+  readonly waterL: number;
+  /** Most people inside at once on a weekday. */
+  readonly peak: number;
+  readonly vendors: readonly string[];
+  /** Residential: busiest overnight instead of in office hours. */
+  readonly night?: boolean;
+}
+
+/** Pakistan's grid emits about 0.4 kg CO₂ per kWh. */
+const PK_GRID_KG_PER_KWH = 0.4;
+/** A weekday's occupancy as a share of the peak, hour by hour: office hours, or a hall of residence. */
+const DAY_CURVE = [0.06, 0.05, 0.05, 0.05, 0.06, 0.12, 0.28, 0.56, 0.84, 0.97, 1, 0.98, 0.94, 0.92, 0.88, 0.72, 0.51, 0.32, 0.2, 0.15, 0.12, 0.09, 0.08, 0.07];
+const NIGHT_CURVE = [0.96, 0.98, 1, 1, 0.98, 0.9, 0.74, 0.52, 0.34, 0.26, 0.22, 0.2, 0.3, 0.28, 0.24, 0.3, 0.42, 0.58, 0.72, 0.8, 0.86, 0.9, 0.93, 0.95];
+const WEEK_SHARE = [1, 1.04, 1.02, 0.98, 0.94, 0.62, 0.55];
+
+function withDemoFigures(building: Building, demo: DemoFigures): Building {
+  const dailyKwh = Math.round(demo.powerKw * 24 * 0.62);
+  const goal = building.esg.goal;
+  return {
+    ...building,
+    powerKw: demo.powerKw,
+    esg: {
+      ...building.esg,
+      note: `Live · Grid factor Pakistan ${PK_GRID_KG_PER_KWH} kg CO₂/kWh`,
+      carbon: `${Math.round(dailyKwh * PK_GRID_KG_PER_KWH).toLocaleString('en-US')} kg`,
+      energy: `${demo.intensity} kWh`,
+      score: `${demo.points}/100`,
+      scoreTone: demo.points >= goal ? 'emerald' : 'amber',
+      points: demo.points,
+      water: `${demo.waterL.toLocaleString('en-US')} L`,
+    },
+    vendors: demo.vendors.map((name, index) => ({ name, tone: index === demo.vendors.length - 1 && demo.vendors.length > 3 ? 'amber' : 'green' })),
+    metrics: building.metrics.map((metric) =>
+      metric.label === 'Power usage' ? { ...metric, value: `${demo.powerKw.toLocaleString('en-US')} kW`, sub: `${dailyKwh.toLocaleString('en-US')} kWh today` } : metric,
+    ),
+    glance: building.glance.map((row) => (row.label === 'Active integrations' ? { ...row, value: `${demo.vendors.length} of ${demo.vendors.length}` } : row)),
+    occupancyChart: { ...building.occupancyChart, values: (demo.night ? NIGHT_CURVE : DAY_CURVE).map((share) => Math.round(share * demo.peak)) },
+    energyChart: { ...building.energyChart, values: WEEK_SHARE.map((share) => Math.round(share * dailyKwh)) },
+  };
+}
+
+
+
+const CAMPUS = { address: 'Canal Bank Road, Johar Town', location: 'Lahore, Pakistan', timeZone: 'Asia/Karachi', certification: 'LEED' } as const;
+
+/** Crescent University's buildings (one campus, see workspace/sb.campus.ts), after the mock pair. */
+const CAMPUS_BUILDINGS: readonly Building[] = [
+  withDemoFigures(buildingFromDraft('crescent-admin', { ...CAMPUS, name: 'Crescent University · Admin & Senate', type: 'education', floors: 3, area: 9_800, units: 64, occupied: 58 }), { powerKw: 210, intensity: 142, points: 68, waterL: 9_400, peak: 180, vendors: ['Siemens', 'Hikvision', 'HID'] }),
+  withDemoFigures(buildingFromDraft('crescent-library', { ...CAMPUS, name: 'Crescent University · Central Library', type: 'education', floors: 4, area: 12_400, units: 40, occupied: 36 }), { powerKw: 260, intensity: 128, points: 74, waterL: 6_200, peak: 420, vendors: ['Siemens', 'Hikvision', 'Honeywell'] }),
+  withDemoFigures(buildingFromDraft('crescent-engineering', { ...CAMPUS, name: 'Crescent University · Engineering Block', type: 'education', floors: 5, area: 21_600, units: 120, occupied: 104 }), { powerKw: 640, intensity: 176, points: 63, waterL: 18_600, peak: 560, vendors: ['Siemens', 'Hikvision', 'Honeywell', 'Schneider'] }),
+  withDemoFigures(buildingFromDraft('crescent-hostel', { ...CAMPUS, name: 'Crescent University · Student Hostel', type: 'residential', floors: 6, area: 18_200, units: 320, occupied: 296 }), { powerKw: 380, intensity: 154, points: 70, waterL: 41_800, peak: 600, vendors: ['Honeywell', 'Dahua', 'HID'], night: true }),
 ];

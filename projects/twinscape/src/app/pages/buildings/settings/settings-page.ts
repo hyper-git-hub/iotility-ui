@@ -81,7 +81,7 @@ export class SettingsPage {
     { id: 'audit', label: 'Audit log' },
   ];
   protected readonly roleOptions: DropdownOption[] = (['admin', 'operator', 'viewer'] as Role[]).map((id) => ({ id, label: ROLE_LABEL[id] }));
-  protected readonly siteOptions = computed<DropdownOption[]>(() => this.store.sites.map((site) => ({ id: site.slug, label: site.name })));
+  protected readonly siteOptions = computed<DropdownOption[]>(() => this.store.sites().map((site) => ({ id: site.slug, label: site.name })));
   protected readonly severityOptions = (['low', 'medium', 'high', 'critical'] as AlertSeverity[]).map((id) => ({ id, label: SEVERITY_LABEL[id] + (id === 'critical' ? ' only' : '+') }));
   protected readonly digestOptions = [
     { id: 'off', label: 'Off' },
@@ -95,6 +95,7 @@ export class SettingsPage {
     { id: 'alert', label: 'Alerts' },
     { id: 'permission', label: 'Permissions' },
     { id: 'settings', label: 'Settings' },
+    { id: 'tenancy', label: 'Tenancy' },
   ];
 
   protected readonly prefsDirty = computed(() => JSON.stringify(this.prefs()) !== JSON.stringify(this.store.prefs()));
@@ -119,7 +120,7 @@ export class SettingsPage {
 
   protected locationLabel(user: PortalUser): string {
     if (user.locations.includes('all')) return 'All buildings';
-    return user.locations.map((slug) => this.store.sites.find((site) => site.slug === slug)?.short ?? slug).join(', ') || 'None';
+    return user.locations.map((slug) => this.store.sites().find((site) => site.slug === slug)?.short ?? slug).join(', ') || 'None';
   }
   /** First and last name initials, skipping suffixes (III, Jr.); one-word names give two letters. */
   protected initials(name: string): string {

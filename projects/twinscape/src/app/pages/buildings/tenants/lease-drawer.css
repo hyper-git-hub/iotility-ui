@@ -1,0 +1,34 @@
+@reference "../../../../styles.css";
+
+.ld-head { @apply flex items-start gap-3; }
+.ld-badge { @apply grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-lg text-brand-600 dark:bg-brand-500/15 dark:text-brand-300; }
+.ld-title { @apply mt-1 truncate text-lg font-bold leading-snug tracking-tight text-ink dark:text-white; }
+.ld-body { @apply flex flex-col gap-5; }
+.ld-status { @apply flex flex-wrap items-center gap-2; }
+.ld-facts { @apply flex flex-col divide-y divide-line rounded-xl border border-line dark:divide-dark-line dark:border-dark-line; }
+.ld-facts > div { @apply grid gap-1 px-4 py-3; grid-template-columns: 5.5rem minmax(0, 1fr); }
+.ld-facts dt { @apply text-xs text-muted; }
+.ld-facts dd { @apply min-w-0 text-[13px] text-ink dark:text-white; }
+.ld-facts small { @apply block truncate text-[11px] text-muted; }
+
+.ld-schedule h3 { @apply mb-3 text-[13px] font-semibold text-ink dark:text-white; }
+.ld-schedule ol { @apply flex flex-col gap-1; }
+.ld-schedule li {
+  @apply grid items-center gap-3 rounded-lg px-2 py-2 text-xs text-ink dark:text-white;
+  grid-template-columns: auto 6.5rem 1fr auto;
+  font-variant-numeric: tabular-nums;
+}
+.ld-dot { @apply size-2 rounded-full bg-line dark:bg-dark-line; }
+.ld-schedule li.paid .ld-dot { @apply bg-success; }
+.ld-schedule li.late { @apply bg-danger/5; }
+.ld-schedule li.late .ld-dot { @apply bg-danger; }
+.ld-schedule li.late .ld-state { @apply font-semibold text-danger; }
+.ld-when { @apply text-muted; }
+.ld-amount { @apply font-medium; }
+.ld-state { @apply truncate text-right text-[11px] text-muted; }
+
+.ld-foot { @apply flex w-full flex-col gap-3; }
+.ld-form { @apply flex flex-col gap-3; }
+.ld-buttons { @apply flex flex-wrap justify-end gap-2; }
+.ld-readonly { @apply flex items-center gap-2 text-xs text-muted; }
+.ld-warn { @apply rounded-xl border border-danger/30 bg-danger/5 p-3 text-xs leading-relaxed text-ink dark:text-white; }

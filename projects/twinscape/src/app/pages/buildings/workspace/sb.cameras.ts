@@ -1,5 +1,5 @@
-import { Device, Floor, Room } from './sb.model';
-import { BuildingSite, dayCurve, localHour, seeded } from './sb.seed';
+import { Device, Floor, Room, RoomKind } from './sb.model';
+import { BuildingSite, dayCurve, localHour, seeded, siteCode } from './sb.seed';
 
 /**
  * CCTV for the Buildings workspace: the security cameras every site has (entrances, lift lobbies,
@@ -103,16 +103,42 @@ const SECURITY_FEATURES: Partial<Record<CameraScene, readonly string[]>> = {
   server: ['Intrusion', 'Tamper detection'],
 };
 
+/** A people-counting camera is the occupancy device itself, so both share one connection. */
+export function analyticsCamera(id: string, floor: Floor, room: Room, device: Device, now: number): Camera {
+  const model = (MODELS[floor.buildingSlug] ?? MODELS['nakheel-a']).analytics;
+  const online = device.connectivity === 'online';
+  return {
+    id,
+    name: `${floor.short} ${room.name}`,
+    buildingSlug: floor.buildingSlug,
+    floorId: floor.id,
+    roomId: room.id,
+    deviceId: device.id,
+    zone: 'People counting',
+    kind: 'analytics',
+    scene: room.kind === 'lobby' ? 'lobby' : 'office',
+    model: model.name,
+    resolution: model.resolution,
+    fps: model.fps,
+    ptz: false,
+    status: online ? 'live' : 'offline',
+    recording: false,
+    retentionDays: 0,
+    lastFrameAt: online ? now : device.updatedAt,
+    features: ['People counting', 'Privacy masking'],
+  };
+}
+
 export function camerasFor(site: BuildingSite, floors: readonly Floor[], rooms: readonly Room[], devices: readonly Device[], now: number): Camera[] {
   const rand = seeded(`cameras:${site.slug}`);
-  const prefix = site.slug === 'nakheel-a' ? 'NMT' : 'RAR';
+  const prefix = siteCode(site);
   const models = MODELS[site.slug] ?? MODELS['nakheel-a'];
   const cameras: Camera[] = [];
   let serial = 1;
   const nextId = () => `${prefix}-CAM-${String(serial++).padStart(3, '0')}`;
-  const roomAt = (floor: Floor, key: string) => rooms.find((room) => room.id === `${floor.id}:${key}`)?.id ?? null;
+  const roomAt = (floor: Floor, kind: RoomKind) => rooms.find((room) => room.floorId === floor.id && room.kind === kind)?.id ?? null;
 
-  const security = (floor: Floor, name: string, zone: string, scene: CameraScene, options: { ptz?: boolean; roomKey?: string } = {}) => {
+  const security = (floor: Floor, name: string, zone: string, scene: CameraScene, options: { ptz?: boolean; roomKind?: RoomKind } = {}) => {
     const spec = options.ptz ? models.ptz : models.fixed[Math.floor(rand() * models.fixed.length)];
     const offline = rand() < 0.045;
     cameras.push({
@@ -120,7 +146,7 @@ export function camerasFor(site: BuildingSite, floors: readonly Floor[], rooms: 
       name,
       buildingSlug: site.slug,
       floorId: floor.id,
-      roomId: options.roomKey ? roomAt(floor, options.roomKey) : null,
+      roomId: options.roomKind ? roomAt(floor, options.roomKind) : null,
       deviceId: null,
       zone,
       kind: 'security',
@@ -141,8 +167,8 @@ export function camerasFor(site: BuildingSite, floors: readonly Floor[], rooms: 
   const top = floors[floors.length - 1];
   security(ground, 'Main Entrance', 'North façade', 'exterior', { ptz: true });
   security(ground, 'Drop-off Driveway', 'North forecourt', 'exterior');
-  security(ground, 'Main Lobby', 'Lobby · east', 'lobby', { roomKey: 's1' });
-  security(ground, 'Reception Desk', 'Lobby · west', 'lobby', { roomKey: 's1' });
+  security(ground, 'Main Lobby', 'Lobby · east', 'lobby', { roomKind: 'lobby' });
+  security(ground, 'Reception Desk', 'Lobby · west', 'lobby', { roomKind: 'lobby' });
   security(ground, 'Lift Lobby', 'Core', 'lift');
   security(ground, 'Loading Bay', 'Service yard', 'loading', { ptz: true });
   security(ground, 'Car Park Ramp', 'Basement access', 'parking');
@@ -154,8 +180,8 @@ export function camerasFor(site: BuildingSite, floors: readonly Floor[], rooms: 
   for (const floor of floors.slice(1)) {
     security(floor, `${floor.short} Lift Lobby`, 'Core', 'lift');
     if (floor.level % 5 === 0) security(floor, `${floor.short} Stairwell A`, 'Fire stair', 'stairs');
-    if (floor.level % 10 === 2) security(floor, `${floor.short} Server Room`, 'Comms room', 'server', { roomKey: 's5' });
-    if (floor.level % 3 === 1) security(floor, `${floor.short} East Corridor`, 'Corridor', 'corridor', { roomKey: 'c1' });
+    if (floor.level % 10 === 2) security(floor, `${floor.short} Server Room`, 'Comms room', 'server', { roomKind: 'server' });
+    if (floor.level % 3 === 1) security(floor, `${floor.short} East Corridor`, 'Corridor', 'corridor', { roomKind: 'corridor' });
   }
   security(top, 'Roof Plant Deck', 'Roof', 'roof', { ptz: true });
   security(top, 'Roof Access Door', 'Roof', 'stairs');
@@ -166,26 +192,7 @@ export function camerasFor(site: BuildingSite, floors: readonly Floor[], rooms: 
     const room = rooms.find((entry) => entry.id === device.roomId);
     const floor = floors.find((entry) => entry.id === device.floorId);
     if (!room || !floor) continue;
-    cameras.push({
-      id: nextId(),
-      name: `${floor.short} ${room.name}`,
-      buildingSlug: site.slug,
-      floorId: floor.id,
-      roomId: room.id,
-      deviceId: device.id,
-      zone: 'People counting',
-      kind: 'analytics',
-      scene: room.kind === 'lobby' ? 'lobby' : 'office',
-      model: models.analytics.name,
-      resolution: models.analytics.resolution,
-      fps: models.analytics.fps,
-      ptz: false,
-      status: device.connectivity === 'online' ? 'live' : 'offline',
-      recording: false,
-      retentionDays: 0,
-      lastFrameAt: device.connectivity === 'online' ? now : device.updatedAt,
-      features: ['People counting', 'Privacy masking'],
-    });
+    cameras.push(analyticsCamera(nextId(), floor, room, device, now));
   }
   return cameras;
 }

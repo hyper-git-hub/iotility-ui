@@ -1,0 +1,41 @@
+<ui-modal [open]="reader() !== undefined" labelledBy="reader-title" (closed)="closed.emit()">
+  <div modal-header>
+    <p class="ui-eyebrow">{{ reader() ? 'Edit reader' : 'New reader' }}</p>
+    <h2 id="reader-title" class="ad-title">{{ reader()?.name ?? 'Add a reader' }}</h2>
+  </div>
+
+  <form class="ad-form" novalidate (submit)="$event.preventDefault(); save()">
+    <label class="ui-field">
+      <span>Reader name <b>*</b></span>
+      <input class="ui-control" [class.invalid]="nameError()" [value]="name()" (input)="name.set(value($event))"
+        placeholder="e.g. BLE gateway · Dock 3" maxlength="60" [attr.aria-invalid]="!!nameError()" />
+      @if (nameError()) { <small class="ui-error" role="alert">{{ nameError() }}</small> }
+    </label>
+
+    <div class="ui-field">
+      <span>Technology</span>
+      <div class="ad-choices" role="radiogroup" aria-label="Technology">
+        @for (option of techs; track option.id) {
+          <button type="button" role="radio" [attr.aria-checked]="tech() === option.id" (click)="tech.set(option.id)"><strong>{{ option.label }}</strong><small>{{ option.accuracy }}</small></button>
+        }
+      </div>
+    </div>
+
+    <label class="ui-field">
+      <span>Zone covered <b>*</b></span>
+      <select class="ui-control" [class.invalid]="zoneError()" (change)="zoneId.set(value($event))" [attr.aria-invalid]="!!zoneError()">
+        <option value="" [selected]="!zoneId()">Pick a zone</option>
+        @for (zone of store.zones(); track zone.id) {
+          <option [value]="zone.id" [selected]="zone.id === zoneId()">{{ zone.name }}</option>
+        }
+      </select>
+      @if (zoneError()) { <small class="ui-error" role="alert">{{ zoneError() }}</small> }
+    </label>
+    <button type="submit" hidden></button>
+  </form>
+
+  <div modal-footer class="ad-foot">
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="closed.emit()">Cancel</button>
+    <button type="button" class="ui-btn ui-btn-primary" (click)="save()">{{ reader() ? 'Save changes' : 'Add reader' }}</button>
+  </div>
+</ui-modal>

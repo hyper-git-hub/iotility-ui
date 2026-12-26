@@ -1,4 +1,4 @@
-<ts-page-header title="Utilities & Reports" subtitle="Consumption with units and the period always named. Gaps in meter readings are flagged, never drawn as zero." [showPeriod]="true">
+<ts-page-header title="Utilities & Reports" wholeSiteOption="grounds" subtitle="Consumption with units and the period always named. Gaps in meter readings are flagged, never drawn as zero." [showPeriod]="true">
   <button header-actions type="button" class="ui-btn ui-btn-secondary" (click)="exportCsv()"><ts-icon name="download" />Export CSV</button>
 </ts-page-header>
 
@@ -8,45 +8,55 @@
     <p class="period-label"><ts-icon name="calendar" />{{ periodRange() }}</p>
   </div>
 
-  <section class="stats ui-stagger" aria-label="Period summary" [style.--accent]="meta().color">
-    <div class="stat" style="--i: 0">
-      <span class="ui-eyebrow">Total · {{ period().label }}</span>
-      <strong>{{ format(stats().total) }}<small>{{ meta().unit }}</small></strong>
-      <p>{{ meta().label }}, whole building</p>
-    </div>
-    <div class="stat" style="--i: 1">
-      <span class="ui-eyebrow">Average per {{ stats().unit }}</span>
-      <strong>{{ format(stats().average) }}<small>{{ meta().unit }}</small></strong>
-      <p>Measured {{ stats().unit }}s only</p>
-    </div>
-    <div class="stat" style="--i: 2">
-      <span class="ui-eyebrow">Peak {{ stats().unit }}</span>
-      <strong>{{ format(stats().peak?.value) }}<small>{{ meta().unit }}</small></strong>
-      <p>{{ stats().peak?.label }} · lowest {{ stats().low?.label }}</p>
-    </div>
-    <div class="stat" style="--i: 3" [class.warn]="gaps()">
-      <span class="ui-eyebrow">Data coverage</span>
-      <strong>{{ (stats().coverage * 100).toFixed(0) }}<small>%</small></strong>
-      <p>{{ gaps() ? gaps() + ' missing ' + stats().unit + (gaps() === 1 ? '' : 's') + ' — excluded from totals' : 'No gaps in readings' }}</p>
-    </div>
-  </section>
+  @if (!series().length) {
+    <section class="ui-card">
+      <div class="ui-empty">
+        <ts-icon [name]="meta().icon" />
+        <strong>No {{ meta().label.toLowerCase() }} readings yet</strong>
+        <p>Reports start once this building's meters have reported for a while. Meters placed on a floor plan are listed below.</p>
+      </div>
+    </section>
+  } @else {
+    <section class="stats ui-stagger" aria-label="Period summary" [style.--accent]="meta().color">
+      <div class="stat" style="--i: 0">
+        <span class="ui-eyebrow">Total · {{ period().label }}</span>
+        <strong>{{ format(stats().total) }}<small>{{ meta().unit }}</small></strong>
+        <p>{{ meta().label }}, {{ store.site().grounds ? 'all outdoor meters' : 'whole building' }}</p>
+      </div>
+      <div class="stat" style="--i: 1">
+        <span class="ui-eyebrow">Average per {{ stats().unit }}</span>
+        <strong>{{ format(stats().average) }}<small>{{ meta().unit }}</small></strong>
+        <p>Measured {{ stats().unit }}s only</p>
+      </div>
+      <div class="stat" style="--i: 2">
+        <span class="ui-eyebrow">Peak {{ stats().unit }}</span>
+        <strong>{{ format(stats().peak?.value) }}<small>{{ meta().unit }}</small></strong>
+        <p>{{ stats().peak?.label }} · lowest {{ stats().low?.label }}</p>
+      </div>
+      <div class="stat" style="--i: 3" [class.warn]="gaps()">
+        <span class="ui-eyebrow">Data coverage</span>
+        <strong>{{ (stats().coverage * 100).toFixed(0) }}<small>%</small></strong>
+        <p>{{ gaps() ? gaps() + ' missing ' + stats().unit + (gaps() === 1 ? '' : 's') + ' — excluded from totals' : 'No gaps in readings' }}</p>
+      </div>
+    </section>
 
-  <ui-chart-card
-    class="block"
-    [title]="meta().label + ' consumption (' + meta().unit + ')'"
-    [subtitle]="periodRange()"
-    [height]="340"
-    [badge]="gaps() ? gaps() + (gaps() === 1 ? ' gap' : ' gaps') + ' in readings' : ''"
-    [skeleton]="useBars() ? 'bar' : 'line'"
-  >
-    @if (useBars()) {
-      <ui-bar-chart [categories]="categories()" [series]="trendSeries()" [legend]="false" [maxVisible]="31" />
-    } @else {
-      <ui-line-chart [categories]="categories()" [series]="trendSeries()" [legend]="false" [showPoints]="gaps() > 0" />
+    <ui-chart-card
+      class="block"
+      [title]="meta().label + ' consumption (' + meta().unit + ')'"
+      [subtitle]="periodRange()"
+      [height]="340"
+      [badge]="gaps() ? gaps() + (gaps() === 1 ? ' gap' : ' gaps') + ' in readings' : ''"
+      [skeleton]="useBars() ? 'bar' : 'line'"
+    >
+      @if (useBars()) {
+        <ui-bar-chart [categories]="categories()" [series]="trendSeries()" [legend]="false" [maxVisible]="31" />
+      } @else {
+        <ui-line-chart [categories]="categories()" [series]="trendSeries()" [legend]="false" [showPoints]="gaps() > 0" />
+      }
+    </ui-chart-card>
+    @if (gaps()) {
+      <p class="gap-note"><ts-icon name="wifiOff" />Breaks in the line are periods the meter did not report. They are left empty rather than estimated.</p>
     }
-  </ui-chart-card>
-  @if (gaps()) {
-    <p class="gap-note"><ts-icon name="wifiOff" />Breaks in the line are periods the meter did not report. They are left empty rather than estimated.</p>
   }
 
   <section class="lower">
@@ -79,9 +89,14 @@
         </div>
       } @else {
         <div class="ui-empty">
-          <svg viewBox="0 0 24 24"><path [attr.d]="meta().icon" /></svg>
-          <strong>Not metered by floor</strong>
-          <p>{{ meta().label }} is measured for the whole building only, so floors and zones can't be compared.</p>
+          <ts-icon [name]="meta().icon" />
+          @if (series().length) {
+            <strong>Not metered by floor</strong>
+            <p>{{ meta().label }} is measured for the {{ store.site().grounds ? 'grounds as a whole' : 'whole building only' }}, so floors and zones can't be compared.</p>
+          } @else {
+            <strong>Nothing to compare yet</strong>
+            <p>Floors are compared once their meters have reported for a while.</p>
+          }
         </div>
       }
     </article>

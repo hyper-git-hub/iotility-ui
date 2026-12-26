@@ -1,9 +1,11 @@
+import { TsIcon } from '../../shared/ui/icon';
 import { DOCUMENT } from '@angular/common';
 import { Component, computed, Inject, inject, input, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Logo, TabIndicator, Tooltip } from '@iotility/shared-ui';
 import { VerticalNavItem, navFor } from './menu.config';
 import { SmartBuildingStore } from '../../pages/buildings/workspace/sb-store';
+import { AssetStore } from '../../pages/assets/workspace/at-store';
 
 interface HostDialogRequest {
   handled: boolean;
@@ -19,11 +21,11 @@ interface HostDialogRequest {
 
 /**
  * The sidebar a vertical workspace runs with: its own brand subtitle, sections scoped to that
- * vertical and a footer (theme, portfolio switcher, back). The shell rail stays on the home page.
+ * vertical and a footer (back to the portfolio, back to IoTility). The shell rail stays on the home page.
  */
 @Component({
   selector: 'app-vertical-sidebar',
-  imports: [Logo, TabIndicator, Tooltip, RouterLink, RouterLinkActive],
+  imports: [Logo, TabIndicator, Tooltip, RouterLink, RouterLinkActive, TsIcon],
   templateUrl: './vertical-sidebar.html',
   styleUrl: './vertical-sidebar.css',
 })
@@ -32,7 +34,15 @@ export class VerticalSidebar {
 
   readonly verticalId = input.required<string>();
 
+  private readonly assets = inject(AssetStore);
   protected readonly nav = computed(() => navFor(this.verticalId()));
+  /** Sections with only the items the selected facility uses; a section left empty is dropped. */
+  protected readonly sections = computed(() => {
+    const kind = this.assets.kind();
+    return this.nav()
+      .sections.map((section) => ({ ...section, items: section.items.filter((item) => !item.facility || item.facility === kind) }))
+      .filter((section) => section.items.length > 0);
+  });
   /** Read by the layout to keep the sidebar slot's width in step with the collapse. */
   readonly collapsed = signal(VerticalSidebar.restoreCollapsed());
   private readonly store = inject(SmartBuildingStore);
@@ -44,8 +54,9 @@ export class VerticalSidebar {
 
   /** Live count for items that carry one (open alerts). */
   protected badgeFor(item: VerticalNavItem): number | null {
-    if (item.badge !== 'alerts') return null;
-    return this.store.summary().alerts || null;
+    if (item.badge === 'alerts') return this.store.summary().alerts || null;
+    if (item.badge === 'asset-alerts') return this.assets.summary().alerts || null;
+    return null;
   }
 
   protected toggleCollapsed(): void {
@@ -65,9 +76,9 @@ export class VerticalSidebar {
     }
   }
 
-  /** The "All …" row returns to the Twinscape chooser, where every vertical is picked. */
-  protected goHome(): void {
-    void this.router.navigateByUrl(this.routeFor('/home'));
+  /** The "All …" row returns to the vertical's portfolio, where a building or facility is picked. */
+  protected goToPortfolio(): void {
+    void this.router.navigateByUrl(this.routeFor(this.nav().switcherRoute ?? '/home'));
   }
 
   protected async back(): Promise<void> {
@@ -94,9 +105,14 @@ export class VerticalSidebar {
     if (confirmed) await this.router.navigateByUrl('/home');
   }
 
-  /** Twinscape runs standalone and federated under /twinscape; the prefix follows whichever is live. */
+  /**
+   * Twinscape runs standalone and federated under /twinscape; the prefix follows whichever is live.
+   * `{site}` is the building (or facility) the workspace is open on.
+   */
   protected routeFor(route: string): string {
-    return this.router.url.startsWith('/twinscape') ? `/twinscape${route}` : route;
+    const site = this.verticalId() === 'assets' ? this.assets.facilityId() : this.store.buildingSlug();
+    const path = route.replace('{site}', site);
+    return this.router.url.startsWith('/twinscape') ? `/twinscape${path}` : path;
   }
 
   /** Sliding hover highlight: one pill glides to whichever row the pointer is over. */

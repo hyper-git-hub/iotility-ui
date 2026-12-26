@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BarChart, ChartCard, ChartSeries, LineChart, Segmented, Tooltip } from '@iotility/shared-ui';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
-import { TsIcon } from '../../../shared/ui/icon';
+import { TsIcon, segmentIcon } from '../../../shared/ui/icon';
 import { ListFoot } from '../../../shared/ui/list-foot/list-foot';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { WorkspaceLinks } from '../workspace/sb-links';
@@ -35,7 +35,7 @@ export class UtilitiesPage {
 
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
   protected readonly utility = signal<Utility>('electricity');
-  protected readonly utilityOptions = UTILITIES.map((id) => ({ id, label: UTILITY_META[id].label, icon: UTILITY_META[id].icon }));
+  protected readonly utilityOptions = UTILITIES.map((id) => ({ id, label: UTILITY_META[id].label, ...segmentIcon(UTILITY_META[id].icon) }));
 
   constructor() {
     effect(() => {
@@ -52,9 +52,8 @@ export class UtilitiesPage {
   /** e.g. "Last 7 days, daily · 1 Dec – 7 Dec 2026 · GST · UTC+4" */
   protected readonly periodRange = computed(() => {
     const points = this.series();
-    const first = points[0]?.label ?? '';
-    const last = points[points.length - 1]?.label ?? '';
-    return `${this.period().long} · ${first} – ${last} · ${this.store.site().zoneLabel}`;
+    const range = points.length ? `${points[0].label} – ${points[points.length - 1].label}` : '';
+    return [this.period().long, range, this.store.site().zoneLabel].filter(Boolean).join(' · ');
   });
 
   /** Changes once a minute, so charts redraw when a reading lands, not on every clock tick. */

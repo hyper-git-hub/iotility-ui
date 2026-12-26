@@ -1,0 +1,94 @@
+<at-page-header title="Safety Zones" subtitle="Keep-in and keep-out rules over zones. A tag that breaks one raises an alert straight away.">
+  @if (store.canManage()) {
+    <button header-actions type="button" class="ui-btn ui-btn-primary" (click)="editing.set(null)"><ts-icon name="plus" />New rule</button>
+  }
+</at-page-header>
+
+<div class="ui-page">
+  <section class="ui-card at-card mb-5">
+    <header class="ui-card-head">
+      <div>
+        <h2 class="ui-card-title">Rules</h2>
+        <p class="ui-card-sub">{{ store.safetyZones().length }} rules · {{ breaches().size }} with a live breach</p>
+      </div>
+    </header>
+    <div class="at-table-wrap">
+      <table class="ts-table">
+        <thead><tr><th>Rule</th><th>Type</th><th>Zones</th><th>Covers</th><th class="text-right">Breaches now</th><th>Active</th><th class="text-right">Actions</th></tr></thead>
+        <tbody>
+          @for (rule of store.safetyZones(); track rule.id) {
+            @let live = breaches().get(rule.id) ?? 0;
+            <tr [class.opacity-60]="!rule.active">
+              <td class="font-medium text-ink dark:text-white">{{ rule.name }}<small class="block text-[11px] font-normal text-muted">{{ rule.notify ? 'Notifies ' + notified(rule.notify) : 'Alerts page only' }}</small></td>
+              <td><span class="ui-chip" [attr.data-tone]="rule.rule === 'keep-in' ? 'info' : 'warning'">{{ rule.rule === 'keep-in' ? 'Keep in' : 'Keep out' }}</span></td>
+              <td class="muted max-w-[16rem]">{{ zoneNames(rule) }}</td>
+              <td class="muted max-w-[14rem]">{{ scope(rule) }}</td>
+              <td class="num text-right">
+                @if (live) {
+                  <button type="button" class="-my-1 min-w-6 py-1 font-semibold text-danger underline-offset-2 hover:underline" (click)="links.go('alerts', { kind: 'geofence' })">{{ live }}</button>
+                } @else {
+                  <span class="muted">0</span>
+                }
+              </td>
+              <td><ui-switch size="sm" [label]="'Rule ' + rule.name + ' active'" [checked]="rule.active" [disabled]="!store.canManage()" (checkedChange)="toggle(rule)" /></td>
+              <td>
+                <div class="at-actions">
+                  @if (store.canManage()) {
+                    <button type="button" class="ui-icon-btn" [attr.aria-label]="'Edit ' + rule.name" (click)="editing.set(rule)"><ts-icon name="edit" /></button>
+                    <button type="button" class="ui-icon-btn" [attr.aria-label]="'Delete ' + rule.name" (click)="removing.set(rule)"><ts-icon name="trash" /></button>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7"><div class="ui-empty"><strong>No rules yet</strong><p>Add a keep-in rule so critical equipment can't leave its department unnoticed.</p></div></td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="ui-card at-card">
+    <header class="ui-card-head">
+      <div>
+        <h2 class="ui-card-title">Zones</h2>
+        <p class="ui-card-sub">Areas tags are located in, with reader coverage</p>
+      </div>
+    </header>
+    <div class="at-table-wrap">
+      <table class="ts-table">
+        <thead><tr><th>Zone</th><th>Floor</th><th class="text-right">Assets now</th><th>Readers</th><th class="text-right">Rules</th></tr></thead>
+        <tbody>
+          @for (row of zones(); track row.zone.id) {
+            <tr>
+              <td><button type="button" class="row-btn" (click)="links.go('map', { zone: row.zone.id })"><span class="asset-name block">{{ row.zone.name }}</span><span class="asset-sub block capitalize">{{ row.zone.kind }}</span></button></td>
+              <td class="muted nowrap">{{ row.floor }}</td>
+              <td class="num text-right">{{ grouped(row.assets) }}</td>
+              <td class="nowrap">
+                @if (!row.readers) {
+                  <span class="muted">None</span>
+                } @else if (row.offline) {
+                  <span class="ui-chip" data-tone="danger"><i></i>{{ row.offline }} of {{ row.readers }} offline</span>
+                } @else {
+                  <span class="ui-chip" data-tone="success"><i></i>{{ row.readers }} online</span>
+                }
+              </td>
+              <td class="num text-right">{{ row.rules }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<at-safety-zone-editor [rule]="editing()" (closed)="editing.set(undefined)" />
+
+<ui-modal [open]="!!removing()" size="sm" labelledBy="sz-remove" (closed)="removing.set(null)">
+  <div modal-header><h2 id="sz-remove" class="ad-title">Delete “{{ removing()?.name }}”?</h2></div>
+  <p class="ad-text">Its open breaches close and it stops raising alerts. To keep it for later, pause it instead.</p>
+  <div modal-footer class="ad-foot">
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="removing.set(null)">Cancel</button>
+    <button type="button" class="ui-btn ui-btn-danger" (click)="remove()">Delete rule</button>
+  </div>
+</ui-modal>

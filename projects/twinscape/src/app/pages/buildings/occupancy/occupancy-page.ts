@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { AlertDrawer } from '../alerts/alert-drawer';
 import { RouterLink } from '@angular/router';
 import { BarChart, ChartCard, ChartSeries, LineChart, Segmented, StatCard, Tooltip } from '@iotility/shared-ui';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
@@ -23,7 +24,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  */
 @Component({
   selector: 'app-occupancy-page',
-  imports: [RouterLink, Tooltip, ChartCard, LineChart, BarChart, TsPageHeader, Segmented, StatCard, TsIcon, ListFoot],
+  imports: [RouterLink, Tooltip, ChartCard, LineChart, BarChart, TsPageHeader, Segmented, StatCard, TsIcon, ListFoot, AlertDrawer],
   templateUrl: './occupancy-page.html',
   styleUrl: './occupancy-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,6 +47,8 @@ export class OccupancyPage {
     { id: 'rooms', label: 'By room' },
   ];
   protected readonly roomFloor = signal<string | null>(null);
+  /** A breach opens its alert right here instead of leaving for Alerts. */
+  protected readonly alertId = signal<string | null>(null);
 
   private readonly minute = computed(() => Math.floor(this.store.now() / 60_000));
   private readonly counted = computed(() => this.store.rooms().filter((room) => room.source !== 'none'));

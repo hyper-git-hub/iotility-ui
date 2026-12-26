@@ -2,10 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { BarChart, ChartCard, ChartSeries, LineChart, Segmented, StatCard } from '@iotility/shared-ui';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
-import { TsFloorPlan } from '../../../shared/ui/floor-plan/floor-plan';
-import { TsIcon } from '../../../shared/ui/icon';
+import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
+import { TsIcon, segmentIcon } from '../../../shared/ui/icon';
 import { SmartBuildingStore } from '../workspace/sb-store';
 import { WorkspaceLinks } from '../workspace/sb-links';
+import { NoPlan } from '../workspace/no-plan';
+import { toFloorMap, toFloorOverlays } from '../workspace/sb-floor-map';
 import { LAYER_OPTIONS, planRooms } from '../workspace/sb-plan';
 import { MapLayer, Utility } from '../workspace/sb.model';
 import { PERIODS, UTILITY_META, gapCount, sumSeries, usageSeries } from '../workspace/sb.utilities';
@@ -18,7 +20,7 @@ import { RUN_LABEL, SEVERITY_LABEL, ago, count, grouped } from '../workspace/sb.
  */
 @Component({
   selector: 'app-overview-page',
-  imports: [RouterLink, TsPageHeader, StatCard, TsFloorPlan, Segmented, TsIcon, ChartCard, LineChart, BarChart],
+  imports: [RouterLink, TsPageHeader, StatCard, TsFloorMap, Segmented, TsIcon, NoPlan, ChartCard, LineChart, BarChart],
   templateUrl: './overview-page.html',
   styleUrl: './overview-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,7 +37,7 @@ export class OverviewPage {
 
   protected readonly layer = signal<MapLayer>('occupancy');
   protected readonly utility = signal<Utility>('electricity');
-  protected readonly utilityOptions = (['electricity', 'water', 'gas'] as Utility[]).map((id) => ({ id, label: UTILITY_META[id].label, icon: UTILITY_META[id].icon }));
+  protected readonly utilityOptions = (['electricity', 'water', 'gas'] as Utility[]).map((id) => ({ id, label: UTILITY_META[id].label, ...segmentIcon(UTILITY_META[id].icon) }));
 
   protected readonly summary = this.store.summary;
 
@@ -56,7 +58,9 @@ export class OverviewPage {
     };
   });
 
-  protected readonly plan = computed(() => planRooms(this.store, this.store.floorRooms(), this.layer(), this.store.alerts()));
+  /** Rooms only: devices are for the Building Map. */
+  protected readonly plan = computed(() => toFloorMap(this.store.floor(), this.store.floorRooms(), []));
+  protected readonly overlays = computed(() => toFloorOverlays(planRooms(this.store, this.store.floorRooms(), this.layer(), this.store.alerts()), this.layer()));
   protected readonly floorStats = computed(() => {
     const rooms = this.store.floorRooms().filter((room) => room.kind !== 'corridor' && room.kind !== 'core');
     const counted = rooms.filter((room) => room.people !== null);
