@@ -1,11 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { SpotlightBorder, StatusBadge } from '@iotility/shared-ui';
-import { Vertical, canOpenVertical } from '../verticals/vertical.model';
+import { Vertical, VerticalIcon } from '../verticals/vertical.model';
 import { TsIcon } from '../ui/icon';
+import { IconName } from '../ui/icons';
+
+const ICON: Record<VerticalIcon, IconName> = { building: 'building', city: 'globe', asset: 'cube' };
+
+/** The Twinscape icon that stands for a vertical. */
+export function verticalIcon(vertical: Vertical): IconName {
+  return ICON[vertical.icon];
+}
 
 /**
- * One vertical in the Twinscape chooser. Presentational: it renders a Vertical and reports the
- * user's open action, so the container owns navigation and the availability decision.
+ * One live vertical in the Twinscape chooser. Presentational: it renders the vertical, projects its
+ * live figures, and reports the open action, so the container owns navigation. The whole card is
+ * the open button's hit area; the button stays the single focusable control.
  */
 @Component({
   selector: 'app-vertical-card',
@@ -18,6 +27,6 @@ export class VerticalCard {
   readonly vertical = input.required<Vertical>();
   readonly open = output<Vertical>();
 
-  protected readonly openable = computed(() => canOpenVertical(this.vertical()));
-  protected readonly statusLabel = computed(() => (this.openable() ? 'Live' : 'Phase 2'));
+  protected readonly icon = computed(() => verticalIcon(this.vertical()));
+  protected readonly headingId = computed(() => `vertical-${this.vertical().id}`);
 }

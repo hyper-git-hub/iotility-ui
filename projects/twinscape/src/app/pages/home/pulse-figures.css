@@ -1,0 +1,25 @@
+@reference "../../../styles.css";
+
+:host { @apply block; }
+
+/* Three figures on hairlines, like the facts on a portfolio sheet. */
+.pulse {
+  @apply grid grid-cols-3 gap-x-3 border-y border-line py-4 dark:border-dark-line sm:gap-x-5;
+}
+.pulse-fig { @apply min-w-0; }
+
+/* The label, value and note sit in fixed line boxes, which the skeleton reuses: no shift on load.
+   (No dark: variants on these selector lists: Angular would scope `.dark` and they'd never match.) */
+.pulse dt,
+.pulse-line-label { @apply h-4 truncate text-[11px] leading-4 text-muted; }
+.pulse dd,
+.pulse-line-value { @apply mt-1.5 h-[30px] text-[26px] font-semibold leading-[30px] tracking-[-0.02em]; }
+.pulse dd { @apply text-ink dark:text-white; font-variant-numeric: tabular-nums; }
+.pulse p,
+.pulse-line-note { @apply mt-1 min-h-4 text-xs leading-4 text-muted; }
+
+.pulse dd.danger { @apply text-danger; }
+.pulse p.warn { @apply text-warning; }
+.pulse p.danger { @apply text-danger; }
+
+.pulse-line { @apply flex items-center; }
