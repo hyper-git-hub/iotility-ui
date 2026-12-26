@@ -17,7 +17,7 @@
       <header class="ui-card-head"><div><h2 class="ui-card-title">Readers</h2><p class="ui-card-sub">Gateways and anchors, offline first</p></div></header>
       <div class="at-table-wrap">
         <table class="ts-table">
-          <thead><tr><th>Reader</th><th>Zone</th><th>Tech</th><th>Heartbeat</th><th>Status</th>@if (store.canManage()) { <th><span class="sr-only">Actions</span></th> }</tr></thead>
+          <thead><tr><th>Label</th><th>Zone</th><th>Technology</th><th>Heartbeat</th><th>Status</th>@if (store.canManage()) { <th><span class="sr-only">Actions</span></th> }</tr></thead>
           <tbody>
             @for (reader of readers(); track reader.id) {
               <tr [class.selected]="highlight() === reader.id">

@@ -15,36 +15,20 @@ import {
   WorkOrderKind,
   WorkOrderStatus,
 } from './at.model';
+import { HOSPITAL_CATEGORIES, HOSPITAL_RECIPIENTS } from '../hospital/hospital.pack';
+import { WAREHOUSE_CATEGORIES, WAREHOUSE_RECIPIENTS } from '../warehouse/warehouse.pack';
+import { CategoryMeta } from './at.pack';
 
 export { ago, clock, count, grouped, stamp } from '../../buildings/workspace/sb.format';
 
 export type ChipTone = 'success' | 'info' | 'warning' | 'danger' | 'neutral' | 'critical';
 
-export interface CategoryMeta {
-  readonly label: string;
-  readonly icon: IconName;
-}
+export type { CategoryMeta } from './at.pack';
 
 /** Asset categories per industry; the registry form offers the facility's own list. */
 export const CATEGORIES: Readonly<Record<FacilityKind, Readonly<Record<string, CategoryMeta>>>> = {
-  hospital: {
-    bed: { label: 'Bed', icon: 'bed' },
-    'infusion-pump': { label: 'Infusion pump', icon: 'infusion' },
-    ventilator: { label: 'Ventilator', icon: 'lungs' },
-    defibrillator: { label: 'Defibrillator', icon: 'heartPulse' },
-    monitor: { label: 'Patient monitor', icon: 'monitor' },
-    ultrasound: { label: 'Ultrasound', icon: 'ultrasound' },
-    wheelchair: { label: 'Wheelchair', icon: 'wheelchair' },
-    stretcher: { label: 'Stretcher', icon: 'stretcher' },
-  },
-  warehouse: {
-    pallet: { label: 'Pallet', icon: 'pallet' },
-    cage: { label: 'Roll cage', icon: 'rollCage' },
-    container: { label: 'Container', icon: 'container' },
-    forklift: { label: 'Forklift', icon: 'forklift' },
-    scanner: { label: 'Handheld scanner', icon: 'scanner' },
-    tool: { label: 'Tool kit', icon: 'wrench' },
-  },
+  hospital: HOSPITAL_CATEGORIES,
+  warehouse: WAREHOUSE_CATEGORIES,
 };
 
 const OTHER_CATEGORY: CategoryMeta = { label: 'Other', icon: 'chip' };
@@ -81,8 +65,8 @@ export const NOTIFY_CHANNEL: Readonly<Record<NotifyChannel, string>> = { app: 'I
 
 /** Roles a safety rule can notify, per facility kind. */
 export const NOTIFY_RECIPIENTS: Readonly<Record<FacilityKind, readonly string[]>> = {
-  hospital: ['Security desk', 'Charge nurse', 'Biomedical team', 'Facility manager'],
-  warehouse: ['Security desk', 'Shift supervisor', 'Safety officer', 'Facility manager'],
+  hospital: HOSPITAL_RECIPIENTS,
+  warehouse: WAREHOUSE_RECIPIENTS,
 };
 
 /** "Security desk, Shift supervisor · In-app pop-up, SMS" */

@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, WritableSignal, computed, inject, signal } from '@angular/core';
 import { secureStorage, Toaster } from '@iotility/shared-ui';
 import {
   Alert,
@@ -47,6 +47,7 @@ import { FloorPlanStore } from './sb-plan-store';
 import { CAMPUSES, Campus, campusCamerasFor, campusOf, campusDevicesFor, campusOfGrounds, campusRoomsFor, groundsCamera, groundsFloor, groundsZone } from './sb.campus';
 import { FloorMapMode } from '../../../shared/ui/floor-map/floor-map';
 import { liveDevice, liveRoom, planOfFloor } from './sb.plan-live';
+import { ChangeLog, loadValue, saveValue } from '../../../shared/state/demo-storage';
 import { FloorPlan } from './sb.plans';
 import { CampusFigures, liveGroundsDevices, toFloorMapLevels, toFloorMapSite } from './sb-floor-map';
 
@@ -88,6 +89,12 @@ const CONTEXT_KEY = 'twinscape:context';
  * and the live simulation on top of it (people counts drift, vacancy timers run, commands resolve
  * device by device). Pages read signals from here; when the APIs land this becomes the adapter.
  */
+const DEFAULT_SITE_CONFIG: SiteConfig = { freshnessMin: 5, vacancyDefaultSec: 60, capacityAlerts: true, excludedFloors: [] };
+
+function isObject<T extends object>(value: unknown): value is T {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 @Injectable({ providedIn: 'root' })
 export class SmartBuildingStore {
   private readonly toast = inject(Toaster);
@@ -122,14 +129,25 @@ export class SmartBuildingStore {
   private readonly commandRunsState = signal<readonly CommandRun[]>([]);
   private readonly camerasState = signal<readonly Camera[]>(this.seed.cameras);
 
-  readonly prefs = signal<NotificationPrefs>(DEFAULT_PREFS);
-  readonly thresholds = signal<readonly AlertThreshold[]>(DEFAULT_THRESHOLDS);
-  readonly siteConfig = signal<SiteConfig>({
-    freshnessMin: 5,
-    vacancyDefaultSec: 60,
-    capacityAlerts: true,
-    excludedFloors: [],
-  });
+  // What people add, edit and remove is kept across reloads; rooms, readings and run logs stay live.
+  private readonly logs = {
+    devices: new ChangeLog<Device>('sb-devices', {
+      idOf: (device) => device.id,
+      editable: ({ updatedAt, state: { reading, ...state }, ...rest }) => ({ ...rest, state }),
+      refresh: (device, elapsed) => ({ ...device, updatedAt: device.updatedAt + elapsed }),
+    }),
+    groups: new ChangeLog<DeviceGroup>('sb-groups', { idOf: (group) => group.id }),
+    alerts: new ChangeLog<Alert>('sb-alerts', { idOf: (alert) => alert.id }),
+    rules: new ChangeLog<Rule>('sb-rules', { idOf: (rule) => rule.id }),
+    overrides: new ChangeLog<ManualOverride>('sb-overrides', { idOf: (override) => override.id }),
+    audit: new ChangeLog<AuditEntry>('sb-audit', { idOf: (entry) => entry.id }),
+    users: new ChangeLog<PortalUser>('sb-users', { idOf: (user) => user.id }),
+    cameras: new ChangeLog<Camera>('sb-cameras', { idOf: (camera) => camera.id }),
+  };
+
+  readonly prefs = signal<NotificationPrefs>({ ...DEFAULT_PREFS, ...loadValue('sb-notification-prefs', DEFAULT_PREFS, isObject<NotificationPrefs>) });
+  readonly thresholds = signal<readonly AlertThreshold[]>(loadValue<readonly AlertThreshold[]>('sb-thresholds', DEFAULT_THRESHOLDS, Array.isArray));
+  readonly siteConfig = signal<SiteConfig>({ ...DEFAULT_SITE_CONFIG, ...loadValue('sb-site-config', DEFAULT_SITE_CONFIG, isObject<SiteConfig>) });
 
   /** Wall clock, ticking every second, for timers and "x min ago" labels. */
   readonly now = signal(Date.now());
@@ -290,6 +308,7 @@ export class SmartBuildingStore {
 
   constructor() {
     for (const [floorId, { versions }] of Object.entries(this.plans.records())) if (versions.length) this.applyPlan(floorId, versions[0].plan);
+    this.restoreChanges();
     this.restore();
     const destroyRef = inject(DestroyRef);
     const clock = setInterval(() => {
@@ -880,6 +899,26 @@ export class SmartBuildingStore {
     } catch {
       /* ignore */
     }
+  }
+
+  /** Lays saved changes over the seed once published floor plans are in, then keeps saving them. */
+  private restoreChanges(): void {
+    this.keep(this.logs.devices, this.devicesState);
+    this.keep(this.logs.groups, this.groupsState);
+    this.keep(this.logs.alerts, this.alertsState);
+    this.keep(this.logs.rules, this.rulesState);
+    this.keep(this.logs.overrides, this.overridesState);
+    this.keep(this.logs.audit, this.auditState);
+    this.keep(this.logs.users, this.usersState);
+    this.keep(this.logs.cameras, this.camerasState);
+    saveValue('sb-notification-prefs', this.prefs);
+    saveValue('sb-thresholds', this.thresholds);
+    saveValue('sb-site-config', this.siteConfig);
+  }
+
+  private keep<T>(log: ChangeLog<T>, state: WritableSignal<readonly T[]>): void {
+    state.set(log.overlay(state()));
+    log.watch(state);
   }
 
   private restore(): void {

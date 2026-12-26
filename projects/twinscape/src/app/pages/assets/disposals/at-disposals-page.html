@@ -5,17 +5,22 @@
     <div><span class="ui-eyebrow">Awaiting approval</span><strong [class.text-warning]="figures().pending">{{ grouped(figures().pending) }}</strong></div>
     <div><span class="ui-eyebrow">Approved, not done</span><strong>{{ grouped(figures().approved) }}</strong></div>
     <div><span class="ui-eyebrow">Completed</span><strong>{{ grouped(figures().completed) }}</strong></div>
+    <div><span class="ui-eyebrow">Candidates</span><strong [class.text-warning]="figures().candidates">{{ grouped(figures().candidates) }}</strong></div>
     <div><span class="ui-eyebrow">Recovered</span><strong>{{ figures().recovered }}</strong></div>
   </section>
 
   <section class="ui-card at-card">
     <div class="at-table-wrap">
       <table class="ts-table">
-        <thead><tr><th>Asset</th><th>Reason</th><th>Method</th><th>Requested</th><th>Status</th><th class="text-right">Actions</th></tr></thead>
+        <thead><tr><th>Status</th><th>Asset</th><th>Reason</th><th>Date</th><th class="text-right">Actions</th></tr></thead>
         <tbody>
           @for (item of rows(); track item.id) {
             @let target = asset(item);
             <tr>
+              <td class="nowrap">
+                <span class="ui-chip" [attr.data-tone]="status[item.status].tone"><i></i>{{ status[item.status].label }}</span>
+                @if (item.decidedBy) { <small class="block text-[11px] text-muted">by {{ item.decidedBy }}</small> }
+              </td>
               <td>
                 @if (target) {
                   <button type="button" class="row-btn asset-cell" (click)="openId.set(target.id)">
@@ -24,14 +29,8 @@
                   </button>
                 }
               </td>
-              <td class="max-w-[16rem]">{{ item.reason }}</td>
-              <td class="nowrap muted">{{ method[item.method] }}</td>
-              <td class="nowrap muted">{{ date(item.requestedAt) }}<small class="block text-[11px]">by {{ item.requestedBy }}</small></td>
-              <td class="nowrap">
-                <span class="ui-chip" [attr.data-tone]="status[item.status].tone"><i></i>{{ status[item.status].label }}</span>
-                @if (item.decidedBy) { <small class="block text-[11px] text-muted">by {{ item.decidedBy }}</small> }
-                @if (item.status === 'completed' && item.recovered !== undefined) { <small class="block text-[11px] text-muted">{{ store.facility().currency }} {{ grouped(item.recovered) }} recovered</small> }
-              </td>
+              <td class="max-w-[18rem]">{{ item.reason }}<small class="block text-[11px] text-muted">{{ method[item.method] }}</small></td>
+              <td class="nowrap muted">{{ date(item.completedAt ?? item.requestedAt) }}<small class="block text-[11px]">by {{ item.requestedBy }}</small></td>
               <td>
                 <div class="at-actions">
                   @if (item.status === 'requested') {
@@ -44,8 +43,27 @@
                 </div>
               </td>
             </tr>
-          } @empty {
-            <tr><td colspan="6"><div class="ui-empty"><strong>No disposals</strong><p>Request one from an asset's record when it reaches end of life.</p></div></td></tr>
+          }
+          @for (candidate of candidates(); track candidate.asset.id) {
+            <tr>
+              <td class="nowrap"><span class="ui-chip" data-tone="warning"><i></i>Candidate</span></td>
+              <td>
+                <button type="button" class="row-btn asset-cell" (click)="openId.set(candidate.asset.id)">
+                  <span class="asset-icon" [class.critical]="candidate.asset.critical"><ts-icon [name]="iconFor(candidate.asset)" /></span>
+                  <span class="min-w-0"><span class="asset-name block">{{ candidate.asset.name }}</span><span class="asset-sub block">{{ candidate.asset.tagId }} · {{ store.locationLabel(candidate.asset) }}</span></span>
+                </button>
+              </td>
+              <td class="max-w-[18rem]">{{ candidate.reason }}<small class="block text-[11px] text-muted">Suggested, not requested</small></td>
+              <td class="nowrap muted">Last seen {{ date(candidate.asset.lastSeenAt) }}</td>
+              <td>
+                <div class="at-actions">
+                  @if (store.canManage()) { <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="dispose(candidate.asset)"><ts-icon name="trash" />Dispose</button> }
+                </div>
+              </td>
+            </tr>
+          }
+          @if (!rows().length && !candidates().length) {
+            <tr><td colspan="5"><div class="ui-empty"><strong>No disposals</strong><p>Request one from an asset's record when it reaches end of life.</p></div></td></tr>
           }
         </tbody>
       </table>
@@ -55,6 +73,7 @@
 </div>
 
 <at-asset-drawer [assetId]="openId()" (closed)="openId.set(null)" />
+<at-asset-dialog [action]="action()" (closed)="action.set(null)" />
 
 <ui-modal [open]="!!completing()" size="sm" labelledBy="dp-title" (closed)="completing.set(null)">
   <div modal-header>

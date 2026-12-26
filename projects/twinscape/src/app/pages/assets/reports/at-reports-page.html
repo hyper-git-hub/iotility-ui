@@ -1,30 +1,110 @@
-<at-page-header title="Reports" subtitle="How assets are used and what is going wrong. Every register and log downloads as CSV." />
+<at-page-header title="Reports" subtitle="Open a report to search, sort and reorder it, then print, download or email it." />
 
 <div class="ui-page">
-  <section class="at-grid-even mb-5">
-    <ui-chart-card title="Utilisation by category" subtitle="Share of each category in use now" [height]="300">
-      <ui-bar-chart [categories]="utilisation().categories" [series]="utilisation().series" [horizontal]="true" />
-    </ui-chart-card>
-    <ui-chart-card title="Open alerts by type" subtitle="Open and acknowledged" [height]="300">
-      @if (alertMix().length) {
-        <ui-donut-chart [slices]="alertMix()" centerLabel="Alerts" />
-      } @else {
-        <div class="ui-empty h-full"><strong>No open alerts</strong></div>
-      }
-    </ui-chart-card>
-  </section>
+  @if (open(); as report) {
+    <div class="view-in">
+      <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm mb-3" (click)="openReport(null)"><ts-icon name="chevronLeft" />All reports</button>
 
-  <section class="reports ui-stagger" aria-label="Downloads">
-    @for (report of reports(); track report.id; let i = $index) {
-      <article class="ui-card report" [style.--i]="i">
-        <span class="report-icon"><ts-icon [name]="report.icon" /></span>
-        <div class="min-w-0 flex-1">
-          <h2 class="report-title">{{ report.title }}</h2>
-          <p class="report-sub">{{ report.description }}</p>
-          <p class="report-rows">{{ report.rows().toLocaleString() }} rows · {{ store.facility().short }}</p>
+      <section class="ui-card at-card">
+        <header class="preview-head">
+          <span class="report-icon"><ts-icon [name]="report.icon" /></span>
+          <div class="min-w-0 flex-1">
+            <h2 class="report-title">{{ report.title }}</h2>
+            <p class="report-sub">{{ report.description }} · {{ store.facility().short }}</p>
+          </div>
+          <div class="preview-actions">
+            <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="print()">Print</button>
+            <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="download()"><ts-icon name="download" />Download CSV</button>
+            <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="email()"><ts-icon name="mail" />Email</button>
+          </div>
+        </header>
+
+        <div class="preview-tools">
+          <shared-filter-bar
+            ariaLabel="Report filters"
+            searchPlaceholder="Search this report…"
+            searchAriaLabel="Search this report"
+            [search]="search()"
+            [dropdowns]="dropdowns()"
+            clearLabel="Clear"
+            (searchChange)="search.set($event)"
+            (filterChange)="filter($event)"
+            (cleared)="clearFilters()"
+          />
+          <p class="preview-meta">Showing {{ rows().length.toLocaleString() }} of {{ (table()?.rows?.length ?? 0).toLocaleString() }} rows · Click to sort · drag to reorder</p>
         </div>
-        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [attr.aria-label]="'Download ' + report.title" (click)="download(report)"><ts-icon name="download" />CSV</button>
-      </article>
-    }
-  </section>
+
+        <div class="at-table-wrap">
+          <table class="ts-table">
+            <thead>
+              <tr>
+                @for (column of columns(); track column.key) {
+                  <th
+                    draggable="true"
+                    [attr.aria-sort]="sortState(column.key)"
+                    [class.text-right]="column.numeric"
+                    [class.dragging]="dragging() === column.key"
+                    (dragstart)="dragStart($event, column.key)"
+                    (dragover)="dragOver($event)"
+                    (drop)="drop($event, column.key)"
+                    (dragend)="dragging.set(null)"
+                  >
+                    <button type="button" class="sort-btn" (click)="toggleSort(column.key)">
+                      {{ column.label }}
+                      <span class="sort-mark" aria-hidden="true">{{ sortState(column.key) === 'ascending' ? '▲' : sortState(column.key) === 'descending' ? '▼' : '↕' }}</span>
+                    </button>
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows(); track $index) {
+                <tr>
+                  @for (column of columns(); track column.key) {
+                    <td [class.text-right]="column.numeric" [class.tabular-nums]="column.numeric">{{ cellText(row[column.key]) || '—' }}</td>
+                  }
+                </tr>
+              } @empty {
+                <tr>
+                  <td [attr.colspan]="columns().length">
+                    <div class="ui-empty">
+                      <strong>No rows</strong>
+                      <p>{{ table()?.rows?.length ? 'Try another search or clear the filters.' : 'Nothing has been recorded for this report yet.' }}</p>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  } @else {
+    <section class="at-grid-even mb-5">
+      <ui-chart-card title="Utilisation by category" subtitle="Share of each category in use now" [height]="300">
+        <ui-bar-chart [categories]="utilisation().categories" [series]="utilisation().series" [horizontal]="true" />
+      </ui-chart-card>
+      <ui-chart-card title="Open alerts by type" subtitle="Open and acknowledged" [height]="300">
+        @if (alertMix().length) {
+          <ui-donut-chart [slices]="alertMix()" centerLabel="Alerts" />
+        } @else {
+          <div class="ui-empty h-full"><strong>No open alerts</strong></div>
+        }
+      </ui-chart-card>
+    </section>
+
+    <section class="reports ui-stagger" aria-label="Reports">
+      @for (report of reports; track report.id; let i = $index) {
+        <button type="button" class="ui-card report" [style.--i]="i" (click)="openReport(report)">
+          <span class="report-icon"><ts-icon [name]="report.icon" /></span>
+          <span class="min-w-0 flex-1 text-left">
+            <span class="report-title block">{{ report.title }}</span>
+            <span class="report-sub block">{{ report.description }}</span>
+            <span class="report-rows block">{{ (counts().get(report.id) ?? 0).toLocaleString() }} rows · {{ store.facility().short }}</span>
+          </span>
+          <ts-icon name="chevron" class="report-go" />
+        </button>
+      }
+    </section>
+  }
 </div>

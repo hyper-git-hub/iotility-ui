@@ -7,9 +7,10 @@ import { AssetStore } from '../workspace/at-store';
 import { AssetDrawer } from '../workspace/asset-drawer';
 import { AssetAction, AssetDialog } from '../workspace/asset-dialog';
 import { Asset, WorkOrder } from '../workspace/at.model';
-import { DAY, WORK_KIND, WORK_STATUS, categoryMeta, dueLabel, grouped, money, shortDate } from '../workspace/at.format';
+import { WORK_KIND, WORK_STATUS, categoryMeta, dueLabel, grouped, shortDate } from '../workspace/at.format';
+import { PRIORITY, PriorityRow, maintenancePriority } from '../workspace/at-insights';
 
-type MaintenanceView = 'open' | 'due' | 'done';
+type MaintenanceView = 'priority' | 'open' | 'done';
 
 /**
  * Maintenance: work orders from scheduled to done, and the assets whose planned service falls due
@@ -30,14 +31,15 @@ export class AtMaintenancePage {
   protected readonly dueLabel = dueLabel;
   protected readonly grouped = grouped;
 
-  protected readonly view = signal<MaintenanceView>('open');
+  protected readonly view = signal<MaintenanceView>('priority');
+  protected readonly priorityMeta = PRIORITY;
   protected readonly openId = signal<string | null>(null);
   protected readonly action = signal<AssetAction | null>(null);
   protected readonly limit = signal(30);
 
   protected readonly viewOptions = [
+    { id: 'priority', label: 'Priority' },
     { id: 'open', label: 'Open orders' },
-    { id: 'due', label: 'Service due' },
     { id: 'done', label: 'Completed' },
   ];
 
@@ -55,37 +57,20 @@ export class AtMaintenancePage {
       .sort((a, b) => (b.completedAt ?? b.dueAt) - (a.completedAt ?? a.dueAt)),
   );
 
-  /** Planned service inside the warning window with nothing booked for it yet. */
-  protected readonly due = computed(() => {
-    const now = this.store.now();
-    const window = this.store.thresholds().serviceDueDays * DAY;
-    const booked = new Set(this.open().map((order) => order.assetId));
-    return this.store
-      .activeAssets()
-      .flatMap((asset) => {
-        const next = this.store.nextServiceAt(asset);
-        return next !== null && next - now <= window && !booked.has(asset.id) ? [{ asset, next }] : [];
-      })
-      .sort((a, b) => a.next - b.next);
-  });
+  protected readonly priority = computed(() => maintenancePriority(this.store));
 
   protected readonly figures = computed(() => {
-    const now = this.store.now();
-    const monthAgo = now - 30 * DAY;
-    const recent = this.store.workOrders().filter((order) => order.status === 'done' && (order.completedAt ?? 0) > monthAgo);
+    const rows = this.priority();
     return {
+      urgent: rows.filter((row) => row.priority === 'urgent').length,
+      service: rows.filter((row) => row.priority === 'overdue' || row.priority === 'due-soon').length,
+      overdue: rows.filter((row) => row.priority === 'overdue').length,
+      inMaintenance: rows.filter((row) => row.priority === 'in-maintenance').length,
       inProgress: this.open().filter((order) => order.status === 'in-progress').length,
-      overdue: this.open().filter((order) => order.dueAt < now).length,
-      due: this.due().length,
-      done: recent.length,
-      spend: money(
-        recent.reduce((sum, order) => sum + (order.cost ?? 0), 0),
-        this.store.facility().currency,
-      ),
     };
   });
 
-  protected readonly count = computed(() => ({ open: this.open().length, due: this.due().length, done: this.done().length })[this.view()]);
+  protected readonly count = computed(() => ({ priority: this.priority().length, open: this.open().length, done: this.done().length })[this.view()]);
   protected readonly visibleCount = computed(() => Math.min(this.limit(), this.count()));
 
   protected setView(value: string): void {
@@ -120,7 +105,8 @@ export class AtMaintenancePage {
     this.toast.info('Order cancelled', order.title);
   }
 
-  protected schedule(asset: Asset): void {
-    this.action.set({ kind: 'work', asset, title: 'Planned service', workKind: 'preventive' });
+  protected logMaintenance(row: PriorityRow): void {
+    const corrective = row.priority === 'urgent';
+    this.action.set({ kind: 'work', asset: row.asset, title: corrective ? row.reason : 'Planned service', workKind: corrective ? 'corrective' : 'preventive' });
   }
 }

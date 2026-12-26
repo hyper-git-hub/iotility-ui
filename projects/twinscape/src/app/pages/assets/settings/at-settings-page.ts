@@ -5,6 +5,7 @@ import { AtPageHeader } from '../workspace/at-page-header';
 import { AssetStore } from '../workspace/at-store';
 import { AtRole, Thresholds } from '../workspace/at.model';
 import { ROLE } from '../workspace/at.format';
+import { TsResetDemo } from '../../../shared/ui/reset-demo/reset-demo';
 
 type ThresholdKey = keyof Thresholds;
 
@@ -31,7 +32,7 @@ const FIELDS: readonly ThresholdField[] = [
  */
 @Component({
   selector: 'app-at-settings-page',
-  imports: [TsIcon, AtPageHeader],
+  imports: [TsIcon, AtPageHeader, TsResetDemo],
   templateUrl: './at-settings-page.html',
   styleUrls: ['../workspace/at-shared.css', './at-settings-page.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

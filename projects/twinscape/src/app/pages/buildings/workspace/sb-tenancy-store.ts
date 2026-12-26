@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Toaster } from '@iotility/shared-ui';
 import { SmartBuildingStore } from './sb-store';
+import { ChangeLog } from '../../../shared/state/demo-storage';
 import { campusOf } from './sb.campus';
 import {
   EXPIRY_WINDOW_DAYS,
@@ -59,8 +60,11 @@ export class TenancyStore {
   private readonly store = inject(SmartBuildingStore);
   private readonly toast = inject(Toaster);
   private readonly state = signal<Readonly<Record<string, TenancySeed>>>({});
+  /** A building's whole register is saved once anything in it changes. */
+  private readonly log = new ChangeLog<{ readonly id: string; readonly data: TenancySeed }>('sb-tenancy', { idOf: (entry) => entry.id });
 
   constructor() {
+    this.log.watch(computed(() => Object.entries(this.state()).map(([id, data]) => ({ id, data }))));
     // Buildings added from the portfolio get an (empty-lease) unit register the first time they appear.
     effect(() => {
       const sites = this.store.sites();
@@ -69,10 +73,8 @@ export class TenancyStore {
         const missing = sites.filter((site) => !this.state()[site.slug]);
         if (!missing.length) return;
         const now = Date.now();
-        this.state.update((current) => ({
-          ...current,
-          ...Object.fromEntries(missing.map((site) => [site.slug, site.commissioning ? { units: [], leases: [], instalments: [] } : tenancyFor(site, floors[site.slug] ?? [], now, !!campusOf(site.slug))])),
-        }));
+        const seeded = missing.map((site) => ({ id: site.slug, data: site.commissioning ? { units: [], leases: [], instalments: [] } : tenancyFor(site, floors[site.slug] ?? [], now, !!campusOf(site.slug)) }));
+        this.state.update((current) => ({ ...current, ...Object.fromEntries(this.log.overlay(seeded, now).map((entry) => [entry.id, entry.data])) }));
       });
     });
   }

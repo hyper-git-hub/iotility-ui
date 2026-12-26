@@ -1,13 +1,13 @@
 <ui-modal [open]="open()" size="lg" labelledBy="facility-title" (closed)="closed.emit()">
   <div modal-header>
-    <p class="ui-eyebrow">New facility</p>
-    <h2 id="facility-title" class="be-title">Add a facility</h2>
+    <p class="ui-eyebrow">New {{ word.noun }}</p>
+    <h2 id="facility-title" class="be-title">Add a {{ word.noun }}</h2>
   </div>
 
   <form class="be-form" novalidate (submit)="$event.preventDefault(); save()">
     <div class="be-grid">
       <label class="ui-field be-wide">
-        <span>Facility name <b>*</b></span>
+        <span>{{ word.title }} name <b>*</b></span>
         <input class="ui-control" [class.invalid]="nameError()" [value]="name()" (input)="name.set(value($event))"
           placeholder="e.g. Metro Logistics Hub 2" maxlength="80" [attr.aria-invalid]="!!nameError()" />
         @if (nameError()) { <small class="ui-error" role="alert">{{ nameError() }}</small> }
@@ -19,10 +19,12 @@
         <small class="ui-hint">Shown in tight spaces. Defaults to the full name.</small>
       </label>
 
-      <div class="ui-field">
-        <span>Facility type</span>
-        <ts-select [options]="kinds" [value]="kind()" ariaLabel="Facility type" (valueChange)="setKind($event)" />
-      </div>
+      @if (kinds.length > 1) {
+        <div class="ui-field">
+          <span>Facility type</span>
+          <ts-select [options]="kinds" [value]="kind()" ariaLabel="Facility type" (valueChange)="setKind($event)" />
+        </div>
+      }
 
       <label class="ui-field be-wide">
         <span>Address <b>*</b></span>
@@ -44,12 +46,12 @@
       </label>
     </div>
 
-    <p class="ui-hint be-note">The facility starts empty: no zones, readers or assets yet.</p>
+    <p class="ui-hint be-note">The {{ word.noun }} starts empty: no zones, readers or assets yet.</p>
     <button type="submit" hidden></button>
   </form>
 
   <div modal-footer class="flex w-full justify-end gap-2">
     <button type="button" class="ui-btn ui-btn-secondary" (click)="closed.emit()">Cancel</button>
-    <button type="button" class="ui-btn ui-btn-primary" (click)="save()">Add facility</button>
+    <button type="button" class="ui-btn ui-btn-primary" (click)="save()">Add {{ word.noun }}</button>
   </div>
 </ui-modal>

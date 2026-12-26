@@ -3,12 +3,15 @@ import { Modal } from '@iotility/shared-ui';
 import { zoneOffset } from '../../buildings/workspace/sb.seed';
 import { AssetStore } from '../workspace/at-store';
 import { Facility, FacilityKind } from '../workspace/at.model';
+import { ACTIVE_KINDS, FACILITY_WORD } from '../workspace/at.seed';
 import { TsSelect } from '../../../shared/ui/select/select';
 
-const KINDS: readonly { id: FacilityKind; label: string }[] = [
+const ALL_KINDS: readonly { id: FacilityKind; label: string }[] = [
   { id: 'warehouse', label: 'Warehouse' },
   { id: 'hospital', label: 'Hospital' },
 ];
+/** Only kinds whose module is switched on can be created. */
+const KINDS = ALL_KINDS.filter((option) => ACTIVE_KINDS.has(option.id));
 const LOCAL_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const TIME_ZONES = [...new Set([LOCAL_ZONE, ...Intl.supportedValuesOf('timeZone')])].map((id) => ({ id, label: id.replaceAll('_', ' ') }));
 const MAX_FLOORS = 20;
@@ -28,6 +31,7 @@ export class FacilityEditor {
   readonly created = output<Facility>();
 
   protected readonly kinds = KINDS;
+  protected readonly word = FACILITY_WORD;
   protected readonly timeZones = TIME_ZONES;
 
   protected readonly name = signal('');
@@ -43,7 +47,7 @@ export class FacilityEditor {
   protected readonly floors = signal('1');
   protected readonly tried = signal(false);
 
-  protected readonly nameError = computed(() => (this.tried() && !this.name().trim() ? 'Give the facility a name your team will recognise.' : ''));
+  protected readonly nameError = computed(() => (this.tried() && !this.name().trim() ? `Give the ${FACILITY_WORD.noun} a name your team will recognise.` : ''));
   protected readonly addressError = computed(() => (this.tried() && !this.address().trim() ? 'Add the address, e.g. “Port Qasim, Karachi”.' : ''));
   protected readonly floorsError = computed(() => {
     const floors = Number(this.floors());
