@@ -174,11 +174,12 @@
   --z-dropdown: 900;
   --z-fullscreen: 1200;
   --z-flyout: 1500;
+  /* Drawers sit under modals and toasts: a dialog opened from a drawer, or a toast it raises, shows on top. */
+  --z-drawer-backdrop: 1540;
+  --z-drawer: 1550;
   --z-modal: 1600;
   --z-search: 1600;
   --z-popover: 1700;
-  --z-drawer-backdrop: 1700;
-  --z-drawer: 1800;
   --z-dialog: 2000;
   --z-blocking: 2500;
   --z-app-loader: 3000;
