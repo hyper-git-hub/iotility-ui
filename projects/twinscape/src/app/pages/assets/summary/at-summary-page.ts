@@ -25,9 +25,9 @@ const SHOWN_ALERTS = 4;
       <button header-actions type="button" class="ui-btn ui-btn-primary" (click)="links.go('map')"><ts-icon name="map" />Open Live Map</button>
     </at-page-header>
     <div class="flex flex-col gap-5 p-4 sm:p-6">
-      <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <div class="ui-stagger grid grid-cols-2 gap-4 xl:grid-cols-4">
         @for (tile of tiles(); track tile.label) {
-          <app-stat-tile [tile]="tile" appearance="stacked" />
+          <app-stat-tile [style.--i]="$index" [tile]="tile" />
         }
       </div>
       <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -65,6 +65,7 @@ export class AtSummaryPage {
         title: alert.title,
         sub: `${alert.detail} · ${ago(alert.createdAt, this.store.now())}`,
         tone: alert.severity === 'critical' || alert.severity === 'high' ? 'red' : 'orange',
+        severity: alert.severity,
       })),
   );
 

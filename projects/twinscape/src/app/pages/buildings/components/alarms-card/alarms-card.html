@@ -1,26 +1,32 @@
-<section class="rounded-2xl border border-line bg-white p-4 dark:border-dark-line dark:bg-dark-surface">
-  <div class="mb-3 flex items-center justify-between">
-    <span class="text-sm font-semibold text-ink dark:text-white">Recent alarms</span>
-    <button
-      type="button"
-      class="-my-1 flex items-center gap-1 py-1 text-xs text-purple-500 transition-colors hover:text-purple-600 dark:text-purple-400"
-      (click)="viewAll.emit()"
-    >
-      View all
-      <ts-icon class="size-3" name="chevron" />
+<article class="ui-card flex h-full flex-col">
+  <header class="ui-card-head">
+    <h2 class="ui-card-title">Recent alarms</h2>
+    <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="viewAll.emit()">
+      View all<ts-icon name="chevron" />
     </button>
-  </div>
-  <div class="space-y-2">
-    @for (alarm of alarms(); track alarm.title) {
-      <div [class]="rowClass(alarm.tone)">
-        <ts-icon [class]="iconClass(alarm.tone)" [name]="iconPath(alarm.tone)" />
-        <div class="min-w-0 flex-1">
-          <div [class]="titleClass(alarm.tone)">{{ alarm.title }}</div>
-          <div class="text-xs text-muted">{{ alarm.sub }}</div>
-        </div>
-      </div>
+  </header>
+  <ul class="ts-alert-list">
+    @for (alarm of alarms(); track $index) {
+      <li>
+        <button
+          type="button"
+          class="ts-alert-row ts-sev"
+          [attr.data-severity]="severity(alarm)"
+          (click)="viewAll.emit()"
+        >
+          <span class="min-w-0 flex-1">
+            <strong>{{ alarm.title }}</strong>
+            <small>{{ alarm.sub }}</small>
+          </span>
+          <span class="ui-chip" [attr.data-tone]="chip(alarm)">{{ label(alarm) }}</span>
+        </button>
+      </li>
     } @empty {
-      <p class="text-xs text-muted">No alarms on this building yet.</p>
+      <li class="ui-empty">
+        <ts-icon name="check" />
+        <strong>All clear</strong>
+        <p>No open alarms right now.</p>
+      </li>
     }
-  </div>
-</section>
+  </ul>
+</article>
