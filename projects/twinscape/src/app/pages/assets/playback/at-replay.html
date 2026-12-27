@@ -1,5 +1,3 @@
-<at-page-header title="Playback" subtitle="Replay where assets went and what was done to them, from the tracking history." [showFloor]="true" />
-
 <div class="pb">
   <section class="ui-card pb-controls" aria-label="Playback controls">
     <div class="pb-transport">
@@ -68,8 +66,12 @@
     <article class="ui-card pb-map">
       <ts-floor-map
         [data]="plan()"
+        [devices]="devices()"
         [overlays]="overlays()"
+        [glide]="playing()"
         [(mode)]="store.mapMode"
+        palette="status"
+        [toolbar]="false"
         [canControl]="false"
         deviceAction="Follow"
         (deviceOpened)="follow($event)"

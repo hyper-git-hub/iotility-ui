@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { StatCard, Switch } from '@iotility/shared-ui';
+import { Segmented, SegmentOption, StatCard, Switch } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { IconName } from '../../../shared/ui/icons';
 import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
@@ -14,6 +14,7 @@ import { AssetLinks } from '../workspace/at-links';
 import { AtFocus } from '../workspace/at-focus';
 import { AtPrivacy } from '../workspace/at-privacy';
 import { AssetDrawer } from '../workspace/asset-drawer';
+import { AtReplay } from '../playback/at-replay';
 import { atFloorDevices, atFloorPlan, atZoneOverlays } from '../workspace/at-floor-map';
 import { AlertKind, Asset, AtAlert } from '../workspace/at.model';
 import { ALERT_KIND, CONNECTIVITY, DAY, LIFECYCLE, SEVERITY, ago, categoryMeta, count, grouped } from '../workspace/at.format';
@@ -40,7 +41,7 @@ const CHIP_TONE: Record<AtAlert['severity'], string> = { critical: 'critical', h
  */
 @Component({
   selector: 'at-command-center-page',
-  imports: [RouterLink, StatCard, Switch, TsIcon, TsFloorMap, TsFloorLegend, AtPageHeader, AssetDrawer],
+  imports: [RouterLink, Segmented, StatCard, Switch, TsIcon, TsFloorMap, TsFloorLegend, AtPageHeader, AssetDrawer, AtReplay],
   templateUrl: './at-command-center-page.html',
   styleUrls: ['../workspace/at-shared.css', './at-command-center-page.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,6 +60,19 @@ export class AtCommandCenterPage {
   protected readonly severity = SEVERITY;
   protected readonly chipTone = CHIP_TONE;
   protected readonly ago = ago;
+
+  // ── Live or replay ─────────────────────────────────────────────────────────────────────────────
+
+  /** Live shows the floor now; Replay rewinds the same map through the tracking history, in place. */
+  protected readonly modeOptions: readonly SegmentOption<'live' | 'replay'>[] = [
+    { id: 'live', label: 'Live' },
+    { id: 'replay', label: 'Replay' },
+  ];
+  protected readonly mode = computed<'live' | 'replay'>(() => (this.query().get('mode') === 'replay' ? 'replay' : 'live'));
+
+  protected setMode(mode: string): void {
+    this.syncUrl({ mode: mode === 'replay' ? 'replay' : null, ...(mode === 'replay' ? { asset: null, zone: null } : {}) });
+  }
 
   // ── Map ────────────────────────────────────────────────────────────────────────────────────────
 

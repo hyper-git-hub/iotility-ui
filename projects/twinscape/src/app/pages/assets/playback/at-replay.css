@@ -1,8 +1,8 @@
 @reference "../../../../styles.css";
 
-:host { @apply block min-h-full bg-canvas dark:bg-dark-canvas; }
+:host { @apply block; }
 
-.pb { @apply flex flex-col gap-5 p-4 sm:p-6; }
+.pb { @apply flex flex-col gap-5; }
 
 /* ── Controls: transport and scrubber on one line, then the window, speed and asset ─────────── */
 .pb-controls { @apply flex flex-col gap-4 p-4; }

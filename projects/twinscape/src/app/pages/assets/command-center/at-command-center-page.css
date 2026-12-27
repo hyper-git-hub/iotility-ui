@@ -4,6 +4,13 @@
 
 .cc { @apply flex flex-col gap-5 p-4 sm:p-6; }
 
+/* Replay: a quiet line saying this is the past, with a way back. */
+.cc-replay-note {
+  @apply -mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-dashed border-brand-300 bg-brand-50/60 px-3 py-2 text-xs text-brand-700 dark:border-brand-700 dark:bg-brand-500/10 dark:text-brand-300;
+}
+.cc-replay-note > ts-icon { @apply text-sm; }
+.cc-replay-note > span { @apply min-w-0 flex-1; }
+
 .cc-count {
   @apply -mr-1 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1.5 text-[11px] font-semibold text-white;
   font-variant-numeric: tabular-nums;

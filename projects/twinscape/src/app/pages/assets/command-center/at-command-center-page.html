@@ -1,5 +1,9 @@
-<at-page-header title="Command Center" subtitle="The floor right now. Normal stays quiet; anything that needs you stands out." [showFloor]="true">
-  <a header-actions class="ui-btn ui-btn-secondary" [routerLink]="links.to('playback')"><ts-icon name="history" />Replay</a>
+<at-page-header
+  title="Command Center"
+  [subtitle]="mode() === 'replay' ? 'Rewind the floor: where assets went, zone by zone, and what was done to them.' : 'The floor right now. Normal stays quiet; anything that needs you stands out.'"
+  [showFloor]="true"
+>
+  <ui-segmented header-actions label="Live or replay" [options]="modeOptions" [value]="mode()" (valueChange)="setMode($event)" />
   <a header-actions class="ui-btn ui-btn-secondary" [routerLink]="links.to('alerts')">
     <ts-icon name="bell" />Alerts
     @if (openCount()) {
@@ -9,6 +13,14 @@
 </at-page-header>
 
 <div class="cc">
+  @if (mode() === 'replay') {
+    <p class="cc-replay-note" role="status">
+      <ts-icon name="history" />
+      <span>Replaying recorded zone moves. New alerts still arrive live on the Alerts button.</span>
+      <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="setMode('live')">Back to live</button>
+    </p>
+    <at-replay />
+  } @else {
   <section class="cc-kpis ui-stagger" aria-label="Headline figures">
     <ui-stat-card style="--i: 0" label="Located now" [value]="kpis().located" suffix="%" [sub]="kpis().locatedNote" tone="success" [live]="true" [link]="kpis().locatedLink ? links.to('registry') : null" [query]="kpis().locatedLink">
       <ts-icon stat-card-icon name="target" />
@@ -187,6 +199,7 @@
       </article>
     </div>
   </div>
+  }
 </div>
 
 <at-asset-drawer [assetId]="openId()" [mapLink]="false" (closed)="closeAsset()" />
