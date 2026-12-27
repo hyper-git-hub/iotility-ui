@@ -1,0 +1,51 @@
+@reference "../../../../styles.css";
+
+:host { @apply relative flex min-w-0 items-center; }
+
+/* The field, in the empty left of the header on desktop. */
+.find-box { @apply relative hidden w-[22rem] max-w-full items-center md:flex; }
+.find-glyph { @apply pointer-events-none absolute left-3 text-muted; }
+.find-input {
+  @apply h-9 w-full rounded-xl border border-line bg-white pl-9 pr-16 text-[13px] text-ink placeholder:text-muted dark:border-dark-line dark:bg-dark-surface dark:text-white;
+  transition: border-color var(--duration-hover) ease, box-shadow var(--duration-hover) ease;
+}
+.find-input::-webkit-search-cancel-button { display: none; }
+.find-input:focus { @apply border-brand-500 outline-none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-500) 22%, transparent); }
+.find-kbd { @apply pointer-events-none absolute right-2.5 rounded-md border border-line px-1.5 py-0.5 text-[10px] font-semibold text-muted dark:border-dark-line; }
+
+/* Phones: a search button; the field opens across the top of the screen. */
+.find-trigger { @apply grid size-9 place-items-center rounded-lg border border-line text-ink md:hidden dark:border-dark-line dark:text-white; }
+:host(.open) .find-box { @apply fixed inset-x-3 top-3 flex w-auto md:relative md:inset-auto md:w-[22rem]; }
+:host(.open) .find-kbd { @apply hidden md:block; }
+
+.find-scrim { @apply fixed inset-0 z-(--z-search) cursor-default bg-black/20 backdrop-blur-[1px] md:bg-transparent md:backdrop-blur-none; }
+:host(.open) .find-box { z-index: calc(var(--z-search) + 3); }
+
+.find-panel {
+  @apply absolute left-0 top-full mt-2 w-full overflow-hidden rounded-2xl border border-line bg-white md:w-[28rem] dark:border-dark-line dark:bg-dark-surface;
+  box-shadow: var(--shadow-popover);
+}
+.find-head { @apply px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted; }
+.find-list { @apply max-h-[min(60vh,24rem)] overflow-y-auto p-1.5; }
+.find-row { @apply flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2; }
+.find-row[aria-selected='true'] { @apply bg-brand-50 dark:bg-brand-500/10; }
+.find-row strong { @apply block truncate text-[13px] font-semibold text-ink dark:text-white; }
+.find-row small { @apply block truncate text-xs text-muted; }
+.find-icon { @apply relative grid size-8 shrink-0 place-items-center rounded-lg bg-canvas text-base text-ink dark:bg-white/5 dark:text-white; }
+.find-dot { @apply absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-white dark:border-dark-surface; }
+.find-dot[data-tone='danger'] { @apply bg-danger; }
+.find-dot[data-tone='warning'] { @apply bg-warning; }
+.find-dot[data-tone='muted'] { @apply bg-muted; }
+.find-group { @apply shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[10px] font-medium text-muted dark:border-dark-line; }
+.find-none { @apply px-4 pb-3 text-xs text-muted; }
+.find-foot { @apply hidden border-t border-line px-4 py-2 text-[11px] text-muted md:block dark:border-dark-line; }
+.find-foot kbd { @apply mx-0.5 rounded border border-line px-1 text-[10px] dark:border-dark-line; }
+
+.find-in { animation: find-in 160ms var(--ease-out) both; }
+@keyframes find-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .find-in { animation: find-fade 120ms ease both; }
+  @keyframes find-fade { from { opacity: 0; } }
+}

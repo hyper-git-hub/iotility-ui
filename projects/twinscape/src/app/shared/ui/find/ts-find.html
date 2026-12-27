@@ -1,0 +1,75 @@
+@if (source(); as src) {
+  <button type="button" class="find-trigger" aria-label="Find an asset, zone or person" (click)="show(); field.focus()">
+    <ts-icon name="search" />
+  </button>
+
+  @if (open()) {
+    <button type="button" class="find-scrim" tabindex="-1" aria-hidden="true" (click)="close()"></button>
+  }
+
+  <div class="find-box">
+    <ts-icon name="search" class="find-glyph" />
+    <input
+      #field
+      class="find-input"
+      type="search"
+      role="combobox"
+      autocomplete="off"
+      spellcheck="false"
+      aria-autocomplete="list"
+      [attr.aria-expanded]="open()"
+      [attr.aria-controls]="uid + '-list'"
+      [attr.aria-activedescendant]="activeId()"
+      [attr.aria-label]="src.placeholder"
+      [placeholder]="src.placeholder"
+      [value]="query()"
+      (input)="type($any($event.target).value)"
+      (focus)="show()"
+      (keydown)="key($event)"
+    />
+    <kbd class="find-kbd" aria-hidden="true">{{ mac ? '⌘' : 'Ctrl' }} K</kbd>
+
+    @if (open()) {
+      <div class="find-panel" animate.enter="find-in">
+        <p class="find-head">
+          @if (searching()) {
+            {{ results().length ? results().length + (results().length === 1 ? ' match' : ' matches') : 'No matches' }}
+          } @else {
+            {{ results().length ? 'Recent' : 'Type a name, tag, serial or zone' }}
+          }
+        </p>
+        <ul class="find-list" role="listbox" [id]="uid + '-list'" [attr.aria-label]="searching() ? 'Matches' : 'Recent'">
+          @for (item of results(); track item.id; let index = $index) {
+            <li
+              class="find-row"
+              role="option"
+              [id]="uid + '-opt-' + index"
+              [attr.aria-selected]="index === active()"
+              (mousedown)="$event.preventDefault()"
+              (mousemove)="active.set(index)"
+              (click)="choose(item)"
+            >
+              <span class="find-icon" aria-hidden="true">
+                <ts-icon [name]="item.icon ?? 'search'" />
+                @if (item.tone) {
+                  <i class="find-dot" [attr.data-tone]="item.tone"></i>
+                }
+              </span>
+              <span class="min-w-0 flex-1">
+                <strong>{{ item.label }}</strong>
+                @if (item.detail) {
+                  <small>{{ item.detail }}</small>
+                }
+              </span>
+              <span class="find-group">{{ item.group }}</span>
+            </li>
+          }
+        </ul>
+        @if (searching() && !results().length) {
+          <p class="find-none">Nothing matches “{{ query() }}”. Try a tag number or a zone name.</p>
+        }
+        <p class="find-foot" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close</p>
+      </div>
+    }
+  </div>
+}

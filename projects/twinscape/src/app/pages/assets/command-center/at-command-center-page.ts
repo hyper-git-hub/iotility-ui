@@ -12,6 +12,7 @@ import { AtPageHeader } from '../workspace/at-page-header';
 import { AssetStore } from '../workspace/at-store';
 import { AssetLinks } from '../workspace/at-links';
 import { AtFocus } from '../workspace/at-focus';
+import { AtPrivacy } from '../workspace/at-privacy';
 import { AssetDrawer } from '../workspace/asset-drawer';
 import { atFloorDevices, atFloorPlan, atZoneOverlays } from '../workspace/at-floor-map';
 import { AlertKind, Asset, AtAlert } from '../workspace/at.model';
@@ -29,7 +30,6 @@ const GROUPS: readonly { readonly id: string; readonly label: string; readonly k
 ];
 /** Alerts shown per group; the rest are a link to the Alerts page. */
 const PER_GROUP = 4;
-const SHOW_NAMES_KEY = 'at-show-people-names';
 
 const CHIP_TONE: Record<AtAlert['severity'], string> = { critical: 'critical', high: 'danger', medium: 'warning', low: 'info' };
 
@@ -70,8 +70,9 @@ export class AtCommandCenterPage {
     { id: 'readers', label: 'Readers', icon: 'sensor' },
   ];
   protected readonly layers = signal<ReadonlySet<Layer>>(new Set(['assets', 'vehicles', 'people', 'safety']));
-  /** People show as role and badge until names are switched on; remembered in this browser. */
-  protected readonly showNames = signal(readShowNames());
+  /** People show as role and badge until names are switched on (shared with Find). */
+  private readonly privacy = inject(AtPrivacy);
+  protected readonly showNames = this.privacy.showNames;
   protected readonly zoneId = signal<string | null>(null);
   protected readonly openId = signal<string | null>(null);
   protected readonly mapFocus = signal<FloorMapFocus | null>(null);
@@ -199,12 +200,7 @@ export class AtCommandCenterPage {
   }
 
   protected setShowNames(show: boolean): void {
-    this.showNames.set(show);
-    try {
-      localStorage.setItem(SHOW_NAMES_KEY, show ? '1' : '0');
-    } catch {
-      // Storage blocked: the choice holds for this visit.
-    }
+    this.privacy.setShowNames(show);
   }
 
   protected toggleFullscreen(card: HTMLElement): void {
@@ -220,7 +216,7 @@ export class AtCommandCenterPage {
   }
 
   protected personLabel(person: { readonly name: string; readonly role: string; readonly tagId: string }): string {
-    return this.showNames() ? person.name : `${person.role === 'patient' ? 'Patient' : 'Staff'} · ${person.tagId}`;
+    return this.privacy.personLabel(person);
   }
 
   /** Show a zone; with `fly`, the map also flies to it. */
@@ -287,10 +283,3 @@ function duration(minutes: number): string {
   return minutes % 60 === 0 ? `${minutes / 60} h` : `${minutes} min`;
 }
 
-function readShowNames(): boolean {
-  try {
-    return localStorage.getItem(SHOW_NAMES_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
