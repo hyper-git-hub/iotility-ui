@@ -6,7 +6,7 @@ import { TsSelect } from '../../../shared/ui/select/select';
 import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
 import { FloorMapDevice, FloorMapOverlay } from '../../../shared/ui/floor-map/floor-map.model';
 import { AssetStore } from '../workspace/at-store';
-import { atFloorPlan } from '../workspace/at-floor-map';
+import { assetModel, atFloorPlan } from '../workspace/at-floor-map';
 import { AuditAction } from '../workspace/at.model';
 import { categoryMeta, isVehicle } from '../workspace/at.format';
 import { clock } from '../../buildings/workspace/sb.format';
@@ -161,6 +161,7 @@ export class AtReplay {
         name: asset.name,
         type: isVehicle(asset) ? 'vehicle' : asset.critical ? 'asset-critical' : 'asset',
         icon: categoryMeta(this.store.kind(), asset.category).icon,
+        ...assetModel(asset),
         roomId: zone.id,
         position: pointInZone(asset, zone),
         online: true,

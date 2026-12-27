@@ -26,7 +26,7 @@ import {
   Zone,
 } from './at.model';
 import { sharedZoneAlerts } from './at-proximity';
-import { ACTIVE_KINDS, FACILITIES, FLOORS, ZONES, readerIn, readerSpot, seed } from './at.seed';
+import { ACTIVE_KINDS, FACILITIES, FLOORS, ZONES, insideItsZone, readerIn, readerSpot, seed } from './at.seed';
 import { CATEGORIES, DAY, TECH, isVehicle } from './at.format';
 import { zoneOffset } from '../../buildings/workspace/sb.seed';
 import { ChangeLog, loadValue, saveValue } from '../../../shared/state/demo-storage';
@@ -206,9 +206,9 @@ export class AssetStore {
   };
 
   // Saved demo edits may predate the removal of maintenance: those assets come back as available.
-  private readonly assetsState = signal(this.logs.assets.overlay(this.data.assets).map(withoutMaintenance));
-  private readonly readersState = signal(this.logs.readers.overlay(this.data.readers));
-  private readonly peopleState = signal(this.logs.people.overlay(this.data.people));
+  private readonly assetsState = signal(this.logs.assets.overlay(this.data.assets).map(withoutMaintenance).map(insideItsZone));
+  private readonly readersState = signal(this.logs.readers.overlay(this.data.readers).map(insideItsZone));
+  private readonly peopleState = signal(this.logs.people.overlay(this.data.people).map(insideItsZone));
   private readonly visitsState = signal(this.data.personVisits);
   private readonly movementsState = signal(this.data.movements);
   private readonly auditState = signal(this.logs.audit.overlay(this.data.audit).filter((entry) => !RETIRED_ACTIONS.has(entry.action)));

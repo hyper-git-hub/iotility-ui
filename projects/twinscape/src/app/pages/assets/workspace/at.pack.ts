@@ -11,6 +11,8 @@ export interface CategorySpec {
   readonly category: string;
   readonly label: string;
   readonly count: number;
+  /** Names for the first ones, e.g. fleet numbers; the rest are the label and a number. */
+  readonly names?: readonly string[];
   readonly zones: readonly string[];
   readonly tech: TrackingTech;
   readonly critical?: boolean;

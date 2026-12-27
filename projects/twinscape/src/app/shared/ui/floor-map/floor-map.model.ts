@@ -52,6 +52,8 @@ export interface FloorMapDevice {
   readonly type: string;
   /** Draws this icon instead of the type's, e.g. a wheelchair among assets; colour and filter still follow the type. */
   readonly icon?: IconName;
+  /** Stands on the 3D floor as this model instead of a floating chip; its chip shows when something needs attention. */
+  readonly model?: FloorMapModel;
   /** Null for floor-level devices such as meters. */
   readonly roomId: string | null;
   /** Where it is installed. Left out, the map finds it a place in its room. */
@@ -83,6 +85,9 @@ export interface FloorMapDevice {
   readonly seen?: string;
 }
 
+/** Tracked things the 3D view has a model for. */
+export type FloorMapModel = 'forklift' | 'pallet' | 'container' | 'worker';
+
 /** How pins are coloured: by device type (each type its own colour), or by state (calm unless something's wrong). */
 export type FloorMapPalette = 'type' | 'status';
 
@@ -97,8 +102,8 @@ export interface FloorMapFocus {
 }
 
 export interface FloorMapOpening {
-  /** A passage is an open gap, e.g. where two corridors meet. */
-  readonly kind: 'door' | 'double-door' | 'window' | 'passage';
+  /** A passage is an open gap, e.g. where two corridors meet; a dock is a loading bay's shutter in an outside wall. */
+  readonly kind: 'door' | 'double-door' | 'window' | 'passage' | 'dock';
   readonly from: FloorPoint;
   readonly to: FloorPoint;
   /** Room a door swings into. */
@@ -124,6 +129,10 @@ export type FittingKind =
   | 'bath'
   | 'bed'
   | 'rack'
+  /** A closed equipment cabinet, e.g. in a server room; a rack is open shelving. */
+  | 'cabinet'
+  | 'plants'
+  | 'printer'
   | 'washer'
   | 'car'
   | 'stairs'

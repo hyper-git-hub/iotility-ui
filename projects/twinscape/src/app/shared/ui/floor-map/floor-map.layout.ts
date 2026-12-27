@@ -79,6 +79,8 @@ export interface SceneOpening {
   readonly kind: FloorMapOpening['kind'];
   readonly from: FloorPoint;
   readonly to: FloorPoint;
+  /** Unit vector into the room a door swings into; doors only. */
+  readonly into?: FloorPoint;
 }
 
 export interface FloorScene {
@@ -303,6 +305,8 @@ function swing(hinge: FloorPoint, latch: FloorPoint, inward: FloorPoint): { leaf
     arc: `M${r1(tip.x)} ${r1(tip.y)}A${r1(length)} ${r1(length)} 0 0 ${clockwise} ${r1(latch.x)} ${r1(latch.y)}`,
   };
 }
+
+const isDoor = (opening: FloorMapOpening) => opening.kind === 'door' || opening.kind === 'double-door';
 
 /** Unit vector from an opening into the room it belongs to. */
 function inwardOf(opening: FloorMapOpening, outline: readonly OutlinePoint[] | undefined): FloorPoint {
@@ -558,7 +562,7 @@ export function buildFloorScene(data: FloorMapData): FloorScene {
 
   const line = (opening: PlacedOpening) => `M${r1(opening.from.x)} ${r1(opening.from.y)}L${r1(opening.to.x)} ${r1(opening.to.y)}`;
   const swings = openings
-    .filter((opening) => opening.kind === 'door' || opening.kind === 'double-door')
+    .filter(isDoor)
     .flatMap((opening) => {
       const inward = inwardOf(opening, outlines.get(opening.roomId ?? ''));
       if (opening.kind === 'door') return [swing(opening.from, opening.to, inward)];
@@ -573,10 +577,11 @@ export function buildFloorScene(data: FloorMapData): FloorScene {
     walls: rooms.map((room) => room.path).join(''),
     gaps: openings.map(line).join(''),
     glazing: openings.filter((opening) => opening.kind === 'window').map(line).join(''),
-    doorLeaves: swings.map((item) => item.leaf).join(''),
+    // A loading bay's shutter is drawn closed, as a leaf across its gap.
+    doorLeaves: swings.map((item) => item.leaf).join('') + openings.filter((opening) => opening.kind === 'dock').map(line).join(''),
     doorSwings: swings.map((item) => item.arc).join(''),
     furniture,
-    openings: openings.map((opening) => ({ kind: opening.kind, from: opening.from, to: opening.to })),
+    openings: openings.map((opening) => ({ kind: opening.kind, from: opening.from, to: opening.to, ...(isDoor(opening) && { into: inwardOf(opening, outlines.get(opening.roomId ?? '')) }) })),
     dimensions: dimensionLines([...outlines.values()].flatMap((outline) => flatten(outline))),
     devices,
     scale,

@@ -17,16 +17,20 @@ import {
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { BuiltFloor, BuiltSite, Floor3dPalette, buildFloor, buildSite, disposeTree, hatchTexture } from './floor-3d.build';
+import { BuiltFloor, BuiltSite, Floor3dPalette, buildFloor, buildSite, disposeTree, furnishFloor, hatchTexture } from './floor-3d.build';
+import { FleetBody, Floor3dFleet, MODEL_REACH } from './floor-3d.fleet';
 import { Floor3dApi, Floor3dModel, Floor3dPin, Floor3dScreenPoint } from './floor-3d.model';
+import { Floor3dKit, loadFloor3dKit } from './floor-3d.models';
 import { PIN_PX, beamTexture, countTexture, glowTexture, pinTexture } from './floor-3d.pins';
+import { alongPath, clearOf, pathLength, routeThroughDoors } from './floor-3d.route';
+import { FloorPoint } from '../floor-map.model';
 import { FLOOR_DEVICE_STATES } from '../floor-map.status';
 
 /** Camera lens: long enough that walls stay upright like an architect's model, not a fisheye. */
 const FOV = 34;
 /** The resting view: this far down from straight overhead, turned this far round. */
-const REST_POLAR = 0.9;
-const REST_AZIMUTH = -0.38;
+const REST_POLAR = 0.82;
+const REST_AZIMUTH = -0.2;
 const INTRO_MS = 1300;
 const LEAVE_MS = 620;
 const FLY_MS = 950;
@@ -36,6 +40,21 @@ const GLIDE_TAU = 220;
 const PULSE_MS = 1700;
 const FOCUS_PULSES = 3;
 const FOCUS_HOLD_MS = 8000;
+/**
+ * Models are drawn over life size when the camera is far off, so a forklift still reads as one from
+ * across the warehouse, and settle towards their real size as it comes closer.
+ */
+const MODEL_PX_PER_METRE = 16;
+const MODEL_BOOST = { near: 1.2, far: 2.7 };
+/** Half a room's width on screen from which its label has room for the count under the name. */
+const COUNT_PX = 75;
+const RISE_MS = 520;
+/** Between one model rising and the next as the floor fills up. */
+const RISE_STAGGER_MS = 14;
+/** A move between zones: a base time plus a little per metre, so long hauls don't race. */
+const TRAVEL_MS = { base: 900, perMetre: 22, most: 3200 };
+/** Beyond this many people on a floor they stand still, to keep the view light. */
+const IDLE_PEOPLE = 24;
 
 interface Spherical {
   readonly polar: number;
@@ -54,10 +73,37 @@ interface PinNode {
   readonly to: THREE.Vector2;
   readonly born: number;
   grow: number;
+  /** How far the chip is out, 0–1: always for a plain pin, on demand over a model. */
+  chip: number;
+  readonly body: PinBody | null;
   halo: THREE.Group | null;
   alarm: THREE.Group | null;
 }
 
+/** The model a pin stands on the floor as, and what it is doing. */
+interface PinBody {
+  readonly ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
+  heading: number;
+  headingTo: number;
+  /** When it starts to rise out of the floor; null until the models have loaded. */
+  riseAt: number | null;
+  rise: number;
+  hover: number;
+  stride: number;
+  readonly tint: THREE.Color;
+  /** The tag position its spot was worked out from. */
+  tag: FloorPoint;
+  travel: { readonly path: FloorPoint[]; readonly start: number; readonly ms: number } | null;
+}
+
+/** A steady number 0–1 from an id, so each thing keeps its pose between visits. */
+function hash(id: string): number {
+  let value = 2166136261;
+  for (let i = 0; i < id.length; i++) value = Math.imul(value ^ id.charCodeAt(i), 16777619);
+  return ((value ^ (value >>> 13)) >>> 0) / 4294967296;
+}
+/** Overshoots a touch before settling, like something set down. */
+const easeOutBack = (t: number) => 1 + 2.3 * Math.pow(t - 1, 3) + 1.3 * Math.pow(t - 1, 2);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -82,6 +128,9 @@ function cssColor(value: string, fallback: string): string {
  * shadows, glass in the windows and dark wall tops; live pins standing over it as beacons, alerts
  * pulsing on the floor. Opening, it swoops down from the plan view; leaving, it swoops back up, so
  * switching between 2D and 3D reads as one camera move. Orbit, pan and zoom glide with damping.
+ *
+ * Forklifts, pallets, containers and people stand on the floor as models (`floor-3d.fleet.ts`); their
+ * chip only comes out for exceptions and for the one in hand, so a normal floor shows things, not icons.
  *
  * It renders only while something moves (the camera, a gliding pin, an alert pulse) and pauses when
  * off screen. Pins, rooms and buildings are picked by pointer; the floor map handles what follows.
@@ -124,6 +173,7 @@ function cssColor(value: string, fallback: string): string {
     .f3d-label.selected { background: var(--color-brand-500); color: #fff; box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--color-brand-500) 70%, transparent); }
     .f3d-label.selected small { color: rgb(255 255 255 / 0.8); }
     .f3d-label.alert:not(.selected) { color: var(--color-danger); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-danger) 35%, transparent); }
+    .f3d-label.compact:not(.selected, .building) small { display: none; }
     .f3d-label.building { padding: 4px 10px; font-size: 12px; }
     .f3d-hint {
       position: absolute; left: 50%; bottom: 12px; translate: -50% 0; margin: 0; display: flex; gap: 14px;
@@ -196,6 +246,12 @@ export class TsFloor3d {
   private palette: Floor3dPalette | null = null;
   private floor: BuiltFloor | null = null;
   private site: BuiltSite | null = null;
+  private furniture: { group: THREE.Group; start: number } | null = null;
+  /** The models: still on their way, here, or unavailable (then every pin is a chip and furniture is blocks). */
+  private kit: Floor3dKit | null | 'loading' = 'loading';
+  private fleet: Floor3dFleet | null = null;
+  private boost = MODEL_BOOST.far;
+  private shadowsDirty = true;
   private world = new THREE.Group();
   private readonly pinLayer = new THREE.Group();
   private readonly fxLayer = new THREE.Group();
@@ -262,7 +318,7 @@ export class TsFloor3d {
     const canvas = this.canvasRef().nativeElement;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true, powerPreference: 'high-performance' });
     } catch {
       this.zone.run(() => this.failed.emit());
       return;
@@ -275,6 +331,8 @@ export class TsFloor3d {
     renderer.toneMappingExposure = 1.02;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    // Shadows are redrawn when something moves, not when only the camera does.
+    renderer.shadowMap.autoUpdate = false;
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -348,6 +406,10 @@ export class TsFloor3d {
 
     this.playIntro();
     this.loop();
+    loadFloor3dKit().then(
+      (kit) => this.useKit(kit),
+      () => this.useKit(null),
+    );
     const api: Floor3dApi = {
       zoomBy: (factor) => this.zoomBy(factor),
       reset: () => this.flyTo(this.restView(), FLY_MS),
@@ -364,6 +426,8 @@ export class TsFloor3d {
     this.controls?.dispose();
     for (const node of this.nodes.values()) this.disposeNode(node);
     this.nodes.clear();
+    this.fleet?.dispose();
+    this.fleet = null;
     disposeTree(this.world);
     disposeTree(this.fxLayer);
     disposeTree(this.outline);
@@ -431,6 +495,7 @@ export class TsFloor3d {
     this.world = new THREE.Group();
     this.floor = null;
     this.site = null;
+    this.furniture = null;
     if (model.site) {
       this.site = buildSite(model.site, model, palette);
       this.world.add(this.site.group);
@@ -439,7 +504,9 @@ export class TsFloor3d {
       const tile = Math.max(8, model.wall * 3);
       this.floor = buildFloor(model.floor, model, palette, hatchTexture(palette.danger, tile));
       this.world.add(this.floor.group);
+      this.furnish(model, palette);
     }
+    this.shadowsDirty = true;
     this.scene.add(this.world);
     this.placeSun(model);
     this.restyle();
@@ -448,6 +515,39 @@ export class TsFloor3d {
     if (changedPlace && !this.intro) this.flyTo(this.restView(), FLY_MS);
     this.applyFocus();
     this.dirty = true;
+  }
+
+  /** The models have arrived (or won't): shelves and desks rise, then the tracked things among them. */
+  private useKit(kit: Floor3dKit | null): void {
+    if (!this.renderer || !this.palette) return;
+    this.kit = kit;
+    if (kit) {
+      this.fleet = new Floor3dFleet(kit);
+      this.scene.add(this.fleet.group);
+    }
+    this.furnish(this.model(), this.palette);
+    this.startRising();
+    this.dirty = true;
+    this.loop();
+  }
+
+  private furnish(model: Floor3dModel, palette: Floor3dPalette): void {
+    if (this.kit === 'loading' || !this.floor || !model.floor) return;
+    const group = furnishFloor(model.floor, model, palette, this.kit);
+    if (this.kit) this.floor.dress(this.kit);
+    this.floor.group.add(group);
+    this.furniture = { group, start: reducedMotion() ? -Infinity : performance.now() };
+    this.shadowsDirty = true;
+  }
+
+  /** Models not yet up rise one after another, a light ripple across the floor. */
+  private startRising(): void {
+    if (!this.fleet) return;
+    const now = performance.now() + (this.furniture ? 160 : 0);
+    let turn = 0;
+    for (const node of this.nodes.values()) {
+      if (node.body && node.body.riseAt === null) node.body.riseAt = now + Math.min(60, turn++) * RISE_STAGGER_MS;
+    }
   }
 
   private placeSun(model: Floor3dModel): void {
@@ -520,11 +620,18 @@ export class TsFloor3d {
         this.nodes.set(pin.id, node);
         this.pinLayer.add(node.group);
       }
-      const moved = node.to.x !== pin.x || node.to.y !== pin.y;
+      // A model keeps its spot until its own tag moves, so nothing shifts to make room for a neighbour.
+      const still = !!node.body && node.body.tag.x === pin.x && node.body.tag.y === pin.y;
+      const spot = still ? { x: node.to.x, y: node.to.y } : pin.model ? this.freeSpot(pin, model) : pin;
+      if (node.body) node.body.tag = { x: pin.x, y: pin.y };
+      const moved = node.to.x !== spot.x || node.to.y !== spot.y;
       const looks = relook || node.pin.state !== pin.state || node.pin.color !== pin.color || node.pin.alarm !== pin.alarm || node.pin.ghost !== pin.ghost || node.pin.palette !== pin.palette;
       node.pin = pin;
-      node.to.set(pin.x, pin.y);
-      if (moved && (!glide || reducedMotion())) node.at.copy(node.to);
+      node.to.set(spot.x, spot.y);
+      if (moved && (!glide || reducedMotion())) {
+        node.at.copy(node.to);
+        if (node.body) node.body.travel = null;
+      } else if (moved && node.body) this.setOff(node, node.body, model, now);
       if (looks) this.lookPin(node, palette);
       this.placeNode(node, model);
     }
@@ -533,8 +640,32 @@ export class TsFloor3d {
       this.disposeNode(node);
       this.nodes.delete(id);
     }
+    this.startRising();
     this.applyFocus();
+    this.shadowsDirty = true;
     this.dirty = true;
+  }
+
+  /** Where a model stands: at its tag's position, or just beside the shelf, bench or neighbour already there. */
+  private freeSpot(pin: Floor3dPin, model: Floor3dModel): FloorPoint {
+    if (!pin.model || !model.floor) return pin;
+    const solid = model.floor.furniture.filter((piece) => piece.kind === 'rack' || piece.kind === 'desk' || piece.kind === 'printer');
+    const reach = MODEL_REACH[pin.model] * model.metre;
+    let spot = clearOf(solid, pin, reach * 1.35);
+    for (const node of this.nodes.values()) {
+      if (!node.pin.model || node.pin.id === pin.id) continue;
+      spot = clearOf([{ x: node.to.x, y: node.to.y, w: 0, h: 0 }], spot, (reach + MODEL_REACH[node.pin.model] * model.metre) * 1.15);
+    }
+    // Making room may have pushed it back against a shelf.
+    return clearOf(solid, spot, reach * 1.35);
+  }
+
+  /** Sends a model to its new spot by way of the doors, timed by the distance. */
+  private setOff(node: PinNode, body: PinBody, model: Floor3dModel, now: number): void {
+    const from = { x: node.at.x, y: node.at.y };
+    const to = { x: node.to.x, y: node.to.y };
+    const path = model.floor ? routeThroughDoors(model.floor, from, to, model.wall) : [from, to];
+    body.travel = { path, start: now, ms: Math.min(TRAVEL_MS.most, TRAVEL_MS.base + (pathLength(path) / model.metre) * TRAVEL_MS.perMetre) };
   }
 
   private makeNode(pin: Floor3dPin, palette: Floor3dPalette, now: number): PinNode {
@@ -547,10 +678,35 @@ export class TsFloor3d {
     glow.rotation.x = -Math.PI / 2;
     glow.renderOrder = 3;
     group.add(glow, stem, head);
-    const node: PinNode = { pin, group, head, stem, glow, at: new THREE.Vector2(pin.x, pin.y), to: new THREE.Vector2(pin.x, pin.y), born: now, grow: reducedMotion() || this.intro ? 1 : 0, halo: null, alarm: null };
+    const spot = this.freeSpot(pin, this.model());
+    const body = pin.model ? this.makeBody(pin, palette) : null;
+    if (body) group.add(body.ring);
+    const node: PinNode = { pin, group, head, stem, glow, at: new THREE.Vector2(spot.x, spot.y), to: new THREE.Vector2(spot.x, spot.y), born: now, grow: reducedMotion() || this.intro ? 1 : 0, chip: body ? 0 : 1, body, halo: null, alarm: null };
     this.lookPin(node, palette);
     this.sizeHead(node);
     return node;
+  }
+
+  private makeBody(pin: Floor3dPin, palette: Floor3dPalette): PinBody {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: palette.brand, transparent: true, opacity: 0, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 1.5;
+    ring.renderOrder = 4;
+    ring.visible = false;
+    // Goods stand square to the walls; vehicles and people face where they please.
+    const square = pin.model === 'pallet' || pin.model === 'container';
+    const heading = square ? Math.round(hash(pin.id)) * (Math.PI / 2) : hash(pin.id) * Math.PI * 2 - Math.PI;
+    return { ring, heading, headingTo: heading, riseAt: null, rise: 0, hover: 0, stride: 0, tint: new THREE.Color('#ffffff'), tag: { x: pin.x, y: pin.y }, travel: null };
+  }
+
+  /** A chip shows on every plain pin; over a model, for an exception, the one in hand, or with no models. */
+  private wantsChip(node: PinNode): boolean {
+    return !node.body || this.kit === null || node.pin.alarm || node.pin.state !== 'normal' || this.inHand(node);
+  }
+
+  private inHand(node: PinNode): boolean {
+    const { id } = node.pin;
+    return id === this.hoverPin || id === this.activeId() || id === this.focusHold?.id;
   }
 
   private lookPin(node: PinNode, palette: Floor3dPalette): void {
@@ -563,6 +719,11 @@ export class TsFloor3d {
     node.stem.material.opacity = pin.ghost ? 0.2 : 0.42;
     node.glow.material.color.set(tone);
     node.glow.material.opacity = pin.ghost ? 0.25 : alarm ? 0.75 : 0.45;
+    if (node.body) {
+      node.body.ring.material.color.set(alarm ? palette.danger : palette.brand);
+      // Not seen for a while: the model greys out with its chip. An alert warms it towards red.
+      node.body.tint.set(alarm ? '#ffb4ae' : pin.state === 'offline' ? '#8b95a5' : '#ffffff');
+    }
     if (alarm && !node.alarm) {
       node.alarm = this.alarmBeacon(palette);
       node.group.add(node.alarm);
@@ -626,7 +787,9 @@ export class TsFloor3d {
     const height = this.renderer?.domElement.clientHeight || this.host.clientHeight || 600;
     const px = PIN_PX * 2 * (node.pin.id === this.hoverPin ? 1.14 : 1);
     const scale = (px * 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2))) / height;
-    node.head.scale.setScalar(scale * node.grow);
+    const out = node.grow * (node.body ? Math.max(0, easeOutBack(node.chip)) : 1);
+    node.head.scale.setScalar(scale * out);
+    if (node.body) node.stem.visible = node.chip > 0.05;
   }
 
   private placeNode(node: PinNode, model: Floor3dModel): void {
@@ -650,6 +813,69 @@ export class TsFloor3d {
     node.head.material.dispose();
     if (node.halo) disposeTree(node.halo);
     if (node.alarm) disposeTree(node.alarm);
+    if (node.body) disposeTree(node.body.ring);
+  }
+
+  /** How much over life size the models stand, from how big a metre is on screen. */
+  private boostNow(model: Floor3dModel): number {
+    const height = this.host.clientHeight || 600;
+    const distance = this.controls ? this.camera.position.distanceTo(this.controls.target) : this.fitDistance;
+    const pixels = (height / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * Math.max(1, distance))) * model.metre;
+    return THREE.MathUtils.clamp(MODEL_PX_PER_METRE / pixels, MODEL_BOOST.near, MODEL_BOOST.far);
+  }
+
+  /** Moves one model on by a frame: rising, travelling, turning, answering the pointer. True while it moves. */
+  private stepBody(node: PinNode, body: PinBody, model: Floor3dModel, now: number, dt: number, reduce: boolean): boolean {
+    let moving = false;
+    if (body.rise < 1 && body.riseAt !== null && now >= body.riseAt) {
+      body.rise = reduce ? 1 : Math.min(1, body.rise + dt / RISE_MS);
+      moving = true;
+    } else if (body.rise < 1 && body.riseAt !== null) moving = true;
+    if (body.travel) {
+      const { path, start, ms } = body.travel;
+      const t = Math.min(1, (now - start) / ms);
+      const { at, dx, dy } = alongPath(path, easeInOut(t));
+      node.at.set(at.x, at.y);
+      if (dx || dy) body.headingTo = Math.atan2(dx, dy);
+      if (t >= 1) {
+        body.travel = null;
+        // Goods are set down square again, wherever the way there turned them.
+        if (node.pin.model === 'pallet' || node.pin.model === 'container') body.headingTo = Math.round(body.headingTo / (Math.PI / 2)) * (Math.PI / 2);
+      }
+      this.placeNode(node, model);
+      moving = true;
+    }
+    const turn = Math.atan2(Math.sin(body.headingTo - body.heading), Math.cos(body.headingTo - body.heading));
+    if (Math.abs(turn) > 0.002) {
+      body.heading += turn * (reduce ? 1 : 1 - Math.exp(-dt / 110));
+      moving = true;
+    }
+    const ease = (value: number, goal: number, tau: number) => {
+      if (value === goal) return goal;
+      moving = true;
+      const next = reduce ? goal : value + (goal - value) * (1 - Math.exp(-dt / tau));
+      return Math.abs(goal - next) < 0.004 ? goal : next;
+    };
+    body.stride = ease(body.stride, body.travel ? 1 : 0, 120);
+    body.hover = ease(body.hover, this.inHand(node) ? 1 : 0, 70);
+    const reach = MODEL_REACH[node.pin.model!] * this.boost * model.metre;
+    body.ring.visible = body.hover > 0;
+    body.ring.material.opacity = body.hover * 0.9;
+    body.ring.scale.setScalar(reach * (1.35 - 0.2 * body.hover));
+    return moving;
+  }
+
+  /** Hands every model's place this frame to the fleet. */
+  private drawFleet(model: Floor3dModel): void {
+    if (!this.fleet) return;
+    const bodies: FleetBody[] = [];
+    for (const node of this.nodes.values()) {
+      const { body, pin } = node;
+      if (!body || !pin.model || body.rise <= 0) continue;
+      const scale = model.metre * this.boost * Math.max(0, easeOutBack(body.rise)) * (1 + body.hover * 0.1);
+      bodies.push({ id: pin.id, model: pin.model, x: node.at.x, y: node.at.y, lift: 0.7, heading: body.heading, scale, tint: body.tint, stride: body.stride });
+    }
+    this.fleet.draw(bodies);
   }
 
   // ── Camera ──────────────────────────────────────────────────────────────────────────────────────
@@ -660,7 +886,7 @@ export class TsFloor3d {
    */
   private fit(model: Floor3dModel, polar = REST_POLAR, azimuth = REST_AZIMUTH): { distance: number; target: THREE.Vector3 } {
     const { x, y, w, h } = model.bounds;
-    const target = new THREE.Vector3(x + w / 2, 0, y + h / 2);
+    let target = new THREE.Vector3(x + w / 2, 0, y + h / 2);
     const tall = model.floor ? model.wallHeight : model.storey * Math.max(1, ...(model.site?.buildings.map((building) => building.levels.length) ?? [1]));
     const corners = [0, tall].flatMap((height) => [
       new THREE.Vector3(x, height, y),
@@ -679,14 +905,30 @@ export class TsFloor3d {
         return point.z < 1 && Math.abs(point.x) < 0.94 && Math.abs(point.y) < 0.9;
       });
     };
-    let near = Math.max(w, h) * 0.05;
-    let far = Math.max(w, h) * 8;
-    for (let step = 0; step < 24; step++) {
-      const middle = (near + far) / 2;
-      if (fits(middle)) far = middle;
-      else near = middle;
+    const closest = () => {
+      let near = Math.max(w, h) * 0.05;
+      let far = Math.max(w, h) * 8;
+      for (let step = 0; step < 24; step++) {
+        const middle = (near + far) / 2;
+        if (fits(middle)) far = middle;
+        else near = middle;
+      }
+      return far;
+    };
+    let distance = closest();
+    // Seen at an angle the near side looks bigger, so aiming at the middle of the floor leaves a band
+    // empty at the top: aim where the picture itself is centred, then come closer.
+    const slope = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * distance;
+    for (let pass = 0; pass < 3; pass++) {
+      fits(distance);
+      const seen = corners.map((corner) => corner.clone().project(probe));
+      const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
+      const across = middle(seen.map((point) => point.x)) * slope * this.camera.aspect;
+      const away = (middle(seen.map((point) => point.y)) * slope) / Math.max(0.3, Math.cos(polar));
+      target = target.clone().add(new THREE.Vector3(across * Math.cos(azimuth) - away * Math.sin(azimuth), 0, -across * Math.sin(azimuth) - away * Math.cos(azimuth)));
+      distance = closest();
     }
-    return { distance: far, target };
+    return { distance, target };
   }
 
   private restView(): Spherical {
@@ -835,8 +1077,33 @@ export class TsFloor3d {
     // Motion someone is watching (camera, glides, pulses) renders every frame; idle ambience (alert
     // ripples, breathing rooms) at half rate, to spare laptop batteries on an always-open dashboard.
     let ambient = false;
+    let posed = false;
+    let walking = false;
+    const boost = this.boostNow(model);
+    if (Math.abs(boost - this.boost) > 0.004) {
+      this.boost = boost;
+      posed = true;
+    }
+    if (this.furniture) {
+      const { group, start } = this.furniture;
+      const t = Math.min(1, (now - start) / 620);
+      if (group.scale.y !== 1 || t < 1) {
+        group.scale.y = Math.max(0.001, easeOut(t));
+        posed = true;
+      }
+    }
     for (const node of this.nodes.values()) {
-      if (node.at.distanceToSquared(node.to) > 0.01) {
+      if (node.body) {
+        if (this.stepBody(node, node.body, model, now, dt, reduce)) posed = true;
+        if (node.body.stride > 0) walking = true;
+        const goal = this.wantsChip(node) ? 1 : 0;
+        if (node.chip !== goal) {
+          const step = reduce ? 1 : dt / (goal ? 240 : 140);
+          node.chip = goal ? Math.min(1, node.chip + step) : Math.max(0, node.chip - step);
+          this.sizeHead(node);
+          animating = true;
+        }
+      } else if (node.at.distanceToSquared(node.to) > 0.01) {
         const k = 1 - Math.exp(-dt / GLIDE_TAU);
         node.at.lerp(node.to, k);
         this.placeNode(node, model);
@@ -859,6 +1126,13 @@ export class TsFloor3d {
         node.alarm.getObjectByName('ripple')?.scale.setScalar(model.wall * 5);
       }
     }
+    if (posed) {
+      animating = true;
+      this.shadowsDirty = true;
+    }
+    // People shift their weight while they stand, as part of the ambience.
+    const people = this.fleet?.people ?? 0;
+    if (people && !reduce && people <= IDLE_PEOPLE) ambient = true;
     // Alert rooms breathe a little red.
     if (this.floor && !reduce) {
       for (const room of model.floor?.rooms ?? []) {
@@ -892,8 +1166,15 @@ export class TsFloor3d {
     }
 
     if (!animating && !this.dirty && !(ambient && now - this.lastRender > 33)) return;
+    const since = Math.min(100, now - this.lastRender);
     this.lastRender = now;
     this.dirty = false;
+    this.drawFleet(model);
+    if (!reduce && (walking || people <= IDLE_PEOPLE)) this.fleet?.animate(since / 1000);
+    if (this.shadowsDirty) {
+      this.shadowsDirty = false;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     this.declutter();
     this.renderer.render(this.scene, this.camera);
     this.placeLabels();
@@ -918,7 +1199,14 @@ export class TsFloor3d {
     const width = this.host.clientWidth || 1;
     const reach = PIN_PX * 0.95;
     const rank = (node: PinNode) => FLOOR_DEVICE_STATES[node.pin.alarm ? 'alarm' : node.pin.state].rank;
-    const spots = [...this.nodes.values()]
+    const shown = [...this.nodes.values()].filter((node) => {
+      // Over a model the chip belongs to what is under the pointer: it never joins a count.
+      const alone = !!node.body && this.inHand(node);
+      node.head.visible = alone && node.chip > 0;
+      node.head.renderOrder = alone ? 12 : 10;
+      return !alone && node.chip > 0;
+    });
+    const spots = shown
       .map((node) => {
         const world = node.head.getWorldPosition(new THREE.Vector3());
         const point = world.clone().project(this.camera);
@@ -980,7 +1268,7 @@ export class TsFloor3d {
     void this.flyTo({ polar: Math.min(now.polar, 0.85), azimuth: now.azimuth, distance: Math.max(this.controls?.minDistance ?? 1, spread * 3.2), target: centre }, FLY_MS);
   }
 
-  /** Room and building labels follow their spots; small or far-off rooms hide theirs. */
+  /** Room and building labels follow their spots; small or far-off rooms hide theirs, and so does one that would cover another. */
   private placeLabels(): void {
     const container = this.labelsRef().nativeElement;
     const width = this.host.clientWidth;
@@ -988,13 +1276,24 @@ export class TsFloor3d {
     const model = this.model();
     const point = new THREE.Vector3();
     const edge = new THREE.Vector3();
+    const wanted: { element: HTMLElement; left: number; top: number; rank: number }[] = [];
     const show = (element: HTMLElement, x: number, y: number, z: number, span: number, minimum: number) => {
       point.set(x, z, y).project(this.camera);
       const visible = point.z < 1 && Math.abs(point.x) < 1.05 && Math.abs(point.y) < 1.05;
       edge.set(x + span, z, y).project(this.camera);
       const size = Math.abs(edge.x - point.x) * width;
-      element.style.opacity = visible && size > minimum ? '1' : '0';
-      element.style.transform = `translate(${((point.x + 1) / 2) * width}px, ${((1 - point.y) / 2) * height}px) translate(-50%, -50%)`;
+      const [left, top] = [((point.x + 1) / 2) * width, ((1 - point.y) / 2) * height];
+      element.style.transform = `translate(${left}px, ${top}px) translate(-50%, -50%)`;
+      // A small room gives its name only; the count joins it closer up.
+      element.classList.toggle('compact', size < COUNT_PX);
+      if (!visible || size <= minimum) {
+        element.style.opacity = '0';
+        return;
+      }
+      // The chosen room first, then alerts, then those already showing (so labels don't flicker), then the biggest.
+      const { classList, style } = element;
+      const rank = (classList.contains('selected') ? 1e6 : 0) + (classList.contains('alert') ? 1e5 : 0) + (style.opacity === '1' ? 1e4 : 0) + size;
+      wanted.push({ element, left, top, rank });
     };
     for (const element of Array.from(container.children) as HTMLElement[]) {
       const id = element.dataset['id'] ?? '';
@@ -1008,7 +1307,15 @@ export class TsFloor3d {
       const room = model.floor?.rooms.find((item) => item.id === id);
       if (!room) continue;
       const xs = room.outline.map((item) => item.x);
-      show(element, room.centre.x, room.centre.y, model.wallHeight * 0.05, (Math.max(...xs) - Math.min(...xs)) / 2, 46);
+      show(element, room.centre.x, room.centre.y, model.wallHeight * 0.05, (Math.max(...xs) - Math.min(...xs)) / 2, 24);
+    }
+    // Sizes are read together after every write above, so the browser lays the labels out once at most.
+    const placed: { left: number; top: number; w: number; h: number }[] = [];
+    const boxes = wanted.sort((a, b) => b.rank - a.rank).map(({ element, left, top }) => ({ element, left, top, w: element.offsetWidth / 2 + 2, h: element.offsetHeight / 2 + 2 }));
+    for (const { element, ...box } of boxes) {
+      const free = placed.every((other) => Math.abs(other.left - box.left) >= other.w + box.w || Math.abs(other.top - box.top) >= other.h + box.h);
+      element.style.opacity = free ? '1' : '0';
+      if (free) placed.push(box);
     }
   }
 
@@ -1047,6 +1354,8 @@ export class TsFloor3d {
     const heads = [...this.nodes.values()].filter((node) => node.head.visible).map((node) => node.head);
     const pin = this.raycaster.intersectObjects(heads, false)[0];
     if (pin) return { pin: pin.object.userData['pinId'] as string };
+    const body = this.pickBody();
+    if (body) return { pin: body };
     // The open building's ghost storeys hang over its floor: rays go through them to the rooms.
     const open = new Set((this.model().site?.buildings ?? []).filter((building) => building.active).map((building) => building.id));
     const shut = [...(this.site?.buildings ?? new Map<string, THREE.Object3D>())].filter(([id]) => !open.has(id)).map(([, body]) => body);
@@ -1060,6 +1369,27 @@ export class TsFloor3d {
       object = object.parent;
     }
     return {};
+  }
+
+  /** The nearest model under the pointer, by a box a little bigger than it, so small ones are easy to hit. */
+  private pickBody(): string | null {
+    if (this.kit === null || this.kit === 'loading') return null;
+    const { metre } = this.model();
+    const box = new THREE.Box3();
+    const hit = new THREE.Vector3();
+    let best: { id: string; distance: number } | null = null;
+    for (const { pin, body, at } of this.nodes.values()) {
+      if (!body || !pin.model || body.rise < 0.5) continue;
+      const unit = metre * this.boost;
+      const reach = MODEL_REACH[pin.model] * unit * 0.9;
+      const tall = (pin.model === 'worker' ? 1.85 : this.kit.props[pin.model].size.y) * unit * 1.1;
+      box.min.set(at.x - reach, 0, at.y - reach);
+      box.max.set(at.x + reach, tall, at.y + reach);
+      if (!this.raycaster.ray.intersectBox(box, hit)) continue;
+      const distance = hit.distanceTo(this.raycaster.ray.origin);
+      if (!best || distance < best.distance) best = { id: pin.id, distance };
+    }
+    return best?.id ?? null;
   }
 
   private readonly onMove = (event: PointerEvent): void => {

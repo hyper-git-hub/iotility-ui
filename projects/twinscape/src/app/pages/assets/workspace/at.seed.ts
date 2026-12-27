@@ -96,6 +96,13 @@ function pointIn(zoneId: string, rand: () => number): { x: number; y: number } {
   return { x: area.x + 3 + rand() * Math.max(1, area.w - 6), y: area.y + 4 + rand() * Math.max(1, area.h - 8) };
 }
 
+/** Something saved before its warehouse was redrawn keeps its zone, but its old spot may be outside it now. */
+export function insideItsZone<T extends { readonly zoneId: string; readonly x: number; readonly y: number }>(item: T): T {
+  const zone = zoneById.get(item.zoneId);
+  if (!zone || (item.x >= zone.x && item.x <= zone.x + zone.w && item.y >= zone.y && item.y <= zone.y + zone.h)) return item;
+  return { ...item, ...pointIn(zone.id, Math.random) };
+}
+
 export interface AtSeed {
   readonly readers: Reader[];
   readonly assets: Asset[];
@@ -136,7 +143,7 @@ export function seed(now: number): AtSeed {
     assets.push({
       id,
       facilityId: pack.facility.id,
-      name: spec.category === 'pallet' ? `Pallet P-${pack.numberBase + i}` : `${spec.label} ${String(i).padStart(2, '0')}`,
+      name: spec.category === 'pallet' ? `Pallet P-${pack.numberBase + i}` : (spec.names?.[i - 1] ?? `${spec.label} ${String(i).padStart(2, '0')}`),
       category: spec.category,
       tagId: `${spec.tech.toUpperCase()}-${(4096 + n * 37).toString(16).toUpperCase()}`,
       tech: spec.tech,

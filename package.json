@@ -15,6 +15,7 @@
     "build:twinscape": "ng build twinscape",
     "build:map-styles": "node scripts/map-styles/build.mjs",
     "icons:twinscape": "node projects/twinscape/scripts/build-icons.mjs",
+    "models:twinscape": "node projects/twinscape/scripts/build-models.mjs",
     "watch": "ng build --watch --configuration development",
     "lint:boundaries": "node scripts/check-boundaries.mjs",
     "test": "ng test"

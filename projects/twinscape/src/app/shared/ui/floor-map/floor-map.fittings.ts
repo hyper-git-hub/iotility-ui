@@ -42,6 +42,9 @@ const DRAW: Record<FittingKind, (w: number, h: number) => string> = {
   bath: (w, h) => rect(0, 0, w, h) + rect(4, 4, w - 8, h - 8, 9) + ellipse(w / 2, h - 11, 2),
   bed: (w, h) => rect(0, 0, w, h, 3) + rect(w * 0.08, h * 0.06, w * 0.38, h * 0.2, 3) + rect(w * 0.54, h * 0.06, w * 0.38, h * 0.2, 3) + `M0 ${n(h * 0.34)}H${n(w)}M${n(w * 0.7)} ${n(h * 0.34)}L${n(w)} ${n(h * 0.52)}`,
   rack: (w, h) => rect(0, 0, w, h) + Array.from({ length: Math.max(1, Math.floor(h / 6)) }, (_, i) => `M3 ${n(i * 6 + 4)}H${n(w - 3)}`).join(''),
+  cabinet: (w, h) => rect(0, 0, w, h) + Array.from({ length: Math.max(1, Math.floor(h / 6)) }, (_, i) => `M3 ${n(i * 6 + 4)}H${n(w - 3)}`).join(''),
+  plants: (w, h) => rect(0, 0, w, h, 2) + spread(w, Math.max(1, Math.round(w / Math.max(1, h)))).map((x) => ellipse(x, h / 2, h * 0.32)).join(''),
+  printer: (w, h) => rect(0, 0, w, h, 2) + rect(w * 0.2, h * 0.12, w * 0.6, h * 0.3, 1) + `M${n(w * 0.2)} ${n(h * 0.7)}H${n(w * 0.8)}`,
   washer: (w, h) => rect(0, 0, w, h, 2) + ellipse(w / 2, h * 0.56, Math.min(w, h) * 0.3) + `M0 ${n(h * 0.18)}H${n(w)}`,
   car: (w, h) => rect(0, 0, w, h, w * 0.28) + rect(w * 0.14, h * 0.26, w * 0.72, h * 0.16, 4) + rect(w * 0.18, h * 0.74, w * 0.64, h * 0.1, 3) + `M${n(w * 0.14)} ${n(h * 0.42)}V${n(h * 0.74)}M${n(w * 0.86)} ${n(h * 0.42)}V${n(h * 0.74)}`,
   stairs: (w, h) => rect(0, 0, w, h) + Array.from({ length: Math.max(1, Math.floor(h / 8) - 1) }, (_, i) => `M0 ${n((i + 1) * 8)}H${n(w)}`).join('') + `M${n(w / 2)} ${n(h - 4)}V5l-4 5m4 -5l4 5`,
@@ -82,7 +85,9 @@ function splitY(box: FloorRect, share: number, gap = 10): [FloorRect, FloorRect]
 function lounge(box: FloorRect): FloorMapFitting[] {
   const inner = { x: box.x + 8, y: box.y + 8, w: box.w - 16, h: box.h - 16 };
   const [table, sofa] = splitX(inner, 0.4, 16);
-  return [{ kind: 'rug', ...box }, ...centred('side-table', table, 44, 56), ...centred('corner-sofa', sofa, 96, 84)];
+  // A plant stand in the corner, where the lounge is roomy enough to walk round it.
+  const plants: FloorMapFitting[] = box.w > 170 && box.h > 110 ? [{ kind: 'plants', x: box.x + 10, y: box.y + 8, w: 48, h: 14 }] : [];
+  return [{ kind: 'rug', ...box }, ...centred('side-table', table, 44, 56), ...centred('corner-sofa', sofa, 96, 84), ...plants];
 }
 
 function kitchen(box: FloorRect): FloorMapFitting[] {
@@ -105,7 +110,12 @@ const FURNISH: Readonly<Record<string, (box: FloorRect) => FloorMapFitting[]>> =
   meeting: (box) => centred('table', box, 110, 72),
   dining: (box) => centred('table', box, 96, 72),
   boardroom: (box) => centred('table', box, 170, 84),
-  'open-plan': (box) => grid('desk', box, 46, 42, 16, 12),
+  'open-plan': (box) => {
+    const desks = grid('desk', box, 46, 42, 16, 12);
+    // A bigger team shares a printer, in the last desk's place.
+    const last = desks[desks.length - 1];
+    return desks.length < 6 ? desks : [...desks.slice(0, -1), { kind: 'printer', x: last.x + 10, y: last.y + 8, w: 24, h: 26 }];
+  },
   focus: (box) => grid('desk', box, 40, 38, 10, 10),
   lobby: lounge,
   living: lounge,
@@ -136,7 +146,7 @@ const FURNISH: Readonly<Record<string, (box: FloorRect) => FloorMapFitting[]>> =
     const length = Math.min(136, box.h);
     return grid('car', box, length * 0.5, length, 18, 12);
   },
-  server: (box) => grid('rack', box, 20, Math.max(18, Math.min(64, box.h)), 8, 8),
+  server: (box) => grid('cabinet', box, 20, Math.max(18, Math.min(64, box.h)), 8, 8),
   core: (box) => {
     const [stairs, lift] = splitY(box, 0.6);
     return [...centred('stairs', stairs, 46, 90), ...centred('lift', lift, 40, 40)];

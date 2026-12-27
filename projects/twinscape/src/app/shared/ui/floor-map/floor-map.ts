@@ -55,6 +55,8 @@ const FOOTPRINT_PAD = 0.03;
 /** Storey height in 3D: site units on a site plan, else a share of the floor's longer side. */
 const SITE_STOREY = 36;
 const FLOOR_STOREY = 0.06;
+/** Walls in the 3D view, in metres, on plans with a scale. */
+const WALL_METRES = 4.5;
 /** Walls stand this share of a storey; drawn as this many stacked outlines. */
 const WALL_SHARE = 0.55;
 const WALL_LAYERS = 8;
@@ -311,6 +313,9 @@ export class TsFloorMap {
     const pad = Math.max(plan.w, plan.h) * 0.025;
     const padded = { x: plan.x - pad, y: plan.y - pad, w: plan.w + pad * 2, h: plan.h + pad * 2 };
     const building = this.activeBuilding();
+    // A surveyed plan gives its walls a real height, so a big hall is seen into rather than over a rim.
+    const metric = !!this.data().unitsPerMetre;
+    const metre = (metric ? scene.scale * this.data().unitsPerMetre! : Math.max(plan.w, plan.h) / 60) * placement.k;
     const floor =
       this.showFloor() && scene.rooms.length
         ? {
@@ -326,10 +331,11 @@ export class TsFloorMap {
                 tint: overlay && !overlay.unavailable ? { color: overlay.fill, strength: overlay.strength } : null,
                 alert: !!overlay?.alert,
                 restricted: !!overlay?.restricted,
+                lane: room.kind === 'corridor' && metric,
                 value: overlay?.value ?? '',
               };
             }),
-            openings: scene.openings.map((opening) => ({ kind: opening.kind, from: at(opening.from), to: at(opening.to) })),
+            openings: scene.openings.map((opening) => ({ kind: opening.kind, from: at(opening.from), to: at(opening.to), into: opening.into })),
             furniture: scene.furniture
               .filter((piece) => piece.kind !== 'rug')
               .map((piece) => ({ kind: piece.kind, ...at(piece), w: piece.w * placement.k, h: piece.h * placement.k })),
@@ -358,8 +364,9 @@ export class TsFloorMap {
       bounds: site ? (focusOn ?? site.extent) : padded,
       storey: this.storey(),
       // Taller than the drawn 3D: real walls cast shadows and give the floor depth.
-      wallHeight: this.storey() * 0.85,
+      wallHeight: Math.min(this.storey() * 0.85, metric ? WALL_METRES * metre : Infinity),
       wall: 6 * placement.k,
+      metre,
       floor,
       site: siteModel,
     };
@@ -380,6 +387,7 @@ export class TsFloorMap {
         state: deviceState(device),
         color: palette === 'status' ? '' : this.pinColor(device),
         icon: device.icon ? solid(device.icon) : type.icon,
+        model: device.model ?? null,
         palette,
         alarm: !!device.alarm,
         ghost: device.live === false,

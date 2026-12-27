@@ -1,4 +1,4 @@
-import { FittingKind, FloorDeviceState, FloorMapAreaKind, FloorMapLevelTone, FloorMapOpening, FloorPoint, FloorRect } from '../floor-map.model';
+import { FittingKind, FloorDeviceState, FloorMapAreaKind, FloorMapLevelTone, FloorMapModel, FloorMapOpening, FloorPoint, FloorRect } from '../floor-map.model';
 import { FloorIcon } from '../floor-map.icons';
 
 /**
@@ -14,6 +14,8 @@ export interface Floor3dModel {
   readonly wallHeight: number;
   /** Wall thickness in sheet units. */
   readonly wall: number;
+  /** Sheet units in a metre, to size the models; a guess when the plan has no scale. */
+  readonly metre: number;
   /** The open floor; null when a whole site is shown with no building open. */
   readonly floor: Floor3dFloor | null;
   readonly site: Floor3dSite | null;
@@ -24,7 +26,7 @@ export interface Floor3dFloor {
   /** The slab the rooms stand on. */
   readonly slab: readonly FloorPoint[];
   readonly rooms: readonly Floor3dRoom[];
-  readonly openings: readonly { readonly kind: FloorMapOpening['kind']; readonly from: FloorPoint; readonly to: FloorPoint }[];
+  readonly openings: readonly { readonly kind: FloorMapOpening['kind']; readonly from: FloorPoint; readonly to: FloorPoint; readonly into?: FloorPoint }[];
   readonly furniture: readonly { readonly kind: FittingKind; readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
 }
 
@@ -37,6 +39,8 @@ export interface Floor3dRoom {
   readonly tint: { readonly color: string; readonly strength: number } | null;
   readonly alert: boolean;
   readonly restricted: boolean;
+  /** A traffic aisle: marked with lane lines along its sides. */
+  readonly lane?: boolean;
   /** The reading shown under the name, e.g. "12 assets". */
   readonly value: string;
 }
@@ -72,6 +76,8 @@ export interface Floor3dPin {
   /** The pin's colour: its type's, or the status colour. */
   readonly color: string;
   readonly icon: FloorIcon;
+  /** Stands on the floor as this model; its chip then only shows for exceptions and the device in hand. */
+  readonly model: FloorMapModel | null;
   /** Draws a type colour ring round a white chip ('type'), or a calm status chip ('status'). */
   readonly palette: 'type' | 'status';
   readonly alarm: boolean;

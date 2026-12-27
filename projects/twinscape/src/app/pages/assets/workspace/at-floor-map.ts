@@ -1,4 +1,4 @@
-import { FloorDeviceState, FloorMapData, FloorMapDevice, FloorMapFitting, FloorMapOverlay } from '../../../shared/ui/floor-map/floor-map.model';
+import { FloorDeviceState, FloorMapData, FloorMapDevice, FloorMapFitting, FloorMapModel, FloorMapOverlay } from '../../../shared/ui/floor-map/floor-map.model';
 import { Asset, AtFloor, Zone, ZoneKind } from './at.model';
 import { AssetStore } from './at-store';
 import { MOTION, TECH, ago, categoryMeta, isVehicle } from './at.format';
@@ -35,11 +35,57 @@ const AT_UNITS_PER_METRE = 1;
 /** Zone kinds the floor map knows how to furnish; the rest are drawn empty. */
 const ROOM_KIND: Partial<Record<ZoneKind, string>> = { ward: 'bedroom', icu: 'bedroom', reception: 'lobby', workshop: 'office' };
 
-/** Warehouse storage and picking zones get rows of racking with aisles between them. */
-function racks(zone: Zone): FloorMapFitting[] {
-  if (zone.kind !== 'storage' && zone.kind !== 'picking') return [];
-  const rows = Math.max(1, Math.floor((zone.h - 6) / 7));
-  return Array.from({ length: rows }, (_, row) => ({ kind: 'rack' as const, x: zone.x + 3, y: zone.y + 4 + row * 7, w: zone.w - 6, h: 2.2 }));
+/** Rows of racking 7 m apart, with a cross aisle through the middle of a wide hall. */
+function racks({ x, y, w, h }: Zone): FloorMapFitting[] {
+  const rows = Math.max(1, Math.floor((h - 6) / 7));
+  const gap = w > 36 ? 4 : 0;
+  const run = gap ? (w - 6 - gap) / 2 : w - 6;
+  return Array.from({ length: rows }, (_, row) => (gap ? [0, run + gap] : [0]).map((at) => ({ kind: 'rack' as const, x: x + 3 + at, y: y + 4 + row * 7, w: run, h: 2.2 }))).flat();
+}
+
+/** A row of work benches, a label printer after every second one. */
+function benches({ x, w }: Zone, y: number): FloorMapFitting[] {
+  const count = Math.max(1, Math.floor((w - 5) / 8));
+  return Array.from({ length: count }, (_, index): FloorMapFitting[] => {
+    const at = x + 3 + index * 8;
+    return [{ kind: 'desk', x: at, y, w: 5.4, h: 2.6 }, ...(index % 2 === 0 ? [{ kind: 'printer' as const, x: at + 5.8, y: y + 0.3, w: 1.6, h: 2.1 }] : [])];
+  }).flat();
+}
+
+/** What a warehouse zone is fitted out with, in metres. Docks, staging and charging stay clear for trucks. */
+function warehouseFittings(zone: Zone): FloorMapFitting[] {
+  const { x, y, w, h } = zone;
+  switch (zone.kind) {
+    case 'storage':
+    case 'picking':
+      return racks(zone);
+    case 'packing':
+      return [...(h >= 28 ? benches(zone, y + h / 2 - 1) : []), ...benches(zone, y + h - 5)];
+    case 'quality':
+      return benches(zone, y + h - 5.5);
+    case 'workshop':
+      return [...benches(zone, y + h - 5), { kind: 'rack', x: x + 2, y: y + 8, w: 9, h: 1.9 }];
+    case 'office':
+      return [
+        ...[0, 1].flatMap((column) => [0, 1].map((row): FloorMapFitting => ({ kind: 'desk', x: x + 5 + column * 6.5, y: y + 5 + row * 4.6, w: 5.2, h: 2.5 }))),
+        { kind: 'printer', x: x + w - 3, y: y + h - 3.6, w: 1.6, h: 2.1 },
+        { kind: 'plants', x: x + 6, y: y + h - 2, w: 4.4, h: 1.1 },
+      ];
+    case 'breakroom':
+      return [{ kind: 'table', x: x + 5, y: y + 5, w: 4, h: 3 }, { kind: 'table', x: x + 11, y: y + 5, w: 4, h: 3 }, { kind: 'sofa', x: x + 11, y: y + h - 3, w: 5, h: 1.8 }, { kind: 'plants', x: x + 5, y: y + h - 2, w: 4.4, h: 1.1 }];
+    case 'server':
+      return [4.5, 8.5].map((at) => ({ kind: 'cabinet' as const, x: x + 6, y: y + at, w: w - 9, h: 1.3 }));
+    default:
+      return [];
+  }
+}
+
+/** Asset categories the 3D map has a model for; the others keep their chip. */
+const CATEGORY_MODEL: Readonly<Record<string, FloorMapModel>> = { forklift: 'forklift', pallet: 'pallet', container: 'container' };
+
+export function assetModel(asset: Pick<Asset, 'category'>): { model?: FloorMapModel } {
+  const model = CATEGORY_MODEL[asset.category];
+  return model ? { model } : {};
 }
 
 /** One facility floor as floor-map JSON: zones are rooms, tags and readers are devices at their positions. */
@@ -60,7 +106,7 @@ export function atFloorPlan(store: AssetStore, floor: AtFloor): FloorMapData {
     extent: { x: 0, y: 0, w: floor.width, h: floor.height },
     rooms: zones.map((zone) => ({ id: zone.id, name: zone.name, kind: ROOM_KIND[zone.kind] ?? zone.kind, outline: { x: zone.x, y: zone.y, w: zone.w, h: zone.h } })),
     unitsPerMetre: AT_UNITS_PER_METRE,
-    ...(warehouse ? { fittings: zones.flatMap(racks) } : {}),
+    ...(warehouse ? { fittings: zones.flatMap(warehouseFittings), ...(floor.openings && { openings: floor.openings }) } : {}),
   };
 }
 
@@ -78,6 +124,7 @@ export function atFloorDevices(store: AssetStore, floor: AtFloor, layers: Readon
         name: asset.name,
         type: isVehicle(asset) ? 'vehicle' : asset.critical ? 'asset-critical' : 'asset',
         icon: categoryMeta(store.kind(), asset.category).icon,
+        ...assetModel(asset),
         roomId: asset.zoneId,
         position: { x: asset.x, y: asset.y },
         online: state !== 'missing',
@@ -102,6 +149,8 @@ export function atFloorDevices(store: AssetStore, floor: AtFloor, layers: Readon
         // Private by default: a role and a badge, not a name, until names are switched on.
         name: options.showNames ? person.name : `${role} · ${person.tagId}`,
         type: 'person',
+        // The model is a warehouse worker in a hard hat, so patients keep their chip.
+        ...(person.role === 'staff' && store.kind() === 'warehouse' ? { model: 'worker' as const } : {}),
         roomId: person.zoneId,
         position: { x: person.x, y: person.y },
         online: true,
@@ -139,7 +188,8 @@ export function atZoneOverlays(store: AssetStore, floor: AtFloor): Record<string
       // Calm map, loud exceptions: density is a quiet shade of the plan's own ink; only alerts are red.
       fill: alert ? 'var(--color-danger)' : 'var(--ink)',
       strength: alert ? 0.2 : 0.015 + (count / most) * 0.1,
-      value: `${restricted.has(zone.id) ? 'Restricted · ' : ''}${count} ${count === 1 ? 'asset' : 'assets'}`,
+      // An office or a break room with nothing tracked in it needs no count.
+      value: [restricted.has(zone.id) ? 'Restricted' : '', count ? `${count} ${count === 1 ? 'asset' : 'assets'}` : ''].filter(Boolean).join(' · '),
       alert,
       restricted: restricted.has(zone.id),
     };

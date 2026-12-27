@@ -1,4 +1,5 @@
 import { LocationParent } from '../../../shared/locations/site-groups';
+import { FloorMapOpening } from '../../../shared/ui/floor-map/floor-map.model';
 /**
  * Indoor Asset Tracker domain. One tracking engine serves every facility; the facility's kind
  * (hospital, warehouse) only switches on the modules that industry needs (patients, WMS).
@@ -36,6 +37,8 @@ export interface AtFloor {
   readonly level: number;
   readonly width: number;
   readonly height: number;
+  /** Surveyed doors, dock bays and windows, in metres; left out, the map works them out from the zones. */
+  readonly openings?: readonly FloorMapOpening[];
 }
 
 export type ZoneKind =
@@ -54,7 +57,11 @@ export type ZoneKind =
   | 'picking'
   | 'packing'
   | 'shipping'
-  | 'yard';
+  | 'yard'
+  | 'quality'
+  | 'office'
+  | 'breakroom'
+  | 'server';
 
 export interface Zone {
   readonly id: string;
