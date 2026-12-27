@@ -2,31 +2,16 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { ActivatedRoute, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
-import { BarChart, ChartCard, ChartSeries, ChartSlice, DonutChart, FilterBar, FilterChangeEvent, FilterDropdown, Toaster } from '@iotility/shared-ui';
+import { FilterBar, FilterChangeEvent, FilterDropdown, Toaster } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
-import { AtPageHeader } from '../workspace/at-page-header';
 import { AssetStore } from '../workspace/at-store';
-import { AlertKind } from '../workspace/at.model';
-import { ALERT_KIND, downloadText, toCsv } from '../workspace/at.format';
+import { downloadText, toCsv } from '../workspace/at.format';
 import { REPORTS, ReportColumn, ReportDef, ReportRow, cellSort, cellText } from './at-report-builders';
 
 interface SortState {
   readonly key: string;
   readonly dir: 1 | -1;
 }
-
-const KIND_COLOR: Readonly<Record<AlertKind, string>> = {
-  geofence: '#ef4444',
-  proximity: '#f43f5e',
-  wander: '#e11d48',
-  missing: '#f97316',
-  battery: '#eab308',
-  overdue: '#8b5cf6',
-  service: '#0ea5e9',
-  warranty: '#64748b',
-  wms: '#14b8a6',
-  reader: '#6366f1',
-};
 
 /** Rows quoted in an email body; mail clients cut long mailto links. */
 const EMAIL_ROWS = 15;
@@ -36,17 +21,17 @@ function escapeHtml(text: string): string {
 }
 
 /**
- * Reports: how the fleet is used and what is going wrong. Each report opens as a table that can be
- * searched, sorted and reordered, then printed, downloaded as CSV or emailed.
+ * Analytics › Reports: how the fleet is used and what is going wrong. Each report opens as a table
+ * that can be searched, sorted and reordered, then printed, downloaded as CSV or emailed.
  */
 @Component({
-  selector: 'app-at-reports-page',
-  imports: [BarChart, ChartCard, DonutChart, FilterBar, TsIcon, AtPageHeader],
-  templateUrl: './at-reports-page.html',
-  styleUrls: ['../workspace/at-shared.css', './at-reports-page.css'],
+  selector: 'at-analytics-reports',
+  imports: [FilterBar, TsIcon],
+  templateUrl: './at-analytics-reports.html',
+  styleUrls: ['../workspace/at-shared.css', './at-analytics-reports.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AtReportsPage {
+export class AtAnalyticsReports {
   protected readonly store = inject(AssetStore);
   private readonly toast = inject(Toaster);
   private readonly router = inject(Router);
@@ -102,24 +87,6 @@ export class AtReportsPage {
       });
     }
     return rows;
-  });
-
-  /** Share of each category in use: low means idle stock, near 100 % means a shortage. */
-  protected readonly utilisation = computed(() => {
-    const categories = this.store.categories();
-    const keys = Object.keys(categories).filter((key) => this.store.activeAssets().some((asset) => asset.category === key));
-    const pct = keys.map((key) => {
-      const items = this.store.activeAssets().filter((asset) => asset.category === key);
-      return Math.round((items.filter((asset) => asset.lifecycle === 'in_use').length / items.length) * 100);
-    });
-    const series: ChartSeries[] = [{ name: 'In use %', data: pct, color: '#6366f1' }];
-    return { categories: keys.map((key) => categories[key].label), series };
-  });
-
-  protected readonly alertMix = computed<ChartSlice[]>(() => {
-    const counts = new Map<AlertKind, number>();
-    for (const alert of this.store.alerts()) if (alert.status !== 'resolved') counts.set(alert.kind, (counts.get(alert.kind) ?? 0) + 1);
-    return [...counts].map(([kind, value]) => ({ label: ALERT_KIND[kind].label, value, color: KIND_COLOR[kind] }));
   });
 
   protected readonly cellText = cellText;

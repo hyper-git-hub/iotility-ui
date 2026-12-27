@@ -1,15 +1,14 @@
-<at-page-header title="Dashboard" subtitle="Stock, tag health, alerts and movement across your facilities, from live tracking.">
-  <ui-segmented
-    header-context
-    label="Facilities shown"
-    size="sm"
-    [options]="scopeOptions()"
-    [value]="scope()"
-    (valueChange)="scope.set($event)"
-  />
-</at-page-header>
-
 <div class="dash">
+  <div class="dash-scope">
+    <span>Facilities shown</span>
+    <ui-segmented
+      label="Facilities shown"
+      size="sm"
+      [options]="scopeOptions()"
+      [value]="scope()"
+      (valueChange)="scope.set($event)"
+    />
+  </div>
   <section class="dash-kpis ui-stagger" aria-label="Headline figures">
     <ui-stat-card style="--i: 0" label="Assets tracked" [value]="kpis().total" [sub]="kpis().critical" tone="brand" [link]="cardLink('registry')">
       <ts-icon stat-card-icon name="cube" />
@@ -38,17 +37,20 @@
     >
       <ui-bar-chart [categories]="hourly().categories" [series]="hourly().series" [legend]="false" [maxVisible]="24" />
     </ui-chart-card>
-    <ui-chart-card title="Assets by status" subtitle="Active stock, by lifecycle" [height]="260" skeleton="donut" [empty]="!statusSlices().length" emptyMessage="No active assets">
-      <ui-donut-chart [slices]="statusSlices()" centerLabel="Assets" />
+    <ui-chart-card title="Busiest zones" subtitle="Arrivals in the last 24 hours" [height]="260" skeleton="bar-horizontal" [empty]="!busiestZones().categories.length" emptyMessage="No arrivals in the last 24 hours">
+      <ui-bar-chart [categories]="busiestZones().categories" [series]="busiestZones().series" [horizontal]="true" [legend]="false" />
     </ui-chart-card>
   </section>
 
-  <section class="dash-row">
+  <section class="dash-row dash-row-three">
+    <ui-chart-card title="Assets by status" subtitle="Active stock, by lifecycle" [height]="260" skeleton="donut" [empty]="!statusSlices().length" emptyMessage="No active assets">
+      <ui-donut-chart [slices]="statusSlices()" centerLabel="Assets" />
+    </ui-chart-card>
+    <ui-chart-card title="Utilisation by category" subtitle="Share of each category in use now" [height]="260" skeleton="bar-horizontal" [empty]="!utilisation().categories.length" emptyMessage="No active assets">
+      <ui-bar-chart [categories]="utilisation().categories" [series]="utilisation().series" [horizontal]="true" [legend]="false" />
+    </ui-chart-card>
     <ui-chart-card title="Open alerts by type" [height]="260" skeleton="bar-horizontal" [empty]="!alertKinds().categories.length" emptyMessage="No open alerts. All clear.">
       <ui-bar-chart [categories]="alertKinds().categories" [series]="alertKinds().series" [horizontal]="true" [legend]="false" />
-    </ui-chart-card>
-    <ui-chart-card title="Busiest zones" subtitle="Arrivals in the last 24 hours" [height]="260" skeleton="bar-horizontal" [empty]="!busiestZones().categories.length" emptyMessage="No arrivals in the last 24 hours">
-      <ui-bar-chart [categories]="busiestZones().categories" [series]="busiestZones().series" [horizontal]="true" [legend]="false" />
     </ui-chart-card>
   </section>
 
@@ -57,7 +59,7 @@
       <header class="ui-card-head">
         <div>
           <h2 class="ui-card-title">Facilities</h2>
-          <p class="ui-card-sub">Side by side. Pick one above to focus the dashboard on it.</p>
+          <p class="ui-card-sub">Side by side. Pick one to focus the figures on it.</p>
         </div>
       </header>
       <div class="dash-table-wrap">

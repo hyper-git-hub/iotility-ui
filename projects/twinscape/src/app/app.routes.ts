@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 import { workspaceScopeGuard } from './shared/workspace/workspace-scope';
 import { WorkspaceLinks } from './pages/buildings/workspace/sb-links';
 import { AssetLinks } from './pages/assets/workspace/at-links';
+import { toAnalytics } from './pages/assets/analytics/to-analytics';
 
 export const routes: Routes = [
   {
@@ -111,10 +112,12 @@ export const routes: Routes = [
             loadComponent: () => import('./pages/assets/command-center/at-command-center-page').then((module) => module.AtCommandCenterPage),
           },
           {
-            path: 'dashboard',
-            title: 'Twinscape | Asset Dashboard',
-            loadComponent: () => import('./pages/assets/dashboard/at-dashboard-page').then((module) => module.AtDashboardPage),
+            path: 'analytics',
+            title: 'Twinscape | Analytics',
+            loadComponent: () => import('./pages/assets/analytics/at-analytics-page').then((module) => module.AtAnalyticsPage),
           },
+          // Merged into Analytics; old links land on the matching tab.
+          { path: 'dashboard', canActivate: [toAnalytics('overview')], children: [] },
           {
             path: 'playback',
             title: 'Twinscape | Playback',
@@ -164,11 +167,7 @@ export const routes: Routes = [
             title: 'Twinscape | People & Staff',
             loadComponent: () => import('./pages/assets/people/at-people-page').then((module) => module.AtPeoplePage),
           },
-          {
-            path: 'reports',
-            title: 'Twinscape | Asset Reports',
-            loadComponent: () => import('./pages/assets/reports/at-reports-page').then((module) => module.AtReportsPage),
-          },
+          { path: 'reports', canActivate: [toAnalytics('reports')], children: [] },
           {
             path: 'infrastructure',
             title: 'Twinscape | Infrastructure',

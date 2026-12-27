@@ -116,7 +116,6 @@ export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
         items: [
           { label: 'Command Center', route: '/vertical/assets/{site}', icon: 'home', exact: true },
           { label: 'Playback', route: '/vertical/assets/{site}/playback', icon: 'history' },
-          { label: 'Dashboard', route: '/vertical/assets/{site}/dashboard', icon: 'meter' },
         ],
       },
       {
@@ -129,7 +128,7 @@ export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
       },
       {
         title: 'Insights',
-        items: [{ label: 'Reports', route: '/vertical/assets/{site}/reports', icon: 'trendUp' }],
+        items: [{ label: 'Analytics', route: '/vertical/assets/{site}/analytics', icon: 'trendUp' }],
       },
     ],
   },

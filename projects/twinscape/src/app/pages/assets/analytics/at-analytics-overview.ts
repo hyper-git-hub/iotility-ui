@@ -12,11 +12,10 @@ import {
   StatCard,
 } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
-import { AtPageHeader } from '../workspace/at-page-header';
 import { AssetLinks, AssetPage } from '../workspace/at-links';
 import { AssetStore } from '../workspace/at-store';
 import { AlertKind } from '../workspace/at.model';
-import { ALERT_KIND, DAY, LIFECYCLE } from '../workspace/at.format';
+import { ALERT_KIND, DAY, LIFECYCLE, categoryMeta } from '../workspace/at.format';
 import { clock, count, grouped } from '../../buildings/workspace/sb.format';
 
 const ALL = 'all';
@@ -28,17 +27,17 @@ const isUrgent = (severity: string) => severity === 'critical' || severity === '
 const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
 
 /**
- * The Indoor Asset Tracker dashboard: stock, tag health, alerts and movement across every facility,
- * or one of them. Every figure comes from the asset store; nothing here is a projection.
+ * Analytics › Overview: stock, tag health, alerts and movement across every facility, or one of
+ * them. Every figure comes from the asset store; nothing here is a projection.
  */
 @Component({
-  selector: 'at-dashboard-page',
-  imports: [RouterLink, AtPageHeader, StatCard, TsIcon, Segmented, ChartCard, BarChart, DonutChart],
-  templateUrl: './at-dashboard-page.html',
-  styleUrl: './at-dashboard-page.css',
+  selector: 'at-analytics-overview',
+  imports: [RouterLink, StatCard, TsIcon, Segmented, ChartCard, BarChart, DonutChart],
+  templateUrl: './at-analytics-overview.html',
+  styleUrl: './at-analytics-overview.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AtDashboardPage {
+export class AtAnalyticsOverview {
   protected readonly store = inject(AssetStore);
   private readonly links = inject(AssetLinks);
   private readonly theme = inject(ChartTheme);
@@ -104,6 +103,25 @@ export class AtDashboardPage {
     return (['in_use', 'available', 'maintenance'] as const)
       .map((state) => ({ label: LIFECYCLE[state].label, value: this.assets().filter((asset) => asset.lifecycle === state).length, color: colour[state] }))
       .filter((slice) => slice.value > 0);
+  });
+
+  /** Share of each category in use: low means idle stock, near 100 % means a shortage. Busiest first. */
+  protected readonly utilisation = computed(() => {
+    const groups = new Map<string, { label: string; total: number; inUse: number }>();
+    for (const row of this.rows()) {
+      for (const asset of row.assets) {
+        const label = categoryMeta(row.facility.kind, asset.category).label;
+        const group = groups.get(label) ?? { label, total: 0, inUse: 0 };
+        group.total++;
+        if (asset.lifecycle === 'in_use') group.inUse++;
+        groups.set(label, group);
+      }
+    }
+    const sorted = [...groups.values()].map((group) => ({ label: group.label, value: percent(group.inUse, group.total) })).sort((a, b) => b.value - a.value);
+    return {
+      categories: sorted.map((group) => group.label),
+      series: [{ name: 'In use %', data: sorted.map((group) => group.value), color: this.theme.palette().info }] satisfies ChartSeries[],
+    };
   });
 
   /** Open alerts by kind, most first. */
