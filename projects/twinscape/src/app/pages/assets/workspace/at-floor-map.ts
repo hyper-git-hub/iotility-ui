@@ -134,7 +134,7 @@ export function atZoneOverlays(store: AssetStore, floor: AtFloor): Record<string
     out[zone.id] = {
       // Calm map, loud exceptions: density is a quiet shade of the plan's own ink; only alerts are red.
       fill: alert ? 'var(--color-danger)' : 'var(--ink)',
-      strength: alert ? 0.35 : 0.03 + (count / most) * 0.2,
+      strength: alert ? 0.2 : 0.015 + (count / most) * 0.1,
       value: `${restricted.has(zone.id) ? 'Restricted · ' : ''}${count} ${count === 1 ? 'asset' : 'assets'}`,
       alert,
       restricted: restricted.has(zone.id),

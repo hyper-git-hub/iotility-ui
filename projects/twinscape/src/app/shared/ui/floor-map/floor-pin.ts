@@ -53,7 +53,7 @@ import { FLOOR_DEVICE_STATES } from './floor-map.status';
       --fp-mark: var(--pin-mark, #0f172a);
     }
     :host([data-state='idle']) { --fp-fill: var(--pin-idle); }
-    :host([data-state='offline']) { --fp-fill: var(--paper); --fp-edge: var(--pin-muted); --fp-mark: var(--pin-muted); }
+    :host([data-state='offline']) { --fp-fill: var(--floor, var(--paper)); --fp-edge: var(--pin-muted); --fp-mark: var(--pin-muted); }
     :host([data-state='alarm']) { --fp-fill: var(--pin-alarm); --fp-edge: #fff; --fp-mark: #fff; }
     :host(.ghost) { opacity: 0.55; }
     .fp-chip { fill: var(--fp-fill); stroke: var(--fp-edge); stroke-width: 1.5; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.3)); transition: fill 200ms ease, stroke 200ms ease; }

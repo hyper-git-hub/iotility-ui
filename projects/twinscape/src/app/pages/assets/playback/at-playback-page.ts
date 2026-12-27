@@ -178,7 +178,7 @@ export class AtPlaybackPage {
     const out: Record<string, FloorMapOverlay> = {};
     for (const room of this.plan().rooms) {
       const count = counts.get(room.id) ?? 0;
-      out[room.id] = { fill: 'var(--ink)', strength: 0.03 + (count / most) * 0.2, value: `${count} ${count === 1 ? 'asset' : 'assets'}` };
+      out[room.id] = { fill: 'var(--ink)', strength: 0.015 + (count / most) * 0.1, value: `${count} ${count === 1 ? 'asset' : 'assets'}` };
     }
     return out;
   });

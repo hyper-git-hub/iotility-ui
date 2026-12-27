@@ -28,7 +28,7 @@
 .sheet {
   @apply relative mx-auto rounded-[26px];
   background: var(--paper);
-  border: 1px solid var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
   transition: background-color 420ms var(--ease-out);
 }
 .plan { @apply block size-full select-none; }
@@ -36,8 +36,8 @@
 .passive { pointer-events: none; }
 
 .plan .dims { stroke: var(--ink); stroke-width: 0.8; opacity: 0.65; }
-.plan .walls { stroke: var(--ink); stroke-width: 8; stroke-linejoin: miter; }
-.plan .gaps { stroke: var(--paper); stroke-width: 9; transition: stroke 420ms var(--ease-out); }
+.plan .walls { stroke: var(--ink); stroke-width: 7; stroke-linejoin: miter; }
+.plan .gaps { stroke: var(--floor, var(--paper)); stroke-width: 9; transition: stroke 420ms var(--ease-out); }
 .plan .glazing { stroke: var(--ink); stroke-width: 5; opacity: 0.55; }
 .plan .leaves { stroke: var(--ink); stroke-width: 3; }
 .plan .swings { stroke: var(--ink); stroke-width: 1; }
@@ -48,7 +48,7 @@
 .plan .hatch { stroke: var(--ink); stroke-width: 1.5; opacity: 0.28; }
 
 .room { cursor: pointer; outline: none; }
-.plan .floor { fill: var(--paper); transition: fill 420ms var(--ease-out); }
+.plan .floor { fill: var(--floor, var(--paper)); transition: fill 420ms var(--ease-out); }
 .plan .tint { transition: fill 420ms var(--ease-out), fill-opacity 420ms var(--ease-out); }
 .plan .pick { fill: var(--use, var(--ink)); fill-opacity: 0; transition: fill-opacity 220ms ease; }
 .room[data-use='work'] { --use: #60a5fa; }
@@ -57,7 +57,7 @@
 .room[data-use='support'] { --use: #facc15; }
 .room[data-use='care'] { --use: #2dd4bf; }
 .room[data-use='rest'] { --use: #f472b6; }
-.room[data-use='circulate'] { --use: #ffffff; }
+.room[data-use='circulate'] { --use: #94a3b8; }
 @media (hover: hover) and (pointer: fine) {
   .room:hover .pick { fill-opacity: 0.42; }
 }
