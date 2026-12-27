@@ -32,6 +32,18 @@
   transition: background-color 420ms var(--ease-out);
 }
 .plan { @apply block size-full select-none; }
+
+/* While the 3D view's code loads (once): the sheet breathes, so the switch never looks stuck. */
+.f3d-wait {
+  @apply absolute inset-0 grid place-items-center text-xs font-medium;
+  border-radius: inherit;
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, #fff 55%, transparent) 50%, transparent 70%) var(--paper);
+  background-size: 220% 100%;
+  animation: f3d-wait 1.3s linear infinite;
+}
+@keyframes f3d-wait { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .f3d-wait { animation: none; } }
 .plan path { fill: none; stroke: none; }
 .passive { pointer-events: none; }
 
@@ -139,6 +151,8 @@
   transform: translate(var(--dx), var(--dy));
 }
 .pop.below { --dy: 1.25rem; }
+/* The map keeps its own light ink in dark mode; the pop-up is dark, so its secondary button can't use it. */
+:host-context(.dark) .pop .ui-btn-secondary { color: #fff; }
 /* The hover preview: no controls, so it never catches the pointer. */
 .pop.peek { @apply pointer-events-none w-56; }
 .peek-reading { @apply mt-2 block text-xs; }

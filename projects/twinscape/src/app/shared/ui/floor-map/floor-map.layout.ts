@@ -1,4 +1,4 @@
-import { FloorMapData, FloorMapDevice, FloorMapOpening, FloorMapRoom, FloorPoint, FloorRect } from './floor-map.model';
+import { FittingKind, FloorMapData, FloorMapDevice, FloorMapOpening, FloorMapRoom, FloorPoint, FloorRect } from './floor-map.model';
 import { isFloorLight } from './floor-map.devices';
 import { drawFitting, furnish } from './floor-map.fittings';
 import { OutlinePoint, boundsOf, contains, flatten, outlinePath } from './floor-map.outline';
@@ -53,6 +53,8 @@ export interface SceneRoom {
   readonly marker: FloorPoint;
   /** The room's outer bounds, for zooming to it. */
   readonly bounds: FloorRect;
+  /** The room's floor as a closed ring (curved walls followed in short steps): what the 3D view extrudes. */
+  readonly outline: readonly FloorPoint[];
   /** Floor area in source units² (curves followed). */
   readonly area: number;
 }
@@ -60,6 +62,23 @@ export interface SceneRoom {
 export interface SceneDevice extends FloorPoint {
   readonly id: string;
   readonly glow: number;
+}
+
+export interface SceneFitting {
+  readonly path: string;
+  readonly x: number;
+  readonly y: number;
+  readonly dashed: boolean;
+  /** The piece itself, for the 3D view to give it height. */
+  readonly kind: FittingKind;
+  readonly w: number;
+  readonly h: number;
+}
+
+export interface SceneOpening {
+  readonly kind: FloorMapOpening['kind'];
+  readonly from: FloorPoint;
+  readonly to: FloorPoint;
 }
 
 export interface FloorScene {
@@ -72,7 +91,9 @@ export interface FloorScene {
   readonly glazing: string;
   readonly doorLeaves: string;
   readonly doorSwings: string;
-  readonly furniture: readonly { readonly path: string; readonly x: number; readonly y: number; readonly dashed: boolean }[];
+  readonly furniture: readonly SceneFitting[];
+  /** Doors, windows and passages, placed on the walls: the 3D view cuts them out of the walls. */
+  readonly openings: readonly SceneOpening[];
   readonly dimensions: string;
   readonly devices: ReadonlyMap<string, SceneDevice>;
   /** Drawing units per source unit: how far the data was scaled to fit. */
@@ -465,7 +486,7 @@ function dimensionLines(points: readonly FloorPoint[]): string {
 export function buildFloorScene(data: FloorMapData): FloorScene {
   const all = [...data.rooms.map((room) => room.outline), ...(data.rooms.length && data.extent ? [data.extent] : [])].flatMap((outline) => flatten(corners(outline)));
   if (!all.length) {
-    return { width: FIT_W, height: FIT_H / 2, rooms: [], walls: '', gaps: '', glazing: '', doorLeaves: '', doorSwings: '', furniture: [], dimensions: '', devices: new Map(), scale: 1, origin: { x: 0, y: 0 }, glowByRoom: new Map(), commonRoomId: null };
+    return { width: FIT_W, height: FIT_H / 2, rooms: [], walls: '', gaps: '', glazing: '', doorLeaves: '', doorSwings: '', furniture: [], openings: [], dimensions: '', devices: new Map(), scale: 1, origin: { x: 0, y: 0 }, glowByRoom: new Map(), commonRoomId: null };
   }
   const minX = Math.min(...all.map((point) => point.x));
   const minY = Math.min(...all.map((point) => point.y));
@@ -495,7 +516,7 @@ export function buildFloorScene(data: FloorMapData): FloorScene {
 
   const devices = new Map<string, SceneDevice>();
   const glowByRoom = new Map<string, number>();
-  const furniture: { path: string; x: number; y: number; dashed: boolean }[] = [];
+  const furniture: SceneFitting[] = [];
   let coded = 0;
   const rooms = data.rooms.map((room): SceneRoom => {
     const outline = outlines.get(room.id) ?? [];
@@ -511,7 +532,7 @@ export function buildFloorScene(data: FloorMapData): FloorScene {
       devices.set(device.id, { id: device.id, x: r1(at.x), y: r1(at.y), glow });
     }
     if (!data.fittings) {
-      for (const piece of furnish(room.kind, layout.free)) furniture.push({ path: drawFitting(piece), x: r1(piece.x), y: r1(piece.y), dashed: piece.kind === 'rug' });
+      for (const piece of furnish(room.kind, layout.free)) furniture.push({ path: drawFitting(piece), x: r1(piece.x), y: r1(piece.y), dashed: piece.kind === 'rug', kind: piece.kind, w: r1(piece.w), h: r1(piece.h) });
     }
     return {
       id: room.id,
@@ -525,12 +546,14 @@ export function buildFloorScene(data: FloorMapData): FloorScene {
       anchor: layout.anchor,
       marker: { x: r1(area.x + area.w - 15), y: r1(area.y + 15) },
       bounds: boundsOf(flatten(outline)),
+      outline: flatten(outline).map((point) => ({ x: r1(point.x), y: r1(point.y) })),
       area: polygonArea(flatten(outline)) / (scale * scale),
     };
   });
   for (const piece of data.fittings ?? []) {
     const at = fit(piece);
-    furniture.push({ path: drawFitting({ ...piece, ...at, w: piece.w * scale, h: piece.h * scale }), ...at, dashed: piece.kind === 'rug' });
+    const size = { w: r1(piece.w * scale), h: r1(piece.h * scale) };
+    furniture.push({ path: drawFitting({ ...piece, ...at, ...size }), ...at, ...size, dashed: piece.kind === 'rug', kind: piece.kind });
   }
 
   const line = (opening: PlacedOpening) => `M${r1(opening.from.x)} ${r1(opening.from.y)}L${r1(opening.to.x)} ${r1(opening.to.y)}`;
@@ -553,6 +576,7 @@ export function buildFloorScene(data: FloorMapData): FloorScene {
     doorLeaves: swings.map((item) => item.leaf).join(''),
     doorSwings: swings.map((item) => item.arc).join(''),
     furniture,
+    openings: openings.map((opening) => ({ kind: opening.kind, from: opening.from, to: opening.to })),
     dimensions: dimensionLines([...outlines.values()].flatMap((outline) => flatten(outline))),
     devices,
     scale,

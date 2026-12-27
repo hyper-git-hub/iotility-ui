@@ -4,6 +4,9 @@ import { TsIcon } from '../icon';
 import { Switch } from '@iotility/shared-ui';
 import { TsFloorDeviceIcon } from './floor-device-icon';
 import { TsFloorPin } from './floor-pin';
+import { TsFloor3d } from './three/floor-3d';
+import type { Floor3dApi, Floor3dModel, Floor3dPin, Floor3dScreenPoint } from './three/floor-3d.model';
+import { solid } from './floor-map.icons';
 import { FLOOR_DEVICE_STATES, deviceState, newlyAlarmed, worstState } from './floor-map.status';
 import { FLOOR_DEVICE_TYPES, floorDeviceType, isFloorLight } from './floor-map.devices';
 import { CHIP, FLOOR_MARGIN, SceneRoom, buildFloorScene, placeDevices } from './floor-map.layout';
@@ -76,7 +79,7 @@ let nextMapId = 0;
  */
 @Component({
   selector: 'ts-floor-map',
-  imports: [NgTemplateOutlet, TsFloorDeviceIcon, TsFloorPin, TsIcon, Switch],
+  imports: [NgTemplateOutlet, TsFloorDeviceIcon, TsFloorPin, TsFloor3d, TsIcon, Switch],
   templateUrl: './floor-map.html',
   styleUrl: './floor-map.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -154,7 +157,8 @@ export class TsFloorMap {
   private readonly places = computed(() => placeDevices(this.scene(), this.deviceList()));
   private readonly floorId = computed(() => this.data().id);
   protected readonly keys = computed(() => [`${this.floorId()}:${this.mode()}`]);
-  protected readonly projection = computed<Projection | null>(() => (this.mode() === '3d' ? TILTED : null));
+  /** The drawn (SVG) 3D projection: only when WebGL isn't there for the real one. */
+  protected readonly projection = computed<Projection | null>(() => (this.mode() === '3d' && this.webglFailed() ? TILTED : null));
   protected readonly frame = computed<ViewBox>(() => {
     const site = this.site();
     const view = this.projection();
@@ -257,8 +261,148 @@ export class TsFloorMap {
     return view && building ? project(view, { x: building.outline.x, y: building.outline.y + building.outline.h }, this.wallHeight()) : null;
   });
 
+  /** Leaving 3D, the camera first swoops back up to the plan, so the switch reads as one move. */
   protected toggleMode(): void {
+    if (this.use3d() && this.three) {
+      if (this.leaving) return;
+      this.leaving = true;
+      this.closeDevice();
+      void this.three.leave().then(() => {
+        this.leaving = false;
+        this.three = null;
+        this.mode.set('2d');
+      });
+      return;
+    }
+    this.three = null;
     this.mode.set(this.mode() === '3d' ? '2d' : '3d');
+  }
+
+  // ── 3D (three.js) ──────────────────────────────────────────────────────────────────────────────
+
+  /** WebGL isn't available here: 3D falls back to the drawn projection. */
+  protected readonly webglFailed = signal(false);
+  /** The real 3D view (three.js) is showing instead of the plan. */
+  protected readonly use3d = computed(() => this.mode() === '3d' && !this.webglFailed());
+  /** What the floor map asks of the 3D view; set when it is ready, dropped when it closes. */
+  protected three: Floor3dApi | null = null;
+  private leaving = false;
+  protected readonly zoom3d = signal(1);
+  /** Where the 3D view has the open and hovered pins on screen, for their pop-ups. */
+  protected readonly screen3d = signal<ReadonlyMap<string, Floor3dScreenPoint>>(new Map());
+  protected readonly tracked3d = computed(() => [this.openDeviceId(), this.hoverDeviceId()].filter((id): id is string => !!id));
+  protected readonly active3d = computed(() => this.openDeviceId() ?? this.hoverDeviceId() ?? this.focusedId());
+  /** The zoom the toolbar shows: the camera's in 3D, the plan's in 2D. */
+  protected readonly zoomNow = computed(() => (this.use3d() ? this.zoom3d() : this.zoom()));
+  protected readonly zoomText = computed(() => (this.use3d() ? `${Math.round(this.zoom3d() * 100)}%` : this.zoomLabel()));
+
+  /**
+   * The floor (and site) for the 3D view, from the same scene the plan draws, in sheet units: the
+   * rooms, openings and furniture laid out once, the live tints from the overlays.
+   */
+  protected readonly model3d = computed<Floor3dModel | null>(() => {
+    if (!this.use3d()) return null;
+    const scene = this.scene();
+    const site = this.site();
+    const placement = this.placement();
+    const at = (point: FloorPoint) => place(placement, point);
+    const overlays = this.overlays();
+    const plan = this.planBounds();
+    const pad = Math.max(plan.w, plan.h) * 0.025;
+    const padded = { x: plan.x - pad, y: plan.y - pad, w: plan.w + pad * 2, h: plan.h + pad * 2 };
+    const building = this.activeBuilding();
+    const floor =
+      this.showFloor() && scene.rooms.length
+        ? {
+            key: `${this.data().id}:${scene.rooms.length}:${scene.width}x${scene.height}:${placement.x}:${placement.y}:${placement.k}`,
+            slab: building ? outlinePoints(building.outline) : outlinePoints(padded),
+            rooms: scene.rooms.map((room) => {
+              const overlay = overlays[room.id];
+              return {
+                id: room.id,
+                name: room.name,
+                outline: room.outline.map(at),
+                centre: at({ x: room.bounds.x + room.bounds.w / 2, y: room.bounds.y + room.bounds.h / 2 }),
+                tint: overlay && !overlay.unavailable ? { color: overlay.fill, strength: overlay.strength } : null,
+                alert: !!overlay?.alert,
+                restricted: !!overlay?.restricted,
+                value: overlay?.value ?? '',
+              };
+            }),
+            openings: scene.openings.map((opening) => ({ kind: opening.kind, from: at(opening.from), to: at(opening.to) })),
+            furniture: scene.furniture
+              .filter((piece) => piece.kind !== 'rug')
+              .map((piece) => ({ kind: piece.kind, ...at(piece), w: piece.w * placement.k, h: piece.h * placement.k })),
+          }
+        : null;
+    const siteModel = site
+      ? {
+          key: `${site.id}:${site.activeBuildingId ?? ''}`,
+          extent: site.extent,
+          boundary: site.boundary,
+          areas: (site.areas ?? []).map((area) => ({ kind: area.kind, outline: outlinePoints(area.outline) })),
+          buildings: site.buildings.map((item) => ({
+            id: item.id,
+            name: item.name,
+            code: item.code,
+            outline: item.outline,
+            levels: (item.levels ?? []).map((level) => level.tone),
+            active: item.id === site.activeBuildingId,
+            alerts: item.alerts ?? 0,
+          })),
+          gates: site.gates ?? [],
+        }
+      : null;
+    const focusOn = building ? { x: building.outline.x - building.outline.w * 0.04, y: building.outline.y - building.outline.h * 0.04, w: building.outline.w * 1.08, h: building.outline.h * 1.08 } : null;
+    return {
+      bounds: site ? (focusOn ?? site.extent) : padded,
+      storey: this.storey(),
+      // Taller than the drawn 3D: real walls cast shadows and give the floor depth.
+      wallHeight: this.storey() * 0.85,
+      wall: 6 * placement.k,
+      floor,
+      site: siteModel,
+    };
+  });
+
+  /** Every placed device as a 3D pin, in sheet units, wearing the same colours and states as in 2D. */
+  protected readonly pins3d = computed<Floor3dPin[]>(() => {
+    if (!this.use3d()) return [];
+    const palette = this.palette();
+    const scale = this.scene().scale * this.placement().k;
+    return this.placed().map(({ device, at, outdoor }) => {
+      const type = floorDeviceType(device.type);
+      return {
+        id: device.id,
+        name: device.name,
+        x: at.x,
+        y: at.y,
+        state: deviceState(device),
+        color: palette === 'status' ? '' : this.pinColor(device),
+        icon: device.icon ? solid(device.icon) : type.icon,
+        palette,
+        alarm: !!device.alarm,
+        ghost: device.live === false,
+        accuracy: device.accuracy && device.live !== false ? device.accuracy * scale : null,
+        outdoor,
+      };
+    });
+  });
+
+  protected pickRoom3d(id: string): void {
+    const room = this.scene().rooms.find((item) => item.id === id);
+    if (room) this.chooseRoom(room);
+  }
+
+  protected pickBuilding3d(id: string): void {
+    const building = this.site()?.buildings.find((item) => item.id === id);
+    if (building) this.selectBuilding(building);
+  }
+
+  /** Open ground in 3D: closes a pop-up; on a site with a building open, shows the whole site. */
+  protected pickGround3d(): void {
+    this.closeDevice();
+    if (this.site()?.activeBuildingId) this.siteCleared.emit();
   }
 
   /** A point on the shown floor (sheet units) as it lands on screen. */
@@ -505,8 +649,10 @@ export class TsFloorMap {
     const entry = id ? this.placed().find(({ device }) => device.id === id) : undefined;
     if (!entry) return null;
     const view = this.view();
-    const left = ((entry.screen.x - view.x) / view.w) * 100;
-    const top = ((entry.screen.y - view.y) / view.h) * 100;
+    const spot = this.use3d() ? this.screen3d().get(entry.device.id) : undefined;
+    if (this.use3d() && !spot) return null;
+    const left = spot ? spot.left : ((entry.screen.x - view.x) / view.w) * 100;
+    const top = spot ? spot.top : ((entry.screen.y - view.y) / view.h) * 100;
     if (left < 0 || left > 100 || top < 0 || top > 100) return null;
     return {
       device: entry.device,
@@ -543,7 +689,7 @@ export class TsFloorMap {
   /** A round length of floor and its share of the sheet width, when the plan has a scale. */
   protected readonly scaleBar = computed(() => {
     const unitsPerMetre = this.data().unitsPerMetre;
-    if (!unitsPerMetre || !this.showFloor()) return null;
+    if (!unitsPerMetre || !this.showFloor() || this.use3d()) return null;
     const perMetre = this.scene().scale * unitsPerMetre * this.placement().k;
     const metres = niceMetres((this.view().w * SCALE_SHARE) / perMetre);
     return { label: `${metres} m`, width: ((metres * perMetre) / this.view().w) * 100 };
@@ -659,7 +805,8 @@ export class TsFloorMap {
 
   /** Clicks on the open building, a control or a device keep the building; anything else is open ground. */
   protected clickGround(event: MouseEvent): void {
-    if (!this.site()?.activeBuildingId) return;
+    // The 3D view reports its own picks.
+    if (this.use3d() || !this.site()?.activeBuildingId) return;
     if ((event.target as Element).closest('.floor-layer, .deck, .slab, [role="button"], button, input, .pop')) return;
     this.closeDevice();
     this.siteCleared.emit();
@@ -862,6 +1009,10 @@ export class TsFloorMap {
 
   /** The + button closes in on the selected room, bringing it to the centre. */
   protected zoomIn(): void {
+    if (this.use3d()) {
+      this.three?.zoomBy(ZOOM_STEP);
+      return;
+    }
     const room = this.selectedRoom();
     if (!room || this.zoom() < 1) {
       this.zoomBy(ZOOM_STEP, undefined, true);
@@ -873,10 +1024,18 @@ export class TsFloorMap {
   }
 
   protected zoomOut(): void {
+    if (this.use3d()) {
+      this.three?.zoomBy(1 / ZOOM_STEP);
+      return;
+    }
     this.zoomBy(1 / ZOOM_STEP, undefined, true);
   }
 
   protected resetZoom(): void {
+    if (this.use3d()) {
+      this.three?.reset();
+      return;
+    }
     this.setView(null, true);
   }
 
@@ -893,6 +1052,8 @@ export class TsFloorMap {
    * only scrolls when the pointer is outside it.
    */
   protected wheel(event: WheelEvent): void {
+    // In 3D the camera controls take the wheel.
+    if (this.use3d()) return;
     event.preventDefault();
     const factor = Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0025));
     this.zoomBy(factor, this.toPlan(event));

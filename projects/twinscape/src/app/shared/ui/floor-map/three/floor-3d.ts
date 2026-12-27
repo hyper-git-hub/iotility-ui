@@ -1,0 +1,1114 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  NgZone,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { BuiltFloor, BuiltSite, Floor3dPalette, buildFloor, buildSite, disposeTree, hatchTexture } from './floor-3d.build';
+import { Floor3dApi, Floor3dModel, Floor3dPin, Floor3dScreenPoint } from './floor-3d.model';
+import { PIN_PX, beamTexture, countTexture, glowTexture, pinTexture } from './floor-3d.pins';
+import { FLOOR_DEVICE_STATES } from '../floor-map.status';
+
+/** Camera lens: long enough that walls stay upright like an architect's model, not a fisheye. */
+const FOV = 34;
+/** The resting view: this far down from straight overhead, turned this far round. */
+const REST_POLAR = 0.9;
+const REST_AZIMUTH = -0.38;
+const INTRO_MS = 1300;
+const LEAVE_MS = 620;
+const FLY_MS = 950;
+const ZOOM_MS = 340;
+/** How quickly a moving pin catches up with its new spot (time constant, ms). */
+const GLIDE_TAU = 220;
+const PULSE_MS = 1700;
+const FOCUS_PULSES = 3;
+const FOCUS_HOLD_MS = 8000;
+
+interface Spherical {
+  readonly polar: number;
+  readonly azimuth: number;
+  readonly distance: number;
+  readonly target: THREE.Vector3;
+}
+
+interface PinNode {
+  pin: Floor3dPin;
+  readonly group: THREE.Group;
+  readonly head: THREE.Sprite;
+  readonly stem: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+  readonly glow: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  readonly at: THREE.Vector2;
+  readonly to: THREE.Vector2;
+  readonly born: number;
+  grow: number;
+  halo: THREE.Group | null;
+  alarm: THREE.Group | null;
+}
+
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+/** Any CSS colour (oklch, var-resolved tokens…) as hex, by letting a canvas paint it. */
+function cssColor(value: string, fallback: string): string {
+  const text = value.trim();
+  if (!text) return fallback;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) return fallback;
+  context.fillStyle = fallback;
+  context.fillStyle = text;
+  context.fillRect(0, 0, 1, 1);
+  const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+  return `#${[r, g, b].map((part) => part.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * The floor map in real 3D (three.js): the floor as an architect's model under soft daylight, with
+ * shadows, glass in the windows and dark wall tops; live pins standing over it as beacons, alerts
+ * pulsing on the floor. Opening, it swoops down from the plan view; leaving, it swoops back up, so
+ * switching between 2D and 3D reads as one camera move. Orbit, pan and zoom glide with damping.
+ *
+ * It renders only while something moves (the camera, a gliding pin, an alert pulse) and pauses when
+ * off screen. Pins, rooms and buildings are picked by pointer; the floor map handles what follows.
+ */
+@Component({
+  selector: 'ts-floor-3d',
+  template: `
+    <canvas #canvas class="f3d-canvas" [class.pointing]="pointing()" [class.grabbing]="grabbing()"></canvas>
+    <div class="f3d-labels" aria-hidden="true" #labelLayer>
+      @for (label of labels(); track label.id) {
+        <span class="f3d-label" [attr.data-id]="label.id" [class.selected]="label.id === selectedRoomId()" [class.alert]="label.alert" [class.building]="label.building">
+          <strong>{{ label.name }}</strong>
+          @if (label.value) {
+            <small>{{ label.value }}</small>
+          }
+        </span>
+      }
+    </div>
+    <p class="f3d-hint" [class.gone]="touched()">
+      <span>Drag to orbit</span><span class="wide">Right-drag or two fingers to pan</span><span class="wide">Scroll or pinch to zoom</span><span class="narrow">Pinch to zoom</span>
+    </p>
+  `,
+  styles: `
+    :host { position: absolute; inset: 0; display: block; overflow: hidden; border-radius: inherit; touch-action: none; }
+    .f3d-canvas { display: block; width: 100%; height: 100%; outline: none; cursor: grab; animation: f3d-in 500ms var(--ease-out) both; }
+    .f3d-canvas.pointing { cursor: pointer; }
+    .f3d-canvas.grabbing { cursor: grabbing; }
+    @keyframes f3d-in { from { opacity: 0; } }
+    .f3d-labels { position: absolute; inset: 0; pointer-events: none; }
+    .f3d-label {
+      position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px;
+      padding: 3px 8px; border-radius: 8px; white-space: nowrap; will-change: transform, opacity;
+      background: color-mix(in srgb, #fff 88%, transparent);
+      box-shadow: 0 1px 2px rgb(15 23 42 / 0.08), 0 0 0 1px rgb(15 23 42 / 0.06);
+      color: #1f2a3d; font-size: 11px; line-height: 1.2; opacity: 0;
+      transition: opacity 220ms var(--ease-out);
+    }
+    .f3d-label strong { font-weight: 600; letter-spacing: -0.005em; }
+    .f3d-label small { font-size: 10px; color: #64748b; font-variant-numeric: tabular-nums; }
+    .f3d-label.selected { background: var(--color-brand-500); color: #fff; box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--color-brand-500) 70%, transparent); }
+    .f3d-label.selected small { color: rgb(255 255 255 / 0.8); }
+    .f3d-label.alert:not(.selected) { color: var(--color-danger); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-danger) 35%, transparent); }
+    .f3d-label.building { padding: 4px 10px; font-size: 12px; }
+    .f3d-hint {
+      position: absolute; left: 50%; bottom: 12px; translate: -50% 0; margin: 0; display: flex; gap: 14px;
+      padding: 6px 12px; border-radius: 999px; background: rgb(15 23 42 / 0.72); color: #fff; font-size: 11px;
+      pointer-events: none; white-space: nowrap; transition: opacity 400ms var(--ease-out), translate 400ms var(--ease-out);
+      animation: f3d-hint-in 500ms 900ms var(--ease-out) backwards;
+    }
+    .f3d-hint span + span::before { content: '·'; margin-right: 14px; opacity: 0.5; }
+    .f3d-hint .narrow { display: none; }
+    .f3d-hint.gone { opacity: 0; translate: -50% 6px; }
+    @keyframes f3d-hint-in { from { opacity: 0; translate: -50% 6px; } }
+    /* Phones: a short hint on the left, clear of the zoom buttons. */
+    @media (max-width: 639px) {
+      .f3d-hint { left: 12px; translate: 0 0; }
+      .f3d-hint.gone { translate: 0 6px; }
+      .f3d-hint .wide { display: none; }
+      .f3d-hint .narrow { display: inline; }
+    }
+    @media (prefers-reduced-motion: reduce) { .f3d-canvas, .f3d-hint { animation: none; } }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TsFloor3d {
+  readonly model = input.required<Floor3dModel>();
+  readonly pins = input<readonly Floor3dPin[]>([]);
+  readonly selectedRoomId = input<string | null>(null);
+  /** The device in hand (open, hovered or focused): its halo shows. */
+  readonly activeId = input<string | null>(null);
+  readonly halos = input<'focus' | 'all'>('focus');
+  readonly glide = input(false);
+  readonly focus = input<{ readonly kind: 'device' | 'room'; readonly id: string; readonly seq: number } | null>(null);
+  /** Pins whose place on screen the map follows (its pop-ups); reported through `screen`. */
+  readonly tracked = input<readonly string[]>([]);
+
+  readonly pinPicked = output<string>();
+  readonly pinHovered = output<string | null>();
+  readonly roomPicked = output<string>();
+  readonly buildingPicked = output<string>();
+  readonly groundPicked = output<void>();
+  readonly screen = output<ReadonlyMap<string, Floor3dScreenPoint>>();
+  readonly zoomChange = output<number>();
+  readonly ready = output<Floor3dApi>();
+  /** WebGL isn't available: the map falls back to its drawn 3D. */
+  readonly failed = output<void>();
+
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+  private readonly zone = inject(NgZone);
+  private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+  private readonly labelsRef = viewChild.required<ElementRef<HTMLElement>>('labelLayer');
+
+  protected readonly pointing = signal(false);
+  protected readonly grabbing = signal(false);
+  protected readonly touched = signal(false);
+
+  protected readonly labels = computed(() => {
+    const model = this.model();
+    const rooms = (model.floor?.rooms ?? []).map((room) => ({ id: room.id, name: room.name, value: room.value, alert: room.alert, building: false }));
+    const buildings = (model.site?.buildings ?? [])
+      .filter((building) => !building.active)
+      .map((building) => ({ id: `b:${building.id}`, name: building.code || building.name, value: building.alerts ? `${building.alerts} alert${building.alerts === 1 ? '' : 's'}` : '', alert: building.alerts > 0, building: true }));
+    return [...rooms, ...buildings];
+  });
+
+  private renderer: THREE.WebGLRenderer | null = null;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(FOV, 1, 1, 50000);
+  private controls: OrbitControls | null = null;
+  private readonly sun = new THREE.DirectionalLight('#ffffff', 2.4);
+  private readonly sky = new THREE.HemisphereLight('#ffffff', '#c3cad6', 1.15);
+  private palette: Floor3dPalette | null = null;
+  private floor: BuiltFloor | null = null;
+  private site: BuiltSite | null = null;
+  private world = new THREE.Group();
+  private readonly pinLayer = new THREE.Group();
+  private readonly fxLayer = new THREE.Group();
+  private readonly nodes = new Map<string, PinNode>();
+  private readonly outline = new THREE.Group();
+  private readonly raycaster = new THREE.Raycaster();
+
+  private frame = 0;
+  private dirty = true;
+  private visible = true;
+  private tween: { from: Spherical; to: Spherical; start: number; ms: number; ease: (t: number) => number; done?: () => void } | null = null;
+  private pulses: { mesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; start: number; until: number; size: number }[] = [];
+  private focusHold: { id: string; until: number } | null = null;
+  private lastScreen = '';
+  private lastZoom = 0;
+  private fitDistance = 1;
+  private intro = true;
+  private hoverPin: string | null = null;
+  private down: { x: number; y: number; t: number } | null = null;
+  private pendingFocus: { kind: 'device' | 'room'; id: string; seq: number } | null = null;
+  private lastFocusSeq = -1;
+  private builtKey = '';
+
+  constructor() {
+    afterNextRender(() => this.zone.runOutsideAngular(() => this.start()));
+
+    // The scene: rebuilt when the plan or site changes (not when pins move).
+    effect(() => {
+      const model = this.model();
+      untracked(() => this.build(model));
+    });
+    effect(() => {
+      const pins = this.pins();
+      const glide = this.glide();
+      untracked(() => this.syncPins(pins, glide));
+    });
+    effect(() => {
+      this.selectedRoomId();
+      this.activeId();
+      this.halos();
+      untracked(() => this.restyle());
+    });
+    effect(() => {
+      const focus = this.focus();
+      untracked(() => {
+        if (focus && focus.seq !== this.lastFocusSeq) this.pendingFocus = focus;
+        this.applyFocus();
+      });
+    });
+    effect(() => {
+      this.tracked();
+      untracked(() => {
+        this.lastScreen = '';
+        this.dirty = true;
+      });
+    });
+
+    inject(DestroyRef).onDestroy(() => this.stop());
+  }
+
+  // ── Set-up ──────────────────────────────────────────────────────────────────────────────────────
+
+  private start(): void {
+    const canvas = this.canvasRef().nativeElement;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    } catch {
+      this.zone.run(() => this.failed.emit());
+      return;
+    }
+    this.renderer = renderer;
+    renderer.setPixelRatio(Math.min(2, globalThis.devicePixelRatio || 1));
+    renderer.setClearColor(0x000000, 0);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 1.02;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.55;
+    pmrem.dispose();
+
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0004;
+    // Soft-edged shadows, like overcast daylight on a model.
+    this.sun.shadow.radius = 3;
+    this.scene.add(this.sky, this.sun, this.sun.target, this.world, this.pinLayer, this.fxLayer, this.outline);
+
+    const controls = new OrbitControls(this.camera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.075;
+    controls.rotateSpeed = 0.55;
+    controls.zoomSpeed = 0.9;
+    controls.panSpeed = 0.85;
+    controls.screenSpacePanning = false;
+    controls.zoomToCursor = true;
+    controls.maxPolarAngle = 1.28;
+    controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+    controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+    controls.addEventListener('change', () => (this.dirty = true));
+    controls.addEventListener('start', () => {
+      this.tween = null;
+      if (!this.touched()) this.zone.run(() => this.touched.set(true));
+      this.grabbing.set(true);
+    });
+    controls.addEventListener('end', () => this.grabbing.set(false));
+    this.controls = controls;
+
+    this.palette = this.readPalette();
+    this.build(this.model(), true);
+    this.syncPins(this.pins(), false);
+    this.resize();
+
+    const resize = new ResizeObserver(() => this.resize());
+    resize.observe(this.host);
+    const seen = new IntersectionObserver(([entry]) => {
+      this.visible = entry?.isIntersecting ?? true;
+      if (this.visible) this.loop();
+    });
+    seen.observe(this.host);
+    // The theme flips the sheet's colours: rebuild with the new palette.
+    const theme = new MutationObserver(() => {
+      this.palette = this.readPalette();
+      this.resolved.clear();
+      this.builtKey = '';
+      this.build(this.model(), false);
+      this.syncPins(this.pins(), false, true);
+    });
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+    canvas.addEventListener('pointermove', this.onMove);
+    canvas.addEventListener('pointerdown', this.onDown);
+    canvas.addEventListener('pointerup', this.onUp);
+    canvas.addEventListener('pointerleave', this.onLeave);
+    canvas.addEventListener('contextmenu', this.onContext);
+    this.cleanup = () => {
+      resize.disconnect();
+      seen.disconnect();
+      theme.disconnect();
+      canvas.removeEventListener('pointermove', this.onMove);
+      canvas.removeEventListener('pointerdown', this.onDown);
+      canvas.removeEventListener('pointerup', this.onUp);
+      canvas.removeEventListener('pointerleave', this.onLeave);
+      canvas.removeEventListener('contextmenu', this.onContext);
+    };
+
+    this.playIntro();
+    this.loop();
+    const api: Floor3dApi = {
+      zoomBy: (factor) => this.zoomBy(factor),
+      reset: () => this.flyTo(this.restView(), FLY_MS),
+      leave: () => this.leave(),
+    };
+    this.zone.run(() => this.ready.emit(api));
+  }
+
+  private cleanup: () => void = () => undefined;
+
+  private stop(): void {
+    cancelAnimationFrame(this.frame);
+    this.cleanup();
+    this.controls?.dispose();
+    for (const node of this.nodes.values()) this.disposeNode(node);
+    this.nodes.clear();
+    disposeTree(this.world);
+    disposeTree(this.fxLayer);
+    disposeTree(this.outline);
+    for (const beacon of this.beacons.values()) beacon.material.dispose();
+    this.scene.environment?.dispose();
+    this.renderer?.dispose();
+    this.renderer = null;
+  }
+
+  private readPalette(): Floor3dPalette {
+    const style = getComputedStyle(this.host);
+    const token = (name: string, fallback: string) => cssColor(style.getPropertyValue(name), fallback);
+    const floor = token('--floor', '#ffffff');
+    return {
+      paper: token('--paper', '#eef1f5'),
+      floor,
+      ink: token('--ink', '#1f2a3d'),
+      wall: `#${new THREE.Color(floor).lerp(new THREE.Color('#ffffff'), 0.6).getHexString()}`,
+      brand: token('--color-brand-500', '#8b5cf6'),
+      danger: token('--color-danger', '#ef4444'),
+      warning: token('--color-warning', '#f59e0b'),
+    };
+  }
+
+  private readonly resolved = new Map<string, string>();
+
+  /** An overlay colour as three.js can read it: CSS tokens (var(--ink)) resolved against the map. */
+  private resolve(value: string): string {
+    const hit = this.resolved.get(value);
+    if (hit) return hit;
+    const token = /var\((--[\w-]+)/.exec(value)?.[1];
+    const raw = token ? getComputedStyle(this.host).getPropertyValue(token) : value;
+    const color = cssColor(raw, '#94a3b8');
+    this.resolved.set(value, color);
+    return color;
+  }
+
+  private resize(): void {
+    const renderer = this.renderer;
+    if (!renderer) return;
+    const width = Math.max(1, this.host.clientWidth);
+    const height = Math.max(1, this.host.clientHeight);
+    renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.fitDistance = this.fit(this.model()).distance;
+    for (const node of this.nodes.values()) this.sizeHead(node);
+    this.dirty = true;
+  }
+
+  // ── Scene ───────────────────────────────────────────────────────────────────────────────────────
+
+  private build(model: Floor3dModel, force = false): void {
+    const palette = this.palette;
+    if (!palette || !this.renderer) return;
+    const key = `${model.floor?.key ?? ''}|${model.site?.key ?? ''}|${model.wallHeight}`;
+    if (key === this.builtKey && !force) {
+      this.restyle();
+      return;
+    }
+    const changedPlace = this.builtKey !== '' && this.builtKey.split('|').slice(0, 2).join('|') !== key.split('|').slice(0, 2).join('|');
+    this.builtKey = key;
+    this.scene.remove(this.world);
+    disposeTree(this.world);
+    this.world = new THREE.Group();
+    this.floor = null;
+    this.site = null;
+    if (model.site) {
+      this.site = buildSite(model.site, model, palette);
+      this.world.add(this.site.group);
+    }
+    if (model.floor) {
+      const tile = Math.max(8, model.wall * 3);
+      this.floor = buildFloor(model.floor, model, palette, hatchTexture(palette.danger, tile));
+      this.world.add(this.floor.group);
+    }
+    this.scene.add(this.world);
+    this.placeSun(model);
+    this.restyle();
+    this.fitDistance = this.fit(model).distance;
+    // A different floor or site: frame it afresh (the first build is framed by the intro).
+    if (changedPlace && !this.intro) this.flyTo(this.restView(), FLY_MS);
+    this.applyFocus();
+    this.dirty = true;
+  }
+
+  private placeSun(model: Floor3dModel): void {
+    const { x, y, w, h } = model.bounds;
+    const size = Math.max(w, h);
+    const centre = new THREE.Vector3(x + w / 2, 0, y + h / 2);
+    this.sun.position.copy(centre).add(new THREE.Vector3(-0.55 * size, 1.15 * size, 0.42 * size));
+    this.sun.target.position.copy(centre);
+    const shadow = this.sun.shadow.camera;
+    shadow.left = shadow.bottom = -size * 0.8;
+    shadow.right = shadow.top = size * 0.8;
+    shadow.near = size * 0.1;
+    shadow.far = size * 3;
+    shadow.updateProjectionMatrix();
+    this.sun.shadow.normalBias = size * 0.0006;
+    this.camera.near = Math.max(0.5, size * 0.002);
+    this.camera.far = size * 12;
+    this.camera.updateProjectionMatrix();
+    if (this.controls) {
+      this.controls.minDistance = size * 0.08;
+      this.controls.maxDistance = size * 3.2;
+    }
+  }
+
+  /** Tints, selection and hover on the room floors; halos follow the device in hand. */
+  private restyle(): void {
+    const palette = this.palette;
+    const floor = this.floor;
+    if (!palette) return;
+    disposeTree(this.outline);
+    this.outline.clear();
+    if (floor) {
+      const model = this.model();
+      const base = new THREE.Color(palette.floor);
+      for (const room of model.floor?.rooms ?? []) {
+        const mesh = floor.rooms.get(room.id);
+        if (!mesh) continue;
+        const color = base.clone();
+        if (room.tint) color.lerp(new THREE.Color(this.resolve(room.tint.color)), Math.min(0.55, room.tint.strength * 2.4));
+        if (room.id === this.selectedRoomId()) color.lerp(new THREE.Color(palette.brand), 0.14);
+        mesh.material.color.copy(color);
+        mesh.material.emissive.set(room.alert ? palette.danger : '#000000');
+        mesh.material.emissiveIntensity = room.alert ? 0.12 : 0;
+        if (room.id === this.selectedRoomId()) {
+          const ring = new THREE.LineLoop(
+            new THREE.BufferGeometry().setFromPoints(room.outline.map((point) => new THREE.Vector3(point.x, 1.4, point.y))),
+            new THREE.LineBasicMaterial({ color: palette.brand, transparent: true, opacity: 0.95 }),
+          );
+          this.outline.add(ring);
+        }
+      }
+    }
+    for (const node of this.nodes.values()) this.styleHalo(node);
+    this.dirty = true;
+  }
+
+  // ── Pins ────────────────────────────────────────────────────────────────────────────────────────
+
+  private syncPins(pins: readonly Floor3dPin[], glide: boolean, relook = false): void {
+    const palette = this.palette;
+    if (!palette || !this.renderer) return;
+    const model = this.model();
+    const keep = new Set<string>();
+    const now = performance.now();
+    for (const pin of pins) {
+      keep.add(pin.id);
+      let node = this.nodes.get(pin.id);
+      if (!node) {
+        node = this.makeNode(pin, palette, now);
+        this.nodes.set(pin.id, node);
+        this.pinLayer.add(node.group);
+      }
+      const moved = node.to.x !== pin.x || node.to.y !== pin.y;
+      const looks = relook || node.pin.state !== pin.state || node.pin.color !== pin.color || node.pin.alarm !== pin.alarm || node.pin.ghost !== pin.ghost || node.pin.palette !== pin.palette;
+      node.pin = pin;
+      node.to.set(pin.x, pin.y);
+      if (moved && (!glide || reducedMotion())) node.at.copy(node.to);
+      if (looks) this.lookPin(node, palette);
+      this.placeNode(node, model);
+    }
+    for (const [id, node] of this.nodes) {
+      if (keep.has(id)) continue;
+      this.disposeNode(node);
+      this.nodes.delete(id);
+    }
+    this.applyFocus();
+    this.dirty = true;
+  }
+
+  private makeNode(pin: Floor3dPin, palette: Floor3dPalette, now: number): PinNode {
+    const group = new THREE.Group();
+    const head = new THREE.Sprite(new THREE.SpriteMaterial({ sizeAttenuation: false, transparent: true, depthWrite: false }));
+    head.renderOrder = 10;
+    head.userData = { pinId: pin.id };
+    const stem = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 1, 0)]), new THREE.LineBasicMaterial({ transparent: true, opacity: 0.45 }));
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, opacity: 0.55 }));
+    glow.rotation.x = -Math.PI / 2;
+    glow.renderOrder = 3;
+    group.add(glow, stem, head);
+    const node: PinNode = { pin, group, head, stem, glow, at: new THREE.Vector2(pin.x, pin.y), to: new THREE.Vector2(pin.x, pin.y), born: now, grow: reducedMotion() || this.intro ? 1 : 0, halo: null, alarm: null };
+    this.lookPin(node, palette);
+    this.sizeHead(node);
+    return node;
+  }
+
+  private lookPin(node: PinNode, palette: Floor3dPalette): void {
+    const { pin } = node;
+    node.head.material.map = pinTexture(pin, palette);
+    node.head.material.needsUpdate = true;
+    const alarm = pin.alarm || pin.state === 'alarm';
+    const tone = alarm ? palette.danger : pin.palette === 'status' ? (pin.state === 'idle' ? palette.warning : palette.ink) : pin.color;
+    node.stem.material.color.set(tone);
+    node.stem.material.opacity = pin.ghost ? 0.2 : 0.42;
+    node.glow.material.color.set(tone);
+    node.glow.material.opacity = pin.ghost ? 0.25 : alarm ? 0.75 : 0.45;
+    if (alarm && !node.alarm) {
+      node.alarm = this.alarmBeacon(palette);
+      node.group.add(node.alarm);
+    } else if (!alarm && node.alarm) {
+      node.group.remove(node.alarm);
+      disposeTree(node.alarm);
+      node.alarm = null;
+    }
+    this.styleHalo(node);
+  }
+
+  /** An alert stands out from any angle: a red light beam over the pin and a ripple on the floor. */
+  private alarmBeacon(palette: Floor3dPalette): THREE.Group {
+    const model = this.model();
+    const group = new THREE.Group();
+    group.name = 'alarm';
+    const tall = model.wallHeight * 2.4;
+    const radius = model.wall * 2.2;
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 0.55, radius, tall, 24, 1, true),
+      new THREE.MeshBasicMaterial({ map: beamTexture(), color: palette.danger, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    beam.position.y = tall / 2;
+    beam.renderOrder = 4;
+    const ripple = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 64), new THREE.MeshBasicMaterial({ color: palette.danger, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
+    ripple.rotation.x = -Math.PI / 2;
+    ripple.position.y = 1.6;
+    ripple.name = 'ripple';
+    ripple.renderOrder = 4;
+    group.add(beam, ripple);
+    return group;
+  }
+
+  private styleHalo(node: PinNode): void {
+    const palette = this.palette;
+    if (!palette) return;
+    const show = node.pin.accuracy !== null && node.pin.accuracy > 0 && (this.halos() === 'all' || node.pin.id === this.activeId() || node.pin.id === this.focusHold?.id);
+    if (show && !node.halo) {
+      const group = new THREE.Group();
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshBasicMaterial({ color: palette.brand, transparent: true, opacity: 0.1, depthWrite: false }));
+      const edge = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 64), new THREE.MeshBasicMaterial({ color: palette.brand, transparent: true, opacity: 0.45, depthWrite: false }));
+      for (const part of [disc, edge]) {
+        part.rotation.x = -Math.PI / 2;
+        part.renderOrder = 2;
+      }
+      disc.position.y = 1.2;
+      edge.position.y = 1.25;
+      group.add(disc, edge);
+      node.halo = group;
+      node.group.add(group);
+    } else if (!show && node.halo) {
+      node.group.remove(node.halo);
+      disposeTree(node.halo);
+      node.halo = null;
+    }
+    if (node.halo) node.halo.scale.setScalar(node.pin.accuracy ?? 1);
+  }
+
+  /** Heads keep one size on screen whatever the distance, like the 2D pins. */
+  private sizeHead(node: PinNode): void {
+    const height = this.renderer?.domElement.clientHeight || this.host.clientHeight || 600;
+    const px = PIN_PX * 2 * (node.pin.id === this.hoverPin ? 1.14 : 1);
+    const scale = (px * 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2))) / height;
+    node.head.scale.setScalar(scale * node.grow);
+  }
+
+  private placeNode(node: PinNode, model: Floor3dModel): void {
+    const lift = node.pin.outdoor ? model.storey * 0.75 : model.wallHeight * 1.12;
+    node.group.position.set(node.at.x, 0, node.at.y);
+    node.head.position.set(0, lift, 0);
+    const positions = node.stem.geometry.getAttribute('position') as THREE.BufferAttribute;
+    positions.setY(0, 1);
+    positions.setY(1, lift - model.wallHeight * 0.06);
+    positions.needsUpdate = true;
+    node.glow.scale.setScalar(model.wall * 6);
+    node.glow.position.y = 1.3;
+  }
+
+  private disposeNode(node: PinNode): void {
+    this.pinLayer.remove(node.group);
+    node.stem.geometry.dispose();
+    node.stem.material.dispose();
+    node.glow.geometry.dispose();
+    node.glow.material.dispose();
+    node.head.material.dispose();
+    if (node.halo) disposeTree(node.halo);
+    if (node.alarm) disposeTree(node.alarm);
+  }
+
+  // ── Camera ──────────────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * The distance that frames `model.bounds` (walls included) from a given angle: the corners are
+   * projected and the camera backed off until they all sit inside the view with a small margin.
+   */
+  private fit(model: Floor3dModel, polar = REST_POLAR, azimuth = REST_AZIMUTH): { distance: number; target: THREE.Vector3 } {
+    const { x, y, w, h } = model.bounds;
+    const target = new THREE.Vector3(x + w / 2, 0, y + h / 2);
+    const tall = model.floor ? model.wallHeight : model.storey * Math.max(1, ...(model.site?.buildings.map((building) => building.levels.length) ?? [1]));
+    const corners = [0, tall].flatMap((height) => [
+      new THREE.Vector3(x, height, y),
+      new THREE.Vector3(x + w, height, y),
+      new THREE.Vector3(x, height, y + h),
+      new THREE.Vector3(x + w, height, y + h),
+    ]);
+    const probe = this.camera.clone();
+    const direction = new THREE.Vector3().setFromSpherical(new THREE.Spherical(1, Math.max(0.0001, polar), azimuth));
+    const fits = (distance: number) => {
+      probe.position.copy(target).addScaledVector(direction, distance);
+      probe.lookAt(target);
+      probe.updateMatrixWorld();
+      return corners.every((corner) => {
+        const point = corner.clone().project(probe);
+        return point.z < 1 && Math.abs(point.x) < 0.94 && Math.abs(point.y) < 0.9;
+      });
+    };
+    let near = Math.max(w, h) * 0.05;
+    let far = Math.max(w, h) * 8;
+    for (let step = 0; step < 24; step++) {
+      const middle = (near + far) / 2;
+      if (fits(middle)) far = middle;
+      else near = middle;
+    }
+    return { distance: far, target };
+  }
+
+  private restView(): Spherical {
+    const { distance, target } = this.fit(this.model());
+    return { polar: REST_POLAR, azimuth: REST_AZIMUTH, distance, target };
+  }
+
+  /** Straight down at the whole plan, framed like the 2D map: where the intro starts and the exit ends. */
+  private planView(): Spherical {
+    const { distance, target } = this.fit(this.model(), 0.0001, 0);
+    return { polar: 0.0001, azimuth: 0, distance, target };
+  }
+
+  private current(): Spherical {
+    const target = this.controls?.target.clone() ?? new THREE.Vector3();
+    const offset = this.camera.position.clone().sub(target);
+    const spherical = new THREE.Spherical().setFromVector3(offset);
+    return { polar: spherical.phi, azimuth: spherical.theta, distance: spherical.radius, target };
+  }
+
+  private setView(view: Spherical): void {
+    const offset = new THREE.Vector3().setFromSpherical(new THREE.Spherical(view.distance, Math.max(0.0001, view.polar), view.azimuth));
+    this.camera.position.copy(view.target).add(offset);
+    this.controls?.target.copy(view.target);
+    this.camera.lookAt(view.target);
+    this.dirty = true;
+  }
+
+  private flyTo(to: Spherical, ms: number, ease = easeInOut): Promise<void> {
+    if (reducedMotion() || ms <= 0) {
+      this.setView(to);
+      this.controls?.update();
+      return Promise.resolve();
+    }
+    const from = this.current();
+    // Turn the short way round.
+    let azimuth = to.azimuth;
+    while (azimuth - from.azimuth > Math.PI) azimuth -= Math.PI * 2;
+    while (azimuth - from.azimuth < -Math.PI) azimuth += Math.PI * 2;
+    return new Promise((done) => {
+      this.tween = { from, to: { ...to, azimuth }, start: performance.now(), ms, ease, done };
+      this.dirty = true;
+      this.loop();
+    });
+  }
+
+  private playIntro(): void {
+    this.setView(this.planView());
+    this.controls?.update();
+    // Pins appear with the camera's arrival rather than popping in one by one.
+    setTimeout(() => (this.intro = false), INTRO_MS);
+    void this.flyTo(this.restView(), INTRO_MS, easeInOut).then(() => {
+      this.intro = false;
+      this.applyFocus();
+    });
+  }
+
+  private leave(): Promise<void> {
+    return this.flyTo(this.planView(), LEAVE_MS, easeInOut);
+  }
+
+  private zoomBy(factor: number): void {
+    const now = this.current();
+    const min = this.controls?.minDistance ?? 1;
+    const max = this.controls?.maxDistance ?? Infinity;
+    void this.flyTo({ ...now, distance: Math.min(max, Math.max(min, now.distance / factor)) }, ZOOM_MS, easeOut);
+  }
+
+  /** Flies to a requested device or room once it is drawn, and pulses it. */
+  private applyFocus(): void {
+    const focus = this.pendingFocus;
+    if (!focus || !this.renderer || this.intro) return;
+    const model = this.model();
+    const size = Math.max(model.bounds.w, model.bounds.h);
+    if (focus.kind === 'device') {
+      const node = this.nodes.get(focus.id);
+      if (!node) return;
+      this.pendingFocus = null;
+      this.lastFocusSeq = focus.seq;
+      const now = this.current();
+      void this.flyTo({ polar: 0.82, azimuth: now.azimuth, distance: size * 0.42, target: new THREE.Vector3(node.to.x, 0, node.to.y) }, FLY_MS);
+      this.focusHold = { id: focus.id, until: performance.now() + FOCUS_HOLD_MS };
+      this.styleHalo(node);
+      for (let pulse = 0; pulse < FOCUS_PULSES; pulse++) this.pulse(node.to.x, node.to.y, Math.max(model.wall * 9, (node.pin.accuracy ?? 0) * 1.4), pulse * 520);
+      return;
+    }
+    const room = model.floor?.rooms.find((item) => item.id === focus.id);
+    if (!room) return;
+    this.pendingFocus = null;
+    this.lastFocusSeq = focus.seq;
+    const xs = room.outline.map((point) => point.x);
+    const ys = room.outline.map((point) => point.y);
+    const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    const now = this.current();
+    void this.flyTo({ polar: 0.78, azimuth: now.azimuth, distance: Math.max(size * 0.32, span * 2.1), target: new THREE.Vector3(room.centre.x, 0, room.centre.y) }, FLY_MS);
+  }
+
+  /** A ring that grows and fades on the floor, in the brand colour: "here it is". */
+  private pulse(x: number, y: number, size: number, delay: number): void {
+    const palette = this.palette;
+    if (!palette || reducedMotion()) return;
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 64), new THREE.MeshBasicMaterial({ color: palette.brand, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 1.8, y);
+    mesh.renderOrder = 5;
+    this.fxLayer.add(mesh);
+    const start = performance.now() + delay;
+    this.pulses.push({ mesh, start, until: start + 1100, size });
+  }
+
+  // ── Frame loop ──────────────────────────────────────────────────────────────────────────────────
+
+  private last = performance.now();
+  private lastRender = 0;
+
+  private readonly loop = (): void => {
+    cancelAnimationFrame(this.frame);
+    if (!this.renderer || !this.visible) return;
+    this.frame = requestAnimationFrame(this.loop);
+    const now = performance.now();
+    const dt = Math.min(64, now - this.last);
+    this.last = now;
+    let animating = false;
+
+    if (this.tween) {
+      const { from, to, start, ms, ease } = this.tween;
+      const t = Math.min(1, (now - start) / ms);
+      const k = ease(t);
+      this.setView({
+        polar: from.polar + (to.polar - from.polar) * k,
+        azimuth: from.azimuth + (to.azimuth - from.azimuth) * k,
+        distance: from.distance * Math.pow(to.distance / from.distance, k),
+        target: from.target.clone().lerp(to.target, k),
+      });
+      if (t >= 1) {
+        const done = this.tween.done;
+        this.tween = null;
+        done?.();
+      }
+      animating = true;
+    }
+    if (this.controls?.update()) animating = true;
+
+    const model = this.model();
+    const reduce = reducedMotion();
+    // Motion someone is watching (camera, glides, pulses) renders every frame; idle ambience (alert
+    // ripples, breathing rooms) at half rate, to spare laptop batteries on an always-open dashboard.
+    let ambient = false;
+    for (const node of this.nodes.values()) {
+      if (node.at.distanceToSquared(node.to) > 0.01) {
+        const k = 1 - Math.exp(-dt / GLIDE_TAU);
+        node.at.lerp(node.to, k);
+        this.placeNode(node, model);
+        animating = true;
+      }
+      if (node.grow < 1) {
+        node.grow = Math.min(1, node.grow + dt / 320);
+        this.sizeHead(node);
+        animating = true;
+      }
+      if (node.alarm && !reduce) {
+        const ripple = node.alarm.getObjectByName('ripple') as THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | undefined;
+        if (ripple) {
+          const phase = ((now - node.born) % PULSE_MS) / PULSE_MS;
+          ripple.scale.setScalar(model.wall * (2 + phase * 9));
+          ripple.material.opacity = 0.6 * (1 - phase);
+        }
+        ambient = true;
+      } else if (node.alarm) {
+        node.alarm.getObjectByName('ripple')?.scale.setScalar(model.wall * 5);
+      }
+    }
+    // Alert rooms breathe a little red.
+    if (this.floor && !reduce) {
+      for (const room of model.floor?.rooms ?? []) {
+        if (!room.alert) continue;
+        const mesh = this.floor.rooms.get(room.id);
+        if (mesh) mesh.material.emissiveIntensity = 0.1 + (Math.sin(now / 520) + 1) * 0.06;
+        ambient = true;
+      }
+    }
+    if (this.pulses.length) {
+      this.pulses = this.pulses.filter((pulse) => {
+        const t = (now - pulse.start) / (pulse.until - pulse.start);
+        if (t >= 1) {
+          this.fxLayer.remove(pulse.mesh);
+          pulse.mesh.geometry.dispose();
+          pulse.mesh.material.dispose();
+          return false;
+        }
+        const k = Math.max(0, t);
+        pulse.mesh.scale.setScalar(pulse.size * (0.25 + easeOut(k) * 0.9));
+        pulse.mesh.material.opacity = t < 0 ? 0 : 0.85 * (1 - k);
+        return true;
+      });
+      animating = true;
+    }
+    if (this.focusHold && now > this.focusHold.until) {
+      const node = this.nodes.get(this.focusHold.id);
+      this.focusHold = null;
+      if (node) this.styleHalo(node);
+      this.dirty = true;
+    }
+
+    if (!animating && !this.dirty && !(ambient && now - this.lastRender > 33)) return;
+    this.lastRender = now;
+    this.dirty = false;
+    this.declutter();
+    this.renderer.render(this.scene, this.camera);
+    this.placeLabels();
+    this.report();
+  };
+
+  // ── Clusters ────────────────────────────────────────────────────────────────────────────────────
+
+  private readonly beacons = new Map<string, THREE.Sprite>();
+  private readonly clusterLayer = new THREE.Group();
+
+  /**
+   * Heads that would overlap on screen merge into one count beacon over their middle, coloured by
+   * the worst member (alerts first), like the 2D map's clusters. Their floor spots stay, so the
+   * spread still shows; flying in splits them. Worked out per frame the camera moves.
+   */
+  private declutter(): void {
+    const palette = this.palette;
+    if (!palette || !this.renderer) return;
+    if (!this.clusterLayer.parent) this.scene.add(this.clusterLayer);
+    const height = this.host.clientHeight || 1;
+    const width = this.host.clientWidth || 1;
+    const reach = PIN_PX * 0.95;
+    const rank = (node: PinNode) => FLOOR_DEVICE_STATES[node.pin.alarm ? 'alarm' : node.pin.state].rank;
+    const spots = [...this.nodes.values()]
+      .map((node) => {
+        const world = node.head.getWorldPosition(new THREE.Vector3());
+        const point = world.clone().project(this.camera);
+        return { node, world, x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height, front: point.z < 1 };
+      })
+      .filter((spot) => spot.front)
+      .sort((a, b) => rank(b.node) - rank(a.node));
+    const taken = new Set<PinNode>();
+    const groups: (typeof spots)[] = [];
+    for (const spot of spots) {
+      if (taken.has(spot.node)) continue;
+      const group = spots.filter((other) => !taken.has(other.node) && Math.hypot(other.x - spot.x, other.y - spot.y) < reach);
+      group.forEach((member) => taken.add(member.node));
+      groups.push(group);
+    }
+    const live = new Set<string>();
+    for (const group of groups) {
+      const single = group.length === 1;
+      for (const member of group) member.node.head.visible = single;
+      if (single) continue;
+      const ids = group.map((member) => member.node.pin.id).sort();
+      const key = ids.join(',');
+      live.add(key);
+      const worst = group[0].node;
+      const alarm = group.some((member) => member.node.pin.alarm || member.node.pin.state === 'alarm');
+      const tone = alarm ? palette.danger : worst.pin.palette === 'status' ? (worst.pin.state === 'idle' ? palette.warning : palette.ink) : (worst.pin.color || palette.ink);
+      let beacon = this.beacons.get(key);
+      if (!beacon) {
+        beacon = new THREE.Sprite(new THREE.SpriteMaterial({ sizeAttenuation: false, transparent: true, depthWrite: false }));
+        beacon.renderOrder = 11;
+        this.beacons.set(key, beacon);
+        this.clusterLayer.add(beacon);
+      }
+      beacon.material.map = countTexture(group.length, tone, alarm);
+      beacon.material.needsUpdate = true;
+      const centre = group.reduce((sum, member) => sum.add(member.world), new THREE.Vector3()).divideScalar(group.length);
+      beacon.position.copy(centre);
+      beacon.userData = { cluster: ids };
+      const scale = (PIN_PX * 2.1 * 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2))) / height;
+      beacon.scale.setScalar(scale);
+    }
+    for (const [key, beacon] of this.beacons) {
+      if (live.has(key)) continue;
+      this.clusterLayer.remove(beacon);
+      beacon.material.dispose();
+      this.beacons.delete(key);
+    }
+  }
+
+  /** A count was picked: fly in just far enough for its pins to separate. */
+  private openCluster(ids: readonly string[]): void {
+    const members = ids.map((id) => this.nodes.get(id)).filter((node): node is PinNode => !!node);
+    if (!members.length) return;
+    const xs = members.map((node) => node.to.x);
+    const ys = members.map((node) => node.to.y);
+    const centre = new THREE.Vector3((Math.min(...xs) + Math.max(...xs)) / 2, 0, (Math.min(...ys) + Math.max(...ys)) / 2);
+    const spread = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), this.model().wall * 10);
+    const now = this.current();
+    void this.flyTo({ polar: Math.min(now.polar, 0.85), azimuth: now.azimuth, distance: Math.max(this.controls?.minDistance ?? 1, spread * 3.2), target: centre }, FLY_MS);
+  }
+
+  /** Room and building labels follow their spots; small or far-off rooms hide theirs. */
+  private placeLabels(): void {
+    const container = this.labelsRef().nativeElement;
+    const width = this.host.clientWidth;
+    const height = this.host.clientHeight;
+    const model = this.model();
+    const point = new THREE.Vector3();
+    const edge = new THREE.Vector3();
+    const show = (element: HTMLElement, x: number, y: number, z: number, span: number, minimum: number) => {
+      point.set(x, z, y).project(this.camera);
+      const visible = point.z < 1 && Math.abs(point.x) < 1.05 && Math.abs(point.y) < 1.05;
+      edge.set(x + span, z, y).project(this.camera);
+      const size = Math.abs(edge.x - point.x) * width;
+      element.style.opacity = visible && size > minimum ? '1' : '0';
+      element.style.transform = `translate(${((point.x + 1) / 2) * width}px, ${((1 - point.y) / 2) * height}px) translate(-50%, -50%)`;
+    };
+    for (const element of Array.from(container.children) as HTMLElement[]) {
+      const id = element.dataset['id'] ?? '';
+      if (id.startsWith('b:')) {
+        const building = model.site?.buildings.find((item) => item.id === id.slice(2));
+        if (!building) continue;
+        const { x, y, w, h } = building.outline;
+        show(element, x + w / 2, y + h / 2, model.storey * Math.max(1, building.levels.length) + model.storey * 0.25, w / 2, 30);
+        continue;
+      }
+      const room = model.floor?.rooms.find((item) => item.id === id);
+      if (!room) continue;
+      const xs = room.outline.map((item) => item.x);
+      show(element, room.centre.x, room.centre.y, model.wallHeight * 0.05, (Math.max(...xs) - Math.min(...xs)) / 2, 46);
+    }
+  }
+
+  /** Where tracked pins are on screen (for the map's pop-ups) and the zoom, when they change. */
+  private report(): void {
+    const out = new Map<string, Floor3dScreenPoint>();
+    const point = new THREE.Vector3();
+    for (const id of this.tracked()) {
+      const node = this.nodes.get(id);
+      if (!node) continue;
+      node.head.getWorldPosition(point).project(this.camera);
+      if (point.z > 1) continue;
+      out.set(id, { left: ((point.x + 1) / 2) * 100, top: ((1 - point.y) / 2) * 100 });
+    }
+    const key = [...out].map(([id, at]) => `${id}:${at.left.toFixed(1)}:${at.top.toFixed(1)}`).join('|');
+    if (key !== this.lastScreen) {
+      this.lastScreen = key;
+      this.zone.run(() => this.screen.emit(out));
+    }
+    const zoom = Math.round((this.fitDistance / Math.max(1, this.current().distance)) * 20) / 20;
+    if (zoom !== this.lastZoom) {
+      this.lastZoom = zoom;
+      this.zone.run(() => this.zoomChange.emit(zoom));
+    }
+  }
+
+  // ── Pointer ─────────────────────────────────────────────────────────────────────────────────────
+
+  private pick(event: PointerEvent): { pin?: string; cluster?: string[]; room?: string; building?: string; inside?: boolean } {
+    const canvas = this.canvasRef().nativeElement;
+    const box = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const beacon = this.raycaster.intersectObjects([...this.beacons.values()], false)[0];
+    if (beacon) return { cluster: beacon.object.userData['cluster'] as string[] };
+    const heads = [...this.nodes.values()].filter((node) => node.head.visible).map((node) => node.head);
+    const pin = this.raycaster.intersectObjects(heads, false)[0];
+    if (pin) return { pin: pin.object.userData['pinId'] as string };
+    // The open building's ghost storeys hang over its floor: rays go through them to the rooms.
+    const open = new Set((this.model().site?.buildings ?? []).filter((building) => building.active).map((building) => building.id));
+    const shut = [...(this.site?.buildings ?? new Map<string, THREE.Object3D>())].filter(([id]) => !open.has(id)).map(([, body]) => body);
+    const targets: THREE.Object3D[] = [...(this.floor?.rooms.values() ?? []), ...shut];
+    const hit = this.raycaster.intersectObjects(targets, true)[0];
+    if (!hit) return this.floor && this.raycaster.intersectObject(this.floor.group, true).length ? { inside: true } : {};
+    let object: THREE.Object3D | null = hit.object;
+    while (object) {
+      if (object.userData['roomId']) return { room: object.userData['roomId'] as string };
+      if (object.userData['buildingId']) return { building: object.userData['buildingId'] as string };
+      object = object.parent;
+    }
+    return {};
+  }
+
+  private readonly onMove = (event: PointerEvent): void => {
+    if (event.pointerType !== 'mouse' || this.grabbing()) return;
+    const hit = this.pick(event);
+    const pin = hit.pin ?? null;
+    this.pointing.set(!!(hit.pin || hit.cluster || hit.room || hit.building));
+    if (pin !== this.hoverPin) {
+      const before = this.hoverPin ? this.nodes.get(this.hoverPin) : undefined;
+      this.hoverPin = pin;
+      if (before) this.sizeHead(before);
+      const after = pin ? this.nodes.get(pin) : undefined;
+      if (after) this.sizeHead(after);
+      this.dirty = true;
+      this.zone.run(() => this.pinHovered.emit(pin));
+    }
+  };
+
+  private readonly onDown = (event: PointerEvent): void => {
+    this.down = { x: event.clientX, y: event.clientY, t: performance.now() };
+  };
+
+  /** A click is a press that barely moved; anything more was an orbit or pan. */
+  private readonly onUp = (event: PointerEvent): void => {
+    const down = this.down;
+    this.down = null;
+    if (!down || event.button !== 0 || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5 || performance.now() - down.t > 600) return;
+    const hit = this.pick(event);
+    if (hit.cluster) {
+      this.openCluster(hit.cluster);
+      return;
+    }
+    this.zone.run(() => {
+      if (hit.pin) this.pinPicked.emit(hit.pin);
+      else if (hit.room) this.roomPicked.emit(hit.room);
+      else if (hit.building) this.buildingPicked.emit(hit.building);
+      else if (!hit.inside) this.groundPicked.emit();
+    });
+  };
+
+  private readonly onLeave = (): void => {
+    this.pointing.set(false);
+    if (this.hoverPin) {
+      const before = this.nodes.get(this.hoverPin);
+      this.hoverPin = null;
+      if (before) this.sizeHead(before);
+      this.zone.run(() => this.pinHovered.emit(null));
+    }
+  };
+
+  private readonly onContext = (event: Event): void => event.preventDefault();
+}

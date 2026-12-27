@@ -33,6 +33,8 @@ export default withNativeFederation({
     'rxjs/webSocket',
     // Bundled with the editor and loaded when someone opens a PDF.
     'pdfjs-dist',
+    // The 3D floor map: bundled with Twinscape and loaded the first time someone switches to 3D.
+    (pkg) => pkg === 'three' || pkg.startsWith('three/'),
     // Add further packages you don't need at runtime
   ],
 

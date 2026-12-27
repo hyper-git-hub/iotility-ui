@@ -27,6 +27,8 @@ export default withNativeFederation({
   },
 
   skip: [
+    // Twinscape's 3D floor map bundles three.js itself; nothing else uses it.
+    (pkg) => pkg === 'three' || pkg.startsWith('three/'),
     'rxjs/ajax',
     'rxjs/fetch',
     'rxjs/testing',
