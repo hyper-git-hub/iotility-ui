@@ -17,6 +17,7 @@ interface SortState {
 
 const KIND_COLOR: Readonly<Record<AlertKind, string>> = {
   geofence: '#ef4444',
+  proximity: '#f43f5e',
   wander: '#e11d48',
   missing: '#f97316',
   battery: '#eab308',

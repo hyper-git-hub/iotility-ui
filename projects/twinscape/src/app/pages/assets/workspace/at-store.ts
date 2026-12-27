@@ -27,6 +27,7 @@ import {
   WorkOrderKind,
   Zone,
 } from './at.model';
+import { sharedZoneAlerts } from './at-proximity';
 import { ACTIVE_KINDS, FACILITIES, FLOORS, ZONES, readerIn, readerSpot, seed } from './at.seed';
 import { CATEGORIES, DAY, TECH } from './at.format';
 import { zoneOffset } from '../../buildings/workspace/sb.seed';
@@ -400,6 +401,9 @@ export class AssetStore {
         out.push({ id: `geofence:${rule.id}:${asset.id}`, kind: 'geofence', severity: asset.critical ? 'critical' : 'high', title: `${asset.name} ${rule.rule === 'keep-in' ? 'left its zone' : 'entered a restricted zone'}`, detail: `${rule.name} · now in ${zoneName(asset.zoneId)}`, createdAt: arrived, assetId: asset.id, zoneId: asset.zoneId, ruleId: rule.id });
       }
     }
+
+    // A moving forklift sharing a work zone with people on foot (zone-level, as BLE locates).
+    out.push(...sharedZoneAlerts(scope.activeAssets, scope.people, zones, (vehicle) => lastMove.get(vehicle.id) ?? 0));
 
     for (const person of scope.people) {
       if (person.role === 'patient' && person.allowedZoneIds && !person.allowedZoneIds.includes(person.zoneId)) {

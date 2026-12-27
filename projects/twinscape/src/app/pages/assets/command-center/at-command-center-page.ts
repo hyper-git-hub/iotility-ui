@@ -23,7 +23,7 @@ type Layer = 'assets' | 'vehicles' | 'people' | 'readers' | 'safety';
 
 /** The attention rail's groups, most urgent first; each alert lands in the first group that lists its kind. */
 const GROUPS: readonly { readonly id: string; readonly label: string; readonly kinds: readonly AlertKind[] }[] = [
-  { id: 'safety', label: 'Safety', kinds: ['geofence', 'wander'] },
+  { id: 'safety', label: 'Safety', kinds: ['geofence', 'proximity', 'wander'] },
   { id: 'missing', label: 'Not seen', kinds: ['missing', 'reader'] },
   { id: 'wms', label: 'WMS location', kinds: ['wms'] },
   { id: 'care', label: 'Battery and service', kinds: ['battery', 'overdue', 'service', 'warranty'] },
@@ -117,7 +117,7 @@ export class AtCommandCenterPage {
     const located = assets.filter((asset) => this.store.connectivity(asset) === 'online').length;
     const uncertain = assets.filter((asset) => this.store.connectivity(asset) === 'uncertain').length;
     const summary = this.store.summary();
-    const breaches = this.store.openAlerts().filter((alert) => alert.kind === 'geofence' || alert.kind === 'wander');
+    const breaches = this.store.openAlerts().filter((alert) => alert.kind === 'geofence' || alert.kind === 'proximity' || alert.kind === 'wander');
     const people = breaches.filter((alert) => alert.personId).length;
     const since = this.store.now() - DAY;
     const moved = new Set(this.store.movements().filter((move) => move.at > since).map((move) => move.assetId));

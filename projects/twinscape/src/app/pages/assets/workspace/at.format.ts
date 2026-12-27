@@ -90,6 +90,7 @@ export const TECH: Readonly<Record<TrackingTech, { label: string; accuracy: stri
 
 export const ALERT_KIND: Readonly<Record<AlertKind, { label: string; icon: IconName }>> = {
   geofence: { label: 'Zone breach', icon: 'shield' },
+  proximity: { label: 'Forklift near people', icon: 'forklift' },
   wander: { label: 'Patient left safe zone', icon: 'user' },
   missing: { label: 'Offline asset', icon: 'search' },
   battery: { label: 'Low battery', icon: 'power' },

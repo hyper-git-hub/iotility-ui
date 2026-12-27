@@ -257,6 +257,7 @@ export interface SafetyNotify {
 
 export type AlertKind =
   | 'geofence'
+  | 'proximity'
   | 'wander'
   | 'missing'
   | 'battery'
