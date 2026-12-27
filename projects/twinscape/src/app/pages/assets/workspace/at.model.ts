@@ -286,6 +286,15 @@ export interface AtAlert {
   readonly status: AlertStatus;
   readonly handledBy?: string;
   readonly note?: string;
+  /** Who is dealing with it; kept for this occurrence only, like a decision. */
+  readonly assignee?: string;
+}
+
+/** An alert handed to someone to deal with. */
+export interface AlertAssignment {
+  readonly to: string;
+  readonly by: string;
+  readonly at: number;
 }
 
 export interface AlertDecision {

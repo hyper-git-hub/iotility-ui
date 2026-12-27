@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { FloorMapMode } from '../../../shared/ui/floor-map/floor-map';
 import {
+  AlertAssignment,
   AlertDecision,
   Asset,
   AssetPower,
@@ -212,6 +213,7 @@ export class AssetStore {
   private readonly disposalsState = signal(this.logs.disposals.overlay(this.data.disposals));
   private readonly safetyState = signal(this.logs.safety.overlay(this.data.safetyZones));
   private readonly decisions = signal<ReadonlyMap<string, AlertDecision>>(new Map(loadValue<[string, AlertDecision][]>('at-alert-decisions', [], Array.isArray)));
+  private readonly assignments = signal<ReadonlyMap<string, AlertAssignment>>(new Map(loadValue<[string, AlertAssignment][]>('at-alert-assignments', [], Array.isArray)));
   private readonly floorByFacility = signal<Readonly<Record<string, string>>>({});
 
   readonly thresholds = signal<Thresholds>(loadValue('at-thresholds', { uncertainAfterMin: 15, missingAfterMin: 120, batteryLowPct: 20, serviceDueDays: 14, warrantyDays: 30 }, isThresholds));
@@ -285,6 +287,7 @@ export class AssetStore {
     this.logs.disposals.watch(this.disposalsState);
     this.logs.safety.watch(this.safetyState);
     saveValue('at-alert-decisions', this.decisions, (map) => [...map]);
+    saveValue('at-alert-assignments', this.assignments, (map) => [...map]);
     saveValue('at-thresholds', this.thresholds);
     const clock = setInterval(() => this.tick(), TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(clock));
@@ -430,8 +433,9 @@ export class AssetStore {
   readonly alerts = computed<AtAlert[]>(() => this.decided(this.raised()));
 
   /** Raised alerts with the operators' decisions on them, open first, most severe first. */
-  private decided(raised: readonly Omit<AtAlert, 'status' | 'handledBy' | 'note'>[]): AtAlert[] {
+  private decided(raised: readonly Omit<AtAlert, 'status' | 'handledBy' | 'note' | 'assignee'>[]): AtAlert[] {
     const decisions = this.decisions();
+    const assignments = this.assignments();
     const now = this.now();
     const order = { critical: 0, high: 1, medium: 2, low: 3 };
     return raised
@@ -439,7 +443,9 @@ export class AssetStore {
         const decision = decisions.get(alert.id);
         // A decision only covers the occurrence it was made on; a later one opens again.
         const current = decision && decision.at >= alert.createdAt && !(decision.until && decision.until < now) ? decision : undefined;
-        return { ...alert, status: current?.status ?? 'open', handledBy: current?.by, note: current?.note } satisfies AtAlert;
+        const assigned = assignments.get(alert.id);
+        const assignee = assigned && assigned.at >= alert.createdAt ? assigned.to : undefined;
+        return { ...alert, status: current?.status ?? 'open', handledBy: current?.by, note: current?.note, assignee } satisfies AtAlert;
       })
       .sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || order[a.severity] - order[b.severity] || b.createdAt - a.createdAt);
   }
@@ -684,6 +690,23 @@ export class AssetStore {
   acknowledge(id: string, note?: string, snoozeMinutes?: number): void {
     this.decide(id, { status: 'acknowledged', by: this.userName(), at: Date.now(), note, until: snoozeMinutes ? Date.now() + snoozeMinutes * MIN : undefined });
   }
+
+  /** Hand an alert to someone (or take it back with null); it applies to this occurrence. */
+  assign(id: string, to: string | null): void {
+    this.assignments.update((map) => {
+      const next = new Map(map);
+      if (to) next.set(id, { to, by: this.userName(), at: Date.now() });
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  /** Who alerts can be handed to: the facility's staff, and the person using the app. */
+  readonly assignees = computed(() => {
+    const staff = this.people().filter((person) => person.role === 'staff');
+    const me = this.userName();
+    return [{ id: me, label: me, description: 'You' }, ...staff.filter((person) => person.name !== me).map((person) => ({ id: person.name, label: person.name, description: person.detail }))];
+  });
 
   resolve(id: string, note?: string): void {
     this.decide(id, { status: 'resolved', by: this.userName(), at: Date.now(), note });

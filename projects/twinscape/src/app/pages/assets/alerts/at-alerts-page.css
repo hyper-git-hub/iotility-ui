@@ -34,3 +34,5 @@
   .alert { grid-template-columns: auto minmax(0, 1fr) 5rem 6rem 8.5rem; }
   .sev, .time { display: block; }
 }
+/* Who owns the alert, under its detail. */
+.assignee { @apply mt-0.5 inline-flex items-center gap-1 font-medium text-brand-700 dark:text-brand-300; }

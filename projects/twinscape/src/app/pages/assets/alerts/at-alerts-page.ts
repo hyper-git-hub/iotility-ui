@@ -100,7 +100,7 @@ export class AtAlertsPage {
       if (this.status() !== 'all' && alert.status !== this.status()) return false;
       if (this.severity() !== 'all' && alert.severity !== this.severity()) return false;
       if (this.kind() !== 'all' && alert.kind !== this.kind()) return false;
-      return !search || `${alert.title} ${alert.detail} ${this.store.zoneName(alert.zoneId)} ${alert.handledBy ?? ''}`.toLowerCase().includes(search);
+      return !search || `${alert.title} ${alert.detail} ${this.store.zoneName(alert.zoneId)} ${alert.handledBy ?? ''} ${alert.assignee ?? ''}`.toLowerCase().includes(search);
     });
   });
 

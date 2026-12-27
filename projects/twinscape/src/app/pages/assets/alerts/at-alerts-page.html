@@ -32,6 +32,9 @@
             <span class="main">
               <strong>{{ alert.title }}</strong>
               <small>{{ kindMeta[alert.kind].label }} · {{ alert.detail }}</small>
+              @if (alert.assignee) {
+                <small class="assignee"><ts-icon name="user" />{{ alert.assignee }}</small>
+              }
             </span>
             <span class="sev">{{ severityMeta[alert.severity] }}</span>
             <span class="time">{{ ago(alert.createdAt, store.now()) }}</span>
