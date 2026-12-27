@@ -1,5 +1,5 @@
 <div class="user-menu">
-<button class="theme" type="button" (click)="toggleTheme()" [tooltip]="isDark ? 'Switch to light theme' : 'Switch to dark theme'" [attr.aria-label]="isDark ? 'Switch to light theme' : 'Switch to dark theme'">
+<button class="theme" type="button" (click)="toggleTheme($event)" [tooltip]="isDark ? 'Switch to light theme' : 'Switch to dark theme'" [attr.aria-label]="isDark ? 'Switch to light theme' : 'Switch to dark theme'">
   @if (isDark) {
     <img src="assets/fleetpoint/icons/sun-brand.svg" alt="" aria-hidden="true"/>
     <span class="theme-label">Light</span>

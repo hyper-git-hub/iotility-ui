@@ -1,16 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown, StatCard } from '@iotility/shared-ui';
+import { DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown, StatCard, Toaster, collapseLeave } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { ListFoot } from '../../../shared/ui/list-foot/list-foot';
+import { SwipeAction, SwipeSide, TsSwipeRow } from '../../../shared/ui/swipe/ts-swipe-row';
+import { TsCheck } from '../../../shared/ui/check/ts-check';
+import { TsDepthCarousel } from '../../../shared/ui/depth-carousel/ts-depth-carousel';
 import { AtPageHeader } from '../workspace/at-page-header';
 import { AssetStore } from '../workspace/at-store';
 import { AssetLinks } from '../workspace/at-links';
 import { AssetDrawer } from '../workspace/asset-drawer';
-import { AlertKind, AlertSeverity } from '../workspace/at.model';
+import { AlertKind, AlertSeverity, AtAlert } from '../workspace/at.model';
 import { ALERT_KIND, SEVERITY, ago } from '../workspace/at.format';
 import { AtAlertDrawer } from './at-alert-drawer';
+import { handledAlerts } from '../workspace/at-handled';
 
 const PAGE = 30;
 
@@ -21,7 +25,7 @@ const PAGE = 30;
  */
 @Component({
   selector: 'app-at-alerts-page',
-  imports: [FilterBar, StatCard, TsIcon, ListFoot, AtPageHeader, AssetDrawer, AtAlertDrawer],
+  imports: [FilterBar, StatCard, TsIcon, ListFoot, TsSwipeRow, TsCheck, TsDepthCarousel, AtPageHeader, AssetDrawer, AtAlertDrawer],
   templateUrl: './at-alerts-page.html',
   styleUrls: ['../workspace/at-shared.css', './at-alerts-page.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +47,14 @@ export class AtAlertsPage {
   protected readonly selectedId = signal<string | null>(null);
   protected readonly assetId = signal<string | null>(null);
   protected readonly limit = signal(PAGE);
+  private readonly toast = inject(Toaster);
+
+  /** Touch: swipe right to acknowledge, left to resolve (the drawer stays the full path). */
+  protected readonly ackAction: SwipeAction = { label: 'Acknowledge', icon: 'eye', tone: 'var(--color-info)' };
+  protected readonly resolveAction: SwipeAction = { label: 'Resolve', icon: 'check', tone: 'var(--color-success)', check: true };
+
+  /** Alerts whose status just changed: their rows fold away; rows hidden by a filter just go. */
+  private readonly handled = handledAlerts();
 
   constructor() {
     effect(() => {
@@ -142,5 +154,20 @@ export class AtAlertsPage {
       replaceUrl: true,
       queryParams: { status: value(this.status(), 'open'), severity: value(this.severity(), 'all'), kind: value(this.kind(), 'all'), alert: this.selectedId() },
     });
+  }
+
+  protected swipe(alert: AtAlert, side: SwipeSide): void {
+    if (side === 'start') {
+      this.store.acknowledge(alert.id);
+      this.toast.info('Acknowledged', alert.title);
+    } else {
+      this.store.resolve(alert.id);
+      this.toast.success('Resolved', alert.title);
+    }
+  }
+
+  protected leave(event: AnimationCallbackEvent, id: string): void {
+    if (this.handled.has(id)) collapseLeave(event);
+    else event.animationComplete();
   }
 }

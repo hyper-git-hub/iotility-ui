@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Drawer, Modal, Segmented, Switch, Toaster } from '@iotility/shared-ui';
+import { Decode, Drawer, Modal, Segmented, Switch, Toaster, collapseLeave } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
+import { StackPerson, TsAvatarStack } from '../../../shared/ui/avatar-stack/ts-avatar-stack';
 import { AtPageHeader } from '../workspace/at-page-header';
 import { BadgeEditor } from './badge-editor';
 import { AssetStore } from '../workspace/at-store';
@@ -20,7 +21,7 @@ type RoleFilter = 'all' | 'patient' | 'staff';
  */
 @Component({
   selector: 'app-at-people-page',
-  imports: [Drawer, Modal, Segmented, Switch, TsIcon, AtPageHeader, BadgeEditor],
+  imports: [Decode, Drawer, Modal, Segmented, Switch, TsIcon, TsAvatarStack, AtPageHeader, BadgeEditor],
   templateUrl: './at-people-page.html',
   styleUrls: ['../workspace/at-shared.css', '../workspace/asset-drawer.css', '../workspace/asset-dialog.css', './at-people-page.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -99,6 +100,22 @@ export class AtPeoplePage {
     return person.battery !== null && person.battery <= this.store.thresholds().batteryLowPct;
   }
 
+  /** Staff on shift as faces beside the count; anonymous until names are shown. */
+  protected readonly staffStack = computed<StackPerson[]>(() =>
+    this.store
+      .people()
+      .filter((person) => person.role === 'staff')
+      .map((person) => ({ id: person.id, label: this.privacy.personLabel(person), anonymous: !this.privacy.showNames() })),
+  );
+
+  /** The person whose badge was just returned: their row folds away. */
+  private returnedId: string | null = null;
+
+  protected leaveRow(event: AnimationCallbackEvent, id: string): void {
+    if (id === this.returnedId) collapseLeave(event);
+    else event.animationComplete();
+  }
+
   /** The person as the privacy setting allows: their name, or role and badge. */
   protected label(person: Person): string {
     return this.privacy.personLabel(person);
@@ -129,6 +146,7 @@ export class AtPeoplePage {
   protected returnBadge(): void {
     const person = this.returning();
     if (!person) return;
+    this.returnedId = person.id;
     this.store.removeBadge(person.id);
     this.returning.set(null);
     this.open(null);

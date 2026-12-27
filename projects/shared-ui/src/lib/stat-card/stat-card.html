@@ -22,8 +22,13 @@
           radius="0.3rem"
         />
       } @else {
-        <!-- Counts from the previous value to the new one; flags data-trend so the card flashes the change. -->
-        <strong class="stat-card-value" [uiCountUp]="value()"></strong>
+        @if (odometer()) {
+          <!-- Rolls each digit to the new value; flags data-trend so the card flashes the change. -->
+          <strong class="stat-card-value"><ui-odometer [value]="value()" /></strong>
+        } @else {
+          <!-- Counts from the previous value to the new one; flags data-trend so the card flashes the change. -->
+          <strong class="stat-card-value" [uiCountUp]="value()"></strong>
+        }
       }
       @if (suffix()) {
         <small>{{ suffix() }}</small>

@@ -46,6 +46,7 @@
 
   /* Alert list on an overview card: severity rail, title and place, status chip. Both verticals use it. */
   .ts-alert-list { @apply flex flex-1 flex-col gap-1 px-2 pb-3; }
+  .ts-alert-list ts-swipe-row { @apply rounded-xl; }
   .ts-alert-row {
     @apply relative flex w-full items-center gap-3 rounded-xl py-2.5 pl-4 pr-3 text-left;
     transition: background-color 150ms ease;
@@ -166,4 +167,38 @@ shared-date-time-picker.invalid .picker-trigger { border-color: var(--color-dang
   app-twinscape-layout :is(.ui-btn, .ui-icon-btn, .ui-seg button, .ts-map-zoom-btn) { min-height: 44px; }
   app-twinscape-layout :is(.ui-icon-btn, .ts-map-zoom-btn) { min-width: 44px; }
   app-twinscape-layout .ts-map-zoom-level { min-height: 36px; }
+}
+
+/*
+ * Depth carousel (tsDepthCarousel): on phones a row of cards (headline figures) becomes one
+ * swipeable strip instead of a tall grid, so the page's real content starts higher. The card in the
+ * middle sits forward; its neighbours turn away and dim with their distance (--depth, set on
+ * scroll). !important: it overrides each page's own grid for this one breakpoint.
+ */
+@media (max-width: 639px) {
+  app-twinscape-layout .ts-depth-carousel {
+    display: flex !important;
+    gap: 0.75rem !important;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    perspective: 1000px;
+    margin-inline: calc(-1 * var(--page-pad-x, 1rem));
+    padding: 0.25rem 12%;
+  }
+  app-twinscape-layout .ts-depth-carousel::-webkit-scrollbar { display: none; }
+  app-twinscape-layout .ts-depth-carousel > * {
+    flex: 0 0 76% !important;
+    grid-column: auto !important;
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+    transform: rotateY(calc(var(--depth, 0) * -24deg)) scale(calc(1 - var(--depth-abs, 0) * 0.1));
+    opacity: calc(1 - var(--depth-abs, 0) * 0.45);
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+}
+@media (max-width: 639px) and (prefers-reduced-motion: reduce) {
+  app-twinscape-layout .ts-depth-carousel > * { transform: none; }
 }

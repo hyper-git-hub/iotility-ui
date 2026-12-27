@@ -16,7 +16,30 @@
 .preview-tools { @apply border-b border-line p-4 dark:border-dark-line; }
 .preview-meta { @apply mt-2 text-[11px] text-muted; font-variant-numeric: tabular-nums; }
 
-th[draggable='true'] { @apply cursor-grab; }
-th.dragging { @apply opacity-50; }
+/* Drag lift: a header rises as it's pressed, leaves a dashed slot while dragged, a bar marks where it
+   will land, and it flashes once it has. */
+th[draggable='true'] {
+  @apply cursor-grab;
+  transition: translate 200ms var(--ease-out), box-shadow 200ms var(--ease-out), background-color 150ms ease;
+}
+th[draggable='true']:active {
+  @apply cursor-grabbing bg-white dark:bg-dark-surface;
+  translate: 0 -2px;
+  box-shadow: 0 10px 20px -12px rgb(76 29 149 / 0.45);
+}
+th.dragging {
+  @apply opacity-40;
+  outline: 1.5px dashed var(--color-brand-400);
+  outline-offset: -5px;
+}
+th.drop-before { box-shadow: inset 3px 0 0 var(--color-brand-500); }
+th.landed { animation: column-land 800ms var(--ease-out); }
+@keyframes column-land {
+  from { background-color: color-mix(in srgb, var(--color-brand-500) 16%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  th[draggable='true']:active { translate: none; }
+  th.landed { animation: none; }
+}
 .sort-btn { @apply inline-flex items-center gap-1 uppercase tracking-[inherit]; font: inherit; }
 .sort-mark { @apply text-[9px] opacity-60; }

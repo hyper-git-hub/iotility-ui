@@ -12,6 +12,7 @@ import {
   StatCard,
 } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
+import { TsDepthCarousel } from '../../../shared/ui/depth-carousel/ts-depth-carousel';
 import { AssetLinks, AssetPage } from '../workspace/at-links';
 import { AssetStore } from '../workspace/at-store';
 import { AlertKind } from '../workspace/at.model';
@@ -32,7 +33,7 @@ const percent = (part: number, whole: number) => (whole ? Math.round((part / who
  */
 @Component({
   selector: 'at-analytics-overview',
-  imports: [RouterLink, StatCard, TsIcon, Segmented, ChartCard, BarChart, DonutChart],
+  imports: [RouterLink, StatCard, TsIcon, TsDepthCarousel, Segmented, ChartCard, BarChart, DonutChart],
   templateUrl: './at-analytics-overview.html',
   styleUrl: './at-analytics-overview.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

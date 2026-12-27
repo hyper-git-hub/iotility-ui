@@ -3,7 +3,7 @@
     <div drawer-header class="dr-head">
       <span class="asset-icon" [class.critical]="a.critical"><ts-icon [name]="meta()!.icon" /></span>
       <div class="min-w-0">
-        <p class="ui-eyebrow">{{ meta()!.label }} · <span class="font-mono">{{ a.tagId }}</span></p>
+        <p class="ui-eyebrow">{{ meta()!.label }} · <span class="font-mono" [uiDecode]="a.tagId" [decodeOnInit]="true"></span></p>
         <h2 class="dr-title">{{ a.name }}</h2>
       </div>
     </div>

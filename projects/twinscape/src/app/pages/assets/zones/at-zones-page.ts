@@ -1,12 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Modal, Segmented, SegmentOption, Switch, Toaster } from '@iotility/shared-ui';
+import { AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Modal, Segmented, SegmentOption, Switch, Toaster, collapseLeave } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
+import { TsCheck } from '../../../shared/ui/check/ts-check';
+import { StackPerson, TsAvatarStack } from '../../../shared/ui/avatar-stack/ts-avatar-stack';
 import { AtPageHeader } from '../workspace/at-page-header';
 import { AssetDrawer } from '../workspace/asset-drawer';
 import { AssetStore } from '../workspace/at-store';
 import { AssetLinks } from '../workspace/at-links';
 import { Asset, SafetyZone } from '../workspace/at.model';
-import { categoryMeta, grouped, notifyLabel } from '../workspace/at.format';
+import { NOTIFY_CHANNEL, categoryMeta, grouped } from '../workspace/at.format';
 import { FLAG, FlagType, complianceFlags } from '../workspace/at-insights';
 import { SafetyZoneEditor } from './safety-zone-editor';
 
@@ -19,7 +21,7 @@ type FlagFilter = 'all' | FlagType;
  */
 @Component({
   selector: 'app-at-zones-page',
-  imports: [Modal, Segmented, Switch, TsIcon, AtPageHeader, AssetDrawer, SafetyZoneEditor],
+  imports: [Modal, Segmented, Switch, TsIcon, TsCheck, TsAvatarStack, AtPageHeader, AssetDrawer, SafetyZoneEditor],
   templateUrl: './at-zones-page.html',
   styleUrls: ['../workspace/at-shared.css', '../workspace/asset-dialog.css', './at-zones-page.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,7 +31,6 @@ export class AtZonesPage {
   protected readonly links = inject(AssetLinks);
   private readonly toast = inject(Toaster);
   protected readonly grouped = grouped;
-  protected readonly notified = notifyLabel;
 
   /** undefined: editor closed; null: new rule. */
   protected readonly editing = signal<SafetyZone | null | undefined>(undefined);
@@ -103,6 +104,23 @@ export class AtZonesPage {
     return rule.zoneIds.map((id) => this.store.zoneName(id)).join(', ');
   }
 
+  /** Who a rule tells, as faces (roles, so initials: "SS" for Shift supervisor). */
+  protected recipients(rule: SafetyZone): StackPerson[] {
+    return (rule.notify?.recipients ?? []).map((name) => ({ id: name, label: name }));
+  }
+
+  protected channels(rule: SafetyZone): string {
+    return (rule.notify?.channels ?? []).map((channel) => NOTIFY_CHANNEL[channel]).join(', ');
+  }
+
+  /** The rule being deleted: its row folds away; other rows that leave (a facility switch) just go. */
+  private removedId: string | null = null;
+
+  protected leaveRule(event: AnimationCallbackEvent, id: string): void {
+    if (id === this.removedId) collapseLeave(event);
+    else event.animationComplete();
+  }
+
   protected scope(rule: SafetyZone): string {
     if (rule.appliesTo === 'people') return 'People';
     if (!rule.categories.length) return 'All assets';
@@ -118,6 +136,7 @@ export class AtZonesPage {
   protected remove(): void {
     const rule = this.removing();
     if (!rule) return;
+    this.removedId = rule.id;
     this.store.removeSafetyZone(rule.id);
     this.toast.info('Rule deleted', rule.name);
     this.removing.set(null);

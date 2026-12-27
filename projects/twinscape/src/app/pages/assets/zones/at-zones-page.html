@@ -18,8 +18,18 @@
         <tbody>
           @for (rule of store.safetyZones(); track rule.id) {
             @let live = breaches().get(rule.id) ?? 0;
-            <tr [class.opacity-60]="!rule.active">
-              <td class="font-medium text-ink dark:text-white">{{ rule.name }}<small class="block text-[11px] font-normal text-muted">{{ rule.notify ? 'Notifies ' + notified(rule.notify) : 'Alerts page only' }}</small></td>
+            <tr [class.opacity-60]="!rule.active" (animate.leave)="leaveRule($event, rule.id)">
+              <td class="font-medium text-ink dark:text-white">
+                {{ rule.name }}
+                @if (rule.notify?.recipients?.length) {
+                  <span class="sz-notify">
+                    <ts-avatar-stack [people]="recipients(rule)" [max]="4" [label]="'Notified for ' + rule.name" />
+                    <small>{{ channels(rule) }}</small>
+                  </span>
+                } @else {
+                  <small class="block text-[11px] font-normal text-muted">Alerts page only</small>
+                }
+              </td>
               <td><span class="ui-chip" [attr.data-tone]="rule.rule === 'keep-in' ? 'info' : 'warning'">{{ rule.rule === 'keep-in' ? 'Keep in' : 'Keep out' }}</span></td>
               <td class="muted max-w-[16rem]">{{ zoneNames(rule) }}</td>
               <td class="muted max-w-[14rem]">{{ scope(rule) }}</td>
@@ -76,7 +86,7 @@
               <td class="muted">{{ flag.detail }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="5"><div class="ui-empty"><ts-icon name="shield" /><strong>Everything in place</strong><p>No asset is breaking a rule{{ show() === 'violation' ? '' : ' or out of step with the WMS' }}.</p></div></td></tr>
+            <tr><td colspan="5"><div class="ui-empty"><ts-check /><strong>Everything in place</strong><p>No asset is breaking a rule{{ show() === 'violation' ? '' : ' or out of step with the WMS' }}.</p></div></td></tr>
           }
         </tbody>
       </table>

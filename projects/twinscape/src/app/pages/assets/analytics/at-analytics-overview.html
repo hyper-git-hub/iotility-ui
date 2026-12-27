@@ -9,7 +9,7 @@
       (valueChange)="scope.set($event)"
     />
   </div>
-  <section class="dash-kpis ui-stagger" aria-label="Headline figures">
+  <section class="dash-kpis ui-stagger" tsDepthCarousel aria-label="Headline figures">
     <ui-stat-card style="--i: 0" label="Assets tracked" [value]="kpis().total" [sub]="kpis().critical" tone="brand" [link]="cardLink('registry')">
       <ts-icon stat-card-icon name="cube" />
     </ui-stat-card>

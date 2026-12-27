@@ -13,7 +13,13 @@
     @if (hospital()) {
       <div><span class="ui-eyebrow">Patients tagged</span><strong>{{ grouped(figures().patients) }}</strong></div>
     }
-    <div><span class="ui-eyebrow">Staff on shift</span><strong>{{ grouped(figures().staff) }}</strong></div>
+    <div>
+      <span class="ui-eyebrow">Staff on shift</span>
+      <span class="people-count">
+        <strong>{{ grouped(figures().staff) }}</strong>
+        <ts-avatar-stack [people]="staffStack()" [max]="6" label="Staff on shift" (picked)="open($event.id)" />
+      </span>
+    </div>
     <div><span class="ui-eyebrow">In restricted areas</span><strong [class.text-danger]="figures().restricted">{{ grouped(figures().restricted) }}</strong></div>
     @if (hospital()) {
       <div><span class="ui-eyebrow">Outside safe area</span><strong [class.text-danger]="figures().outside">{{ grouped(figures().outside) }}</strong></div>
@@ -28,11 +34,11 @@
         <thead><tr><th>Name</th><th>Role</th><th>Now in</th><th>{{ hospital() ? 'Allowed / usual zones' : 'Usual zones' }}</th><th>Last read</th><th class="text-right">Tag</th></tr></thead>
         <tbody>
           @for (person of rows(); track person.id) {
-            <tr [class.selected]="openId() === person.id">
+            <tr [class.selected]="openId() === person.id" (animate.leave)="leaveRow($event, person.id)">
               <td>
                 <button type="button" class="row-btn asset-cell" (click)="open(person.id)">
                   <span class="asset-icon" [class.critical]="hasAlert(person)"><ts-icon name="user" /></span>
-                  <span class="min-w-0"><span class="asset-name block">{{ label(person) }}</span>@if (privacy.showNames()) {<span class="asset-sub block font-mono">{{ person.tagId }}</span>}</span>
+                  <span class="min-w-0"><span class="asset-name block" [uiDecode]="label(person)"></span>@if (privacy.showNames()) {<span class="asset-sub block font-mono">{{ person.tagId }}</span>}</span>
                 </button>
               </td>
               <td class="nowrap"><span class="ui-chip" [attr.data-tone]="person.role === 'patient' ? 'brand' : 'info'">{{ person.role === 'patient' ? 'Patient' : 'Staff' }}</span><small class="block text-[11px] text-muted">{{ person.detail }}</small></td>
@@ -60,7 +66,7 @@
       <span class="asset-icon" [class.critical]="!!personAlert()"><ts-icon name="user" /></span>
       <div class="min-w-0">
         <p class="ui-eyebrow">{{ p.role === 'patient' ? 'Patient' : 'Staff' }} · <span class="font-mono">{{ p.tagId }}</span></p>
-        <h2 class="dr-title">{{ privacy.showNames() ? p.name : 'Name hidden' }}</h2>
+        <h2 class="dr-title" [uiDecode]="privacy.showNames() ? p.name : 'Name hidden'"></h2>
       </div>
     </div>
   }

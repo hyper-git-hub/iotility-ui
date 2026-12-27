@@ -50,6 +50,10 @@ export class AtAnalyticsReports {
   /** Column keys in the order the user dragged them into; empty means the report's own order. */
   private readonly order = signal<readonly string[]>([]);
   protected readonly dragging = signal<string | null>(null);
+  /** The column the dragged one will land before; and the one that just landed (it flashes). */
+  protected readonly dropTarget = signal<string | null>(null);
+  protected readonly landed = signal<string | null>(null);
+  private landTimer?: ReturnType<typeof setTimeout>;
 
   protected readonly columns = computed<readonly ReportColumn[]>(() => {
     const columns = this.table()?.columns ?? [];
@@ -121,25 +125,44 @@ export class AtAnalyticsReports {
     return sort?.key !== key ? 'none' : sort.dir === 1 ? 'ascending' : 'descending';
   }
 
+  /** Drag lift: the column header rises off the table as a floating chip that follows the pointer. */
   protected dragStart(event: DragEvent, key: string): void {
     this.dragging.set(key);
-    event.dataTransfer?.setData('text/plain', key);
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    const transfer = event.dataTransfer;
+    if (!transfer) return;
+    transfer.setData('text/plain', key);
+    transfer.effectAllowed = 'move';
+    const label = this.columns().find((column) => column.key === key)?.label ?? key;
+    const ghost = liftedChip(label);
+    document.body.append(ghost);
+    transfer.setDragImage(ghost, 28, 26);
+    // The browser has its snapshot once dragstart returns.
+    setTimeout(() => ghost.remove());
   }
 
-  protected dragOver(event: DragEvent): void {
-    if (this.dragging()) event.preventDefault();
+  protected dragOver(event: DragEvent, key: string): void {
+    if (!this.dragging()) return;
+    event.preventDefault();
+    if (this.dropTarget() !== key) this.dropTarget.set(key);
   }
 
   protected drop(event: DragEvent, target: string): void {
     event.preventDefault();
     const moving = this.dragging();
-    this.dragging.set(null);
+    this.dragEnd();
     if (!moving || moving === target) return;
     const keys = this.columns().map((column) => column.key);
     keys.splice(keys.indexOf(moving), 1);
     keys.splice(keys.indexOf(target), 0, moving);
     this.order.set(keys);
+    clearTimeout(this.landTimer);
+    this.landed.set(moving);
+    this.landTimer = setTimeout(() => this.landed.set(null), 800);
+  }
+
+  protected dragEnd(): void {
+    this.dragging.set(null);
+    this.dropTarget.set(null);
   }
 
   protected download(): void {
@@ -191,4 +214,26 @@ export class AtAnalyticsReports {
   private fileName(report: ReportDef): string {
     return `${this.store.facility().id}-${report.id}-${new Date(this.store.now()).toISOString().slice(0, 10)}.csv`;
   }
+}
+
+/**
+ * The image dragged under the pointer: the column's name on a raised card, tilted a touch, with a
+ * soft shadow. Built off-screen with inline styles (it lives in <body>, outside this component's
+ * styles), padded so the shadow is inside the snapshot.
+ */
+function liftedChip(label: string): HTMLElement {
+  const dark = document.documentElement.classList.contains('dark');
+  const frame = document.createElement('div');
+  frame.style.cssText = 'position:fixed;top:-200px;left:-200px;padding:14px 18px 22px;pointer-events:none;';
+  const chip = document.createElement('div');
+  chip.textContent = label;
+  chip.style.cssText = [
+    'display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:10px',
+    'font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:0.06em;text-transform:uppercase',
+    `color:${dark ? '#fff' : '#1f2a3d'};background:${dark ? '#211b2c' : '#fff'}`,
+    'border:1.5px solid #8b5cf6;transform:rotate(-2deg) scale(1.04)',
+    'box-shadow:0 12px 24px -10px rgba(76,29,149,.45),0 4px 8px -4px rgba(15,23,42,.2)',
+  ].join(';');
+  frame.append(chip);
+  return frame;
 }

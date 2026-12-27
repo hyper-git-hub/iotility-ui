@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Drawer, Segmented, Toaster } from '@iotility/shared-ui';
+import { Decode, Drawer, Segmented, Toaster } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { Asset } from './at.model';
 import { AssetStore } from './at-store';
@@ -19,7 +19,7 @@ type Tab = 'movement' | 'maintenance' | 'audit';
  */
 @Component({
   selector: 'at-asset-drawer',
-  imports: [RouterLink, Drawer, Segmented, TsIcon, AssetDialog, AssetEditor],
+  imports: [RouterLink, Decode, Drawer, Segmented, TsIcon, AssetDialog, AssetEditor],
   templateUrl: './asset-drawer.html',
   styleUrl: './asset-drawer.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

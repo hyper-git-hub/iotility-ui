@@ -21,7 +21,7 @@
     </p>
     <at-replay />
   } @else {
-  <section class="cc-kpis ui-stagger" aria-label="Headline figures">
+  <section class="cc-kpis ui-stagger" tsDepthCarousel aria-label="Headline figures">
     <ui-stat-card style="--i: 0" label="Located now" [value]="kpis().located" suffix="%" [sub]="kpis().locatedNote" tone="success" [live]="true" [link]="kpis().locatedLink ? links.to('registry') : null" [query]="kpis().locatedLink">
       <ts-icon stat-card-icon name="target" />
     </ui-stat-card>
@@ -128,17 +128,9 @@
               </ul>
             </section>
             @if (detail.people.length) {
-              <section>
-                <h3 class="ui-eyebrow">People</h3>
-                <ul class="cc-zone-list">
-                  @for (person of detail.people; track person.id) {
-                    <li>
-                      <button type="button" class="row-btn min-w-0 flex-1" (click)="links.go('people', { person: person.id })">
-                        <strong class="asset-name block">{{ personLabel(person) }}</strong><small class="asset-sub block">{{ person.detail }}</small>
-                      </button>
-                    </li>
-                  }
-                </ul>
+              <section class="cc-people">
+                <h3 class="ui-eyebrow">People here · {{ detail.people.length }}</h3>
+                <ts-avatar-stack [people]="peopleStack(detail.people)" [max]="6" [label]="'People in ' + detail.zone.name" (picked)="openPerson($event)" />
               </section>
             }
             <section>
@@ -174,14 +166,16 @@
             <h3 class="ui-eyebrow cc-group-title">{{ group.label }}</h3>
             <ul class="ts-alert-list">
               @for (alert of group.alerts; track alert.id) {
-                <li>
-                  <button type="button" class="ts-alert-row ts-sev" [attr.data-severity]="alert.severity" (click)="openAlert(alert)">
-                    <span class="min-w-0 flex-1">
-                      <strong>{{ alert.title }}</strong>
-                      <small>{{ alert.detail }} · {{ ago(alert.createdAt, store.now()) }}</small>
-                    </span>
-                    <span class="ui-chip" [attr.data-tone]="chipTone[alert.severity]">{{ severity[alert.severity] }}</span>
-                  </button>
+                <li (animate.leave)="leave($event, alert.id)">
+                  <ts-swipe-row [start]="alert.status === 'open' ? ackAction : null" [end]="resolveAction" (swiped)="swipe(alert, $event)">
+                    <button type="button" class="ts-alert-row ts-sev" [attr.data-severity]="alert.severity" (click)="openAlert(alert)">
+                      <span class="min-w-0 flex-1">
+                        <strong>{{ alert.title }}</strong>
+                        <small>{{ alert.detail }} · {{ ago(alert.createdAt, store.now()) }}</small>
+                      </span>
+                      <span class="ui-chip" [attr.data-tone]="chipTone[alert.severity]">{{ severity[alert.severity] }}</span>
+                    </button>
+                  </ts-swipe-row>
                 </li>
               }
             </ul>
@@ -191,7 +185,7 @@
           </section>
         } @empty {
           <div class="ui-empty">
-            <ts-icon name="check" />
+            <ts-check />
             <strong>All clear</strong>
             <p>Nothing needs you on this floor right now.</p>
           </div>

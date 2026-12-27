@@ -1,9 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Segmented, SegmentOption, StatCard, Switch } from '@iotility/shared-ui';
+import { Segmented, SegmentOption, StatCard, Switch, Toaster, collapseLeave } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { IconName } from '../../../shared/ui/icons';
+import { SwipeAction, SwipeSide, TsSwipeRow } from '../../../shared/ui/swipe/ts-swipe-row';
+import { TsCheck } from '../../../shared/ui/check/ts-check';
+import { StackPerson, TsAvatarStack } from '../../../shared/ui/avatar-stack/ts-avatar-stack';
+import { TsDepthCarousel } from '../../../shared/ui/depth-carousel/ts-depth-carousel';
 import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
 import { TsFloorLegend } from '../../../shared/ui/floor-map/floor-legend';
 import { floorMapLegend } from '../../../shared/ui/floor-map/floor-map.legend';
@@ -13,6 +17,7 @@ import { AssetStore } from '../workspace/at-store';
 import { AssetLinks } from '../workspace/at-links';
 import { AtFocus } from '../workspace/at-focus';
 import { AtPrivacy } from '../workspace/at-privacy';
+import { handledAlerts } from '../workspace/at-handled';
 import { AssetDrawer } from '../workspace/asset-drawer';
 import { AtReplay } from '../playback/at-replay';
 import { atFloorDevices, atFloorPlan, atZoneOverlays } from '../workspace/at-floor-map';
@@ -41,7 +46,7 @@ const CHIP_TONE: Record<AtAlert['severity'], string> = { critical: 'critical', h
  */
 @Component({
   selector: 'at-command-center-page',
-  imports: [RouterLink, Segmented, StatCard, Switch, TsIcon, TsFloorMap, TsFloorLegend, AtPageHeader, AssetDrawer, AtReplay],
+  imports: [RouterLink, Segmented, StatCard, Switch, TsIcon, TsSwipeRow, TsCheck, TsAvatarStack, TsDepthCarousel, TsFloorMap, TsFloorLegend, AtPageHeader, AssetDrawer, AtReplay],
   templateUrl: './at-command-center-page.html',
   styleUrls: ['../workspace/at-shared.css', './at-command-center-page.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -227,6 +232,37 @@ export class AtCommandCenterPage {
 
   protected iconFor(asset: Asset): IconName {
     return categoryMeta(this.store.kind(), asset.category).icon;
+  }
+
+  /** People in the selected zone as avatars: anonymous (role glyph) until names are shown. */
+  protected peopleStack(people: readonly { readonly id: string; readonly name: string; readonly role: string; readonly tagId: string }[]): StackPerson[] {
+    return people.map((person) => ({ id: person.id, label: this.privacy.personLabel(person), anonymous: !this.showNames() }));
+  }
+
+  protected openPerson(person: StackPerson): void {
+    this.links.go('people', { person: person.id });
+  }
+
+  // ── Attention rail on a tablet: swipe to acknowledge or resolve; handled rows fold away ────────
+
+  private readonly toast = inject(Toaster);
+  private readonly handled = handledAlerts();
+  protected readonly ackAction: SwipeAction = { label: 'Acknowledge', icon: 'eye', tone: 'var(--color-info)' };
+  protected readonly resolveAction: SwipeAction = { label: 'Resolve', icon: 'check', tone: 'var(--color-success)', check: true };
+
+  protected swipe(alert: AtAlert, side: SwipeSide): void {
+    if (side === 'start') {
+      this.store.acknowledge(alert.id);
+      this.toast.info('Acknowledged', alert.title);
+    } else {
+      this.store.resolve(alert.id);
+      this.toast.success('Resolved', alert.title);
+    }
+  }
+
+  protected leave(event: AnimationCallbackEvent, id: string): void {
+    if (this.handled.has(id)) collapseLeave(event);
+    else event.animationComplete();
   }
 
   protected personLabel(person: { readonly name: string; readonly role: string; readonly tagId: string }): string {

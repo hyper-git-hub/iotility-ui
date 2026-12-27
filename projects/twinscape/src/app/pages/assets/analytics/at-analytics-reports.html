@@ -41,10 +41,12 @@
                   [attr.aria-sort]="sortState(column.key)"
                   [class.text-right]="column.numeric"
                   [class.dragging]="dragging() === column.key"
+                  [class.drop-before]="dropTarget() === column.key && dragging() !== column.key"
+                  [class.landed]="landed() === column.key"
                   (dragstart)="dragStart($event, column.key)"
-                  (dragover)="dragOver($event)"
+                  (dragover)="dragOver($event, column.key)"
                   (drop)="drop($event, column.key)"
-                  (dragend)="dragging.set(null)"
+                  (dragend)="dragEnd()"
                 >
                   <button type="button" class="sort-btn" (click)="toggleSort(column.key)">
                     {{ column.label }}

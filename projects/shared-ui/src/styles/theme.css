@@ -286,6 +286,17 @@ html.theme-transition *::after {
     stroke 0.3s ease !important;
 }
 
+/* Theme wipe (switchTheme): the new theme is revealed by a growing circle, so both snapshots stay
+   put and only the clip moves. */
+html.theme-wipe::view-transition-old(root),
+html.theme-wipe::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-wipe::view-transition-new(root) {
+  z-index: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html.theme-transition *,
   html.theme-transition *::before,

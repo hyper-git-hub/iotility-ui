@@ -12,3 +12,6 @@
 @media (pointer: coarse) {
   .people-names { @apply min-h-11; }
 }
+
+/* The staff count with their faces beside it. */
+.people-count { @apply flex items-center gap-3; }
