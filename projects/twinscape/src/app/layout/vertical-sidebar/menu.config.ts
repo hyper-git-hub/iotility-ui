@@ -41,18 +41,14 @@ export interface VerticalNav {
 }
 
 /**
- * Asset Tracker modules kept out of the menu by the finalised module list (Dec 2026). Their routes and
- * pages still work and other pages may still link to them; move an item back into a section above to
- * restore it.
+ * Asset Tracker modules kept out of the menu by the revamp (Dec 2026); a full asset page will absorb
+ * them. Their routes and pages still work and other pages may still link to them; move an item back
+ * into a section below to restore it.
  */
 export const PARKED_ASSET_NAV: readonly VerticalNavItem[] = [
   { label: 'Custody', route: '/vertical/assets/{site}/custody', icon: 'user' },
-  { label: 'Zone Compliance', route: '/vertical/assets/{site}/compliance', icon: 'warning' },
-  { label: 'People & Staff', route: '/vertical/assets/{site}/people', icon: 'occupancy' },
   { label: 'Maintenance', route: '/vertical/assets/{site}/maintenance', icon: 'wrench' },
   { label: 'Disposals', route: '/vertical/assets/{site}/disposals', icon: 'trash' },
-  { label: 'Infrastructure', route: '/vertical/assets/{site}/infrastructure', icon: 'sensor' },
-  { label: 'Settings', route: '/vertical/assets/{site}/settings', icon: 'settings' },
 ];
 
 export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
@@ -124,11 +120,19 @@ export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
           { label: 'Assets', route: '/vertical/assets/{site}/registry', icon: 'cube' },
           { label: 'Alerts & Events', route: '/vertical/assets/{site}/alerts', icon: 'bell', badge: 'asset-alerts' },
           { label: 'Safety Zones', route: '/vertical/assets/{site}/zones', icon: 'shield' },
+          { label: 'People', route: '/vertical/assets/{site}/people', icon: 'occupancy' },
         ],
       },
       {
         title: 'Insights',
         items: [{ label: 'Analytics', route: '/vertical/assets/{site}/analytics', icon: 'trendUp' }],
+      },
+      {
+        title: 'Admin',
+        items: [
+          { label: 'Infrastructure', route: '/vertical/assets/{site}/infrastructure', icon: 'sensor' },
+          { label: 'Settings', route: '/vertical/assets/{site}/settings', icon: 'settings' },
+        ],
       },
     ],
   },

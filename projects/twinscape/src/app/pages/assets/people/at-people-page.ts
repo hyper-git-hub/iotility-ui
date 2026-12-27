@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Drawer, Modal, Segmented, Toaster } from '@iotility/shared-ui';
+import { Drawer, Modal, Segmented, Switch, Toaster } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { AtPageHeader } from '../workspace/at-page-header';
 import { BadgeEditor } from './badge-editor';
 import { AssetStore } from '../workspace/at-store';
 import { AssetLinks } from '../workspace/at-links';
+import { AtPrivacy } from '../workspace/at-privacy';
 import { Person, PersonVisit } from '../workspace/at.model';
 import { ago, clock, grouped, hoursLabel } from '../workspace/at.format';
 
@@ -15,10 +16,11 @@ type RoleFilter = 'all' | 'patient' | 'staff';
 /**
  * People at every facility: hospital patients on wristbands, and staff on passive RFID badges read at
  * doorway readers. Anyone with an alert shows first; a staff member's drawer has today's moves.
+ * Names and contact details stay hidden until "Show names" is on (`AtPrivacy`, shared with the map).
  */
 @Component({
   selector: 'app-at-people-page',
-  imports: [Drawer, Modal, Segmented, TsIcon, AtPageHeader, BadgeEditor],
+  imports: [Drawer, Modal, Segmented, Switch, TsIcon, AtPageHeader, BadgeEditor],
   templateUrl: './at-people-page.html',
   styleUrls: ['../workspace/at-shared.css', '../workspace/asset-drawer.css', '../workspace/asset-dialog.css', './at-people-page.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,6 +28,7 @@ type RoleFilter = 'all' | 'patient' | 'staff';
 export class AtPeoplePage {
   protected readonly store = inject(AssetStore);
   protected readonly links = inject(AssetLinks);
+  protected readonly privacy = inject(AtPrivacy);
   private readonly router = inject(Router);
   private readonly toast = inject(Toaster);
   protected readonly issuing = signal(false);
@@ -96,6 +99,11 @@ export class AtPeoplePage {
     return person.battery !== null && person.battery <= this.store.thresholds().batteryLowPct;
   }
 
+  /** The person as the privacy setting allows: their name, or role and badge. */
+  protected label(person: Person): string {
+    return this.privacy.personLabel(person);
+  }
+
   protected readerName(id: string): string {
     return this.readerNames().get(id) ?? id;
   }
@@ -114,7 +122,7 @@ export class AtPeoplePage {
 
   protected onIssued(person: Person): void {
     this.issuing.set(false);
-    this.toast.success('Badge issued', `${person.name} · ${person.tagId}`);
+    this.toast.success('Badge issued', this.privacy.showNames() ? `${person.name} · ${person.tagId}` : this.privacy.personLabel(person));
     this.open(person.id);
   }
 
@@ -124,7 +132,7 @@ export class AtPeoplePage {
     this.store.removeBadge(person.id);
     this.returning.set(null);
     this.open(null);
-    this.toast.success('Badge returned', person.name);
+    this.toast.success('Badge returned', this.privacy.personLabel(person));
   }
 
   protected open(id: string | null): void {

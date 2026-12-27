@@ -1,0 +1,4 @@
+@reference "../../../../styles.css";
+
+/* The out-of-place filter sits between the card head and its table; long labels scroll on phones. */
+.sz-filter { @apply overflow-x-auto px-5 pb-3; }

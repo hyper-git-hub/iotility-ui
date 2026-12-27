@@ -1,4 +1,4 @@
-<at-page-header title="Safety Zones" subtitle="Keep-in and keep-out rules over zones. A tag that breaks one raises an alert straight away.">
+<at-page-header title="Safety Zones" subtitle="Keep-in and keep-out rules over zones, and every asset out of place right now. A tag that breaks a rule raises an alert straight away.">
   @if (store.canManage()) {
     <button header-actions type="button" class="ui-btn ui-btn-primary" (click)="editing.set(null)"><ts-icon name="plus" />New rule</button>
   }
@@ -48,6 +48,41 @@
     </div>
   </section>
 
+  <section class="ui-card at-card mb-5" aria-labelledby="sz-flags">
+    <header class="ui-card-head">
+      <div>
+        <h2 id="sz-flags" class="ui-card-title">Out of place now</h2>
+        <p class="ui-card-sub">Assets breaking a rule above, or not where the WMS says they are. Open one to deal with it.</p>
+      </div>
+    </header>
+    <div class="sz-filter">
+      <ui-segmented label="Show" size="sm" [options]="flagOptions()" [value]="show()" (valueChange)="setShow($event)" />
+    </div>
+    <div class="at-table-wrap">
+      <table class="ts-table">
+        <thead><tr><th>Problem</th><th>Asset</th><th>Home zone</th><th>Now in</th><th>Detail</th></tr></thead>
+        <tbody>
+          @for (flag of flagRows(); track flag.type + flag.asset.id + flag.detail) {
+            <tr [class.selected]="openId() === flag.asset.id">
+              <td class="nowrap"><span class="ui-chip" [attr.data-tone]="flagMeta[flag.type].tone"><i></i>{{ flagMeta[flag.type].label }}</span></td>
+              <td>
+                <button type="button" class="row-btn asset-cell" (click)="openId.set(flag.asset.id)">
+                  <span class="asset-icon" [class.critical]="flag.asset.critical"><ts-icon [name]="iconFor(flag.asset)" /></span>
+                  <span class="min-w-0"><span class="asset-name block">{{ flag.asset.name }}</span><span class="asset-sub block">{{ flag.asset.tagId }}</span></span>
+                </button>
+              </td>
+              <td class="muted nowrap">{{ store.zoneName(flag.asset.homeZoneId) }}</td>
+              <td class="nowrap">{{ store.locationLabel(flag.asset) }}</td>
+              <td class="muted">{{ flag.detail }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5"><div class="ui-empty"><ts-icon name="shield" /><strong>Everything in place</strong><p>No asset is breaking a rule{{ show() === 'violation' ? '' : ' or out of step with the WMS' }}.</p></div></td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
   <section class="ui-card at-card">
     <header class="ui-card-head">
       <div>
@@ -57,13 +92,22 @@
     </header>
     <div class="at-table-wrap">
       <table class="ts-table">
-        <thead><tr><th>Zone</th><th>Floor</th><th class="text-right">Assets now</th><th>Readers</th><th class="text-right">Rules</th></tr></thead>
+        <thead><tr><th>Zone</th><th>Floor</th><th class="text-right">Assets now</th><th>In place</th><th>Readers</th><th class="text-right">Rules</th></tr></thead>
         <tbody>
           @for (row of zones(); track row.zone.id) {
             <tr>
               <td><button type="button" class="row-btn" (click)="links.go('', { zone: row.zone.id })"><span class="asset-name block">{{ row.zone.name }}</span><span class="asset-sub block capitalize">{{ row.zone.kind }}</span></button></td>
               <td class="muted nowrap">{{ row.floor }}</td>
               <td class="num text-right">{{ grouped(row.assets) }}</td>
+              <td class="nowrap">
+                @if (row.flagged) {
+                  <span class="ui-chip" data-tone="danger"><i></i>{{ row.flagged }} out of place</span>
+                } @else if (row.assets) {
+                  <span class="muted">All in place</span>
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
               <td class="nowrap">
                 @if (!row.readers) {
                   <span class="muted">None</span>
@@ -81,6 +125,8 @@
     </div>
   </section>
 </div>
+
+<at-asset-drawer [assetId]="openId()" (closed)="openId.set(null)" />
 
 <at-safety-zone-editor [rule]="editing()" (closed)="editing.set(undefined)" />
 

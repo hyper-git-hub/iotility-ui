@@ -1,4 +1,8 @@
-<at-page-header title="People & Staff" [subtitle]="hospital() ? 'Patient wristbands and staff RFID badges on the floor. Patients outside their safe area raise an alert at once.' : 'Staff RFID badges, read at each doorway reader as people move between zones.'">
+<at-page-header title="People" [subtitle]="hospital() ? 'Patient wristbands and staff RFID badges on the floor. Patients outside their safe area raise an alert at once.' : 'Staff RFID badges, read at each doorway reader as people move between zones.'">
+  <label header-actions class="people-names">
+    <span>Show names</span>
+    <ui-switch size="sm" label="Show people's names" [checked]="privacy.showNames()" (checkedChange)="privacy.setShowNames($event)" />
+  </label>
   @if (store.canManage()) {
     <button header-actions type="button" class="ui-btn ui-btn-primary" (click)="issuing.set(true)"><ts-icon name="plus" />Issue badge</button>
   }
@@ -28,7 +32,7 @@
               <td>
                 <button type="button" class="row-btn asset-cell" (click)="open(person.id)">
                   <span class="asset-icon" [class.critical]="hasAlert(person)"><ts-icon name="user" /></span>
-                  <span class="min-w-0"><span class="asset-name block">{{ person.name }}</span><span class="asset-sub block font-mono">{{ person.tagId }}</span></span>
+                  <span class="min-w-0"><span class="asset-name block">{{ label(person) }}</span>@if (privacy.showNames()) {<span class="asset-sub block font-mono">{{ person.tagId }}</span>}</span>
                 </button>
               </td>
               <td class="nowrap"><span class="ui-chip" [attr.data-tone]="person.role === 'patient' ? 'brand' : 'info'">{{ person.role === 'patient' ? 'Patient' : 'Staff' }}</span><small class="block text-[11px] text-muted">{{ person.detail }}</small></td>
@@ -56,7 +60,7 @@
       <span class="asset-icon" [class.critical]="!!personAlert()"><ts-icon name="user" /></span>
       <div class="min-w-0">
         <p class="ui-eyebrow">{{ p.role === 'patient' ? 'Patient' : 'Staff' }} · <span class="font-mono">{{ p.tagId }}</span></p>
-        <h2 class="dr-title">{{ p.name }}</h2>
+        <h2 class="dr-title">{{ privacy.showNames() ? p.name : 'Name hidden' }}</h2>
       </div>
     </div>
   }
@@ -72,7 +76,7 @@
         <div><dt>Now in</dt><dd>{{ store.zoneName(p.zoneId) }}<small>{{ p.readerId ? 'read by ' + readerName(p.readerId) + ' · ' : 'seen ' }}{{ ago(p.lastSeenAt, store.now()) }}</small></dd></div>
         <div><dt>{{ p.role === 'patient' ? 'Ward / condition' : 'Role' }}</dt><dd>{{ p.detail }}</dd></div>
         <div><dt>{{ p.role === 'patient' ? 'Safe area' : 'Usual zones' }}</dt><dd>{{ zonesOf(p) }}</dd></div>
-        @if (p.contact) { <div><dt>Contact</dt><dd>{{ p.contact }}</dd></div> }
+        @if (p.contact && privacy.showNames()) { <div><dt>Contact</dt><dd>{{ p.contact }}</dd></div> }
         <div><dt>Tag</dt><dd [class.text-danger]="lowBattery(p)">{{ p.battery === null ? 'Passive RFID badge' : 'UWB wristband · ' + p.battery + '%' }}</dd></div>
       </dl>
 
@@ -104,7 +108,7 @@
 <at-badge-editor [open]="issuing()" (closed)="issuing.set(false)" (issued)="onIssued($event)" />
 
 <ui-modal [open]="!!returning()" size="sm" labelledBy="badge-return" (closed)="returning.set(null)">
-  <div modal-header><h2 id="badge-return" class="ad-title">Return {{ returning()?.name }}’s badge?</h2></div>
+  <div modal-header><h2 id="badge-return" class="ad-title">Return the badge of {{ returning() ? label(returning()!) : '' }}?</h2></div>
   <p class="ad-text">They stop being tracked and today's movement is cleared. The tag can then be issued again.</p>
   <div modal-footer class="ad-foot">
     <button type="button" class="ui-btn ui-btn-secondary" (click)="returning.set(null)">Cancel</button>

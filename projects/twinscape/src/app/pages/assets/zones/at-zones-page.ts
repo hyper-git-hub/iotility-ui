@@ -1,22 +1,27 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Modal, Switch, Toaster } from '@iotility/shared-ui';
+import { Modal, Segmented, SegmentOption, Switch, Toaster } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { AtPageHeader } from '../workspace/at-page-header';
+import { AssetDrawer } from '../workspace/asset-drawer';
 import { AssetStore } from '../workspace/at-store';
 import { AssetLinks } from '../workspace/at-links';
-import { SafetyZone } from '../workspace/at.model';
-import { grouped, notifyLabel } from '../workspace/at.format';
+import { Asset, SafetyZone } from '../workspace/at.model';
+import { categoryMeta, grouped, notifyLabel } from '../workspace/at.format';
+import { FLAG, FlagType, complianceFlags } from '../workspace/at-insights';
 import { SafetyZoneEditor } from './safety-zone-editor';
 
+type FlagFilter = 'all' | FlagType;
+
 /**
- * Safety zones: the keep-in and keep-out rules over the facility's zones, with how many tags break
- * each one right now, and every physical zone with its reader coverage and occupancy.
+ * Safety zones: the keep-in and keep-out rules over the facility's zones, every asset out of place
+ * right now (breaking a rule, or not where the WMS says), and each zone with its reader coverage.
+ * Zone Compliance lives here: the rules and what breaks them belong on one page.
  */
 @Component({
   selector: 'app-at-zones-page',
-  imports: [Modal, Switch, TsIcon, AtPageHeader, SafetyZoneEditor],
+  imports: [Modal, Segmented, Switch, TsIcon, AtPageHeader, AssetDrawer, SafetyZoneEditor],
   templateUrl: './at-zones-page.html',
-  styleUrls: ['../workspace/at-shared.css', '../workspace/asset-dialog.css'],
+  styleUrls: ['../workspace/at-shared.css', '../workspace/asset-dialog.css', './at-zones-page.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AtZonesPage {
@@ -29,6 +34,43 @@ export class AtZonesPage {
   /** undefined: editor closed; null: new rule. */
   protected readonly editing = signal<SafetyZone | null | undefined>(undefined);
   protected readonly removing = signal<SafetyZone | null>(null);
+
+  protected readonly flagMeta = FLAG;
+  /** The asset whose drawer is open, from the out-of-place list. */
+  protected readonly openId = signal<string | null>(null);
+
+  // ── Out of place now (was Zone Compliance) ───────────────────────────────────────────────────
+
+  protected readonly flags = computed(() => complianceFlags(this.store));
+  protected readonly show = signal<FlagFilter>('all');
+  protected readonly flagRows = computed(() => (this.show() === 'all' ? this.flags() : this.flags().filter((flag) => flag.type === this.show())));
+  protected readonly flagOptions = computed<SegmentOption[]>(() => {
+    const flags = this.flags();
+    const count = (type: FlagType) => flags.filter((flag) => flag.type === type).length;
+    return [
+      { id: 'all', label: `All (${flags.length})` },
+      { id: 'violation', label: `Breaking a rule (${count('violation')})` },
+      { id: 'wms', label: `Not where the WMS says (${count('wms')})` },
+    ];
+  });
+  /** Out-of-place assets per zone they are in now. */
+  private readonly flaggedByZone = computed(() => {
+    const counts = new Map<string, Set<string>>();
+    for (const flag of this.flags()) {
+      const ids = counts.get(flag.asset.zoneId) ?? new Set<string>();
+      ids.add(flag.asset.id);
+      counts.set(flag.asset.zoneId, ids);
+    }
+    return counts;
+  });
+
+  protected setShow(value: string): void {
+    this.show.set(value === 'violation' || value === 'wms' ? value : 'all');
+  }
+
+  protected iconFor(asset: Asset) {
+    return categoryMeta(this.store.kind(), asset.category).icon;
+  }
 
   /** Open breaches per rule, read from the alert ids the rule engine gives them. */
   protected readonly breaches = computed(() => {
@@ -52,6 +94,7 @@ export class AtZonesPage {
         readers: readers.length,
         offline: readers.filter((reader) => !reader.online).length,
         rules: this.store.safetyZones().filter((rule) => rule.zoneIds.includes(zone.id)).length,
+        flagged: this.flaggedByZone().get(zone.id)?.size ?? 0,
       };
     });
   });
