@@ -3,12 +3,14 @@ import { NgTemplateOutlet } from '@angular/common';
 import { TsIcon } from '../icon';
 import { Switch } from '@iotility/shared-ui';
 import { TsFloorDeviceIcon } from './floor-device-icon';
+import { TsFloorPin } from './floor-pin';
+import { FLOOR_DEVICE_STATES, deviceState, newlyAlarmed, worstState } from './floor-map.status';
 import { FLOOR_DEVICE_TYPES, floorDeviceType, isFloorLight } from './floor-map.devices';
-import { CHIP, FLOOR_MARGIN, SceneRoom, buildFloorScene } from './floor-map.layout';
-import { FloorMapData, FloorMapDevice, FloorMapOverlay, FloorMapSite, FloorMapSiteBuilding, FloorPoint, FloorRect } from './floor-map.model';
+import { CHIP, FLOOR_MARGIN, SceneRoom, buildFloorScene, placeDevices } from './floor-map.layout';
+import { FloorDeviceState, FloorMapData, FloorMapDevice, FloorMapFocus, FloorMapOverlay, FloorMapPalette, FloorMapSite, FloorMapSiteBuilding, FloorPoint, FloorRect } from './floor-map.model';
 import { IDENTITY, Placement, fitInto, outlineCentre, outlinePath, outlinePoints, place } from './floor-map.site';
 import { Projection, TILTED, mullions, planTransform, pointsAttr, prismFaces, project, projectedBounds } from './floor-map.projection';
-import { MAX_ZOOM, MIN_ZOOM, Point, ViewBox, blendView, clampView, clusterPoints, focusView, splitView, zoomView } from './floor-map.viewport';
+import { MAX_ZOOM, MIN_ZOOM, Point, ViewBox, blendView, clampView, clusterPoints, focusPointView, focusView, splitView, zoomView } from './floor-map.viewport';
 import { areaLabel, niceMetres, roomUse } from './floor-map.rooms';
 
 /** Zoom step for the buttons; the wheel zooms smoothly by how far it turns. */
@@ -30,6 +32,11 @@ const SPLIT_GAP = 1.15;
 const READING_ROOM = 2.4;
 /** Longest a pin's enter or leave animation may run, staggered delay included, before it is ended. */
 const PIN_ANIMATION_LIMIT_MS = 900;
+/** Two ripples of the alert ring, then it is removed (a little spare for a busy frame). */
+const ALARM_RING_MS = 3600;
+/** Three focus pulses; the found device keeps its halo and lit room a while longer. */
+const FOCUS_RING_MS = 3500;
+const FOCUS_HOLD_MS = 8000;
 /** A cluster of mixed device types. */
 const MIXED_PIN = '#7c3aed';
 const ALARM_PIN = '#ef4444';
@@ -69,12 +76,14 @@ let nextMapId = 0;
  */
 @Component({
   selector: 'ts-floor-map',
-  imports: [NgTemplateOutlet, TsFloorDeviceIcon, TsIcon, Switch],
+  imports: [NgTemplateOutlet, TsFloorDeviceIcon, TsFloorPin, TsIcon, Switch],
   templateUrl: './floor-map.html',
   styleUrl: './floor-map.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.fullscreen]': 'fullscreen()',
+    '[class.glide]': 'glide()',
+    '[attr.data-palette]': 'palette()',
     '(document:fullscreenchange)': 'syncFullscreen()',
     '(document:keydown.escape)': 'closeDevice()',
     '(document:pointerdown)': 'dismiss($event)',
@@ -82,6 +91,11 @@ let nextMapId = 0;
 })
 export class TsFloorMap {
   readonly data = input.required<FloorMapData>();
+  /**
+   * Live devices, when they change more often than the plan (tracked tags): the plan in `data` is then
+   * laid out once and only the pins move. Null uses `data.devices`.
+   */
+  readonly devices = input<readonly FloorMapDevice[] | null>(null);
   /** Live readings to tint each room with, by room id. */
   readonly overlays = input<Readonly<Record<string, FloorMapOverlay>>>({});
   readonly selectedRoomId = input<string | null>(null);
@@ -103,6 +117,17 @@ export class TsFloorMap {
   readonly siteCleared = output<void>();
   /** Plan from above, or tilted with height: walls stand up and buildings rise floor by floor. */
   readonly mode = model<FloorMapMode>('2d');
+  /** A pin whose device moved slides to its new spot instead of jumping (live tracking). */
+  readonly glide = input(false);
+  /**
+   * 'type' colours each pin by its device type (the default). 'status' keeps normal pins calm and
+   * marks only exceptions (idle, position uncertain, not seen, alert), each with its own shape.
+   */
+  readonly palette = input<FloorMapPalette>('type');
+  /** Fly to a device or room and pulse it. Waits until the target is drawn; a new `seq` asks again. */
+  readonly focus = input<FloorMapFocus | null>(null);
+  /** Accuracy halos (devices with `accuracy`): only on the device in hand, or round every lone pin. */
+  readonly halos = input<'focus' | 'all'>('focus');
   /** Storeys of the floor's own building, ground first, when there is no site to give them. */
 
   /** Ids inside the SVG must be unique per map on the page. */
@@ -120,7 +145,13 @@ export class TsFloorMap {
   protected readonly hoverRoom = signal<SceneRoom | null>(null);
   protected readonly roomUse = roomUse;
 
-  protected readonly scene = computed(() => buildFloorScene(this.data()));
+  /** Every device on the floor, from `devices` or else the plan. */
+  private readonly deviceList = computed(() => this.devices() ?? this.data().devices ?? []);
+  /** Devices the layout places itself (no position): the only ones whose change reshapes a room. */
+  private readonly looseDevices = computed(() => this.deviceList().filter((device) => !device.position), { equal: sameLayout });
+  protected readonly scene = computed(() => buildFloorScene({ ...this.data(), devices: this.looseDevices() }));
+  /** Each device's spot on the floor; positioned devices move without the scene being rebuilt. */
+  private readonly places = computed(() => placeDevices(this.scene(), this.deviceList()));
   private readonly floorId = computed(() => this.data().id);
   protected readonly keys = computed(() => [`${this.floorId()}:${this.mode()}`]);
   protected readonly projection = computed<Projection | null>(() => (this.mode() === '3d' ? TILTED : null));
@@ -323,7 +354,7 @@ export class TsFloorMap {
   /** One filter per device type on this floor, in registry order. */
   protected readonly filters = computed(() => {
     const counts = new Map<string, number>();
-    for (const device of [...(this.data().devices ?? []), ...(this.site()?.devices ?? [])]) counts.set(device.type, (counts.get(device.type) ?? 0) + 1);
+    for (const device of [...this.deviceList(), ...(this.site()?.devices ?? [])]) counts.set(device.type, (counts.get(device.type) ?? 0) + 1);
     const order = Object.keys(FLOOR_DEVICE_TYPES);
     const rank = (type: string) => (order.includes(type) ? order.indexOf(type) : order.length);
     return [...counts].map(([type, count]) => ({ type, count, label: floorDeviceType(type).label })).sort((a, b) => rank(a.type) - rank(b.type));
@@ -332,8 +363,8 @@ export class TsFloorMap {
   /** The floor's devices, placed in their rooms. */
   private readonly indoorDevices = computed(() => {
     const hidden = this.hidden();
-    const places = this.scene().devices;
-    return (this.showFloor() ? (this.data().devices ?? []) : []).flatMap((device) => {
+    const places = this.places();
+    return (this.showFloor() ? this.deviceList() : []).flatMap((device) => {
       const spot = places.get(device.id);
       // `place` is in floor units (glows are drawn with the floor); `at` is on the sheet.
       if (!spot || hidden.has(device.type)) return [];
@@ -349,23 +380,29 @@ export class TsFloorMap {
       device.position && !hidden.has(device.type) ? [{ device, at: device.position, screen: this.toScreen(device.position), outdoor: true }] : [],
     );
   });
-  protected readonly devices = computed(() => [...this.indoorDevices(), ...this.outdoorDevices()]);
+  protected readonly placed = computed(() => [...this.indoorDevices(), ...this.outdoorDevices()]);
   /** Map-style markers: pins that would overlap on screen merge into one count, at any zoom, indoors or out. */
   protected readonly clusters = computed(() => {
     const pin = CHIP * this.pinScale();
-    const points = this.devices().map((entry) => ({ item: entry, x: entry.screen.x, y: entry.screen.y }));
+    const points = this.placed().map((entry) => ({ item: entry, x: entry.screen.x, y: entry.screen.y }));
     const clusters = clusterPoints(points, pin * CLUSTER_OVERLAP, (entry) => entry.device.id);
     this.rememberCounts(clusters);
     const crowded = (cluster: { x: number; y: number }) =>
       clusters.some((other) => other !== cluster && Math.abs(other.x - cluster.x) < pin * READING_ROOM && Math.abs(other.y - cluster.y) < pin * 1.6);
-    return clusters.map((cluster) => ({
-      ...cluster,
-      alarm: cluster.items.some(({ device }) => device.alarm),
-      offline: cluster.items.some(({ device }) => !device.online),
-      color: this.clusterColor(cluster.items.map(({ device }) => device)),
-      reading: this.zoom() >= 1.5 && !crowded(cluster),
-      label: `${cluster.items.length} devices: ${cluster.items.map(({ device }) => device.name).join(', ')}`,
-    }));
+    const status = this.palette() === 'status';
+    return clusters.map((cluster) => {
+      const state = worstState(cluster.items.map(({ device }) => deviceState(device)));
+      const worst = status && state !== 'normal' ? `, ${FLOOR_DEVICE_STATES[state].label.toLowerCase()}` : '';
+      return {
+        ...cluster,
+        state,
+        alarm: cluster.items.some(({ device }) => device.alarm),
+        offline: cluster.items.some(({ device }) => !device.online),
+        color: this.clusterColor(cluster.items.map(({ device }) => device)),
+        reading: this.zoom() >= 1.5 && !crowded(cluster),
+        label: `${cluster.items.length} devices${worst}: ${cluster.items.map(({ device }) => device.name).join(', ')}`,
+      };
+    });
   });
 
   /** Where each clustered device's count stood on the last draw, and the counts the latest split came from. */
@@ -389,21 +426,33 @@ export class TsFloorMap {
   /** A pin that left a count glides out of it; any other pin pops in as before. */
   protected pinEnter(event: AnimationCallbackEvent, deviceId: string): void {
     const from = this.splitFrom.get(deviceId);
-    const at = this.devices().find((entry) => entry.device.id === deviceId)?.screen;
+    const at = this.placed().find((entry) => entry.device.id === deviceId)?.screen;
     if (from && at) this.glidePin(event, from, at, 'device-split');
     else this.animatePin(event, 'device-in');
   }
 
   protected countLeave(event: AnimationCallbackEvent): void {
+    freeze(event.target);
     this.animatePin(event, 'device-out');
   }
 
   /** A pin joining a count glides into it; any other pin shrinks away as before. */
   protected pinLeave(event: AnimationCallbackEvent, deviceId: string): void {
     const into = this.clusters().find((cluster) => cluster.items.length > 1 && cluster.items.some(({ device }) => device.id === deviceId));
-    const at = this.devices().find((entry) => entry.device.id === deviceId)?.screen;
+    // Where the pin is on screen right now: mid-glide it hasn't reached its new spot yet.
+    const at = freeze(event.target) ?? this.placed().find((entry) => entry.device.id === deviceId)?.screen;
     if (into && at) this.glidePin(event, into, at, 'device-merge');
     else this.animatePin(event, 'device-out');
+  }
+
+  /**
+   * What a pin's element is tracked by. Gliding, a count keeps its element while devices join or
+   * leave it (keyed by its first device), so it slides to its new centre instead of popping out and in.
+   */
+  protected pinKey(cluster: { readonly id: string; readonly items: readonly { readonly device: FloorMapDevice }[] }): string {
+    if (!this.glide()) return cluster.id;
+    if (cluster.items.length === 1) return `d:${cluster.items[0].device.id}`;
+    return `c:${cluster.items.reduce((first, { device }) => (device.id < first ? device.id : first), cluster.items[0].device.id)}`;
   }
 
   /** The loop's element only places the pin (an SVG transform a CSS animation would override), so the pin inside it animates. */
@@ -453,7 +502,7 @@ export class TsFloorMap {
 
   /** Where a device's card sits on screen, or null when the device is out of view. */
   private deviceCard(id: string | null) {
-    const entry = id ? this.devices().find(({ device }) => device.id === id) : undefined;
+    const entry = id ? this.placed().find(({ device }) => device.id === id) : undefined;
     if (!entry) return null;
     const view = this.view();
     const left = ((entry.screen.x - view.x) / view.w) * 100;
@@ -514,7 +563,8 @@ export class TsFloorMap {
     inject(DestroyRef).onDestroy(() => {
       resize.disconnect();
       host.removeEventListener('click', swallow, true);
-      cancelAnimationFrame(this.glide);
+      cancelAnimationFrame(this.viewGlide);
+      clearTimeout(this.focusTimer);
     });
     effect(() => {
       this.floorId();
@@ -523,6 +573,31 @@ export class TsFloorMap {
         this.hoverRoom.set(null);
         // On a site plan the view stays where it is: changing floor keeps you on the building.
         if (!this.site()) this.zoomed.set(null);
+      });
+    });
+    // A focus request is applied once its target is drawn (a floor change or late data may come first);
+    // until then it waits. After that only a new `seq` brings it back, so ticks don't re-run it.
+    effect(() => {
+      const request = this.focus();
+      if (!request || request.seq === this.focusHandled) return;
+      if (untracked(() => this.applyFocus(request))) this.focusHandled = request.seq;
+      else {
+        // Not drawn yet: wait for the devices or the floor to change and try again.
+        this.placed();
+        this.scene();
+      }
+    });
+    // A device that newly goes into alarm ripples twice (status palette). The first look at a floor is
+    // the baseline: nothing ripples on page load or when the floor changes.
+    let alarmBase: { readonly floor: string; readonly ids: ReadonlySet<string> } | null = null;
+    effect(() => {
+      const ids = this.alarmed();
+      const floor = `${this.floorId()}:${this.palette()}`;
+      untracked(() => {
+        const before = alarmBase?.floor === floor ? alarmBase.ids : null;
+        alarmBase = { floor, ids };
+        if (this.palette() !== 'status') return;
+        for (const id of newlyAlarmed(before, ids)) this.addRing(id, 'alarm', ALARM_RING_MS);
       });
     });
     // A new site, or the site shown whole, opens on its whole plan; another building on it is flown to.
@@ -616,9 +691,114 @@ export class TsFloorMap {
   }
 
   protected deviceLabel(device: FloorMapDevice): string {
-    return [device.name, device.online ? null : 'offline', device.alarm ? 'alarm' : null, device.on === undefined ? null : device.on ? 'on' : 'off', device.reading]
+    const state = device.state === 'idle' || device.state === 'stale' ? FLOOR_DEVICE_STATES[device.state].label.toLowerCase() : null;
+    return [device.name, device.online ? null : 'offline', device.alarm ? 'alarm' : null, state, device.on === undefined ? null : device.on ? 'on' : 'off', device.seen, device.reading]
       .filter(Boolean)
       .join(', ');
+  }
+
+  /** A pin's state, for the template. */
+  protected readonly stateOf = deviceState;
+
+  /** The state chip in a device's pop-up: by state in the status palette, else alarm, online or offline. */
+  protected stateChip(device: FloorMapDevice): { readonly tone: string; readonly label: string } {
+    if (this.palette() !== 'status') return { tone: device.alarm || !device.online ? 'danger' : 'success', label: device.alarm ? 'Alarm' : device.online ? 'Online' : 'Offline' };
+    const state = deviceState(device);
+    const tone: Record<FloorDeviceState, string> = { normal: 'success', idle: 'warning', stale: 'warning', offline: 'neutral', alarm: 'danger' };
+    return { tone: tone[state], label: state === 'normal' ? 'Located' : FLOOR_DEVICE_STATES[state].label };
+  }
+
+  // ── Attention rings ────────────────────────────────────────────────────────────────────────────
+
+  /** Devices in alarm now, by id; a ring ripples twice round each one that newly joins. */
+  private readonly alarmed = computed(() => new Set(this.deviceList().filter((device) => deviceState(device) === 'alarm').map((device) => device.id)), {
+    equal: (a, b) => a.size === b.size && [...a].every((id) => b.has(id)),
+  });
+  /** Rings in flight: a fresh key per onset, so each plays its animation from the start. */
+  protected readonly rings = signal<readonly { readonly key: string; readonly id: string; readonly kind: 'alarm' | 'focus' }[]>([]);
+  private ringSeq = 0;
+  /** Where each ring stands: on its device's pin, or on the count the device is in. */
+  protected readonly ringMarks = computed(() => {
+    const rings = this.rings();
+    if (!rings.length) return [];
+    const at = new Map<string, Point>();
+    for (const cluster of this.clusters()) for (const { device } of cluster.items) at.set(device.id, { x: cluster.x, y: cluster.y });
+    return rings.flatMap((ring) => {
+      const point = at.get(ring.id);
+      return point ? [{ ...ring, ...point }] : [];
+    });
+  });
+
+  // ── Focus, halos ───────────────────────────────────────────────────────────────────────────────
+
+  /** The last device flown to: it keeps its halo and its room lit for a while. */
+  protected readonly focusedId = signal<string | null>(null);
+  /** A room flown to flashes its outline three times. */
+  protected readonly flashRoomId = signal<string | null>(null);
+  private focusHandled = -1;
+  private focusTimer?: ReturnType<typeof setTimeout>;
+
+  /** A device's tracking halo: round the device in hand (hovered, open or found), or every lone pin. */
+  protected readonly haloMarks = computed(() => {
+    const inHand = new Set([this.hoverDeviceId(), this.openDeviceId(), this.focusedId()].filter((id): id is string => !!id));
+    const lone = this.halos() === 'all' ? new Set(this.clusters().filter((cluster) => cluster.items.length === 1).map((cluster) => cluster.items[0].device.id)) : null;
+    const scale = this.scene().scale;
+    return this.indoorDevices().flatMap(({ device, place }) =>
+      device.accuracy && device.live !== false && (inHand.has(device.id) || lone?.has(device.id)) ? [{ id: device.id, x: place.x, y: place.y, r: device.accuracy * scale }] : [],
+    );
+  });
+  /** Tracking is room-level: the room of the device in hand is lit, "somewhere in here". */
+  protected readonly locatedRoomId = computed(() => {
+    const id = this.openDeviceId() ?? this.focusedId() ?? this.hoverDeviceId();
+    const device = id ? this.deviceList().find((item) => item.id === id) : undefined;
+    return device?.accuracy ? device.roomId : null;
+  });
+
+  /** Flies to the requested device (fitting its room) or room, then pulses it. */
+  private applyFocus(request: FloorMapFocus): boolean {
+    if (request.kind === 'device') {
+      const device = this.deviceList().find((item) => item.id === request.id);
+      if (!device) return false;
+      if (this.hidden().has(device.type)) this.toggleType(device.type);
+      const entry = this.placed().find((item) => item.device.id === request.id);
+      if (!entry) return false;
+      const room = this.scene().rooms.find((item) => item.id === device.roomId);
+      this.closeDevice();
+      this.setView(focusPointView(this.frame(), entry.screen, room ? this.screenBox(room) : null), true);
+      this.addRing(device.id, 'focus', FOCUS_RING_MS);
+      this.focusedId.set(device.id);
+      clearTimeout(this.focusTimer);
+      this.focusTimer = setTimeout(() => this.focusedId.set(null), FOCUS_HOLD_MS);
+      return true;
+    }
+    const room = this.scene().rooms.find((item) => item.id === request.id);
+    if (!room) return false;
+    const box = this.screenBox(room);
+    this.closeDevice();
+    this.setView(focusView(this.frame(), this.frame(), [{ x: box.x, y: box.y }, { x: box.x + box.w, y: box.y + box.h }], 1, 1.4), true);
+    this.flashRoomId.set(room.id);
+    setTimeout(() => this.flashRoomId.update((id) => (id === room.id ? null : id)), FOCUS_RING_MS);
+    return true;
+  }
+
+  /** A room's bounds on screen, wherever and however the floor is drawn. */
+  private screenBox(room: SceneRoom): ViewBox {
+    const { x, y, w, h } = room.bounds;
+    const corners = [
+      { x, y },
+      { x: x + w, y },
+      { x, y: y + h },
+      { x: x + w, y: y + h },
+    ].map((corner) => this.toScreen(place(this.placement(), corner)));
+    const left = Math.min(...corners.map((corner) => corner.x));
+    const top = Math.min(...corners.map((corner) => corner.y));
+    return { x: left, y: top, w: Math.max(...corners.map((corner) => corner.x)) - left, h: Math.max(...corners.map((corner) => corner.y)) - top };
+  }
+
+  private addRing(id: string, kind: 'alarm' | 'focus', lastsMs: number): void {
+    const key = `${kind}:${id}:${this.ringSeq++}`;
+    this.rings.update((rings) => [...rings.filter((ring) => !(ring.id === id && ring.kind === kind)), { key, id, kind }]);
+    setTimeout(() => this.rings.update((rings) => rings.filter((ring) => ring.key !== key)), lastsMs);
   }
 
   protected toggleType(type: string): void {
@@ -720,7 +900,7 @@ export class TsFloorMap {
 
   protected pointerDown(event: PointerEvent): void {
     if (event.button !== 0 && event.pointerType === 'mouse') return;
-    cancelAnimationFrame(this.glide);
+    cancelAnimationFrame(this.viewGlide);
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     this.gesture = { start: this.centre(), view: this.view(), spread: this.spread(), moved: false };
   }
@@ -765,11 +945,11 @@ export class TsFloorMap {
     event.preventDefault();
   }
 
-  private glide = 0;
+  private viewGlide = 0;
 
   /** Shows `view` (null: the whole floor), gliding there when asked and motion is welcome. */
   private setView(view: ViewBox | null, glide = false): void {
-    cancelAnimationFrame(this.glide);
+    cancelAnimationFrame(this.viewGlide);
     const frame = this.frame();
     const next = view && Math.abs(view.w - frame.w) > 0.01 ? view : null;
     if (!glide || matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -782,9 +962,9 @@ export class TsFloorMap {
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / GLIDE_MS);
       this.zoomed.set(t < 1 ? blendView(from, to, 1 - (1 - t) ** 3) : next);
-      if (t < 1) this.glide = requestAnimationFrame(step);
+      if (t < 1) this.viewGlide = requestAnimationFrame(step);
     };
-    this.glide = requestAnimationFrame(step);
+    this.viewGlide = requestAnimationFrame(step);
   }
 
   private toPlan(event: MouseEvent): Point {
@@ -810,6 +990,25 @@ export class TsFloorMap {
   protected syncFullscreen(): void {
     this.fullscreen.set(document.fullscreenElement === this.host.nativeElement);
   }
+}
+
+/**
+ * Stops a pin's element where it is on screen (mid-glide included) and returns that point, so a
+ * pin leaving the map animates from where the eye sees it. Null when it isn't positioned by CSS.
+ */
+function freeze(element: Element): Point | null {
+  if (!(element instanceof SVGElement)) return null;
+  const now = getComputedStyle(element).translate;
+  const [x, y] = now && now !== 'none' ? now.split(' ').map((part) => Number.parseFloat(part)) : [];
+  if (!Number.isFinite(x)) return null;
+  element.style.transition = 'none';
+  element.style.translate = now;
+  return { x, y: Number.isFinite(y) ? y : 0 };
+}
+
+/** Same loose devices in the same rooms, in the same order: the room layouts don't change. */
+function sameLayout(a: readonly FloorMapDevice[], b: readonly FloorMapDevice[]): boolean {
+  return a.length === b.length && a.every((device, index) => device.id === b[index].id && device.roomId === b[index].roomId && device.type === b[index].type);
 }
 
 function grow(box: ViewBox, margin: number): ViewBox {

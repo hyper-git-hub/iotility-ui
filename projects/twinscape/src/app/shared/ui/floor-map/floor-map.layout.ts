@@ -77,6 +77,12 @@ export interface FloorScene {
   readonly devices: ReadonlyMap<string, SceneDevice>;
   /** Drawing units per source unit: how far the data was scaled to fit. */
   readonly scale: number;
+  /** The source point drawn at (0, 0): with `scale`, it places a positioned device without a rebuild. */
+  readonly origin: FloorPoint;
+  /** Each room's lamp glow radius, for devices placed after the scene was built. */
+  readonly glowByRoom: ReadonlyMap<string, number>;
+  /** Where devices with no room go: the corridor, or the first room. */
+  readonly commonRoomId: string | null;
 }
 
 const r1 = (value: number) => Math.round(value * 10) / 10;
@@ -459,7 +465,7 @@ function dimensionLines(points: readonly FloorPoint[]): string {
 export function buildFloorScene(data: FloorMapData): FloorScene {
   const all = [...data.rooms.map((room) => room.outline), ...(data.rooms.length && data.extent ? [data.extent] : [])].flatMap((outline) => flatten(corners(outline)));
   if (!all.length) {
-    return { width: FIT_W, height: FIT_H / 2, rooms: [], walls: '', gaps: '', glazing: '', doorLeaves: '', doorSwings: '', furniture: [], dimensions: '', devices: new Map(), scale: 1 };
+    return { width: FIT_W, height: FIT_H / 2, rooms: [], walls: '', gaps: '', glazing: '', doorLeaves: '', doorSwings: '', furniture: [], dimensions: '', devices: new Map(), scale: 1, origin: { x: 0, y: 0 }, glowByRoom: new Map(), commonRoomId: null };
   }
   const minX = Math.min(...all.map((point) => point.x));
   const minY = Math.min(...all.map((point) => point.y));
@@ -488,6 +494,7 @@ export function buildFloorScene(data: FloorMapData): FloorScene {
   }
 
   const devices = new Map<string, SceneDevice>();
+  const glowByRoom = new Map<string, number>();
   const furniture: { path: string; x: number; y: number; dashed: boolean }[] = [];
   let coded = 0;
   const rooms = data.rooms.map((room): SceneRoom => {
@@ -497,9 +504,11 @@ export function buildFloorScene(data: FloorMapData): FloorScene {
     const loose = placed.filter((device) => !device.position);
     const layout = isSquare(outline) ? layoutRoom(room, area, loose, doorSides.get(room.id), false) : layoutShaped(room, area, loose, outline, doorSides.get(room.id));
     let next = 0;
+    const glow = r1(Math.max(44, Math.min(area.w, area.h) * 0.55));
+    glowByRoom.set(room.id, glow);
     for (const device of placed) {
       const at = device.position ? fit(device.position) : layout.places[next++];
-      devices.set(device.id, { id: device.id, x: r1(at.x), y: r1(at.y), glow: r1(Math.max(44, Math.min(area.w, area.h) * 0.55)) });
+      devices.set(device.id, { id: device.id, x: r1(at.x), y: r1(at.y), glow });
     }
     if (!data.fittings) {
       for (const piece of furnish(room.kind, layout.free)) furniture.push({ path: drawFitting(piece), x: r1(piece.x), y: r1(piece.y), dashed: piece.kind === 'rug' });
@@ -547,7 +556,36 @@ export function buildFloorScene(data: FloorMapData): FloorScene {
     dimensions: dimensionLines([...outlines.values()].flatMap((outline) => flatten(outline))),
     devices,
     scale,
+    origin: { x: minX, y: minY },
+    glowByRoom,
+    commonRoomId: common,
   };
+}
+
+/**
+ * Every device's spot on a built scene. Devices the scene laid out (no position of their own) keep
+ * their slot; a positioned device is placed with the scene's scale and origin, so live tags can move
+ * every few seconds without the walls, furniture and labels being worked out again.
+ */
+export function placeDevices(scene: FloorScene, devices: readonly FloorMapDevice[]): ReadonlyMap<string, SceneDevice> {
+  const out = new Map<string, SceneDevice>();
+  if (!scene.rooms.length) return out;
+  for (const device of devices) {
+    const laid = scene.devices.get(device.id);
+    if (laid) {
+      out.set(device.id, laid);
+      continue;
+    }
+    if (!device.position) continue;
+    const home = device.roomId && scene.glowByRoom.has(device.roomId) ? device.roomId : scene.commonRoomId;
+    out.set(device.id, {
+      id: device.id,
+      x: r1((device.position.x - scene.origin.x) * scene.scale),
+      y: r1((device.position.y - scene.origin.y) * scene.scale),
+      glow: (home && scene.glowByRoom.get(home)) || 44,
+    });
+  }
+  return out;
 }
 
 /** Shoelace area of a closed ring. */

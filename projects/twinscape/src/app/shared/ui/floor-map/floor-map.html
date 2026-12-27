@@ -147,6 +147,8 @@
             data-no-press
             [attr.data-use]="roomUse(room.kind)"
             [class.selected]="selectedRoomId() === room.id"
+            [class.located]="locatedRoomId() === room.id"
+            [class.flash]="flashRoomId() === room.id"
             [attr.tabindex]="0"
             role="button"
             [attr.aria-label]="room.name + (overlays()[room.id]?.value ? ', ' + overlays()[room.id].value : '')"
@@ -174,6 +176,9 @@
         <g class="passive">
           @for (piece of scene().furniture; track $index) {
             <path class="fitting" [class.dashed]="piece.dashed" [attr.d]="piece.path" [attr.transform]="'translate(' + piece.x + ' ' + piece.y + ')'" />
+          }
+          @for (halo of haloMarks(); track halo.id) {
+            <circle class="halo" animate.enter="glow-in" animate.leave="glow-out" [style.translate]="halo.x + 'px ' + halo.y + 'px'" [attr.r]="halo.r" />
           }
           @for (item of lit(); track item.device.id) {
             <circle class="glow" animate.enter="glow-in" animate.leave="glow-out" [attr.cx]="item.place.x" [attr.cy]="item.place.y" [attr.r]="item.place.glow" fill="url(#ts-map-glow)" [style.--glow]="0.35 + (item.device.level ?? 100) / 155" />
@@ -235,16 +240,20 @@
           }
         }
 
-        @for (cluster of clusters(); track cluster.id; let index = $index) {
+        @for (ring of ringMarks(); track ring.key) {
+          <g class="pin-at" [style.translate]="ring.x + 'px ' + ring.y + 'px'" [style.scale]="pinScale()">
+            <circle class="ring" [class.focus]="ring.kind === 'focus'" [attr.r]="chip / 2 + 4" />
+          </g>
+        }
+
+        @for (cluster of clusters(); track pinKey(cluster); let index = $index) {
           @if (cluster.items.length === 1) {
             @let item = cluster.items[0];
-            <!-- Enter and leave run on the element the loop adds and removes; the pin inside it animates. -->
-            <g [attr.transform]="'translate(' + item.screen.x + ' ' + item.screen.y + ') scale(' + pinScale() + ')'" (animate.enter)="pinEnter($event, item.device.id)" (animate.leave)="pinLeave($event, item.device.id)">
+            <!-- Enter and leave run on the element the loop adds and removes (it only places the pin); the pin inside it animates. -->
+            <g class="pin-at" [style.translate]="item.screen.x + 'px ' + item.screen.y + 'px'" [style.scale]="pinScale()" (animate.enter)="pinEnter($event, item.device.id)" (animate.leave)="pinLeave($event, item.device.id)">
               <g
                 class="device"
                 [style.--i]="index"
-                [class.offline]="!item.device.online"
-                [class.idle]="item.device.on === false"
                 [class.open]="openDeviceId() === item.device.id"
                 tabindex="0"
                 role="button"
@@ -256,8 +265,13 @@
                 (pointerenter)="hoverDevice(item.device.id, $event)"
                 (pointerleave)="hoverDevice(null, $event)"
               >
-                <circle class="chip" [attr.r]="chip / 2" [style.--pin]="pinColor(item.device)" />
-                <svg class="glyph" x="-7.5" y="-7.5" width="15" height="15" [tsFloorDeviceIcon]="item.device.type" [glyph]="item.device.icon" />
+                @if (palette() === 'status') {
+                  <circle class="pin-select" [attr.r]="chip / 2 + 4" />
+                  <g tsFloorPin [state]="stateOf(item.device)" [type]="item.device.type" [icon]="item.device.icon" [ghost]="item.device.live === false" />
+                } @else {
+                  <circle class="chip" [attr.r]="chip / 2" [style.--pin]="pinColor(item.device)" />
+                  <svg class="glyph" x="-7.5" y="-7.5" width="15" height="15" [tsFloorDeviceIcon]="item.device.type" [glyph]="item.device.icon" />
+                }
                 @if (item.device.powerLabel && item.device.on !== undefined) {
                   <g class="power-tag" [class.off]="!item.device.on" [attr.transform]="'translate(0 ' + (-chip / 2 - 9) + ')'">
                     <rect x="-12" y="-6.5" width="24" height="13" rx="6.5" />
@@ -270,7 +284,7 @@
               </g>
             </g>
           } @else {
-            <g [attr.transform]="'translate(' + cluster.x + ' ' + cluster.y + ') scale(' + pinScale() + ')'" (animate.leave)="countLeave($event)">
+            <g class="pin-at" [style.translate]="cluster.x + 'px ' + cluster.y + 'px'" [style.scale]="pinScale()" (animate.leave)="countLeave($event)">
               <g
                 class="device cluster"
                 animate.enter="device-in"
@@ -283,11 +297,16 @@
                 (keydown.space)="openCluster(cluster.items, $event)"
               >
                 <title>{{ cluster.label }}</title>
-                <circle class="cluster-halo" [style.--pin]="cluster.color" [attr.r]="chip / 2 + 7" />
-                <circle class="cluster-chip" [style.--pin]="cluster.color" [attr.r]="chip / 2 + 1" />
-                <text class="cluster-count" text-anchor="middle" y="4.5">{{ cluster.items.length }}</text>
-                @if (cluster.offline && !cluster.alarm) {
-                  <circle class="state" cx="11" cy="-11" r="4.5" />
+                @if (palette() === 'status') {
+                  <circle class="pin-select" [attr.r]="chip / 2 + 9" />
+                  <g tsFloorPin [state]="cluster.state" [count]="cluster.items.length" />
+                } @else {
+                  <circle class="cluster-halo" [style.--pin]="cluster.color" [attr.r]="chip / 2 + 7" />
+                  <circle class="cluster-chip" [style.--pin]="cluster.color" [attr.r]="chip / 2 + 1" />
+                  <text class="cluster-count" text-anchor="middle" y="4.5">{{ cluster.items.length }}</text>
+                  @if (cluster.offline && !cluster.alarm) {
+                    <circle class="state" cx="11" cy="-11" r="4.5" />
+                  }
                 }
               </g>
             </g>
@@ -326,12 +345,14 @@
           </div>
         </header>
         <div class="pop-row">
-          <span class="ui-chip" [attr.data-tone]="peek.device.alarm || !peek.device.online ? 'danger' : 'success'"><i></i>{{ peek.device.alarm ? 'Alarm' : peek.device.online ? 'Online' : 'Offline' }}</span>
+          @let peekChip = stateChip(peek.device);
+          <span class="ui-chip" [attr.data-tone]="peekChip.tone"><i></i>{{ peekChip.label }}</span>
           @if (peek.device.powerLabel && peek.device.on !== undefined) {
             <span class="ui-chip" [attr.data-tone]="peek.device.on ? 'success' : 'neutral'"><i></i>Ignition {{ peek.device.on ? 'ON' : 'OFF' }}</span>
           }
         </div>
         @if (peek.device.reading) { <p class="pop-reading peek-reading">{{ peek.device.reading }}</p> }
+        @if (peek.device.seen) { <p class="pop-seen">{{ peek.device.seen }}</p> }
         <p class="peek-hint">Click for details</p>
       </div>
     }
@@ -347,7 +368,8 @@
           <button type="button" class="pop-close" aria-label="Close" (click)="closeDevice()"><ts-icon name="x" /></button>
         </header>
         <div class="pop-row">
-          <span class="ui-chip" [attr.data-tone]="open.device.alarm || !open.device.online ? 'danger' : 'success'"><i></i>{{ open.device.alarm ? 'Alarm' : open.device.online ? 'Online' : 'Offline' }}</span>
+          @let openChip = stateChip(open.device);
+          <span class="ui-chip" [attr.data-tone]="openChip.tone"><i></i>{{ openChip.label }}</span>
           @if (open.device.powerLabel && open.device.on !== undefined) {
             <span class="ui-chip" [attr.data-tone]="open.device.on ? 'success' : 'neutral'"><i></i>Ignition {{ open.device.on ? 'ON' : 'OFF' }}</span>
           }
@@ -356,6 +378,7 @@
             <ui-switch size="sm" [checked]="!!open.device.on" [disabled]="!canControl() || !open.device.online" [label]="open.device.name" (checkedChange)="deviceToggled.emit({ id: open.device.id, on: $event })" />
           }
         </div>
+        @if (open.device.seen) { <p class="pop-seen">{{ open.device.seen }}</p> }
         @if (open.device.dimmable && open.device.on) {
           <label class="pop-control">
             <span>Brightness <output>{{ open.device.level ?? 0 }}%</output></span>

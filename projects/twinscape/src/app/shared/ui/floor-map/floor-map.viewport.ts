@@ -104,7 +104,8 @@ export function clusterPoints<T>(points: readonly ClusterInput<T>[], distance: n
     }
   }
   return open.map((cluster) => ({
-    id: cluster.members.map((member) => key(member.item)).join('|'),
+    // Sorted, so the same devices make the same id whatever order they joined in.
+    id: cluster.members.map((member) => key(member.item)).sort().join('|'),
     x: cluster.x,
     y: cluster.y,
     items: cluster.members.map((member) => member.item),
@@ -134,4 +135,16 @@ export function splitView(frame: ViewBox, view: ViewBox, points: readonly Point[
   const cx = points.reduce((sum, point) => sum + point.x, 0) / points.length;
   const cy = points.reduce((sum, point) => sum + point.y, 0) / points.length;
   return clampView(frame, { x: cx - w / 2, y: cy - h / 2, w, h });
+}
+
+/**
+ * A close-up centred on one point (a found device), wide enough to show `box` round it (its room:
+ * tracking is room-level), and never closer than MAX_ZOOM nor wider than two-thirds of the frame.
+ */
+export function focusPointView(frame: ViewBox, point: Point, box: ViewBox | null): ViewBox {
+  const spanW = box ? box.w * 1.3 : frame.w / 4;
+  const spanH = box ? (box.h * 1.3 * frame.w) / frame.h : 0;
+  const w = Math.min((frame.w * 2) / 3, Math.max(frame.w / MAX_ZOOM, spanW, spanH));
+  const h = (w / frame.w) * frame.h;
+  return clampView(frame, { x: point.x - w / 2, y: point.y - h / 2, w, h });
 }

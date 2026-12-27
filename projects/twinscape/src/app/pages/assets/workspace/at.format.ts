@@ -80,11 +80,12 @@ export const CONNECTIVITY: Readonly<Record<Connectivity, { label: string; tone: 
   missing: { label: 'Offline', tone: 'danger' },
 };
 
-export const TECH: Readonly<Record<TrackingTech, { label: string; accuracy: string; live: boolean }>> = {
-  uwb: { label: 'UWB', accuracy: '10–30 cm', live: true },
-  ble: { label: 'BLE', accuracy: 'Room level', live: true },
-  rfid: { label: 'RFID', accuracy: 'Read at gates', live: false },
-  barcode: { label: 'Barcode / QR', accuracy: 'Last scan', live: false },
+/** How each tracking technology locates a tag; `radius` (metres) is drawn as its accuracy halo on the map. */
+export const TECH: Readonly<Record<TrackingTech, { label: string; accuracy: string; live: boolean; radius: number | null }>> = {
+  uwb: { label: 'UWB', accuracy: '10–30 cm', live: true, radius: 0.3 },
+  ble: { label: 'BLE', accuracy: 'Room level', live: true, radius: 4 },
+  rfid: { label: 'RFID', accuracy: 'Read at gates', live: false, radius: null },
+  barcode: { label: 'Barcode / QR', accuracy: 'Last scan', live: false, radius: null },
 };
 
 export const ALERT_KIND: Readonly<Record<AlertKind, { label: string; icon: IconName }>> = {

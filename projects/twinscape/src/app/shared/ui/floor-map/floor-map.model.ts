@@ -75,6 +75,27 @@ export interface FloorMapDevice {
   readonly action?: string;
   /** Where an outdoor device stands, e.g. "Main Gate"; shown where an indoor one shows its room. */
   readonly zone?: string;
+  /** Its state in the status palette; when left out it follows `alarm` and `online`. */
+  readonly state?: FloorDeviceState;
+  /** How precisely it is located: a radius in the plan's own units (metres for tracked tags), drawn as a halo. */
+  readonly accuracy?: number;
+  /** False for tags read only at gates or scans (RFID, barcode): drawn as a ghost at its last read. */
+  readonly live?: boolean;
+  /** When and where a tag that isn't live was last read, e.g. "Last read 3 h ago at Gate B". */
+  readonly seen?: string;
+}
+
+/** How pins are coloured: by device type (each type its own colour), or by state (calm unless something's wrong). */
+export type FloorMapPalette = 'type' | 'status';
+
+/** A pin's state in the status palette, quietest first. */
+export type FloorDeviceState = 'normal' | 'idle' | 'stale' | 'offline' | 'alarm';
+
+/** Ask the map to fly to a device or a room and pulse it; a new `seq` repeats the request for the same id. */
+export interface FloorMapFocus {
+  readonly kind: 'device' | 'room';
+  readonly id: string;
+  readonly seq: number;
 }
 
 export interface FloorMapOpening {
@@ -113,6 +134,7 @@ export type FittingKind =
 /** Sheet colour of the blueprint. */
 /** Live data drawn over a room; kept apart from the plan so a layer change never redraws walls. */
 export interface FloorMapOverlay {
+  /** Any CSS colour, `var(--token)` included. */
   readonly fill: string;
   /** 0–1. */
   readonly strength: number;

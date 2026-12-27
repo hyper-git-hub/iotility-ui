@@ -110,7 +110,16 @@
 
 /* Plan colours, zoom buttons and scale bar, shared by the floor map and the floor plan editor. */
 /* One plan colour for every map and the editor: slate paper with navy lines (6.9:1 for labels). */
-ts-floor-map, app-plan-canvas { --paper: #94a3b8; --ink: #0f172a; }
+ts-floor-map, app-plan-canvas, ts-floor-legend { --paper: #94a3b8; --ink: #0f172a; }
+/* Status-palette pins: calm white for normal, colour only for exceptions (idle, alert), muted for not seen. */
+ts-floor-map, ts-floor-legend {
+  --pin-normal: white;
+  --pin-mark: var(--ink);
+  --pin-idle: var(--color-warning);
+  --pin-alarm: var(--color-danger);
+  --pin-muted: color-mix(in srgb, var(--ink) 45%, var(--paper));
+  --pin-focus: var(--color-brand-500);
+}
 .ts-map-zoom {
   @apply absolute bottom-3 right-3 z-10 flex flex-col overflow-hidden rounded-xl border border-white/15 shadow-lg;
   background: rgb(15 12 30 / 0.78);

@@ -866,7 +866,9 @@ export class AssetStore {
           return;
         }
       }
-      if (Math.random() < 0.35) {
+      // Only UWB places a tag to the metre; a BLE tag keeps its spot until it is read in another zone,
+      // so a pin that moves on the map always means a real move.
+      if (asset.tech === 'uwb' && Math.random() < 0.35) {
         const x = Math.min(zone.x + zone.w - 3, Math.max(zone.x + 3, asset.x + (Math.random() - 0.5) * 3));
         const y = Math.min(zone.y + zone.h - 4, Math.max(zone.y + 4, asset.y + (Math.random() - 0.5) * 3));
         this.patch(asset.id, { x, y, lastSeenAt: now });
