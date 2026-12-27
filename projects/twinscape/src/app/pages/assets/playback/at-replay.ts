@@ -15,6 +15,9 @@ import { countUpTo, movesByAsset, pointInZone, zoneAt } from './playback';
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 type Span = '6' | '12' | '24';
+/** The most time one frame of the replay moves on by. */
+const LONGEST_FRAME_MS = 100;
+
 /** Replay speed: minutes of history per second of playback. */
 type Speed = '5' | '15' | '60';
 
@@ -70,6 +73,8 @@ export class AtReplay {
 
   protected readonly span = signal<Span>('24');
   protected readonly speed = signal<Speed>('15');
+  /** The faster time runs, the quicker a move plays out, so the map keeps up with the clock. */
+  protected readonly tripMs = computed(() => ({ '5': 7000, '15': 5000, '60': 3000 })[this.speed()]);
   /** '' replays every asset; an id follows one. */
   protected readonly assetId = signal('');
   protected readonly playing = signal(false);
@@ -235,7 +240,8 @@ export class AtReplay {
     this.zone.runOutsideAngular(() => {
       const step = (now: number) => {
         if (!this.playing()) return;
-        const next = this.cursor() + ((now - last) / 1000) * Number(this.speed()) * MIN;
+        // After a stall (a busy or hidden tab) the replay picks up where it was, rather than skipping an hour of moves.
+        const next = this.cursor() + (Math.min(now - last, LONGEST_FRAME_MS) / 1000) * Number(this.speed()) * MIN;
         last = now;
         if (next >= this.end()) {
           this.cursorState.set(this.end());

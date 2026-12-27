@@ -6,6 +6,9 @@ import { Floor3dKit } from './floor-3d.models';
 /** Radius of each model's footprint in metres: its selection ring, and the room it keeps from shelves. */
 export const MODEL_REACH: Readonly<Record<FloorMapModel, number>> = { forklift: 1.45, container: 1.8, pallet: 0.95, worker: 0.62 };
 
+/** Metres a second the walk clip covers at its own pace: played faster or slower, feet don't slide. */
+const WALK_PACE = 1.37;
+
 /** One tracked thing standing on the floor this frame, in sheet units. */
 export interface FleetBody {
   readonly id: string;
@@ -20,6 +23,8 @@ export interface FleetBody {
   readonly tint: THREE.Color;
   /** 0 standing, 1 walking (people only). */
   readonly stride: number;
+  /** Metres a second over the floor, for the pace of the steps. */
+  readonly speed: number;
 }
 
 /** Draw order: the floor's walls, then silhouettes, then the models themselves; chips come later still. */
@@ -89,6 +94,7 @@ export class Floor3dFleet {
       walker.root.rotation.y = body.heading;
       walker.root.scale.setScalar(Math.max(1e-4, body.scale));
       walker.material.color.copy(body.tint);
+      walker.walk.timeScale = THREE.MathUtils.clamp(body.speed / WALK_PACE, 0.5, 2.4);
       walker.walk.setEffectiveWeight(body.stride);
       walker.idle.setEffectiveWeight(1 - body.stride);
     }

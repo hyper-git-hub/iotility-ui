@@ -35,6 +35,7 @@
             [activeId]="active3d()"
             [halos]="halos()"
             [glide]="glide()"
+            [tripMs]="tripMs()"
             [focus]="focus()"
             [tracked]="tracked3d()"
             (ready)="three = $event"
@@ -208,7 +209,7 @@
             <path class="fitting" [class.dashed]="piece.dashed" [attr.d]="piece.path" [attr.transform]="'translate(' + piece.x + ' ' + piece.y + ')'" />
           }
           @for (halo of haloMarks(); track halo.id) {
-            <circle class="halo" animate.enter="glow-in" animate.leave="glow-out" [style.translate]="halo.x + 'px ' + halo.y + 'px'" [attr.r]="halo.r" />
+            <circle class="halo" [class.carried]="halo.carried" animate.enter="glow-in" animate.leave="glow-out" [style.translate]="halo.x + 'px ' + halo.y + 'px'" [attr.r]="halo.r" />
           }
           @for (item of lit(); track item.device.id) {
             <circle class="glow" animate.enter="glow-in" animate.leave="glow-out" [attr.cx]="item.place.x" [attr.cy]="item.place.y" [attr.r]="item.place.glow" fill="url(#ts-map-glow)" [style.--glow]="0.35 + (item.device.level ?? 100) / 155" />
@@ -271,7 +272,7 @@
         }
 
         @for (ring of ringMarks(); track ring.key) {
-          <g class="pin-at" [style.translate]="ring.x + 'px ' + ring.y + 'px'" [style.scale]="pinScale()">
+          <g class="pin-at" [class.carried]="ring.carried" [style.translate]="ring.x + 'px ' + ring.y + 'px'" [style.scale]="pinScale()">
             <circle class="ring" [class.focus]="ring.kind === 'focus'" [attr.r]="chip / 2 + 4" />
           </g>
         }
@@ -280,7 +281,7 @@
           @if (cluster.items.length === 1) {
             @let item = cluster.items[0];
             <!-- Enter and leave run on the element the loop adds and removes (it only places the pin); the pin inside it animates. -->
-            <g class="pin-at" [style.translate]="item.screen.x + 'px ' + item.screen.y + 'px'" [style.scale]="pinScale()" (animate.enter)="pinEnter($event, item.device.id)" (animate.leave)="pinLeave($event, item.device.id)">
+            <g class="pin-at" [class.carried]="travelling().has(item.device.id)" [attr.data-pin]="item.device.id" [style.translate]="item.screen.x + 'px ' + item.screen.y + 'px'" [style.scale]="pinScale()" (animate.enter)="pinEnter($event, item.device.id)" (animate.leave)="pinLeave($event, item.device.id)">
               <g
                 class="device"
                 [style.--i]="index"

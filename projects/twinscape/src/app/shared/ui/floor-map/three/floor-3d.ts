@@ -22,9 +22,9 @@ import { FleetBody, Floor3dFleet, MODEL_REACH } from './floor-3d.fleet';
 import { Floor3dApi, Floor3dModel, Floor3dPin, Floor3dScreenPoint } from './floor-3d.model';
 import { Floor3dKit, loadFloor3dKit } from './floor-3d.models';
 import { PIN_PX, beamTexture, countTexture, glowTexture, pinTexture } from './floor-3d.pins';
-import { alongPath, clearOf, pathLength, routeThroughDoors } from './floor-3d.route';
 import { FloorPoint } from '../floor-map.model';
 import { FLOOR_DEVICE_STATES } from '../floor-map.status';
+import { JUMP_MS, PACE, TRAFFIC, TRIP_MS, Trip, Walkways, clearOf } from '../floor-map.trip';
 
 /** Camera lens: long enough that walls stay upright like an architect's model, not a fisheye. */
 const FOV = 34;
@@ -51,8 +51,8 @@ const COUNT_PX = 75;
 const RISE_MS = 520;
 /** Between one model rising and the next as the floor fills up. */
 const RISE_STAGGER_MS = 14;
-/** A move between zones: a base time plus a little per metre, so long hauls don't race. */
-const TRAVEL_MS = { base: 900, perMetre: 22, most: 3200 };
+/** How quickly a model turns to where it is going (time constant, ms): vehicles swing round slower than people. */
+const TURN_TAU = { forklift: 190, other: 120 };
 /** Beyond this many people on a floor they stand still, to keep the view light. */
 const IDLE_PEOPLE = 24;
 
@@ -72,6 +72,8 @@ interface PinNode {
   readonly at: THREE.Vector2;
   readonly to: THREE.Vector2;
   readonly born: number;
+  /** On its way from one reading to the next. */
+  travel: { readonly trip: Trip; readonly start: number } | null;
   grow: number;
   /** How far the chip is out, 0–1: always for a plain pin, on demand over a model. */
   chip: number;
@@ -93,7 +95,8 @@ interface PinBody {
   readonly tint: THREE.Color;
   /** The tag position its spot was worked out from. */
   tag: FloorPoint;
-  travel: { readonly path: FloorPoint[]; readonly start: number; readonly ms: number } | null;
+  /** Metres a second it is moving over the floor, at the size it is drawn. */
+  speed: number;
 }
 
 /** A steady number 0–1 from an id, so each thing keeps its pose between visits. */
@@ -204,6 +207,8 @@ export class TsFloor3d {
   readonly activeId = input<string | null>(null);
   readonly halos = input<'focus' | 'all'>('focus');
   readonly glide = input(false);
+  /** The longest a move between two readings may take, in ms. */
+  readonly tripMs = input(TRIP_MS);
   readonly focus = input<{ readonly kind: 'device' | 'room'; readonly id: string; readonly seq: number } | null>(null);
   /** Pins whose place on screen the map follows (its pop-ups); reported through `screen`. */
   readonly tracked = input<readonly string[]>([]);
@@ -612,6 +617,10 @@ export class TsFloor3d {
     const model = this.model();
     const keep = new Set<string>();
     const now = performance.now();
+    const moving = pins.filter((pin) => {
+      const before = this.nodes.get(pin.id)?.pin;
+      return before && (before.x !== pin.x || before.y !== pin.y);
+    }).length;
     for (const pin of pins) {
       keep.add(pin.id);
       let node = this.nodes.get(pin.id);
@@ -630,8 +639,8 @@ export class TsFloor3d {
       node.to.set(spot.x, spot.y);
       if (moved && (!glide || reducedMotion())) {
         node.at.copy(node.to);
-        if (node.body) node.body.travel = null;
-      } else if (moved && node.body) this.setOff(node, node.body, model, now);
+        node.travel = null;
+      } else if (moved && model.floor && !pin.outdoor) this.setOff(node, model, now, moving > TRAFFIC);
       if (looks) this.lookPin(node, palette);
       this.placeNode(node, model);
     }
@@ -660,12 +669,25 @@ export class TsFloor3d {
     return clearOf(solid, spot, reach * 1.35);
   }
 
-  /** Sends a model to its new spot by way of the doors, timed by the distance. */
-  private setOff(node: PinNode, body: PinBody, model: Floor3dModel, now: number): void {
+  private ways: { readonly key: string; readonly ways: Walkways } | null = null;
+
+  /**
+   * Sends a pin to its new spot round walls and furniture, from wherever it is now and without
+   * stopping first. Models are drawn larger than life from afar, so they cover ground to match.
+   */
+  private setOff(node: PinNode, model: Floor3dModel, now: number, jump: boolean): void {
+    const floor = model.floor!;
     const from = { x: node.at.x, y: node.at.y };
     const to = { x: node.to.x, y: node.to.y };
-    const path = model.floor ? routeThroughDoors(model.floor, from, to, model.wall) : [from, to];
-    body.travel = { path, start: now, ms: Math.min(TRAVEL_MS.most, TRAVEL_MS.base + (pathLength(path) / model.metre) * TRAVEL_MS.perMetre) };
+    if (jump) {
+      node.travel = { trip: new Trip([from, to], 0, JUMP_MS), start: now };
+      return;
+    }
+    const key = `${floor.key}:${floor.openings.length}:${floor.furniture.length}`;
+    if (this.ways?.key !== key) this.ways = { key, ways: new Walkways(floor, model.metre) };
+    const rolling = node.travel ? node.travel.trip.at(now - node.travel.start).speed : 0;
+    const speed = PACE[node.pin.model ?? 'other'] * model.metre * this.boost;
+    node.travel = { trip: new Trip(this.ways.ways.route(from, to), speed, this.tripMs(), rolling), start: now };
   }
 
   private makeNode(pin: Floor3dPin, palette: Floor3dPalette, now: number): PinNode {
@@ -681,7 +703,7 @@ export class TsFloor3d {
     const spot = this.freeSpot(pin, this.model());
     const body = pin.model ? this.makeBody(pin, palette) : null;
     if (body) group.add(body.ring);
-    const node: PinNode = { pin, group, head, stem, glow, at: new THREE.Vector2(spot.x, spot.y), to: new THREE.Vector2(spot.x, spot.y), born: now, grow: reducedMotion() || this.intro ? 1 : 0, chip: body ? 0 : 1, body, halo: null, alarm: null };
+    const node: PinNode = { pin, group, head, stem, glow, at: new THREE.Vector2(spot.x, spot.y), to: new THREE.Vector2(spot.x, spot.y), born: now, travel: null, grow: reducedMotion() || this.intro ? 1 : 0, chip: body ? 0 : 1, body, halo: null, alarm: null };
     this.lookPin(node, palette);
     this.sizeHead(node);
     return node;
@@ -696,7 +718,7 @@ export class TsFloor3d {
     // Goods stand square to the walls; vehicles and people face where they please.
     const square = pin.model === 'pallet' || pin.model === 'container';
     const heading = square ? Math.round(hash(pin.id)) * (Math.PI / 2) : hash(pin.id) * Math.PI * 2 - Math.PI;
-    return { ring, heading, headingTo: heading, riseAt: null, rise: 0, hover: 0, stride: 0, tint: new THREE.Color('#ffffff'), tag: { x: pin.x, y: pin.y }, travel: null };
+    return { ring, heading, headingTo: heading, riseAt: null, rise: 0, hover: 0, stride: 0, tint: new THREE.Color('#ffffff'), tag: { x: pin.x, y: pin.y }, speed: 0 };
   }
 
   /** A chip shows on every plain pin; over a model, for an exception, the one in hand, or with no models. */
@@ -824,6 +846,19 @@ export class TsFloor3d {
     return THREE.MathUtils.clamp(MODEL_PX_PER_METRE / pixels, MODEL_BOOST.near, MODEL_BOOST.far);
   }
 
+  /** Moves a pin on along its way. */
+  private stepTravel(node: PinNode, model: Floor3dModel, now: number): void {
+    if (!node.travel) return;
+    const { trip, start } = node.travel;
+    const at = trip.at(now - start);
+    node.at.set(at.x, at.y);
+    if (now - start >= trip.ms) {
+      node.at.copy(node.to);
+      node.travel = null;
+    }
+    this.placeNode(node, model);
+  }
+
   /** Moves one model on by a frame: rising, travelling, turning, answering the pointer. True while it moves. */
   private stepBody(node: PinNode, body: PinBody, model: Floor3dModel, now: number, dt: number, reduce: boolean): boolean {
     let moving = false;
@@ -831,23 +866,19 @@ export class TsFloor3d {
       body.rise = reduce ? 1 : Math.min(1, body.rise + dt / RISE_MS);
       moving = true;
     } else if (body.rise < 1 && body.riseAt !== null) moving = true;
-    if (body.travel) {
-      const { path, start, ms } = body.travel;
-      const t = Math.min(1, (now - start) / ms);
-      const { at, dx, dy } = alongPath(path, easeInOut(t));
-      node.at.set(at.x, at.y);
+    const travelling = !!node.travel;
+    if (node.travel) {
+      const { dx, dy, speed } = node.travel.trip.at(now - node.travel.start);
+      this.stepTravel(node, model, now);
+      body.speed = speed / (model.metre * this.boost);
       if (dx || dy) body.headingTo = Math.atan2(dx, dy);
-      if (t >= 1) {
-        body.travel = null;
-        // Goods are set down square again, wherever the way there turned them.
-        if (node.pin.model === 'pallet' || node.pin.model === 'container') body.headingTo = Math.round(body.headingTo / (Math.PI / 2)) * (Math.PI / 2);
-      }
-      this.placeNode(node, model);
+      // Goods are set down square again, wherever the way there turned them.
+      if (!node.travel && (node.pin.model === 'pallet' || node.pin.model === 'container')) body.headingTo = Math.round(body.headingTo / (Math.PI / 2)) * (Math.PI / 2);
       moving = true;
     }
     const turn = Math.atan2(Math.sin(body.headingTo - body.heading), Math.cos(body.headingTo - body.heading));
     if (Math.abs(turn) > 0.002) {
-      body.heading += turn * (reduce ? 1 : 1 - Math.exp(-dt / 110));
+      body.heading += turn * (reduce ? 1 : 1 - Math.exp(-dt / (node.pin.model === 'forklift' ? TURN_TAU.forklift : TURN_TAU.other)));
       moving = true;
     }
     const ease = (value: number, goal: number, tau: number) => {
@@ -856,7 +887,7 @@ export class TsFloor3d {
       const next = reduce ? goal : value + (goal - value) * (1 - Math.exp(-dt / tau));
       return Math.abs(goal - next) < 0.004 ? goal : next;
     };
-    body.stride = ease(body.stride, body.travel ? 1 : 0, 120);
+    body.stride = ease(body.stride, travelling && node.travel ? 1 : 0, 120);
     body.hover = ease(body.hover, this.inHand(node) ? 1 : 0, 70);
     const reach = MODEL_REACH[node.pin.model!] * this.boost * model.metre;
     body.ring.visible = body.hover > 0;
@@ -873,7 +904,7 @@ export class TsFloor3d {
       const { body, pin } = node;
       if (!body || !pin.model || body.rise <= 0) continue;
       const scale = model.metre * this.boost * Math.max(0, easeOutBack(body.rise)) * (1 + body.hover * 0.1);
-      bodies.push({ id: pin.id, model: pin.model, x: node.at.x, y: node.at.y, lift: 0.7, heading: body.heading, scale, tint: body.tint, stride: body.stride });
+      bodies.push({ id: pin.id, model: pin.model, x: node.at.x, y: node.at.y, lift: 0.7, heading: body.heading, scale, tint: body.tint, stride: body.stride, speed: body.speed });
     }
     this.fleet.draw(bodies);
   }
@@ -1103,6 +1134,9 @@ export class TsFloor3d {
           this.sizeHead(node);
           animating = true;
         }
+      } else if (node.travel) {
+        this.stepTravel(node, model, now);
+        animating = true;
       } else if (node.at.distanceToSquared(node.to) > 0.01) {
         const k = 1 - Math.exp(-dt / GLIDE_TAU);
         node.at.lerp(node.to, k);

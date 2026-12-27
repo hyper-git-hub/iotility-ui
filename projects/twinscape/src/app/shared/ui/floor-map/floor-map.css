@@ -96,6 +96,8 @@
 /* A pin's place on the sheet. Gliding, a moved device slides there; zoom (scale) always applies at once. */
 .pin-at { transform-origin: 0 0; }
 :host(.glide) .pin-at { transition: translate var(--duration-glide) var(--ease-out); }
+/* On its way (floor-map.trip.ts) a pin is moved along its path; a transition would only drag behind. */
+:host(.glide) .pin-at.carried, :host(.glide) .halo.carried { transition: none; }
 .device { cursor: pointer; outline: none; transition: scale 180ms var(--ease-out); }
 .chip { fill: #fff; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35)); transition: fill 200ms ease; }
 /* A device is a round pin in its own colour with a white icon, like a live viewer's markers. */

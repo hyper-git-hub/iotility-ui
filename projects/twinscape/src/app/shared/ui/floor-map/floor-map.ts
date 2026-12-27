@@ -1,4 +1,4 @@
-import { AnimationCallbackEvent, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
+import { AnimationCallbackEvent, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, NgZone, afterNextRender, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TsIcon } from '../icon';
 import { Switch } from '@iotility/shared-ui';
@@ -15,6 +15,7 @@ import { IDENTITY, Placement, fitInto, outlineCentre, outlinePath, outlinePoints
 import { Projection, TILTED, mullions, planTransform, pointsAttr, prismFaces, project, projectedBounds } from './floor-map.projection';
 import { MAX_ZOOM, MIN_ZOOM, Point, ViewBox, blendView, clampView, clusterPoints, focusPointView, focusView, splitView, zoomView } from './floor-map.viewport';
 import { areaLabel, niceMetres, roomUse } from './floor-map.rooms';
+import { PACE, TRAFFIC, TRIP_MS, Trip, Walkways } from './floor-map.trip';
 
 /** Zoom step for the buttons; the wheel zooms smoothly by how far it turns. */
 const ZOOM_STEP = 1.5;
@@ -55,6 +56,8 @@ const FOOTPRINT_PAD = 0.03;
 /** Storey height in 3D: site units on a site plan, else a share of the floor's longer side. */
 const SITE_STOREY = 36;
 const FLOOR_STOREY = 0.06;
+/** Pins on the plan stand for things far smaller than themselves, so they cover ground faster than life. */
+const PIN_PACE = 2.5;
 /** Walls in the 3D view, in metres, on plans with a scale. */
 const WALL_METRES = 4.5;
 /** Walls stand this share of a storey; drawn as this many stacked outlines. */
@@ -122,8 +125,10 @@ export class TsFloorMap {
   readonly siteCleared = output<void>();
   /** Plan from above, or tilted with height: walls stand up and buildings rise floor by floor. */
   readonly mode = model<FloorMapMode>('2d');
-  /** A pin whose device moved slides to its new spot instead of jumping (live tracking). */
+  /** A pin whose device moved travels to its new spot, round walls and furniture (live tracking). */
   readonly glide = input(false);
+  /** The longest a move may take, in ms: shorter for a replay, where time runs faster. */
+  readonly tripMs = input(TRIP_MS);
   /**
    * 'type' colours each pin by its device type (the default). 'status' keeps normal pins calm and
    * marks only exceptions (idle, position uncertain, not seen, alert), each with its own shape.
@@ -138,6 +143,8 @@ export class TsFloorMap {
   /** Ids inside the SVG must be unique per map on the page. */
   protected readonly uid = `ts-map-${nextMapId++}`;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly ngZone = inject(NgZone);
 
   protected readonly chip = CHIP;
   protected readonly mixedPin = MIXED_PIN;
@@ -536,13 +543,22 @@ export class TsFloorMap {
   /** Map-style markers: pins that would overlap on screen merge into one count, at any zoom, indoors or out. */
   protected readonly clusters = computed(() => {
     const pin = CHIP * this.pinScale();
+    const travelling = this.travelling();
     const points = this.placed().map((entry) => ({ item: entry, x: entry.screen.x, y: entry.screen.y }));
-    const clusters = clusterPoints(points, pin * CLUSTER_OVERLAP, (entry) => entry.device.id);
+    const clusters = [
+      ...clusterPoints(points.filter(({ item }) => !travelling.has(item.device.id)), pin * CLUSTER_OVERLAP, (entry) => entry.device.id),
+      // On its way a pin stands alone; it joins a count where it stops.
+      ...points.filter(({ item }) => travelling.has(item.device.id)).map(({ item, x, y }) => ({ id: item.device.id, x, y, items: [item] })),
+    ];
     this.rememberCounts(clusters);
     const crowded = (cluster: { x: number; y: number }) =>
       clusters.some((other) => other !== cluster && Math.abs(other.x - cluster.x) < pin * READING_ROOM && Math.abs(other.y - cluster.y) < pin * 1.6);
     const status = this.palette() === 'status';
-    return clusters.map((cluster) => {
+    // Always in the order of their keys, so the template's loop adds and removes pins but never moves
+    // one: Angular loses the place of an element with a leave animation when its loop reorders it.
+    // Counts ("c:") sort before lone pins ("d:"), so a pin on its way passes over them.
+    const keyed = clusters.map((cluster) => ({ cluster, key: this.pinKey(cluster) })).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    return keyed.map(({ cluster }) => {
       const state = worstState(cluster.items.map(({ device }) => deviceState(device)));
       const worst = status && state !== 'normal' ? `, ${FLOOR_DEVICE_STATES[state].label.toLowerCase()}` : '';
       return {
@@ -577,7 +593,8 @@ export class TsFloorMap {
 
   /** A pin that left a count glides out of it; any other pin pops in as before. */
   protected pinEnter(event: AnimationCallbackEvent, deviceId: string): void {
-    const from = this.splitFrom.get(deviceId);
+    // One setting off starts where the count is, not where it is going.
+    const from = this.travelling().has(deviceId) ? undefined : this.splitFrom.get(deviceId);
     const at = this.placed().find((entry) => entry.device.id === deviceId)?.screen;
     if (from && at) this.glidePin(event, from, at, 'device-split');
     else this.animatePin(event, 'device-in');
@@ -659,8 +676,10 @@ export class TsFloorMap {
     const view = this.view();
     const spot = this.use3d() ? this.screen3d().get(entry.device.id) : undefined;
     if (this.use3d() && !spot) return null;
-    const left = spot ? spot.left : ((entry.screen.x - view.x) / view.w) * 100;
-    const top = spot ? spot.top : ((entry.screen.y - view.y) / view.h) * 100;
+    const carried = this.carried().get(entry.device.id);
+    const at = carried ? this.toScreen(place(this.placement(), carried)) : entry.screen;
+    const left = spot ? spot.left : ((at.x - view.x) / view.w) * 100;
+    const top = spot ? spot.top : ((at.y - view.y) / view.h) * 100;
     if (left < 0 || left > 100 || top < 0 || top > 100) return null;
     return {
       device: entry.device,
@@ -718,7 +737,19 @@ export class TsFloorMap {
       resize.disconnect();
       host.removeEventListener('click', swallow, true);
       cancelAnimationFrame(this.viewGlide);
+      cancelAnimationFrame(this.carrying);
       clearTimeout(this.focusTimer);
+    });
+    effect(() => {
+      const places = this.places();
+      const live = this.glide() && this.showFloor() && !this.use3d() && !this.projection();
+      untracked(() => this.setOff(places, live));
+    });
+    effect(() => {
+      const travelling = this.travelling();
+      const inHand = [this.hoverDeviceId(), this.openDeviceId(), this.focusedId(), ...this.rings().map((ring) => ring.id)];
+      const ids = [...new Set(inHand)].filter((id): id is string => !!id && travelling.has(id));
+      untracked(() => this.carry(ids));
     });
     effect(() => {
       this.floorId();
@@ -879,10 +910,102 @@ export class TsFloorMap {
     const at = new Map<string, Point>();
     for (const cluster of this.clusters()) for (const { device } of cluster.items) at.set(device.id, { x: cluster.x, y: cluster.y });
     return rings.flatMap((ring) => {
-      const point = at.get(ring.id);
-      return point ? [{ ...ring, ...point }] : [];
+      const carried = this.carried().get(ring.id);
+      const point = carried ? this.toScreen(place(this.placement(), carried)) : at.get(ring.id);
+      return point ? [{ ...ring, ...point, carried: !!carried }] : [];
     });
   });
+
+  // ── Trips ──────────────────────────────────────────────────────────────────────────────────────
+
+  /** Pins on their way from one reading to the next on the plan (the 3D view moves its own). */
+  private readonly trips = new Map<string, { readonly trip: Trip; readonly start: number; animation?: Animation }>();
+  protected readonly travelling = signal<ReadonlySet<string>>(new Set());
+  /** Where travelling devices in hand are right now, in floor units: their card, halo and rings go along. */
+  protected readonly carried = signal<ReadonlyMap<string, FloorPoint>>(new Map());
+  private carrying = 0;
+  private lastPlaces: { readonly floor: string; readonly at: ReturnType<typeof placeDevices> } | null = null;
+  private readonly walkways = computed(() => new Walkways(this.scene().rooms.length ? { rooms: this.scene().rooms, openings: this.scene().openings, furniture: this.scene().furniture } : { rooms: [], openings: [], furniture: [] }, this.metre()));
+  /** Floor units per metre; without a scale, a guess from the floor's size. */
+  private readonly metre = computed(() => {
+    const { scale, width, height } = this.scene();
+    const units = this.data().unitsPerMetre;
+    return units ? scale * units : Math.max(width, height) / 60;
+  });
+
+  /** Sends every pin whose device moved on its way, from wherever it is now. */
+  private setOff(places: ReturnType<typeof placeDevices>, live: boolean): void {
+    const before = this.lastPlaces;
+    // The same floor drawn the same size: the plan itself may be handed over anew on every tick.
+    const { width, height, scale, origin } = this.scene();
+    const floor = [this.floorId(), width, height, scale, origin.x, origin.y].join(':');
+    this.lastPlaces = { floor, at: places };
+    if (!live || before?.floor !== floor || matchMedia('(prefers-reduced-motion: reduce)').matches) return this.endTrips();
+    const moved = [...places].filter(([id, to]) => {
+      const from = before.at.get(id);
+      return from && (from.x !== to.x || from.y !== to.y);
+    });
+    for (const id of this.trips.keys()) if (!places.has(id)) this.endTrip(id);
+    if (!moved.length) return;
+    // A seek moves everything at once: the pins slide straight there (see the CSS).
+    if (moved.length > TRAFFIC) return this.endTrips();
+    const now = performance.now();
+    const models = new Map(this.deviceList().map((device) => [device.id, device.model]));
+    for (const [id, to] of moved) {
+      const last = this.trips.get(id);
+      const from = last ? last.trip.at(now - last.start) : { ...before.at.get(id)!, speed: 0 };
+      last?.animation?.cancel();
+      const path = this.walkways().route({ x: from.x, y: from.y }, { x: to.x, y: to.y });
+      this.trips.set(id, { trip: new Trip(path, PACE[models.get(id) ?? 'other'] * this.metre() * PIN_PACE, this.tripMs(), from.speed), start: now });
+    }
+    this.travelling.set(new Set(this.trips.keys()));
+    // Once drawn on their own: the browser then moves the pins without Angular working every frame.
+    afterNextRender(() => moved.forEach(([id]) => this.animateTrip(id)), { injector: this.injector });
+  }
+
+  private animateTrip(id: string): void {
+    const going = this.trips.get(id);
+    if (!going) return;
+    const pin = [...this.host.nativeElement.querySelectorAll<SVGGElement>('.pin-at[data-pin]')].find((element) => element.dataset['pin'] === id);
+    // Filtered out: nothing to move.
+    if (!pin) return this.endTrip(id);
+    const { trip } = going;
+    const steps = Math.min(240, Math.max(8, Math.ceil(trip.ms / 60)));
+    const frames = Array.from({ length: steps + 1 }, (_, step) => {
+      const at = this.toScreen(place(this.placement(), trip.at((trip.ms * step) / steps)));
+      return { translate: `${at.x}px ${at.y}px` };
+    });
+    this.ngZone.runOutsideAngular(() => {
+      going.animation = pin.animate(frames, { duration: trip.ms });
+      going.animation.onfinish = () => {
+        if (this.trips.get(id) === going) this.endTrip(id);
+      };
+    });
+  }
+
+  private endTrip(id: string): void {
+    this.trips.get(id)?.animation?.cancel();
+    if (this.trips.delete(id)) this.travelling.set(new Set(this.trips.keys()));
+  }
+
+  private endTrips(): void {
+    for (const id of [...this.trips.keys()]) this.endTrip(id);
+  }
+
+  /** Follows the travelling devices in hand frame by frame; stops by itself when there are none. */
+  private carry(ids: readonly string[]): void {
+    cancelAnimationFrame(this.carrying);
+    const step = () => {
+      const now = performance.now();
+      const at = new Map(ids.flatMap((id) => {
+        const going = this.trips.get(id);
+        return going ? [[id, going.trip.at(now - going.start)] as const] : [];
+      }));
+      if (at.size || this.carried().size) this.carried.set(at);
+      if (at.size) this.carrying = requestAnimationFrame(step);
+    };
+    this.ngZone.runOutsideAngular(step);
+  }
 
   // ── Focus, halos ───────────────────────────────────────────────────────────────────────────────
 
@@ -898,9 +1021,13 @@ export class TsFloorMap {
     const inHand = new Set([this.hoverDeviceId(), this.openDeviceId(), this.focusedId()].filter((id): id is string => !!id));
     const lone = this.halos() === 'all' ? new Set(this.clusters().filter((cluster) => cluster.items.length === 1).map((cluster) => cluster.items[0].device.id)) : null;
     const scale = this.scene().scale;
-    return this.indoorDevices().flatMap(({ device, place }) =>
-      device.accuracy && device.live !== false && (inHand.has(device.id) || lone?.has(device.id)) ? [{ id: device.id, x: place.x, y: place.y, r: device.accuracy * scale }] : [],
-    );
+    return this.indoorDevices().flatMap(({ device, place }) => {
+      if (!device.accuracy || device.live === false || !(inHand.has(device.id) || lone?.has(device.id))) return [];
+      const carried = this.carried().get(device.id);
+      // The halo says where the tag was read: under way, only the device in hand keeps one.
+      if (!carried && this.travelling().has(device.id)) return [];
+      return [{ id: device.id, x: (carried ?? place).x, y: (carried ?? place).y, r: device.accuracy * scale, carried: !!carried }];
+    });
   });
   /** Tracking is room-level: the room of the device in hand is lit, "somewhere in here". */
   protected readonly locatedRoomId = computed(() => {

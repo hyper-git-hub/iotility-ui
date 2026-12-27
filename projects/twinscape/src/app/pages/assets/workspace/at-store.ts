@@ -33,6 +33,9 @@ import { ChangeLog, loadValue, saveValue } from '../../../shared/state/demo-stor
 
 const MIN = 60_000;
 const TICK_MS = 5000;
+/** Chance per tick that a vehicle in motion leaves for another of its kind's zones, and that a person walks across theirs. */
+const VEHICLE_TRIP = 0.06;
+const PERSON_STROLL = 0.22;
 
 /**
  * A badge moves only when a doorway reader reads it in a new zone: now and then a member of staff
@@ -830,7 +833,8 @@ export class AssetStore {
           return;
         }
       }
-      if (index === roam && asset.lifecycle !== 'pending_disposal') {
+      // A vehicle at work goes somewhere every minute or two; anything else now and then.
+      if ((index === roam || (asset.motion && Math.random() < VEHICLE_TRIP)) && asset.lifecycle !== 'pending_disposal') {
         const options = (homes.get(`${asset.facilityId}:${asset.category}`) ?? []).filter((id) => id !== asset.zoneId);
         const target = options.length ? zones.get(options[Math.floor(Math.random() * options.length)]) : undefined;
         if (target) {
@@ -860,8 +864,12 @@ export class AssetStore {
           visits.push({ id: `pv-${person.id}-${now}`, personId: person.id, zoneId: moved.id, readerId: readerIn(moved.id), enteredAt: now });
           return { ...person, zoneId: moved.id, floorId: moved.floorId, readerId: readerIn(moved.id), ...readerSpot(moved.id), lastSeenAt: now };
         }
-        const x = Math.min(zone.x + zone.w - 3, Math.max(zone.x + 3, person.x + (Math.random() - 0.5) * 2));
-        const y = Math.min(zone.y + zone.h - 4, Math.max(zone.y + 4, person.y + (Math.random() - 0.5) * 2));
+        // People stand at a task, then walk over to the next one; they don't shuffle a step at a time.
+        if (Math.random() >= PERSON_STROLL) return { ...person, lastSeenAt: now };
+        const way = Math.random() * Math.PI * 2;
+        const far = 4 + Math.random() * 10;
+        const x = Math.min(zone.x + zone.w - 3, Math.max(zone.x + 3, person.x + Math.cos(way) * far));
+        const y = Math.min(zone.y + zone.h - 4, Math.max(zone.y + 4, person.y + Math.sin(way) * far));
         return { ...person, x, y, lastSeenAt: now };
       }),
     );

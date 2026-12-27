@@ -60,6 +60,36 @@ describe('TsFloorMap pins', () => {
     expect(fixture.nativeElement.classList).toContain('glide');
   });
 
+  it('draws every pin once, in a fixed order, however devices come, go and move', () => {
+    const at = (order: string, xs: number[]) => [...order].map((id, i) => tag(id, xs[i]));
+    render({ data: PLAN, devices: at('dacb', [5, 15, 50, 60]), glide: true });
+    for (const devices of [at('bcad', [5, 25, 52, 65]), at('cb', [35, 62]), at('abdc', [8, 45, 20, 66])]) {
+      fixture.componentRef.setInput('devices', devices);
+      expect(() => fixture.detectChanges()).not.toThrow();
+    }
+    const pins = [...fixture.nativeElement.querySelectorAll('.pin-at[data-pin]')].map((el: SVGElement) => el.dataset['pin']);
+    expect([...new Set(pins)]).toEqual([...new Set(pins)].sort());
+    expect(new Set(pins)).toEqual(new Set(['a', 'b', 'c', 'd']));
+  });
+
+  it('sends a moved pin along a path, alone, and leaves it at its reading', () => {
+    render({ data: PLAN, devices: [tag('a', 10), tag('b', 55)], glide: true, tripMs: 5000 });
+    fixture.componentRef.setInput('devices', [tag('a', 55), tag('b', 55)]);
+    fixture.detectChanges();
+    const pin = pinOf('a')!;
+    const [trip] = pin.getAnimations();
+    expect(trip).toBeDefined();
+    expect(pinOf('b')).toBeDefined();
+    const x = () => Number.parseFloat(getComputedStyle(pin).translate);
+    trip.currentTime = 0;
+    const start = x();
+    trip.currentTime = Number(trip.effect!.getComputedTiming().endTime) / 2;
+    const middle = x();
+    trip.cancel();
+    expect(start).toBeLessThan(middle);
+    expect(middle).toBeLessThan(x());
+  });
+
   it('pulses a focused device, and again for a new request', () => {
     render({ data: PLAN, devices: [tag('a', 10), tag('b', 60)], palette: 'status', focus: { kind: 'device', id: 'b', seq: 1 } });
     const rings = () => [...fixture.nativeElement.querySelectorAll('.ring.focus')];
