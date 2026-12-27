@@ -9,7 +9,7 @@ import {
   FacilityKind,
   Lifecycle,
   NotifyChannel,
-  PowerState,
+  MotionState,
   SafetyNotify,
   TrackingTech,
   WorkOrderKind,
@@ -45,14 +45,15 @@ export const LIFECYCLE: Readonly<Record<Lifecycle, { label: string; tone: ChipTo
   retired: { label: 'Retired', tone: 'neutral' },
 };
 
-/** Categories that report ignition, so they show on/off; the rest are unpowered or untracked. */
-export const POWERED_CATEGORIES: ReadonlySet<string> = new Set(['forklift']);
+/** Categories drawn and filtered as vehicles (the map's Forklifts layer); their tags report motion. */
+export const VEHICLE_CATEGORIES: ReadonlySet<string> = new Set(['forklift']);
 
-/** `label` stands alone (chips, map); `short` sits under an "Ignition" heading. */
-export const POWER: Readonly<Record<PowerState, { label: string; short: string; tone: ChipTone }>> = {
-  moving: { label: 'Ignition on · moving', short: 'On · moving', tone: 'success' },
-  idle: { label: 'Ignition on · idle', short: 'On · idle', tone: 'warning' },
-  off: { label: 'Ignition off', short: 'Off', tone: 'neutral' },
+export const isVehicle = (asset: { readonly category: string }) => VEHICLE_CATEGORIES.has(asset.category);
+
+/** Whether an asset is on the move, the only state indoor tracking reports besides where it is. */
+export const MOTION: Readonly<Record<MotionState, { label: string; tone: ChipTone }>> = {
+  moving: { label: 'Moving', tone: 'success' },
+  stationary: { label: 'Stationary', tone: 'neutral' },
 };
 
 /** "3 h 20 min" from a duration. */

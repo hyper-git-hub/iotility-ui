@@ -4,7 +4,7 @@ import {
   AlertAssignment,
   AlertDecision,
   Asset,
-  AssetPower,
+  AssetMotion,
   AtAlert,
   AtRole,
   AuditAction,
@@ -19,7 +19,6 @@ import {
   Movement,
   Person,
   PersonVisit,
-  PowerState,
   Reader,
   SafetyZone,
   Thresholds,
@@ -30,7 +29,7 @@ import {
 } from './at.model';
 import { sharedZoneAlerts } from './at-proximity';
 import { ACTIVE_KINDS, FACILITIES, FLOORS, ZONES, readerIn, readerSpot, seed } from './at.seed';
-import { CATEGORIES, DAY, TECH } from './at.format';
+import { CATEGORIES, DAY, TECH, isVehicle } from './at.format';
 import { zoneOffset } from '../../buildings/workspace/sb.seed';
 import { ChangeLog, loadValue, saveValue } from '../../../shared/state/demo-storage';
 
@@ -51,15 +50,14 @@ function nextZone(person: Person, zones: ReadonlyMap<string, Zone>): Zone | unde
   return options.length ? zones.get(options[Math.floor(Math.random() * options.length)]) : undefined;
 }
 
-/** One tick of a vehicle's ignition: on-time accrues, and now and then a driver stops, idles or sets off. */
-function nextPower(power: AssetPower, usable: boolean, now: number): AssetPower {
-  const onMsToday = power.state === 'off' ? power.onMsToday : power.onMsToday + TICK_MS;
-  const roll = Math.random();
-  let state: PowerState = power.state;
-  if (!usable) state = 'off';
-  else if (roll < 0.04) state = power.state === 'moving' ? 'idle' : power.state === 'idle' ? (roll < 0.015 ? 'off' : 'moving') : 'moving';
-  return state === power.state ? { ...power, onMsToday } : { state, since: now, onMsToday };
+/** One tick of a vehicle tag's motion: now and then a driver stops or sets off; one in the workshop stays put. */
+function nextMotion(motion: AssetMotion, usable: boolean, now: number): AssetMotion {
+  const state = !usable ? 'stationary' : Math.random() < 0.04 ? (motion.state === 'moving' ? 'stationary' : 'moving') : motion.state;
+  return state === motion.state ? motion : { state, since: now };
 }
+
+/** A tag with no motion report of its own counts as moving this long after it changes zone. */
+const MOVING_WINDOW = 3 * 60_000;
 
 const USER: Readonly<Record<AtRole, string>> = { admin: 'Ali Mujtaba', manager: 'Sana Riaz', viewer: 'Guest viewer' };
 
@@ -184,8 +182,8 @@ export class AssetStore {
   private readonly logs = {
     assets: new ChangeLog<Asset>('at-assets', {
       idOf: (asset) => asset.id,
-      editable: ({ x, y, zoneId, floorId, lastSeenAt, power, ...rest }) => rest,
-      refresh: (asset, elapsed) => ({ ...asset, lastSeenAt: asset.lastSeenAt + elapsed, power: asset.power && { ...asset.power, since: asset.power.since + elapsed } }),
+      editable: ({ x, y, zoneId, floorId, lastSeenAt, motion, ...rest }) => rest,
+      refresh: (asset, elapsed) => ({ ...asset, lastSeenAt: asset.lastSeenAt + elapsed, motion: asset.motion && { ...asset.motion, since: asset.motion.since === null ? null : asset.motion.since + elapsed } }),
     }),
     readers: new ChangeLog<Reader>('at-readers', {
       idOf: (reader) => reader.id,
@@ -237,11 +235,6 @@ export class AssetStore {
   readonly assets = computed(() => this.assetsState().filter((asset) => asset.facilityId === this.facilityId()));
   readonly assetById = computed(() => new Map(this.assets().map((asset) => [asset.id, asset])));
   /** Assets the tracker still expects to see; retired and pending-disposal stock is out of the count. */
-  /** Powered vehicles (forklifts) on this facility, and how many are switched on now. */
-  readonly vehicles = computed(() => {
-    const powered = this.assets().filter((asset) => asset.power && asset.lifecycle !== 'retired');
-    return { total: powered.length, on: powered.filter((asset) => asset.power?.state !== 'off').length };
-  });
   readonly activeAssets = computed(() => this.assets().filter((asset) => asset.lifecycle !== 'retired' && asset.lifecycle !== 'pending_disposal'));
   readonly readers = computed(() => {
     const floors = new Set(this.floors().map((floor) => floor.id));
@@ -274,6 +267,22 @@ export class AssetStore {
     const ids = this.assetById();
     return this.movementsState().filter((move) => ids.has(move.assetId));
   });
+  /** When each asset last changed zone. */
+  private readonly lastMoveAt = computed(() => {
+    const at = new Map<string, number>();
+    for (const move of this.movementsState()) at.set(move.assetId, Math.max(at.get(move.assetId) ?? 0, move.at));
+    return at;
+  });
+
+  /**
+   * Moving or stationary: what a vehicle's tag reports, or for any other tag, moving for a few minutes
+   * after it changed zone and stationary since then.
+   */
+  motion(asset: Asset): AssetMotion {
+    if (asset.motion) return asset.motion;
+    const moved = this.lastMoveAt().get(asset.id) ?? null;
+    return moved !== null && this.now() - moved < MOVING_WINDOW ? { state: 'moving', since: moved } : { state: 'stationary', since: moved };
+  }
   readonly safetyZones = computed(() => this.safetyState().filter((item) => item.facilityId === this.facilityId()));
   /** Every tag in use across facilities: a physical tag can be on only one asset. */
   readonly allTags = computed(() => this.assetsState().map((asset) => ({ id: asset.id, tag: asset.tagId.toLowerCase() })));
@@ -406,7 +415,7 @@ export class AssetStore {
     }
 
     // A moving forklift sharing a work zone with people on foot (zone-level, as BLE locates).
-    out.push(...sharedZoneAlerts(scope.activeAssets, scope.people, zones, (vehicle) => lastMove.get(vehicle.id) ?? 0));
+    out.push(...sharedZoneAlerts(scope.activeAssets.filter(isVehicle), scope.people, zones, (vehicle) => lastMove.get(vehicle.id) ?? 0));
 
     for (const person of scope.people) {
       if (person.role === 'patient' && person.allowedZoneIds && !person.allowedZoneIds.includes(person.zoneId)) {
@@ -857,18 +866,18 @@ export class AssetStore {
 
     const roam = Math.random() < 0.25 ? Math.floor(Math.random() * this.assetsState().length) : -1;
     this.assetsState().forEach((asset, index) => {
-      if (asset.power) this.patch(asset.id, { power: nextPower(asset.power, asset.lifecycle === 'in_use' || asset.lifecycle === 'available', now) });
+      if (asset.motion) this.patch(asset.id, { motion: nextMotion(asset.motion, asset.lifecycle === 'in_use' || asset.lifecycle === 'available', now) });
       const live = TECH[asset.tech].live && asset.lifecycle !== 'retired' && now - asset.lastSeenAt < missing / 4;
       if (!live) return;
-      // A vehicle that is idling or switched off stays where it is; its tag still checks in.
-      if (asset.power && asset.power.state !== 'moving') {
+      // A parked vehicle stays where it is; its tag still checks in.
+      if (asset.motion && asset.motion.state !== 'moving') {
         this.patch(asset.id, { lastSeenAt: now });
         return;
       }
       const zone = zones.get(asset.zoneId);
       if (!zone) return;
       // Demo: now and then a working forklift strays into a keep-out area, so its rule fires live.
-      if (asset.power && Math.random() < 0.015) {
+      if (isVehicle(asset) && Math.random() < 0.015) {
         const off = this.safetyState().find((rule) => rule.active && rule.rule === 'keep-out' && rule.facilityId === asset.facilityId && rule.categories.includes(asset.category));
         const target = off ? zones.get(off.zoneIds[0]) : undefined;
         if (target && target.id !== asset.zoneId) {
@@ -877,7 +886,7 @@ export class AssetStore {
         }
       }
       // …and its driver leaves again within a minute or so, which clears the breach.
-      if (asset.power && asset.zoneId !== asset.homeZoneId && Math.random() < 0.08) {
+      if (isVehicle(asset) && asset.zoneId !== asset.homeZoneId && Math.random() < 0.08) {
         const keptOut = this.safetyState().some((rule) => rule.active && rule.rule === 'keep-out' && rule.zoneIds.includes(asset.zoneId) && rule.categories.includes(asset.category));
         const home = zones.get(asset.homeZoneId);
         if (keptOut && home) {

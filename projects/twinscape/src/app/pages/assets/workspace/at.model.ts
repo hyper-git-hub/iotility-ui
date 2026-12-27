@@ -126,18 +126,21 @@ export interface Asset {
   readonly lastServiceAt: number | null;
   readonly custody?: Custody;
   readonly wms?: WmsRecord;
-  /** Powered vehicles only (forklifts): ignition state from the vehicle's telematics. */
-  readonly power?: AssetPower;
+  /**
+   * Moving or stationary, from the tag's motion sensor: reported continuously by tags on vehicles
+   * (forklifts). Left out, the store derives it from zone moves (see `AssetStore.motion`). Indoor
+   * tracking shows where things are and whether they move; ignition and other telematics belong to
+   * FleetPoint.
+   */
+  readonly motion?: AssetMotion;
 }
 
-export type PowerState = 'moving' | 'idle' | 'off';
+export type MotionState = 'moving' | 'stationary';
 
-export interface AssetPower {
-  readonly state: PowerState;
-  /** When it entered the current state. */
-  readonly since: number;
-  /** Time switched on since midnight. */
-  readonly onMsToday: number;
+export interface AssetMotion {
+  readonly state: MotionState;
+  /** When it started moving or came to rest; null when that isn't known. */
+  readonly since: number | null;
 }
 
 export interface Movement {

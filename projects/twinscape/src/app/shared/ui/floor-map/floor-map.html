@@ -302,12 +302,6 @@
                   <circle class="chip" [attr.r]="chip / 2" [style.--pin]="pinColor(item.device)" />
                   <svg class="glyph" x="-7.5" y="-7.5" width="15" height="15" [tsFloorDeviceIcon]="item.device.type" [glyph]="item.device.icon" />
                 }
-                @if (item.device.powerLabel && item.device.on !== undefined) {
-                  <g class="power-tag" [class.off]="!item.device.on" [attr.transform]="'translate(0 ' + (-chip / 2 - 9) + ')'">
-                    <rect x="-12" y="-6.5" width="24" height="13" rx="6.5" />
-                    <text text-anchor="middle" y="3.2">{{ item.device.on ? 'ON' : 'OFF' }}</text>
-                  </g>
-                }
                 @if (item.device.reading && cluster.reading) {
                   <text class="pin-reading" text-anchor="middle" [attr.y]="chip / 2 + 11">{{ item.device.reading }}</text>
                 }
@@ -378,9 +372,6 @@
         <div class="pop-row">
           @let peekChip = stateChip(peek.device);
           <span class="ui-chip" [attr.data-tone]="peekChip.tone"><i></i>{{ peekChip.label }}</span>
-          @if (peek.device.powerLabel && peek.device.on !== undefined) {
-            <span class="ui-chip" [attr.data-tone]="peek.device.on ? 'success' : 'neutral'"><i></i>Ignition {{ peek.device.on ? 'ON' : 'OFF' }}</span>
-          }
         </div>
         @if (peek.device.reading) { <p class="pop-reading peek-reading">{{ peek.device.reading }}</p> }
         @if (peek.device.seen) { <p class="pop-seen">{{ peek.device.seen }}</p> }
@@ -401,9 +392,6 @@
         <div class="pop-row">
           @let openChip = stateChip(open.device);
           <span class="ui-chip" [attr.data-tone]="openChip.tone"><i></i>{{ openChip.label }}</span>
-          @if (open.device.powerLabel && open.device.on !== undefined) {
-            <span class="ui-chip" [attr.data-tone]="open.device.on ? 'success' : 'neutral'"><i></i>Ignition {{ open.device.on ? 'ON' : 'OFF' }}</span>
-          }
           @if (open.device.reading) { <span class="pop-reading">{{ open.device.reading }}</span> }
           @if (open.device.switchable) {
             <ui-switch size="sm" [checked]="!!open.device.on" [disabled]="!canControl() || !open.device.online" [label]="open.device.name" (checkedChange)="deviceToggled.emit({ id: open.device.id, on: $event })" />

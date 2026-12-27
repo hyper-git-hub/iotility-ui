@@ -63,12 +63,11 @@ function scenario(ctx: SeedContext): PackScenario {
   patch('wh-scanner-05', { lastSeenAt: now - 2 * HOUR - 40 * MIN });
   patch('wh-scanner-06', { lastSeenAt: now - 3 * DAY - 4 * HOUR }); // long gone: a disposal candidate
   patch('wh-forklift-04', { lifecycle: 'maintenance', lastServiceAt: now - 95 * DAY });
-  // Ignition: two at work, one idling on a flat battery, the one in the workshop switched off.
-  const shift = now - new Date(now).setHours(6, 0, 0, 0);
-  patch('wh-forklift-01', { power: { state: 'moving', since: now - 38 * MIN, onMsToday: Math.max(0, shift - 50 * MIN) } });
-  patch('wh-forklift-02', { power: { state: 'idle', since: now - 12 * MIN, onMsToday: Math.max(0, shift - 2 * HOUR) } });
-  patch('wh-forklift-03', { power: { state: 'moving', since: now - 7 * MIN, onMsToday: Math.max(0, shift - 3 * HOUR) } });
-  patch('wh-forklift-04', { power: { state: 'off', since: now - 26 * HOUR, onMsToday: 0 } });
+  // Motion from the forklifts' tags: two on the move, one parked, the one in the workshop at rest.
+  patch('wh-forklift-01', { motion: { state: 'moving', since: now - 38 * MIN } });
+  patch('wh-forklift-02', { motion: { state: 'stationary', since: now - 12 * MIN } });
+  patch('wh-forklift-03', { motion: { state: 'moving', since: now - 7 * MIN } });
+  patch('wh-forklift-04', { motion: { state: 'stationary', since: now - 26 * HOUR } });
   checkout('wh-scanner-01', 'Faisal Khan', 'Picker', 'Picking', 9, -1);
   checkout('wh-tool-02', 'Kamran Ali', 'Technician', 'Maintenance', 26, 22);
 

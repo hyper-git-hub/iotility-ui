@@ -22,7 +22,7 @@ import { AssetDrawer } from '../workspace/asset-drawer';
 import { AtReplay } from '../playback/at-replay';
 import { atFloorDevices, atFloorPlan, atZoneOverlays } from '../workspace/at-floor-map';
 import { AlertKind, Asset, AtAlert } from '../workspace/at.model';
-import { ALERT_KIND, CONNECTIVITY, DAY, LIFECYCLE, SEVERITY, ago, categoryMeta, count, grouped } from '../workspace/at.format';
+import { ALERT_KIND, CONNECTIVITY, DAY, LIFECYCLE, SEVERITY, ago, categoryMeta, count, grouped, isVehicle } from '../workspace/at.format';
 
 /** What the map can show; readers are for setting up coverage, so they start hidden. */
 type Layer = 'assets' | 'vehicles' | 'people' | 'readers' | 'safety';
@@ -121,6 +121,8 @@ export class AtCommandCenterPage {
   protected readonly legend = computed(() =>
     floorMapLegend({
       palette: 'status',
+      // No "idle": moving or standing still isn't an exception indoors.
+      states: ['normal', 'stale', 'offline', 'alarm'],
       labels: { normal: 'Located', offline: this.notSeenLabel(), alarm: 'Urgent alert' },
       ghost: 'Read at gates',
       halo: 'BLE accuracy',
@@ -291,7 +293,7 @@ export class AtCommandCenterPage {
     this.store.setFloor(asset.floorId);
     this.zoneId.set(asset.zoneId);
     this.openId.set(open ? id : null);
-    const layer: Layer = asset.power ? 'vehicles' : 'assets';
+    const layer: Layer = isVehicle(asset) ? 'vehicles' : 'assets';
     if (!this.layers().has(layer)) this.toggleLayer(layer);
     this.mapFocus.set({ kind: 'device', id, seq: ++this.focusSeq });
     this.shown.asset = id;

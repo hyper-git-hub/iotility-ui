@@ -8,7 +8,7 @@ import { FloorMapDevice, FloorMapOverlay } from '../../../shared/ui/floor-map/fl
 import { AssetStore } from '../workspace/at-store';
 import { atFloorPlan } from '../workspace/at-floor-map';
 import { AuditAction } from '../workspace/at.model';
-import { categoryMeta } from '../workspace/at.format';
+import { categoryMeta, isVehicle } from '../workspace/at.format';
 import { clock } from '../../buildings/workspace/sb.format';
 import { countUpTo, movesByAsset, pointInZone, zoneAt } from './playback';
 
@@ -161,7 +161,7 @@ export class AtReplay {
       devices.push({
         id: asset.id,
         name: asset.name,
-        type: asset.power ? 'vehicle' : asset.critical ? 'asset-critical' : 'asset',
+        type: isVehicle(asset) ? 'vehicle' : asset.critical ? 'asset-critical' : 'asset',
         icon: categoryMeta(this.store.kind(), asset.category).icon,
         roomId: zone.id,
         position: pointInZone(asset, zone),

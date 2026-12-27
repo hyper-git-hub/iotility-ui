@@ -3,8 +3,8 @@ import { sharedZoneAlerts } from './at-proximity';
 
 const zone = (id: string, kind: Zone['kind']): Zone => ({ id, floorId: 'g', name: id, kind, x: 0, y: 0, w: 10, h: 10 });
 const ZONES = new Map([zone('dock', 'receiving'), zone('store', 'storage'), zone('pick', 'picking')].map((item) => [item.id, item]));
-const forklift = (id: string, zoneId: string, state: 'moving' | 'idle' | 'off') =>
-  ({ id, name: id, zoneId, power: { state, since: 100, onMsToday: 0 } }) as unknown as Asset;
+const forklift = (id: string, zoneId: string, state: 'moving' | 'stationary') =>
+  ({ id, name: id, zoneId, motion: { state, since: 100 } }) as unknown as Asset;
 const person = (id: string, zoneId: string, detail = 'Picker') => ({ id, zoneId, detail }) as unknown as Person;
 
 describe('sharedZoneAlerts', () => {
@@ -17,8 +17,8 @@ describe('sharedZoneAlerts', () => {
     expect(alerts[0].detail).toContain('2 people on foot in dock');
   });
 
-  it('ignores idle or switched-off forklifts', () => {
-    expect(sharedZoneAlerts([forklift('f1', 'dock', 'idle'), forklift('f2', 'dock', 'off')], [person('p1', 'dock')], ZONES, arrived)).toEqual([]);
+  it('ignores forklifts standing still', () => {
+    expect(sharedZoneAlerts([forklift('f1', 'dock', 'stationary')], [person('p1', 'dock')], ZONES, arrived)).toEqual([]);
   });
 
   it('ignores storage and other zones people do not work in on foot', () => {

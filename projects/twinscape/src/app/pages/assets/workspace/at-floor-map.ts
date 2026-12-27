@@ -1,7 +1,7 @@
 import { FloorDeviceState, FloorMapData, FloorMapDevice, FloorMapFitting, FloorMapOverlay } from '../../../shared/ui/floor-map/floor-map.model';
 import { Asset, AtFloor, Zone, ZoneKind } from './at.model';
 import { AssetStore } from './at-store';
-import { LIFECYCLE, POWER, TECH, ago, categoryMeta } from './at.format';
+import { MOTION, TECH, ago, categoryMeta, isVehicle } from './at.format';
 
 export type AtMapLayer = 'assets' | 'people' | 'readers';
 
@@ -11,17 +11,22 @@ export interface AtDeviceOptions {
 }
 
 /**
- * An asset's state on the map, quietest first: an urgent alert, then not seen, then a position the
- * tracker isn't sure of, then a forklift idling with its ignition on. A pallet sitting in storage
- * isn't an exception, so it stays normal.
+ * An asset's state on the map, worst first: an urgent alert, then not seen, then a position the
+ * tracker isn't sure of. Moving or standing still is not an exception, so neither changes the pin.
  */
 export function atAssetState(store: AssetStore, asset: Asset): FloorDeviceState {
   if (store.openAlerts().some((alert) => alert.assetId === asset.id && (alert.severity === 'critical' || alert.severity === 'high'))) return 'alarm';
   const seen = store.connectivity(asset);
   if (seen === 'missing') return 'offline';
   if (seen === 'uncertain') return 'stale';
-  if (asset.power?.state === 'idle') return 'idle';
   return 'normal';
+}
+
+/** "Moving", or "Stationary · 2 h" once it has been at rest a while. */
+export function motionLabel(store: AssetStore, asset: Asset, now: number): string {
+  const motion = store.motion(asset);
+  const label = MOTION[motion.state].label;
+  return motion.state === 'stationary' && motion.since !== null && now - motion.since > 60_000 ? `${label} · ${ago(motion.since, now).replace(/ ago$/, '')}` : label;
 }
 
 /** Facility plans are drawn in metres: a 100 × 60 hospital floor is 100 m by 60 m. */
@@ -71,15 +76,14 @@ export function atFloorDevices(store: AssetStore, floor: AtFloor, layers: Readon
       devices.push({
         id: asset.id,
         name: asset.name,
-        type: asset.power ? 'vehicle' : asset.critical ? 'asset-critical' : 'asset',
+        type: isVehicle(asset) ? 'vehicle' : asset.critical ? 'asset-critical' : 'asset',
         icon: categoryMeta(store.kind(), asset.category).icon,
         roomId: asset.zoneId,
         position: { x: asset.x, y: asset.y },
         online: state !== 'missing',
-        // Vehicles show ignition: a switched-off forklift's pin greys out.
-        ...(asset.power ? { on: asset.power.state !== 'off', powerLabel: true } : {}),
         alarm: store.openAlerts().some((alert) => alert.assetId === asset.id && (alert.severity === 'critical' || alert.severity === 'high')),
-        reading: `${asset.power ? POWER[asset.power.state].short : LIFECYCLE[asset.lifecycle].label}${asset.battery !== null ? ` · ${asset.battery}%` : ''}`,
+        // Indoor tracking reports where a thing is and whether it moves; nothing else.
+        reading: motionLabel(store, asset, now),
         state: atAssetState(store, asset),
         live: tech.live,
         ...(tech.live && tech.radius ? { accuracy: tech.radius } : {}),

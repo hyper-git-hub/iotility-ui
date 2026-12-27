@@ -102,10 +102,6 @@
 .device:not(.cluster) .chip { fill: var(--pin); stroke: #fff; stroke-width: 2; }
 .device:not(.cluster) .glyph { filter: brightness(0) invert(1); }
 .pin-reading { font-size: 9px; font-weight: 600; fill: #fff; font-family: var(--font-sans); paint-order: stroke; stroke: rgb(11 8 32 / 0.8); stroke-width: 2.5px; stroke-linejoin: round; pointer-events: none; font-variant-numeric: tabular-nums; }
-.power-tag { pointer-events: none; }
-.power-tag rect { fill: #16a34a; stroke: #fff; stroke-width: 1.5; }
-.power-tag.off rect { fill: #6b7280; }
-.power-tag text { font-size: 8px; font-weight: 700; letter-spacing: 0.04em; fill: #fff; font-family: var(--font-sans); }
 .state { fill: #6f6880; stroke: #fff; stroke-width: 1.5; }
 .state.alarm { fill: var(--color-danger); }
 @media (hover: hover) and (pointer: fine) {

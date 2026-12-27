@@ -4,11 +4,12 @@ import { Decode, Drawer, Segmented, Toaster } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { Asset } from './at.model';
 import { AssetStore } from './at-store';
+import { motionLabel } from './at-floor-map';
 import { AssetLinks } from './at-links';
 import { AssetAction, AssetDialog } from './asset-dialog';
 import { AssetEditor } from './asset-editor';
 import { printLabels } from './at-labels';
-import { CONNECTIVITY, LIFECYCLE, POWER, TECH, WORK_KIND, WORK_STATUS, ago, categoryMeta, dueLabel, hoursLabel, shortDate, stamp } from './at.format';
+import { CONNECTIVITY, LIFECYCLE, MOTION, TECH, WORK_KIND, WORK_STATUS, ago, categoryMeta, dueLabel, shortDate, stamp } from './at.format';
 
 type Tab = 'movement' | 'maintenance' | 'audit';
 
@@ -35,8 +36,12 @@ export class AssetDrawer {
   private readonly toast = inject(Toaster);
   protected readonly lifecycle = LIFECYCLE;
   protected readonly connectivityMeta = CONNECTIVITY;
-  protected readonly powerMeta = POWER;
-  protected readonly hours = hoursLabel;
+  /** Moving, or stationary and for how long: with where it is, all indoor tracking reports. */
+  protected readonly motionChip = computed(() => {
+    const asset = this.asset();
+    if (!asset || asset.lifecycle === 'retired') return null;
+    return { tone: MOTION[this.store.motion(asset).state].tone, text: motionLabel(this.store, asset, this.store.now()) };
+  });
   protected readonly workKind = WORK_KIND;
   protected readonly workStatus = WORK_STATUS;
   protected readonly ago = ago;

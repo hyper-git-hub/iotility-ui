@@ -16,7 +16,9 @@
         @if (a.lifecycle !== 'retired') {
           <span class="ui-chip" [attr.data-tone]="connectivityMeta[state()].tone"><i></i>{{ connectivityMeta[state()].label }} {{ ago(a.lastSeenAt, store.now()) }}</span>
         }
-        @if (a.power; as p) { <span class="ui-chip" [attr.data-tone]="powerMeta[p.state].tone"><i></i>{{ powerMeta[p.state].label }}</span> }
+        @if (motionChip(); as motion) {
+          <span class="ui-chip" [attr.data-tone]="motion.tone"><i></i>{{ motion.text }}</span>
+        }
         @if (a.critical) { <span class="ui-chip" data-tone="critical">Critical</span> }
       </div>
 
@@ -55,12 +57,6 @@
               <span class="font-mono">{{ w.code }}</span> · {{ store.zoneName(w.zoneId) }}
               <small [class.text-warning]="w.zoneId !== a.zoneId">{{ w.zoneId !== a.zoneId ? 'Does not match where the tag is seen' : 'Matches the tag' }} · synced {{ ago(w.syncedAt, store.now()) }}</small>
             </dd>
-          </div>
-        }
-        @if (a.power; as p) {
-          <div>
-            <dt>Ignition</dt>
-            <dd>{{ powerMeta[p.state].short }} <small>{{ p.state === 'off' ? 'Switched off' : 'Switched on' }} {{ ago(p.since, store.now()) }} · on for {{ hours(p.onMsToday) }} today</small></dd>
           </div>
         }
         <div><dt>Make &amp; model</dt><dd>{{ a.manufacturer }} {{ a.model }} <small class="font-mono">SN {{ a.serial }}</small></dd></div>

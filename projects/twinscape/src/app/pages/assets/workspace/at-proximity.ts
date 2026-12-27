@@ -19,7 +19,7 @@ export function sharedZoneAlerts(
 ): Omit<AtAlert, 'status' | 'handledBy' | 'note'>[] {
   const out: Omit<AtAlert, 'status' | 'handledBy' | 'note'>[] = [];
   for (const vehicle of vehicles) {
-    if (vehicle.power?.state !== 'moving') continue;
+    if (vehicle.motion?.state !== 'moving') continue;
     const zone = zones.get(vehicle.zoneId);
     if (!zone || !SHARED_ZONES.has(zone.kind)) continue;
     const near = people.filter((person) => person.zoneId === zone.id && !isDriver(person));
@@ -30,7 +30,7 @@ export function sharedZoneAlerts(
       severity: 'high',
       title: `${vehicle.name} working near people`,
       detail: `${near.length} ${near.length === 1 ? 'person' : 'people'} on foot in ${zone.name} while it moves`,
-      createdAt: Math.max(vehicle.power.since, arrivedAt(vehicle)),
+      createdAt: Math.max(vehicle.motion.since ?? 0, arrivedAt(vehicle)),
       assetId: vehicle.id,
       zoneId: zone.id,
     });

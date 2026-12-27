@@ -59,8 +59,6 @@ export interface FloorMapDevice {
   readonly online: boolean;
   /** On/off for switchable devices; undefined when it doesn't apply. */
   readonly on?: boolean;
-  /** Show the on/off state as a small ON/OFF label above the pin, e.g. a forklift's ignition. */
-  readonly powerLabel?: boolean;
   /** 0–100 brightness, drives the glow. */
   readonly level?: number;
   readonly alarm?: boolean;

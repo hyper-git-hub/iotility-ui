@@ -53,10 +53,9 @@ function scenario(ctx: SeedContext): PackScenario {
   patch('lh-scanner-03', { lastSeenAt: now - 3 * HOUR - 5 * MIN });
   patch('lh-scanner-05', { battery: 4, lastSeenAt: now - 2 * DAY - 6 * HOUR }); // dead tag: a disposal candidate
   patch('lh-container-02', { battery: 15 });
-  const shift = now - new Date(now).setHours(6, 0, 0, 0);
-  patch('lh-forklift-01', { power: { state: 'moving', since: now - 21 * MIN, onMsToday: Math.max(0, shift - 70 * MIN) } });
-  patch('lh-forklift-02', { power: { state: 'moving', since: now - 4 * MIN, onMsToday: Math.max(0, shift - 2 * HOUR) } });
-  patch('lh-forklift-03', { power: { state: 'off', since: now - 3 * HOUR, onMsToday: Math.max(0, shift - 4 * HOUR) } });
+  patch('lh-forklift-01', { motion: { state: 'moving', since: now - 21 * MIN } });
+  patch('lh-forklift-02', { motion: { state: 'moving', since: now - 4 * MIN } });
+  patch('lh-forklift-03', { motion: { state: 'stationary', since: now - 3 * HOUR } });
   checkout('lh-scanner-01', 'Asad Butt', 'Picker', 'Picking', 6, 2);
   checkout('lh-tool-01', 'Zubair Anwar', 'Technician', 'Maintenance', 30, -4);
 
