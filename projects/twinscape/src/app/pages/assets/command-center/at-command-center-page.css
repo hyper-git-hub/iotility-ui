@@ -43,6 +43,12 @@
   .cc-layer[aria-pressed='false']:hover { @apply border-brand-300 text-ink dark:border-brand-700 dark:text-white; }
 }
 .cc-layer:focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+/* Touch: layer chips and the alert rows are full 44px targets. */
+@media (pointer: coarse) {
+  .cc-layer { @apply min-h-11 px-4; }
+  .cc-names { @apply min-h-11; }
+  .cc-attention .ts-alert-row, .cc-zone .row-btn { @apply min-h-11; }
+}
 .cc-tools-end { @apply flex items-center gap-3; }
 .cc-names { @apply inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-muted; }
 /* Full screen: the card fills the display, the map as large as the screen allows. */

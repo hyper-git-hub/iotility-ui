@@ -3,7 +3,8 @@
 :host { @apply relative flex min-w-0 items-center; }
 
 /* The field, in the empty left of the header on desktop. */
-.find-box { @apply relative hidden w-[22rem] max-w-full items-center md:flex; }
+/* Narrower on tablets, so the header keeps room for the theme switch and the user menu. */
+.find-box { @apply relative hidden w-64 max-w-full items-center md:flex lg:w-[22rem]; }
 .find-glyph { @apply pointer-events-none absolute left-3 text-muted; }
 .find-input {
   @apply h-9 w-full rounded-xl border border-line bg-white pl-9 pr-16 text-[13px] text-ink placeholder:text-muted dark:border-dark-line dark:bg-dark-surface dark:text-white;
@@ -15,10 +16,10 @@
 
 /* Phones: a search button; the field opens across the top of the screen. */
 .find-trigger { @apply grid size-9 place-items-center rounded-lg border border-line text-ink md:hidden dark:border-dark-line dark:text-white; }
-:host(.open) .find-box { @apply fixed inset-x-3 top-3 flex w-auto md:relative md:inset-auto md:w-[22rem]; }
+:host(.open) .find-box { @apply fixed inset-x-3 top-3 flex w-auto md:relative md:inset-auto md:w-64 lg:w-[22rem]; }
 :host(.open) .find-kbd { @apply hidden md:block; }
 
-.find-scrim { @apply fixed inset-0 z-(--z-search) cursor-default bg-black/20 backdrop-blur-[1px] md:bg-transparent md:backdrop-blur-none; }
+.find-scrim { @apply fixed inset-0 z-(--z-search) cursor-default bg-black/25 md:bg-transparent; }
 :host(.open) .find-box { z-index: calc(var(--z-search) + 3); }
 
 .find-panel {
@@ -36,6 +37,11 @@
 .find-dot[data-tone='danger'] { @apply bg-danger; }
 .find-dot[data-tone='warning'] { @apply bg-warning; }
 .find-dot[data-tone='muted'] { @apply bg-muted; }
+@media (pointer: coarse) {
+  .find-row { @apply min-h-12; }
+  .find-trigger { @apply size-11; }
+  .find-input { @apply h-11; }
+}
 .find-group { @apply shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[10px] font-medium text-muted dark:border-dark-line; }
 .find-none { @apply px-4 pb-3 text-xs text-muted; }
 .find-foot { @apply hidden border-t border-line px-4 py-2 text-[11px] text-muted md:block dark:border-dark-line; }

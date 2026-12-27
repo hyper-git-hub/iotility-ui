@@ -16,7 +16,7 @@ import { AtPrivacy } from '../workspace/at-privacy';
 import { AssetDrawer } from '../workspace/asset-drawer';
 import { atFloorDevices, atFloorPlan, atZoneOverlays } from '../workspace/at-floor-map';
 import { AlertKind, Asset, AtAlert } from '../workspace/at.model';
-import { ALERT_KIND, CONNECTIVITY, DAY, LIFECYCLE, SEVERITY, ago, categoryMeta, grouped } from '../workspace/at.format';
+import { ALERT_KIND, CONNECTIVITY, DAY, LIFECYCLE, SEVERITY, ago, categoryMeta, count, grouped } from '../workspace/at.format';
 
 /** What the map can show; readers are for setting up coverage, so they start hidden. */
 type Layer = 'assets' | 'vehicles' | 'people' | 'readers' | 'safety';
@@ -131,7 +131,7 @@ export class AtCommandCenterPage {
       notSeen: grouped(summary.missing),
       notSeenNote: summary.missing ? `${grouped(assets.filter((asset) => asset.critical && this.store.connectivity(asset) === 'missing').length)} critical` : 'Every tag reporting',
       breaches: grouped(breaches.length),
-      breachesNote: breaches.length ? `${grouped(breaches.length - people)} assets · ${grouped(people)} people` : 'All zones clear',
+      breachesNote: breaches.length ? `${count(breaches.length - people, 'asset')} · ${count(people, 'person', 'people')}` : 'All zones clear',
       utilisation: String(percent(summary.inUse, total)),
       utilisationNote: `${grouped(still)} not moved in 24 h`,
       wms: tracked.length ? String(percent(tracked.length - off, tracked.length)) : '—',

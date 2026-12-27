@@ -44,7 +44,13 @@ export class TsFind {
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k' || !this.source()) return;
     event.preventDefault();
     this.show();
-    queueMicrotask(() => this.field()?.nativeElement.focus());
+    requestAnimationFrame(() => this.field()?.nativeElement.focus());
+  }
+
+  /** The phone's search button: the field appears with the panel, so it is focused once drawn. */
+  protected openFromButton(): void {
+    this.show();
+    requestAnimationFrame(() => this.field()?.nativeElement.focus());
   }
 
   protected show(): void {

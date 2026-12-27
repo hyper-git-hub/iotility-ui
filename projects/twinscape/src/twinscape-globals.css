@@ -152,3 +152,14 @@ ts-floor-map, ts-floor-legend {
 
 /* The shared date picker renders its own trigger, so a form's error state is set on the host. */
 shared-date-time-picker.invalid .picker-trigger { border-color: var(--color-danger); }
+
+/*
+ * Tablets on the floor: on a touch screen every control is at least a 44px target. Scoped to
+ * Twinscape (the host imports this file too) and to coarse pointers, so desktop is unchanged.
+ * min-height, not height, so it also wins over a component's own fixed height.
+ */
+@media (pointer: coarse) {
+  app-twinscape-layout :is(.ui-btn, .ui-icon-btn, .ui-seg button, .ts-map-zoom-btn) { min-height: 44px; }
+  app-twinscape-layout :is(.ui-icon-btn, .ts-map-zoom-btn) { min-width: 44px; }
+  app-twinscape-layout .ts-map-zoom-level { min-height: 36px; }
+}
