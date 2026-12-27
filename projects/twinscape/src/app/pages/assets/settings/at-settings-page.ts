@@ -22,7 +22,6 @@ const FIELDS: readonly ThresholdField[] = [
   { key: 'uncertainAfterMin', label: 'Uncertain after', hint: 'A live tag not heard from for this long shows as uncertain.', unit: 'min', min: 1, max: 240 },
   { key: 'missingAfterMin', label: 'Offline after', hint: 'Then it is reported offline and an alert is raised.', unit: 'min', min: 5, max: 10_080 },
   { key: 'batteryLowPct', label: 'Low battery', hint: 'Tags and wristbands at or below this raise an alert.', unit: '%', min: 5, max: 50 },
-  { key: 'serviceDueDays', label: 'Service warning', hint: 'Warn this many days before planned service is due.', unit: 'days', min: 1, max: 90 },
   { key: 'warrantyDays', label: 'Warranty warning', hint: 'Warn this many days before a warranty ends.', unit: 'days', min: 1, max: 180 },
 ];
 
@@ -82,7 +81,6 @@ export class AtSettingsPage {
       uncertainAfterMin: value('uncertainAfterMin'),
       missingAfterMin: value('missingAfterMin'),
       batteryLowPct: value('batteryLowPct'),
-      serviceDueDays: value('serviceDueDays'),
       warrantyDays: value('warrantyDays'),
     });
     this.toast.success('Thresholds saved', 'Alerts are re-evaluated with the new values.');

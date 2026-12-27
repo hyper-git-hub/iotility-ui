@@ -66,7 +66,7 @@
                   <td><div class="at-actions">@if (store.canManage()) { <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="action.set({ kind: 'checkout', asset })">Check out</button> }</div></td>
                 </tr>
               } @empty {
-                <tr><td colspan="4"><div class="ui-empty"><strong>Nothing available</strong><p>Every asset is in use, in maintenance or not located.</p></div></td></tr>
+                <tr><td colspan="4"><div class="ui-empty"><strong>Nothing available</strong><p>Every asset is in use or not located.</p></div></td></tr>
               }
             </tbody>
           </table>

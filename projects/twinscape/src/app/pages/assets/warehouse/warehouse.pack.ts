@@ -32,12 +32,12 @@ const ZONES: readonly Zone[] = [
 ];
 
 const SPECS: readonly CategorySpec[] = [
-  { category: 'pallet', label: 'Pallet', count: 30, zones: ['storage-a', 'storage-b', 'picking', 'packing', 'receiving', 'shipping'], tech: 'rfid', model: 'EUR-1 1200×800', maker: 'EPAL', cost: 6_500, serviceEveryDays: null },
-  { category: 'cage', label: 'Roll Cage', count: 8, zones: ['picking', 'packing', 'shipping'], tech: 'rfid', model: 'RC-4 Nestable', maker: 'Logistiq', cost: 38_000, serviceEveryDays: null },
-  { category: 'container', label: 'Bulk Container', count: 4, zones: ['receiving', 'storage-a', 'storage-b'], tech: 'ble', model: 'IBC 1000 L', maker: 'Schütz', cost: 72_000, serviceEveryDays: 365 },
-  { category: 'forklift', label: 'Forklift', count: 4, zones: ['receiving', 'aisle', 'shipping', 'yard'], tech: 'ble', critical: true, model: 'RX20-16', maker: 'STILL', cost: 5_400_000, serviceEveryDays: 90 },
-  { category: 'scanner', label: 'Handheld Scanner', count: 6, zones: ['receiving', 'picking', 'packing', 'shipping'], tech: 'ble', model: 'TC52', maker: 'Zebra', cost: 260_000, serviceEveryDays: null },
-  { category: 'tool', label: 'Tool Kit', count: 4, zones: ['yard', 'receiving'], tech: 'barcode', model: 'Maintenance kit M2', maker: 'Bosch', cost: 95_000, serviceEveryDays: null },
+  { category: 'pallet', label: 'Pallet', count: 30, zones: ['storage-a', 'storage-b', 'picking', 'packing', 'receiving', 'shipping'], tech: 'rfid', model: 'EUR-1 1200×800', maker: 'EPAL', cost: 6_500 },
+  { category: 'cage', label: 'Roll Cage', count: 8, zones: ['picking', 'packing', 'shipping'], tech: 'rfid', model: 'RC-4 Nestable', maker: 'Logistiq', cost: 38_000 },
+  { category: 'container', label: 'Bulk Container', count: 4, zones: ['receiving', 'storage-a', 'storage-b'], tech: 'ble', model: 'IBC 1000 L', maker: 'Schütz', cost: 72_000 },
+  { category: 'forklift', label: 'Forklift', count: 4, zones: ['receiving', 'aisle', 'shipping', 'yard'], tech: 'ble', critical: true, model: 'RX20-16', maker: 'STILL', cost: 5_400_000 },
+  { category: 'scanner', label: 'Handheld Scanner', count: 6, zones: ['receiving', 'picking', 'packing', 'shipping'], tech: 'ble', model: 'TC52', maker: 'Zebra', cost: 260_000 },
+  { category: 'tool', label: 'Tool Kit', count: 4, zones: ['yard', 'receiving'], tech: 'barcode', model: 'GSR 18V kit', maker: 'Bosch', cost: 95_000 },
 ];
 
 export const WAREHOUSE_CATEGORIES: Readonly<Record<string, CategoryMeta>> = {
@@ -53,7 +53,7 @@ export const WAREHOUSE_RECIPIENTS: readonly string[] = ['Security desk', 'Shift 
 
 /** A pallet put away in the wrong storage, WMS out of step, a forklift running flat. */
 function scenario(ctx: SeedContext): PackScenario {
-  const { now, patch, move, checkout, order, find } = ctx;
+  const { now, patch, move, checkout, find } = ctx;
   move('wh-pallet-03', 'storage-b');
   const conflict = find('wh-pallet-08');
   if (conflict?.wms) patch('wh-pallet-08', { wms: { ...conflict.wms, zoneId: 'storage-a' }, zoneId: 'packing', floorId: 'metro-g', ...ctx.pointIn('packing') });
@@ -62,18 +62,14 @@ function scenario(ctx: SeedContext): PackScenario {
   patch('wh-forklift-02', { battery: 12 });
   patch('wh-scanner-05', { lastSeenAt: now - 2 * HOUR - 40 * MIN });
   patch('wh-scanner-06', { lastSeenAt: now - 3 * DAY - 4 * HOUR }); // long gone: a disposal candidate
-  patch('wh-forklift-04', { lifecycle: 'maintenance', lastServiceAt: now - 95 * DAY });
-  // Motion from the forklifts' tags: two on the move, one parked, the one in the workshop at rest.
+  // Motion from the forklifts' tags: two on the move, two parked.
   patch('wh-forklift-01', { motion: { state: 'moving', since: now - 38 * MIN } });
   patch('wh-forklift-02', { motion: { state: 'stationary', since: now - 12 * MIN } });
   patch('wh-forklift-03', { motion: { state: 'moving', since: now - 7 * MIN } });
   patch('wh-forklift-04', { motion: { state: 'stationary', since: now - 26 * HOUR } });
   checkout('wh-scanner-01', 'Faisal Khan', 'Picker', 'Picking', 9, -1);
-  checkout('wh-tool-02', 'Kamran Ali', 'Technician', 'Maintenance', 26, 22);
+  checkout('wh-tool-02', 'Kamran Ali', 'Technician', 'Engineering', 26, 22);
 
-  order('wh-forklift-04', 'corrective', 'Hydraulic leak on mast', 'in-progress', 0, 'STILL service desk');
-  order('wh-forklift-01', 'preventive', '250-hour service', 'scheduled', 5, 'Kamran Ali');
-  order('wh-container-02', 'preventive', 'Annual pressure test', 'done', -60, 'Kamran Ali', { completedAt: now - 58 * DAY, cost: 7_800 });
 
   // The demo's retired scanner, so the disposal workflow has a finished case.
   patch('wh-scanner-04', { lifecycle: 'retired' });

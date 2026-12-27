@@ -1,24 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Modal, Toaster, DateTimePicker } from '@iotility/shared-ui';
-import { Asset, DisposalMethod, WorkOrder, WorkOrderKind } from './at.model';
+import { Asset, DisposalMethod } from './at.model';
 import { AssetStore } from './at-store';
-import { DAY, DISPOSAL_METHOD, WORK_KIND } from './at.format';
+import { DAY, DISPOSAL_METHOD } from './at.format';
 import { TsSelect } from '../../../shared/ui/select/select';
 
 export type AssetAction =
   | { readonly kind: 'checkout'; readonly asset: Asset }
   | { readonly kind: 'checkin'; readonly asset: Asset }
   | { readonly kind: 'extend'; readonly asset: Asset }
-  | { readonly kind: 'work'; readonly asset: Asset; readonly title?: string; readonly workKind?: WorkOrderKind }
-  | { readonly kind: 'complete'; readonly asset: Asset; readonly order: WorkOrder }
   | { readonly kind: 'dispose'; readonly asset: Asset };
 
 const TITLE: Readonly<Record<AssetAction['kind'], string>> = {
   checkout: 'Check out',
   checkin: 'Check in',
   extend: 'Change return date',
-  work: 'Schedule maintenance',
-  complete: 'Complete work order',
   dispose: 'Request disposal',
 };
 
@@ -45,7 +41,6 @@ export class AssetDialog {
 
   protected readonly store = inject(AssetStore);
   private readonly toast = inject(Toaster);
-  protected readonly workKinds = (Object.entries(WORK_KIND) as [WorkOrderKind, string][]).map(([id, label]) => ({ id, label }));
   protected readonly methods = (Object.entries(DISPOSAL_METHOD) as [DisposalMethod, string][]).map(([id, label]) => ({ id, label }));
 
   /** Kept while the dialog closes so its content doesn't vanish mid-animation. */
@@ -58,16 +53,7 @@ export class AssetDialog {
   protected readonly department = signal('');
   protected readonly due = signal('');
   protected readonly note = signal('');
-  protected readonly condition = signal<'good' | 'needs-repair'>('good');
-  protected readonly workKind = signal<WorkOrderKind>('preventive');
-  protected readonly workTitle = signal('');
-  protected readonly assignee = signal('');
-  protected readonly cost = signal('');
   protected readonly method = signal<DisposalMethod>('recycle');
-  protected setWorkKind(id: string): void {
-    const pick = this.workKinds.find((option) => option.id === id);
-    if (pick) this.workKind.set(pick.id);
-  }
   protected setMethod(id: string): void {
     const pick = this.methods.find((option) => option.id === id);
     if (pick) this.method.set(pick.id);
@@ -86,11 +72,6 @@ export class AssetDialog {
       if (Number.isNaN(due)) errors['due'] = 'Choose a return date.';
       else if (due <= Date.now()) errors['due'] = 'Choose a return date in the future.';
     }
-    if (action.kind === 'work') {
-      if (!this.workTitle().trim()) errors['title'] = 'Describe the work needed.';
-      if (Number.isNaN(due)) errors['due'] = 'Choose a due date.';
-    }
-    if (action.kind === 'complete' && this.cost() && !(Number(this.cost()) >= 0)) errors['cost'] = 'Enter a cost of 0 or more.';
     if (action.kind === 'dispose' && this.note().trim().length < 10) errors['note'] = 'Give the reason in a sentence (at least 10 characters).';
     return errors;
   });
@@ -126,20 +107,12 @@ export class AssetDialog {
         this.toast.success('Checked out', `${asset.name} → ${this.holder().trim()}`);
         break;
       case 'checkin':
-        this.store.checkIn(asset.id, this.condition());
-        this.toast.success('Checked in', this.condition() === 'good' ? `${asset.name} is available` : `${asset.name} sent for repair`);
+        this.store.checkIn(asset.id);
+        this.toast.success('Checked in', `${asset.name} is available`);
         break;
       case 'extend':
         this.store.extendDue(asset.id, Date.parse(this.due()));
         this.toast.success('Return date changed', asset.name);
-        break;
-      case 'work':
-        this.store.createWorkOrder(asset.id, this.workKind(), this.workTitle().trim(), Date.parse(this.due()), this.assignee().trim() || 'Unassigned');
-        this.toast.success('Work order created', asset.name);
-        break;
-      case 'complete':
-        this.store.completeWorkOrder(action.order.id, this.note().trim(), Number(this.cost()) || 0);
-        this.toast.success('Work completed', `${asset.name} is back in service`);
         break;
       case 'dispose':
         this.store.requestDisposal(asset.id, this.note().trim(), this.method());
@@ -155,13 +128,8 @@ export class AssetDialog {
     this.holderRole.set('');
     this.department.set(action.asset.owner);
     this.note.set('');
-    this.condition.set('good');
-    this.cost.set('');
     this.method.set('recycle');
-    this.assignee.set('');
-    this.workKind.set(action.kind === 'work' ? (action.workKind ?? 'preventive') : 'preventive');
-    this.workTitle.set(action.kind === 'work' ? (action.title ?? '') : '');
-    const due = action.kind === 'extend' && action.asset.custody ? Math.max(action.asset.custody.dueAt, Date.now()) + DAY : Date.now() + (action.kind === 'work' ? 3 : 1) * DAY;
+    const due = action.kind === 'extend' && action.asset.custody ? Math.max(action.asset.custody.dueAt, Date.now()) + DAY : Date.now() + DAY;
     this.due.set(localInput(due));
   }
 }

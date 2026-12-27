@@ -42,14 +42,14 @@ const ZONES: readonly Zone[] = [
 ];
 
 const SPECS: readonly CategorySpec[] = [
-  { category: 'bed', label: 'Bed', count: 14, zones: ['ward-a', 'ward-b', 'icu', 'daycare'], tech: 'ble', model: 'Hill-Rom Progressa', maker: 'Hill-Rom', cost: 1_450_000, serviceEveryDays: 365 },
-  { category: 'infusion-pump', label: 'Infusion Pump', count: 12, zones: ['icu', 'ward-a', 'ward-b', 'er'], tech: 'uwb', critical: true, model: 'Alaris GP', maker: 'BD', cost: 420_000, serviceEveryDays: 180 },
-  { category: 'ventilator', label: 'Ventilator', count: 5, zones: ['icu', 'ot1', 'ot2'], tech: 'uwb', critical: true, model: 'Hamilton C6', maker: 'Hamilton Medical', cost: 6_800_000, serviceEveryDays: 180 },
-  { category: 'defibrillator', label: 'Defibrillator', count: 4, zones: ['er', 'icu', 'ward-a', 'nurses'], tech: 'uwb', critical: true, model: 'LIFEPAK 15', maker: 'Stryker', cost: 2_300_000, serviceEveryDays: 90 },
-  { category: 'monitor', label: 'Patient Monitor', count: 10, zones: ['icu', 'er', 'ward-a', 'ward-b', 'ot1'], tech: 'ble', critical: true, model: 'IntelliVue MX450', maker: 'Philips', cost: 1_100_000, serviceEveryDays: 180 },
-  { category: 'ultrasound', label: 'Ultrasound', count: 3, zones: ['radiology', 'er'], tech: 'ble', model: 'LOGIQ E10', maker: 'GE HealthCare', cost: 9_500_000, serviceEveryDays: 365 },
-  { category: 'wheelchair', label: 'Wheelchair', count: 10, zones: ['lobby', 'er', 'ward-a', 'ward-b', 'daycare'], tech: 'ble', model: 'Action 3', maker: 'Invacare', cost: 85_000, serviceEveryDays: null },
-  { category: 'stretcher', label: 'Stretcher', count: 6, zones: ['er', 'lobby', 'radiology'], tech: 'ble', model: 'Prime Series', maker: 'Stryker', cost: 640_000, serviceEveryDays: 365 },
+  { category: 'bed', label: 'Bed', count: 14, zones: ['ward-a', 'ward-b', 'icu', 'daycare'], tech: 'ble', model: 'Hill-Rom Progressa', maker: 'Hill-Rom', cost: 1_450_000 },
+  { category: 'infusion-pump', label: 'Infusion Pump', count: 12, zones: ['icu', 'ward-a', 'ward-b', 'er'], tech: 'uwb', critical: true, model: 'Alaris GP', maker: 'BD', cost: 420_000 },
+  { category: 'ventilator', label: 'Ventilator', count: 5, zones: ['icu', 'ot1', 'ot2'], tech: 'uwb', critical: true, model: 'Hamilton C6', maker: 'Hamilton Medical', cost: 6_800_000 },
+  { category: 'defibrillator', label: 'Defibrillator', count: 4, zones: ['er', 'icu', 'ward-a', 'nurses'], tech: 'uwb', critical: true, model: 'LIFEPAK 15', maker: 'Stryker', cost: 2_300_000 },
+  { category: 'monitor', label: 'Patient Monitor', count: 10, zones: ['icu', 'er', 'ward-a', 'ward-b', 'ot1'], tech: 'ble', critical: true, model: 'IntelliVue MX450', maker: 'Philips', cost: 1_100_000 },
+  { category: 'ultrasound', label: 'Ultrasound', count: 3, zones: ['radiology', 'er'], tech: 'ble', model: 'LOGIQ E10', maker: 'GE HealthCare', cost: 9_500_000 },
+  { category: 'wheelchair', label: 'Wheelchair', count: 10, zones: ['lobby', 'er', 'ward-a', 'ward-b', 'daycare'], tech: 'ble', model: 'Action 3', maker: 'Invacare', cost: 85_000 },
+  { category: 'stretcher', label: 'Stretcher', count: 6, zones: ['er', 'lobby', 'radiology'], tech: 'ble', model: 'Prime Series', maker: 'Stryker', cost: 640_000 },
 ];
 
 export const HOSPITAL_CATEGORIES: Readonly<Record<string, CategoryMeta>> = {
@@ -81,7 +81,7 @@ const DEPARTMENTS: Readonly<Record<string, string>> = {
 
 /** The cases every rule should show: zone breaches, offline tags, low batteries, overdue returns. */
 function scenario(ctx: SeedContext): PackScenario {
-  const { now, patch, move, checkout, order } = ctx;
+  const { now, patch, move, checkout } = ctx;
   move('hs-ventilator-04', 'ward-b'); // keep-in breach: ventilators stay in ICU and theatres
   move('hs-wheelchair-03', 'ot1'); // keep-out breach: no wheelchairs in theatres
   patch('hs-infusion-pump-07', { lastSeenAt: now - 3 * HOUR - 12 * MIN }); // offline
@@ -94,23 +94,11 @@ function scenario(ctx: SeedContext): PackScenario {
   checkout('hs-wheelchair-01', 'Hina Shah', 'Porter', 'Patient Services', 5, 3);
   checkout('hs-ultrasound-02', 'Dr. Ayesha Malik', 'Consultant', 'Emergency', 50, -26);
   checkout('hs-monitor-04', 'Imran Qureshi', 'Charge Nurse', 'Surgery', 12, 36);
-  patch('hs-defibrillator-02', { lastServiceAt: now - 96 * DAY }); // service overdue
-  patch('hs-ventilator-02', { lastServiceAt: now - 172 * DAY }); // service due soon
   patch('hs-bed-05', { warrantyUntil: now + 12 * DAY });
   patch('hs-ultrasound-01', { warrantyUntil: now + 25 * DAY });
-  for (const id of ['hs-infusion-pump-09', 'hs-bed-11']) {
-    move(id, 'biomed');
-    patch(id, { lifecycle: 'maintenance' });
-  }
   patch('hs-stretcher-06', { lifecycle: 'pending_disposal' });
   patch('hs-wheelchair-10', { lifecycle: 'retired', zoneId: 'store', floorId: 'alshifa-g', ...ctx.pointIn('store') });
 
-  order('hs-infusion-pump-09', 'corrective', 'Occlusion alarm fires at normal pressure', 'in-progress', 1, 'Biomed — Kamal Raza');
-  order('hs-bed-11', 'corrective', 'Head-section actuator jammed', 'scheduled', 2, 'Biomed — Kamal Raza');
-  order('hs-defibrillator-02', 'preventive', 'Quarterly energy delivery test', 'scheduled', -6, 'Biomed — Nadia Iqbal');
-  order('hs-ventilator-02', 'calibration', 'Flow sensor calibration', 'scheduled', 8, 'Hamilton field service');
-  order('hs-monitor-01', 'preventive', 'Six-monthly safety check', 'done', -20, 'Biomed — Nadia Iqbal', { completedAt: now - 19 * DAY, cost: 4_500 });
-  order('hs-bed-02', 'corrective', 'Replaced castor brake', 'done', -41, 'Biomed — Kamal Raza', { completedAt: now - 40 * DAY, cost: 12_000 });
 
   ctx.dispose(
     { id: 'dp-1', assetId: 'hs-stretcher-06', reason: 'Frame cracked beyond repair; failed load test', method: 'scrap', requestedBy: 'Kamal Raza', requestedAt: now - 2 * DAY, status: 'requested' },

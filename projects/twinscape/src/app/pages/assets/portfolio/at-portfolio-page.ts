@@ -22,7 +22,7 @@ const COLUMNS: readonly PortfolioColumn[] = [
   { id: 'use', label: 'In use', numeric: true, from: 'lg' },
   { id: 'tags', label: 'Tags online', numeric: true, from: '2xl' },
   { id: 'readers', label: 'Readers online', numeric: true, from: '4xl' },
-  { id: 'maintenance', label: 'In maintenance', numeric: true, from: '4xl' },
+  { id: 'moving', label: 'Moving now', numeric: true, from: '4xl' },
 ];
 const KIND_LABEL = { hospital: 'Hospital', warehouse: 'Warehouse' } as const;
 
@@ -60,7 +60,7 @@ export class AtPortfolioPage {
     return [
       { label: 'Assets tracked', icon: 'cube', accent: 'brand', value: grouped(assets), note: `${grouped(sum((row) => row.critical))} critical`, live: true },
       { label: 'Tags online', icon: 'sensor', accent: 'emerald', value: grouped(assets - offline), unit: `/ ${grouped(assets)}`, note: offline ? `${grouped(offline)} offline` : 'All reporting', tone: offline ? 'warn' : undefined },
-      { label: 'In use', icon: 'people', accent: 'blue', value: grouped(sum((row) => row.inUse)), note: `${grouped(sum((row) => row.maintenance))} in maintenance` },
+      { label: 'In use', icon: 'people', accent: 'blue', value: grouped(sum((row) => row.inUse)), note: `${grouped(sum((row) => row.moving))} moving now` },
       { label: 'Readers online', icon: 'chip', accent: 'amber', value: grouped(readersOnline), unit: `/ ${grouped(readers)}`, note: readers - readersOnline ? `${readers - readersOnline} offline` : 'Full coverage', tone: readers - readersOnline ? 'warn' : undefined },
       { label: 'Open alerts', icon: 'bell', accent: 'red', value: grouped(alerts), note: urgent ? `${urgent} high or critical` : alerts ? 'None urgent' : 'All clear', tone: urgent ? 'danger' : undefined },
     ];
@@ -86,8 +86,7 @@ export class AtPortfolioPage {
           { label: 'Readers online', value: `${row.readersOnline}`, note: `of ${row.readers}` },
         ],
         readings: [
-          { label: 'In maintenance', value: String(row.maintenance), unit: row.maintenance === 1 ? 'asset' : 'assets' },
-          { label: 'Service due', value: String(row.serviceDue), unit: `within ${this.store.thresholds().serviceDueDays} days`, below: row.serviceDue > 0 },
+          { label: 'Moving now', value: String(row.moving), unit: row.moving === 1 ? 'asset' : 'assets' },
           facility.kind === 'hospital'
             ? { label: 'People tracked', value: String(row.people), unit: 'patients and staff' }
             : { label: 'Zones', value: String(row.zones), unit: 'mapped' },
@@ -103,7 +102,7 @@ export class AtPortfolioPage {
           use: `${use}%`,
           tags: `${grouped(online)} / ${grouped(row.assets)}`,
           readers: `${row.readersOnline} / ${row.readers}`,
-          maintenance: String(row.maintenance),
+          moving: String(row.moving),
         },
       };
     });

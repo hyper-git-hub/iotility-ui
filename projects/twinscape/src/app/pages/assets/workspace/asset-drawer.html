@@ -66,7 +66,6 @@
         @if (facts(); as f) {
           <div><dt>Purchased</dt><dd>{{ f.purchased }}</dd></div>
           <div><dt>Warranty</dt><dd [class.text-muted]="f.warrantyEnded">{{ f.warranty }}</dd></div>
-          <div><dt>Service</dt><dd [class.text-danger]="f.serviceOverdue">{{ f.service }}</dd></div>
         }
       </dl>
 
@@ -79,22 +78,6 @@
               <li><span class="dot" aria-hidden="true"></span><div><p>{{ store.zoneName(move.fromZoneId) }} <ts-icon name="arrow" /> <strong>{{ store.zoneName(move.toZoneId) }}</strong></p><time>{{ stampOf(move.at) }}</time></div></li>
             } @empty {
               <li class="dr-empty">No zone changes recorded{{ tech().live ? '' : ' · ' + tech().label + ' tags are only read at gates and scans' }}.</li>
-            }
-          </ol>
-        }
-        @case ('maintenance') {
-          <ol class="dr-trail">
-            @for (order of orders(); track order.id) {
-              <li>
-                <span class="dot" aria-hidden="true"></span>
-                <div>
-                  <p><strong>{{ order.title }}</strong> <span class="ui-chip" [attr.data-tone]="workStatus[order.status].tone">{{ workStatus[order.status].label }}</span></p>
-                  <time>{{ workKind[order.kind] }} · {{ order.assignee }} · {{ order.completedAt ? 'done ' + stampOf(order.completedAt) : 'due ' + stampOf(order.dueAt) }}</time>
-                  @if (order.note) { <blockquote>{{ order.note }}</blockquote> }
-                </div>
-              </li>
-            } @empty {
-              <li class="dr-empty">No work orders yet.</li>
             }
           </ol>
         }
@@ -121,15 +104,8 @@
         @if (a.custody) {
           <button type="button" class="ui-btn ui-btn-primary" (click)="run('checkin')"><ts-icon name="undo" />Check in</button>
           <button type="button" class="ui-btn ui-btn-secondary" (click)="run('extend')"><ts-icon name="calendar" />Return date</button>
-        } @else if (a.lifecycle === 'maintenance') {
-          @if (openOrder(); as order) {
-            <button type="button" class="ui-btn ui-btn-primary" (click)="complete()"><ts-icon name="check" />{{ order.status === 'scheduled' ? 'Start work' : 'Complete work' }}</button>
-          } @else {
-            <button type="button" class="ui-btn ui-btn-primary" (click)="run('work')"><ts-icon name="sliders" />Create work order</button>
-          }
         } @else {
           <button type="button" class="ui-btn ui-btn-primary" (click)="run('checkout')"><ts-icon name="user" />Check out</button>
-          <button type="button" class="ui-btn ui-btn-secondary" (click)="run('work')"><ts-icon name="sliders" />Maintenance</button>
         }
         @if (awayFromHome()) {
           <button type="button" class="ui-btn ui-btn-secondary" (click)="returnHome()"><ts-icon name="target" />Returned to zone</button>

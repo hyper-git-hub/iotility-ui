@@ -100,8 +100,8 @@ export class AtAnalyticsOverview {
   /** Lifecycle of the stock in scope, coloured by what the state means. */
   protected readonly statusSlices = computed<ChartSlice[]>(() => {
     const palette = this.theme.palette();
-    const colour = { available: palette.success, in_use: palette.info, maintenance: palette.warning } as const;
-    return (['in_use', 'available', 'maintenance'] as const)
+    const colour = { available: palette.success, in_use: palette.info } as const;
+    return (['in_use', 'available'] as const)
       .map((state) => ({ label: LIFECYCLE[state].label, value: this.assets().filter((asset) => asset.lifecycle === state).length, color: colour[state] }))
       .filter((slice) => slice.value > 0);
   });

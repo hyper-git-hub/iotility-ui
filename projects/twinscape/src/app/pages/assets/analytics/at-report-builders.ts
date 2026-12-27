@@ -1,8 +1,8 @@
 import { IconName } from '../../../shared/ui/icons';
 import { AssetStore } from '../workspace/at-store';
 import { AuditEntry, Lifecycle } from '../workspace/at.model';
-import { ALERT_KIND, CONNECTIVITY, DISPOSAL_METHOD, DISPOSAL_STATUS, LIFECYCLE, SEVERITY, TECH, WORK_KIND, WORK_STATUS, categoryMeta, shortDate } from '../workspace/at.format';
-import { FLAG, PRIORITY, complianceFlags, maintenancePriority } from '../workspace/at-insights';
+import { ALERT_KIND, CONNECTIVITY, DISPOSAL_METHOD, DISPOSAL_STATUS, LIFECYCLE, SEVERITY, TECH, categoryMeta, shortDate } from '../workspace/at.format';
+import { FLAG, complianceFlags } from '../workspace/at-insights';
 
 /** A cell shown as text; dates carry a number so they sort by time, not alphabetically. */
 export type ReportCell = string | number | { readonly text: string; readonly sort: number };
@@ -59,7 +59,7 @@ function auditTable(store: AssetStore, entries: readonly AuditEntry[]): ReportTa
   };
 }
 
-const UTILISATION: readonly Lifecycle[] = ['in_use', 'available', 'maintenance'];
+const UTILISATION: readonly Lifecycle[] = ['in_use', 'available'];
 
 /** The six reports the demo offers, then the logs Twinscape adds. */
 export const REPORTS: readonly ReportDef[] = [
@@ -100,46 +100,6 @@ export const REPORTS: readonly ReportDef[] = [
     }),
   },
   {
-    id: 'maintenance',
-    title: 'Maintenance & Compliance',
-    description: 'Service history and overdue items',
-    icon: 'sliders',
-    build: (store) => ({
-      columns: [
-        { key: 'priority', label: 'Priority' },
-        { key: 'asset', label: 'Asset' },
-        { key: 'zone', label: 'Zone' },
-        { key: 'reason', label: 'Reason' },
-        { key: 'status', label: 'Status' },
-        { key: 'assignee', label: 'Assignee' },
-        { key: 'date', label: 'Date' },
-      ],
-      rows: [
-        ...maintenancePriority(store).map((row) => ({
-          priority: PRIORITY[row.priority].label,
-          asset: row.asset.name,
-          zone: store.zoneName(row.asset.zoneId),
-          reason: row.reason,
-          status: row.booked ? 'Order open' : 'Not booked',
-          assignee: '',
-          date: date(store, row.date),
-        })),
-        ...store
-          .workOrders()
-          .filter((order) => order.status === 'done')
-          .map((order) => ({
-            priority: 'Done',
-            asset: assetName(store, order.assetId),
-            zone: store.zoneName(store.assetById().get(order.assetId)?.zoneId),
-            reason: `${WORK_KIND[order.kind]} · ${order.title}`,
-            status: WORK_STATUS[order.status].label,
-            assignee: order.assignee,
-            date: date(store, order.completedAt ?? order.dueAt),
-          })),
-      ],
-    }),
-  },
-  {
     id: 'compliance',
     title: 'Zone Compliance',
     description: 'Zone violations and WMS location conflicts',
@@ -164,14 +124,13 @@ export const REPORTS: readonly ReportDef[] = [
   {
     id: 'utilisation',
     title: 'Asset Utilization',
-    description: 'In-use vs. available vs. maintenance by zone',
+    description: 'In use vs. available, by zone',
     icon: 'meter',
     build: (store) => ({
       columns: [
         { key: 'zone', label: 'Zone' },
         { key: 'in_use', label: 'In use', numeric: true },
         { key: 'available', label: 'Available', numeric: true },
-        { key: 'maintenance', label: 'Maintenance', numeric: true },
         { key: 'total', label: 'Total', numeric: true },
         { key: 'pct', label: 'Utilization %', numeric: true },
       ],
@@ -180,8 +139,8 @@ export const REPORTS: readonly ReportDef[] = [
         .map((zone) => {
           const items = store.activeAssets().filter((asset) => asset.zoneId === zone.id);
           const count = (state: Lifecycle) => items.filter((asset) => asset.lifecycle === state).length;
-          const [inUse, available, maintenance] = UTILISATION.map(count);
-          return { zone: zone.name, in_use: inUse, available, maintenance, total: items.length, pct: items.length ? Math.round((inUse / items.length) * 100) : 0 };
+          const [inUse, available] = UTILISATION.map(count);
+          return { zone: zone.name, in_use: inUse, available, total: items.length, pct: items.length ? Math.round((inUse / items.length) * 100) : 0 };
         })
         .filter((row) => row.total > 0),
     }),

@@ -35,17 +35,17 @@ const ZONES: readonly Zone[] = [
 ];
 
 const SPECS: readonly CategorySpec[] = [
-  { category: 'pallet', label: 'Pallet', count: 24, zones: ['lhr-cold', 'lhr-rack-a', 'lhr-rack-b', 'lhr-picking', 'lhr-inbound', 'lhr-dispatch'], tech: 'rfid', model: 'EUR-1 1200×800', maker: 'EPAL', cost: 6_500, serviceEveryDays: null },
-  { category: 'cage', label: 'Roll Cage', count: 6, zones: ['lhr-picking', 'lhr-packing', 'lhr-dispatch'], tech: 'rfid', model: 'RC-4 Nestable', maker: 'Logistiq', cost: 38_000, serviceEveryDays: null },
-  { category: 'container', label: 'Bulk Container', count: 3, zones: ['lhr-inbound', 'lhr-cold'], tech: 'ble', model: 'IBC 1000 L', maker: 'Schütz', cost: 72_000, serviceEveryDays: 365 },
-  { category: 'forklift', label: 'Forklift', count: 3, zones: ['lhr-inbound', 'lhr-aisle', 'lhr-charging'], tech: 'ble', critical: true, model: 'FM-X 14', maker: 'Jungheinrich', cost: 4_900_000, serviceEveryDays: 90 },
-  { category: 'scanner', label: 'Handheld Scanner', count: 5, zones: ['lhr-inbound', 'lhr-picking', 'lhr-packing', 'lhr-dispatch'], tech: 'ble', model: 'MC3300', maker: 'Zebra', cost: 240_000, serviceEveryDays: null },
-  { category: 'tool', label: 'Tool Kit', count: 3, zones: ['lhr-charging', 'lhr-inbound'], tech: 'barcode', model: 'Maintenance kit M2', maker: 'Bosch', cost: 95_000, serviceEveryDays: null },
+  { category: 'pallet', label: 'Pallet', count: 24, zones: ['lhr-cold', 'lhr-rack-a', 'lhr-rack-b', 'lhr-picking', 'lhr-inbound', 'lhr-dispatch'], tech: 'rfid', model: 'EUR-1 1200×800', maker: 'EPAL', cost: 6_500 },
+  { category: 'cage', label: 'Roll Cage', count: 6, zones: ['lhr-picking', 'lhr-packing', 'lhr-dispatch'], tech: 'rfid', model: 'RC-4 Nestable', maker: 'Logistiq', cost: 38_000 },
+  { category: 'container', label: 'Bulk Container', count: 3, zones: ['lhr-inbound', 'lhr-cold'], tech: 'ble', model: 'IBC 1000 L', maker: 'Schütz', cost: 72_000 },
+  { category: 'forklift', label: 'Forklift', count: 3, zones: ['lhr-inbound', 'lhr-aisle', 'lhr-charging'], tech: 'ble', critical: true, model: 'FM-X 14', maker: 'Jungheinrich', cost: 4_900_000 },
+  { category: 'scanner', label: 'Handheld Scanner', count: 5, zones: ['lhr-inbound', 'lhr-picking', 'lhr-packing', 'lhr-dispatch'], tech: 'ble', model: 'MC3300', maker: 'Zebra', cost: 240_000 },
+  { category: 'tool', label: 'Tool Kit', count: 3, zones: ['lhr-charging', 'lhr-inbound'], tech: 'barcode', model: 'GSR 18V kit', maker: 'Bosch', cost: 95_000 },
 ];
 
 /** A forklift on the pick face, a pallet out of the cold chain, WMS out of step, a scanner gone quiet. */
 function scenario(ctx: SeedContext): PackScenario {
-  const { now, patch, move, checkout, order, find } = ctx;
+  const { now, patch, move, checkout, find } = ctx;
   move('lh-forklift-02', 'lhr-picking'); // keep-out breach
   move('lh-pallet-01', 'lhr-dispatch'); // cold-store pallet left on the dock
   const conflict = find('lh-pallet-07');
@@ -57,11 +57,8 @@ function scenario(ctx: SeedContext): PackScenario {
   patch('lh-forklift-02', { motion: { state: 'moving', since: now - 4 * MIN } });
   patch('lh-forklift-03', { motion: { state: 'stationary', since: now - 3 * HOUR } });
   checkout('lh-scanner-01', 'Asad Butt', 'Picker', 'Picking', 6, 2);
-  checkout('lh-tool-01', 'Zubair Anwar', 'Technician', 'Maintenance', 30, -4);
+  checkout('lh-tool-01', 'Zubair Anwar', 'Technician', 'Engineering', 30, -4);
 
-  order('lh-forklift-03', 'preventive', '500-hour service', 'scheduled', 3, 'Jungheinrich service');
-  order('lh-container-01', 'calibration', 'Temperature probe calibration', 'scheduled', -2, 'Zubair Anwar');
-  order('lh-forklift-01', 'corrective', 'Replaced fork tip', 'done', -25, 'Zubair Anwar', { completedAt: now - 24 * DAY, cost: 18_000 });
 
   patch('lh-cage-06', { lifecycle: 'pending_disposal' });
   ctx.dispose(

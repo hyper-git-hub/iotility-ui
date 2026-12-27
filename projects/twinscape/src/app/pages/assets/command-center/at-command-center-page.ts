@@ -32,7 +32,7 @@ const GROUPS: readonly { readonly id: string; readonly label: string; readonly k
   { id: 'safety', label: 'Safety', kinds: ['geofence', 'proximity', 'wander'] },
   { id: 'missing', label: 'Not seen', kinds: ['missing', 'reader'] },
   { id: 'wms', label: 'WMS location', kinds: ['wms'] },
-  { id: 'care', label: 'Battery and service', kinds: ['battery', 'overdue', 'service', 'warranty'] },
+  { id: 'care', label: 'Batteries and returns', kinds: ['battery', 'overdue', 'warranty'] },
 ];
 /** Alerts shown per group; the rest are a link to the Alerts page. */
 const PER_GROUP = 4;

@@ -23,8 +23,6 @@ import {
   SafetyZone,
   Thresholds,
   TrackingTech,
-  WorkOrder,
-  WorkOrderKind,
   Zone,
 } from './at.model';
 import { sharedZoneAlerts } from './at-proximity';
@@ -128,7 +126,6 @@ export interface AssetDraft {
   readonly cost: number;
   readonly purchasedAt: number;
   readonly warrantyUntil: number;
-  readonly serviceEveryDays: number | null;
 }
 
 export interface CheckoutDraft {
@@ -146,7 +143,7 @@ export interface ImportResult {
 
 /**
  * Indoor Asset Tracker state for the demo: facilities, their zones, readers and tags, the asset
- * lifecycle (custody, maintenance, disposal) and the alert rules evaluated over all of it. Tags move
+ * lifecycle (custody, disposal) and the alert rules evaluated over all of it. Tags move
  * on their own every few seconds so the map and "last seen" stay live. Every change is written to the
  * asset's audit trail with the acting user.
  */
@@ -158,8 +155,16 @@ function breachedRules(asset: Asset, rules: readonly SafetyZone[]): SafetyZone[]
   });
 }
 
+/** Audit actions from the maintenance feature, which Twinscape no longer has. */
+const RETIRED_ACTIONS: ReadonlySet<string> = new Set(['maintenance', 'serviced']);
+
+/** An asset saved while it was "in maintenance" comes back available (that status is gone). */
+function withoutMaintenance(asset: Asset): Asset {
+  return (asset.lifecycle as string) === 'maintenance' ? { ...asset, lifecycle: 'available' } : asset;
+}
+
 function isThresholds(value: unknown): value is Thresholds {
-  const keys: (keyof Thresholds)[] = ['uncertainAfterMin', 'missingAfterMin', 'batteryLowPct', 'serviceDueDays', 'warrantyDays'];
+  const keys: (keyof Thresholds)[] = ['uncertainAfterMin', 'missingAfterMin', 'batteryLowPct', 'warrantyDays'];
   return typeof value === 'object' && value !== null && keys.every((key) => typeof (value as Record<string, unknown>)[key] === 'number');
 }
 
@@ -196,25 +201,24 @@ export class AssetStore {
       refresh: (person, elapsed) => ({ ...person, lastSeenAt: person.lastSeenAt + elapsed }),
     }),
     audit: new ChangeLog<AuditEntry>('at-audit', { idOf: (entry) => entry.id }),
-    orders: new ChangeLog<WorkOrder>('at-work-orders', { idOf: (order) => order.id }),
     disposals: new ChangeLog<Disposal>('at-disposals', { idOf: (disposal) => disposal.id }),
     safety: new ChangeLog<SafetyZone>('at-safety-zones', { idOf: (zone) => zone.id }),
   };
 
-  private readonly assetsState = signal(this.logs.assets.overlay(this.data.assets));
+  // Saved demo edits may predate the removal of maintenance: those assets come back as available.
+  private readonly assetsState = signal(this.logs.assets.overlay(this.data.assets).map(withoutMaintenance));
   private readonly readersState = signal(this.logs.readers.overlay(this.data.readers));
   private readonly peopleState = signal(this.logs.people.overlay(this.data.people));
   private readonly visitsState = signal(this.data.personVisits);
   private readonly movementsState = signal(this.data.movements);
-  private readonly auditState = signal(this.logs.audit.overlay(this.data.audit));
-  private readonly ordersState = signal(this.logs.orders.overlay(this.data.workOrders));
+  private readonly auditState = signal(this.logs.audit.overlay(this.data.audit).filter((entry) => !RETIRED_ACTIONS.has(entry.action)));
   private readonly disposalsState = signal(this.logs.disposals.overlay(this.data.disposals));
   private readonly safetyState = signal(this.logs.safety.overlay(this.data.safetyZones));
   private readonly decisions = signal<ReadonlyMap<string, AlertDecision>>(new Map(loadValue<[string, AlertDecision][]>('at-alert-decisions', [], Array.isArray)));
   private readonly assignments = signal<ReadonlyMap<string, AlertAssignment>>(new Map(loadValue<[string, AlertAssignment][]>('at-alert-assignments', [], Array.isArray)));
   private readonly floorByFacility = signal<Readonly<Record<string, string>>>({});
 
-  readonly thresholds = signal<Thresholds>(loadValue('at-thresholds', { uncertainAfterMin: 15, missingAfterMin: 120, batteryLowPct: 20, serviceDueDays: 14, warrantyDays: 30 }, isThresholds));
+  readonly thresholds = signal<Thresholds>(loadValue('at-thresholds', { uncertainAfterMin: 15, missingAfterMin: 120, batteryLowPct: 20, warrantyDays: 30 }, isThresholds));
 
   readonly userName = computed(() => USER[this.role()]);
   readonly canManage = computed(() => this.role() !== 'viewer');
@@ -248,10 +252,6 @@ export class AssetStore {
       .filter((visit) => visit.personId === personId && (visit.leftAt ?? Infinity) >= midnight)
       .sort((a, b) => b.enteredAt - a.enteredAt);
   }
-  readonly workOrders = computed(() => {
-    const ids = this.assetById();
-    return this.ordersState().filter((order) => ids.has(order.assetId));
-  });
   readonly disposals = computed(() => {
     const ids = this.assetById();
     return this.disposalsState().filter((item) => ids.has(item.assetId));
@@ -292,7 +292,6 @@ export class AssetStore {
     this.logs.readers.watch(this.readersState);
     this.logs.people.watch(this.peopleState);
     this.logs.audit.watch(this.auditState);
-    this.logs.orders.watch(this.ordersState);
     this.logs.disposals.watch(this.disposalsState);
     this.logs.safety.watch(this.safetyState);
     saveValue('at-alert-decisions', this.decisions, (map) => [...map]);
@@ -332,10 +331,6 @@ export class AssetStore {
     return `${this.zoneName(asset.zoneId)}${floor && this.floors().length > 1 ? ` · ${floor.label}` : ''}`;
   }
 
-  nextServiceAt(asset: Asset): number | null {
-    return asset.serviceEveryDays && asset.lastServiceAt ? asset.lastServiceAt + asset.serviceEveryDays * DAY : null;
-  }
-
   movementsFor(assetId: string): Movement[] {
     return this.movementsState()
       .filter((move) => move.assetId === assetId)
@@ -346,12 +341,6 @@ export class AssetStore {
     return this.auditState()
       .filter((entry) => entry.assetId === assetId)
       .sort((a, b) => b.at - a.at);
-  }
-
-  ordersFor(assetId: string): WorkOrder[] {
-    return this.ordersState()
-      .filter((order) => order.assetId === assetId)
-      .sort((a, b) => b.dueAt - a.dueAt);
   }
 
   disposalFor(assetId: string): Disposal | undefined {
@@ -398,10 +387,6 @@ export class AssetStore {
       }
       if (asset.custody && asset.custody.dueAt < now) {
         out.push({ id: `overdue:${asset.id}`, kind: 'overdue', severity: asset.critical ? 'high' : 'medium', title: `${asset.name} not returned`, detail: `Checked out to ${asset.custody.holder} (${asset.custody.department})`, createdAt: asset.custody.dueAt, assetId: asset.id, zoneId: asset.zoneId });
-      }
-      const next = this.nextServiceAt(asset);
-      if (next !== null && asset.lifecycle !== 'maintenance' && next - now <= limits.serviceDueDays * DAY) {
-        out.push({ id: `service:${asset.id}`, kind: 'service', severity: next < now ? (asset.critical ? 'high' : 'medium') : 'low', title: `${asset.name} ${next < now ? 'service overdue' : 'service due'}`, detail: `Every ${asset.serviceEveryDays} days`, createdAt: next - limits.serviceDueDays * DAY, assetId: asset.id });
       }
       if (asset.warrantyUntil > now && asset.warrantyUntil - now <= limits.warrantyDays * DAY) {
         out.push({ id: `warranty:${asset.id}`, kind: 'warranty', severity: 'low', title: `${asset.name} warranty ends soon`, detail: `${asset.manufacturer} ${asset.model}`, createdAt: asset.warrantyUntil - limits.warrantyDays * DAY, assetId: asset.id });
@@ -468,7 +453,6 @@ export class AssetStore {
       total: assets.length,
       inUse: assets.filter((asset) => asset.lifecycle === 'in_use').length,
       available: assets.filter((asset) => asset.lifecycle === 'available').length,
-      maintenance: assets.filter((asset) => asset.lifecycle === 'maintenance').length,
       missing: states.filter((state) => state === 'missing').length,
       uncertain: states.filter((state) => state === 'uncertain').length,
       checkedOut: assets.filter((asset) => asset.custody).length,
@@ -494,15 +478,11 @@ export class AssetStore {
         assets: assets.length,
         critical: assets.filter((asset) => asset.critical).length,
         inUse: assets.filter((asset) => asset.lifecycle === 'in_use').length,
-        maintenance: assets.filter((asset) => asset.lifecycle === 'maintenance').length,
+        moving: assets.filter((asset) => this.motion(asset).state === 'moving').length,
         offline,
         people: scope.people.length,
         readers: scope.readers.length,
         readersOnline: scope.readers.filter((reader) => reader.online).length,
-        serviceDue: assets.filter((asset) => {
-          const next = this.nextServiceAt(asset);
-          return next !== null && asset.lifecycle !== 'maintenance' && next - now <= this.thresholds().serviceDueDays * DAY;
-        }).length,
         alerts: open.length,
         urgent: open.filter((alert) => alert.severity === 'critical' || alert.severity === 'high').length,
       };
@@ -580,7 +560,6 @@ export class AssetStore {
       lastSeenAt: Date.now(),
       battery: TECH[draft.tech].live ? 100 : null,
       lifecycle: 'available',
-      lastServiceAt: draft.serviceEveryDays ? Date.now() : null,
     };
     this.assetsState.update((list) => [asset, ...list]);
     this.log(asset.id, 'created', `Registered with tag ${asset.tagId}`);
@@ -619,12 +598,11 @@ export class AssetStore {
     this.log(id, 'checked-out', `Checked out to ${draft.holder} (${draft.department})`);
   }
 
-  checkIn(id: string, condition: 'good' | 'needs-repair'): void {
+  checkIn(id: string): void {
     const asset = this.assetById().get(id);
     if (!asset?.custody) return;
-    this.patch(id, { custody: undefined, lifecycle: condition === 'good' ? 'available' : 'maintenance' });
-    this.log(id, 'checked-in', `Returned by ${asset.custody.holder}${condition === 'needs-repair' ? ' · reported faulty' : ''}`);
-    if (condition === 'needs-repair') this.createWorkOrder(id, 'corrective', `Reported faulty on return by ${asset.custody.holder}`, Date.now() + DAY, 'Unassigned');
+    this.patch(id, { custody: undefined, lifecycle: 'available' });
+    this.log(id, 'checked-in', `Returned by ${asset.custody.holder}`);
   }
 
   extendDue(id: string, dueAt: number): void {
@@ -632,36 +610,6 @@ export class AssetStore {
     if (!asset?.custody) return;
     this.patch(id, { custody: { ...asset.custody, dueAt } });
     this.log(id, 'checked-out', `Return date moved`);
-  }
-
-  // ── Maintenance ────────────────────────────────────────────────────────────────────────────────
-
-  createWorkOrder(assetId: string, kind: WorkOrderKind, title: string, dueAt: number, assignee: string): WorkOrder {
-    const order: WorkOrder = { id: `wo-${Date.now().toString(36)}`, assetId, kind, title, status: 'scheduled', dueAt, assignee, createdAt: Date.now() };
-    this.ordersState.update((list) => [order, ...list]);
-    this.log(assetId, 'maintenance', `${title} scheduled`);
-    return order;
-  }
-
-  /** Starting work takes the asset out of service (and back from whoever held it). */
-  startWorkOrder(id: string): void {
-    const order = this.updateOrder(id, { status: 'in-progress' });
-    if (!order) return;
-    this.patch(order.assetId, { lifecycle: 'maintenance', custody: undefined });
-    this.log(order.assetId, 'maintenance', `Work started: ${order.title}`);
-  }
-
-  completeWorkOrder(id: string, note: string, cost: number): void {
-    const order = this.updateOrder(id, { status: 'done', completedAt: Date.now(), note, cost });
-    if (!order) return;
-    const others = this.ordersState().some((item) => item.assetId === order.assetId && item.id !== id && item.status === 'in-progress');
-    this.patch(order.assetId, { lastServiceAt: Date.now(), ...(others ? {} : { lifecycle: 'available' as const }) });
-    this.log(order.assetId, 'serviced', `${order.title} completed${note ? ` · ${note}` : ''}`);
-  }
-
-  cancelWorkOrder(id: string): void {
-    const order = this.updateOrder(id, { status: 'cancelled' });
-    if (order) this.log(order.assetId, 'maintenance', `Work cancelled: ${order.title}`);
   }
 
   // ── Disposal ───────────────────────────────────────────────────────────────────────────────────
@@ -832,18 +780,6 @@ export class AssetStore {
     this.assetsState.update((list) => list.map((asset) => (asset.id === id ? ({ ...asset, ...changes } as Asset) : asset)));
   }
 
-  private updateOrder(id: string, changes: Partial<WorkOrder>): WorkOrder | undefined {
-    let updated: WorkOrder | undefined;
-    this.ordersState.update((list) =>
-      list.map((order) => {
-        if (order.id !== id) return order;
-        updated = { ...order, ...changes };
-        return updated;
-      }),
-    );
-    return updated;
-  }
-
   private log(assetId: string, action: AuditAction, detail: string): void {
     const entry: AuditEntry = { id: `au-${Date.now().toString(36)}-${Math.round(Math.random() * 1e4)}`, assetId, at: Date.now(), actor: this.userName(), action, detail };
     this.auditState.update((list) => [entry, ...list]);
@@ -894,7 +830,7 @@ export class AssetStore {
           return;
         }
       }
-      if (index === roam && asset.lifecycle !== 'maintenance' && asset.lifecycle !== 'pending_disposal') {
+      if (index === roam && asset.lifecycle !== 'pending_disposal') {
         const options = (homes.get(`${asset.facilityId}:${asset.category}`) ?? []).filter((id) => id !== asset.zoneId);
         const target = options.length ? zones.get(options[Math.floor(Math.random() * options.length)]) : undefined;
         if (target) {

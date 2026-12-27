@@ -16,13 +16,12 @@ import { printLabels } from '../workspace/at-labels';
 
 const PAGE = 30;
 
-type QuickFilter = 'all' | 'violation' | 'wms' | 'battery' | 'maintenance' | 'offline';
+type QuickFilter = 'all' | 'violation' | 'wms' | 'battery' | 'offline';
 const QUICK: readonly { id: QuickFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'violation', label: 'Zone Violations' },
   { id: 'wms', label: 'WMS Conflicts' },
   { id: 'battery', label: 'Critical Battery' },
-  { id: 'maintenance', label: 'Needs Maintenance' },
   { id: 'offline', label: 'Offline' },
 ];
 const isQuick = (value: string | null): value is QuickFilter => QUICK.some((item) => item.id === value);
@@ -123,8 +122,6 @@ export class AtRegistryPage {
         return this.store.wmsConflict(asset);
       case 'battery':
         return asset.battery !== null && asset.battery < this.store.thresholds().batteryLowPct;
-      case 'maintenance':
-        return asset.lifecycle === 'maintenance';
       case 'offline':
         return this.store.connectivity(asset) === 'missing';
       default:

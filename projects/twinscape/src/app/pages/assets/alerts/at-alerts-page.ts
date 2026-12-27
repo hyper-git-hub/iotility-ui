@@ -20,7 +20,7 @@ const PAGE = 30;
 
 /**
  * Alerts raised by the tracking rules: zone breaches, wandering patients, missing tags, overdue
- * returns, service, warranty, WMS conflicts, and readers. Each is handled per occurrence:
+ * returns, warranty, WMS conflicts, and readers. Each is handled per occurrence:
  * acknowledged, snoozed or resolved, and it opens again if the condition returns.
  */
 @Component({

@@ -34,8 +34,6 @@ const AUDIT_ICON: Record<AuditAction, IconName> = {
   edited: 'edit',
   'checked-out': 'user',
   'checked-in': 'check',
-  maintenance: 'wrench',
-  serviced: 'wrench',
   disposal: 'trash',
   retired: 'trash',
   moved: 'arrow',

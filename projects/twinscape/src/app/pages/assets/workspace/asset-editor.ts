@@ -8,8 +8,7 @@ import { TsSelect } from '../../../shared/ui/select/select';
 const DATE = (at: number) => new Date(at).toISOString().slice(0, 10);
 
 /**
- * Register a new asset or edit one: identity, tag, ownership, zone and service
- * interval. The tag must be unique across every facility, since one physical tag can only be on
+ * Register a new asset or edit one: identity, tag, ownership, zone and warranty. The tag must be unique across every facility, since one physical tag can only be on
  * one thing.
  */
 @Component({
@@ -49,7 +48,6 @@ export class AssetEditor {
   protected readonly critical = signal(false);
   protected readonly purchased = signal('');
   protected readonly warranty = signal('');
-  protected readonly serviceDays = signal('');
 
   protected readonly errors = computed(() => {
     const errors: Record<string, string> = {};
@@ -58,7 +56,6 @@ export class AssetEditor {
     if (!tag) errors['tag'] = 'Enter the ID printed on the tag.';
     else if (this.tagTaken(tag)) errors['tag'] = 'This tag is already on another asset.';
     if (!this.zoneId()) errors['zone'] = 'Choose the zone it belongs in.';
-    if (this.serviceDays() && !(Number(this.serviceDays()) >= 7)) errors['service'] = 'Enter at least 7 days, or leave it empty.';
     if (Date.parse(this.warranty()) < Date.parse(this.purchased())) errors['warranty'] = 'The warranty can\'t end before the purchase date.';
     return errors;
   });
@@ -101,7 +98,6 @@ export class AssetEditor {
       cost: this.editing()?.cost ?? 0,
       purchasedAt: Date.parse(this.purchased()) || Date.now(),
       warrantyUntil: Date.parse(this.warranty()) || Date.now() + 365 * DAY,
-      serviceEveryDays: this.serviceDays() ? Number(this.serviceDays()) : null,
     };
     const current = this.editing();
     if (current) {
@@ -136,6 +132,5 @@ export class AssetEditor {
     this.critical.set(asset?.critical ?? false);
     this.purchased.set(DATE(asset?.purchasedAt ?? Date.now()));
     this.warranty.set(DATE(asset?.warrantyUntil ?? Date.now() + 2 * 365 * DAY));
-    this.serviceDays.set(asset?.serviceEveryDays ? String(asset.serviceEveryDays) : '');
   }
 }

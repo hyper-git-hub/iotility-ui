@@ -7,18 +7,17 @@ import { ReaderEditor } from './reader-editor';
 import { AtPageHeader } from '../workspace/at-page-header';
 import { AssetStore } from '../workspace/at-store';
 import { AssetLinks } from '../workspace/at-links';
-import { AssetAction, AssetDialog } from '../workspace/asset-dialog';
 import { AssetDrawer } from '../workspace/asset-drawer';
 import { Asset, Reader } from '../workspace/at.model';
 import { TECH, ago, grouped } from '../workspace/at.format';
 
 /**
  * Infrastructure: the readers that locate tags and the tags themselves. Offline readers and zones
- * with no coverage explain "missing" assets; low tag batteries are booked for a swap from here.
+ * with no coverage explain "missing" assets; tags close to a flat battery are listed for a swap.
  */
 @Component({
   selector: 'app-at-infrastructure-page',
-  imports: [Modal, TsIcon, AtPageHeader, AssetDialog, AssetDrawer, ReaderEditor],
+  imports: [Modal, TsIcon, AtPageHeader, AssetDrawer, ReaderEditor],
   templateUrl: './at-infrastructure-page.html',
   styleUrls: ['../workspace/at-shared.css', '../workspace/asset-dialog.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,7 +32,6 @@ export class AtInfrastructurePage {
   protected readonly grouped = grouped;
 
   protected readonly highlight = signal<string | null>(null);
-  protected readonly action = signal<AssetAction | null>(null);
   protected readonly openId = signal<string | null>(null);
   private readonly toast = inject(Toaster);
   /** undefined = form closed, null = adding a new reader. */
@@ -61,12 +59,11 @@ export class AtInfrastructurePage {
 
   protected readonly lowTags = computed(() => {
     const limit = this.store.thresholds().batteryLowPct;
-    const booked = new Set(this.store.workOrders().filter((order) => order.status !== 'done' && order.status !== 'cancelled' && /battery/i.test(order.title)).map((order) => order.assetId));
     return this.store
       .activeAssets()
       .filter((asset) => asset.battery !== null && asset.battery <= limit * 1.5)
       .sort((a, b) => (a.battery ?? 0) - (b.battery ?? 0))
-      .map((asset) => ({ asset, booked: booked.has(asset.id), low: (asset.battery ?? 0) <= limit }));
+      .map((asset) => ({ asset, low: (asset.battery ?? 0) <= limit }));
   });
 
   protected readonly figures = computed(() => {
@@ -84,10 +81,6 @@ export class AtInfrastructurePage {
   protected readonly techMix = computed(() =>
     (Object.keys(TECH) as (keyof typeof TECH)[]).map((key) => ({ key, ...TECH[key], count: this.store.activeAssets().filter((asset) => asset.tech === key).length })),
   );
-
-  protected swap(asset: Asset): void {
-    this.action.set({ kind: 'work', asset, title: `Replace tag battery (${asset.tagId})`, workKind: 'corrective' });
-  }
 
   protected onReaderSaved(reader: Reader): void {
     this.toast.success(this.editingReader() ? 'Reader saved' : 'Reader added', reader.name);

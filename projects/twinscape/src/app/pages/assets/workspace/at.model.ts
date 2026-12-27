@@ -14,7 +14,7 @@ export type TrackingTech = 'uwb' | 'ble' | 'rfid' | 'barcode';
 /** Derived from the last read against the facility's thresholds. */
 export type Connectivity = 'online' | 'uncertain' | 'missing';
 
-export type Lifecycle = 'available' | 'in_use' | 'maintenance' | 'pending_disposal' | 'retired';
+export type Lifecycle = 'available' | 'in_use' | 'pending_disposal' | 'retired';
 
 export interface Facility {
   readonly id: string;
@@ -122,8 +122,6 @@ export interface Asset {
   readonly purchasedAt: number;
   readonly cost: number;
   readonly warrantyUntil: number;
-  readonly serviceEveryDays: number | null;
-  readonly lastServiceAt: number | null;
   readonly custody?: Custody;
   readonly wms?: WmsRecord;
   /**
@@ -151,7 +149,7 @@ export interface Movement {
   readonly toZoneId: string;
 }
 
-export type AuditAction = 'created' | 'edited' | 'checked-out' | 'checked-in' | 'maintenance' | 'serviced' | 'disposal' | 'retired' | 'moved';
+export type AuditAction = 'created' | 'edited' | 'checked-out' | 'checked-in' | 'disposal' | 'retired' | 'moved';
 
 export interface AuditEntry {
   readonly id: string;
@@ -160,23 +158,6 @@ export interface AuditEntry {
   readonly actor: string;
   readonly action: AuditAction;
   readonly detail: string;
-}
-
-export type WorkOrderKind = 'preventive' | 'corrective' | 'calibration';
-export type WorkOrderStatus = 'scheduled' | 'in-progress' | 'done' | 'cancelled';
-
-export interface WorkOrder {
-  readonly id: string;
-  readonly assetId: string;
-  readonly kind: WorkOrderKind;
-  readonly title: string;
-  readonly status: WorkOrderStatus;
-  readonly dueAt: number;
-  readonly assignee: string;
-  readonly createdAt: number;
-  readonly completedAt?: number;
-  readonly cost?: number;
-  readonly note?: string;
 }
 
 export type DisposalMethod = 'recycle' | 'sell' | 'donate' | 'scrap' | 'return';
@@ -265,7 +246,6 @@ export type AlertKind =
   | 'missing'
   | 'battery'
   | 'overdue'
-  | 'service'
   | 'warranty'
   | 'wms'
   | 'reader';
@@ -314,6 +294,5 @@ export interface Thresholds {
   readonly uncertainAfterMin: number;
   readonly missingAfterMin: number;
   readonly batteryLowPct: number;
-  readonly serviceDueDays: number;
   readonly warrantyDays: number;
 }

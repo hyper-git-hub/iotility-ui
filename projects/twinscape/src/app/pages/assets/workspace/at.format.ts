@@ -12,8 +12,6 @@ import {
   MotionState,
   SafetyNotify,
   TrackingTech,
-  WorkOrderKind,
-  WorkOrderStatus,
 } from './at.model';
 import { HOSPITAL_CATEGORIES, HOSPITAL_RECIPIENTS } from '../hospital/hospital.pack';
 import { WAREHOUSE_CATEGORIES, WAREHOUSE_RECIPIENTS } from '../warehouse/warehouse.pack';
@@ -40,7 +38,6 @@ export function categoryMeta(kind: FacilityKind, category: string): CategoryMeta
 export const LIFECYCLE: Readonly<Record<Lifecycle, { label: string; tone: ChipTone }>> = {
   available: { label: 'Available', tone: 'success' },
   'in_use': { label: 'In use', tone: 'info' },
-  maintenance: { label: 'Maintenance', tone: 'warning' },
   'pending_disposal': { label: 'Pending disposal', tone: 'neutral' },
   retired: { label: 'Retired', tone: 'neutral' },
 };
@@ -96,22 +93,12 @@ export const ALERT_KIND: Readonly<Record<AlertKind, { label: string; icon: IconN
   missing: { label: 'Offline asset', icon: 'search' },
   battery: { label: 'Low battery', icon: 'power' },
   overdue: { label: 'Overdue return', icon: 'clock' },
-  service: { label: 'Service due', icon: 'sliders' },
   warranty: { label: 'Warranty ending', icon: 'calendar' },
   wms: { label: 'WMS location conflict', icon: 'copy' },
   reader: { label: 'Reader offline', icon: 'wifiOff' },
 };
 
 export const SEVERITY: Readonly<Record<AlertSeverity, string>> = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' };
-
-export const WORK_KIND: Readonly<Record<WorkOrderKind, string>> = { preventive: 'Preventive', corrective: 'Repair', calibration: 'Calibration' };
-
-export const WORK_STATUS: Readonly<Record<WorkOrderStatus, { label: string; tone: ChipTone }>> = {
-  scheduled: { label: 'Scheduled', tone: 'info' },
-  'in-progress': { label: 'In progress', tone: 'warning' },
-  done: { label: 'Done', tone: 'success' },
-  cancelled: { label: 'Cancelled', tone: 'neutral' },
-};
 
 export const DISPOSAL_METHOD: Readonly<Record<DisposalMethod, string>> = {
   recycle: 'Recycle',

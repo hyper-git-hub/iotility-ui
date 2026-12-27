@@ -37,11 +37,7 @@
           </label>
         }
         @case ('checkin') {
-          <p class="ad-text">Returned by <strong>{{ a.asset.custody?.holder }}</strong> ({{ a.asset.custody?.department }}). What condition is it in?</p>
-          <div class="ad-choices" role="radiogroup" aria-label="Condition">
-            <button type="button" role="radio" [attr.aria-checked]="condition() === 'good'" (click)="condition.set('good')"><strong>Good</strong><small>Back to available stock</small></button>
-            <button type="button" role="radio" [attr.aria-checked]="condition() === 'needs-repair'" (click)="condition.set('needs-repair')"><strong>Needs repair</strong><small>Out of service with a repair work order</small></button>
-          </div>
+          <p class="ad-text">Returned by <strong>{{ a.asset.custody?.holder }}</strong> ({{ a.asset.custody?.department }}). It goes back to available stock.</p>
         }
         @case ('extend') {
           <div class="ui-field">
@@ -49,41 +45,6 @@
             <shared-date-time-picker mode="datetime" [class.invalid]="!!error('due')" [value]="due()" ariaLabel="New return date" (valueChange)="due.set($event)" />
             @if (error('due')) { <small class="ui-error" role="alert">{{ error('due') }}</small> }
           </div>
-        }
-        @case ('work') {
-          <div class="grid gap-4 sm:grid-cols-2">
-            <div class="ui-field">
-              <span>Work type</span>
-              <ts-select [options]="workKinds" [value]="workKind()" ariaLabel="Work type" (valueChange)="setWorkKind($event)" />
-            </div>
-            <div class="ui-field">
-              <span>Due date <b>*</b></span>
-              <shared-date-time-picker mode="datetime" [class.invalid]="!!error('due')" [value]="due()" ariaLabel="Due date" (valueChange)="due.set($event)" />
-              @if (error('due')) { <small class="ui-error" role="alert">{{ error('due') }}</small> }
-            </div>
-          </div>
-          <label class="ui-field">
-            <span>Task <b>*</b></span>
-            <input class="ui-control" [class.invalid]="error('title')" [value]="workTitle()" (input)="workTitle.set(value($event))" placeholder="e.g. Six-monthly safety check" maxlength="80" />
-            @if (error('title')) { <small class="ui-error" role="alert">{{ error('title') }}</small> }
-          </label>
-          <label class="ui-field">
-            <span>Assigned to</span>
-            <input class="ui-control" [value]="assignee()" (input)="assignee.set(value($event))" placeholder="Technician or vendor" maxlength="60" />
-          </label>
-        }
-        @case ('complete') {
-          <p class="ad-text">{{ a.order.title }}</p>
-          <label class="ui-field">
-            <span>Work done</span>
-            <input class="ui-control" [value]="note()" (input)="note.set(value($event))" placeholder="Findings and parts used" maxlength="160" />
-          </label>
-          <label class="ui-field">
-            <span>Cost ({{ store.facility().currency }})</span>
-            <input class="ui-control" type="number" min="0" [class.invalid]="error('cost')" [value]="cost()" (input)="cost.set(value($event))" placeholder="0" />
-            @if (error('cost')) { <small class="ui-error" role="alert">{{ error('cost') }}</small> }
-          </label>
-          <p class="ui-hint">The asset returns to available stock and its next service date restarts from today.</p>
         }
         @case ('dispose') {
           <label class="ui-field">

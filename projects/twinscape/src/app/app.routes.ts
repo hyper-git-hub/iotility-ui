@@ -137,11 +137,8 @@ export const routes: Routes = [
             title: 'Twinscape | Custody',
             loadComponent: () => import('./pages/assets/custody/at-custody-page').then((module) => module.AtCustodyPage),
           },
-          {
-            path: 'maintenance',
-            title: 'Twinscape | Maintenance',
-            loadComponent: () => import('./pages/assets/maintenance/at-maintenance-page').then((module) => module.AtMaintenancePage),
-          },
+          // Maintenance was removed from Twinscape; old links land on the asset list.
+          { path: 'maintenance', redirectTo: 'registry' },
           {
             path: 'disposals',
             title: 'Twinscape | Disposals',

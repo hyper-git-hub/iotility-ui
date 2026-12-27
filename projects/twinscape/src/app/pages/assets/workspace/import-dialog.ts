@@ -85,7 +85,6 @@ export class ImportDialog {
     const tech = (record['tech'] ?? 'ble').toLowerCase() as TrackingTech;
     const purchased = Date.parse(record['purchased'] ?? '');
     const warranty = Date.parse(record['warranty'] ?? '');
-    const service = record['service_days'] ? Number(record['service_days']) : null;
     const now = Date.now();
     const draft: AssetDraft = {
       name: record['name'] ?? '',
@@ -101,7 +100,6 @@ export class ImportDialog {
       cost: 0,
       purchasedAt: Number.isFinite(purchased) ? purchased : now,
       warrantyUntil: Number.isFinite(warranty) ? warranty : now + 365 * DAY,
-      serviceEveryDays: service && service > 0 ? service : null,
     };
     return { draft, problem: this.problemOf(draft, record) };
   }

@@ -47,7 +47,6 @@ export interface VerticalNav {
  */
 export const PARKED_ASSET_NAV: readonly VerticalNavItem[] = [
   { label: 'Custody', route: '/vertical/assets/{site}/custody', icon: 'user' },
-  { label: 'Maintenance', route: '/vertical/assets/{site}/maintenance', icon: 'wrench' },
   { label: 'Disposals', route: '/vertical/assets/{site}/disposals', icon: 'trash' },
 ];
 

@@ -66,7 +66,7 @@
     <header class="ui-card-head"><div><h2 class="ui-card-title">Tag batteries</h2><p class="ui-card-sub">Below {{ store.thresholds().batteryLowPct }}% raises an alert; nearly-low tags are listed too</p></div></header>
     <div class="at-table-wrap">
       <table class="ts-table">
-        <thead><tr><th>Asset</th><th>Tag</th><th>Location</th><th class="text-right">Battery</th><th class="text-right">Action</th></tr></thead>
+        <thead><tr><th>Asset</th><th>Tag</th><th>Location</th><th class="text-right">Battery</th></tr></thead>
         <tbody>
           @for (row of lowTags(); track row.asset.id) {
             <tr>
@@ -74,18 +74,9 @@
               <td class="nowrap font-mono text-xs">{{ row.asset.tagId }}</td>
               <td class="nowrap">{{ store.locationLabel(row.asset) }}</td>
               <td class="num text-right" [class.text-danger]="row.low" [class.text-warning]="!row.low">{{ row.asset.battery }}%</td>
-              <td>
-                <div class="at-actions">
-                  @if (row.booked) {
-                    <span class="ui-chip" data-tone="info">Swap booked</span>
-                  } @else if (store.canManage()) {
-                    <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="swap(row.asset)">Book swap</button>
-                  }
-                </div>
-              </td>
             </tr>
           } @empty {
-            <tr><td colspan="5"><div class="ui-empty"><strong>Batteries healthy</strong><p>No tag is close to the low-battery threshold.</p></div></td></tr>
+            <tr><td colspan="4"><div class="ui-empty"><strong>Batteries healthy</strong><p>No tag is close to the low-battery threshold.</p></div></td></tr>
           }
         </tbody>
       </table>
@@ -93,7 +84,6 @@
   </section>
 </div>
 
-<at-asset-dialog [action]="action()" (closed)="action.set(null)" />
 <at-asset-drawer [assetId]="openId()" (closed)="openId.set(null)" />
 
 <at-reader-editor [reader]="editingReader()" (closed)="editingReader.set(undefined)" (saved)="onReaderSaved($event)" />

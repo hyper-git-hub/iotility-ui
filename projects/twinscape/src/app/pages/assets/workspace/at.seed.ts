@@ -10,7 +10,6 @@ import {
   PersonVisit,
   Reader,
   SafetyZone,
-  WorkOrder,
   Zone,
   ZoneKind,
 } from './at.model';
@@ -102,7 +101,6 @@ export interface AtSeed {
   readonly assets: Asset[];
   readonly movements: Movement[];
   readonly audit: AuditEntry[];
-  readonly workOrders: WorkOrder[];
   readonly disposals: Disposal[];
   readonly people: Person[];
   readonly personVisits: PersonVisit[];
@@ -114,7 +112,6 @@ export function seed(now: number): AtSeed {
   const assets: Asset[] = [];
   const movements: Movement[] = [];
   const audit: AuditEntry[] = [];
-  const workOrders: WorkOrder[] = [];
   const disposals: Disposal[] = [];
   const personVisits: PersonVisit[] = [];
   const people: Person[] = [];
@@ -136,7 +133,6 @@ export function seed(now: number): AtSeed {
     const point = pointIn(zoneId, rand);
     const purchasedAt = now - (200 + Math.floor(rand() * 1800)) * DAY;
     const id = `${pack.prefix}-${spec.category}-${String(i).padStart(2, '0')}`;
-    const lastService = spec.serviceEveryDays ? now - Math.floor(rand() * spec.serviceEveryDays) * DAY : null;
     assets.push({
       id,
       facilityId: pack.facility.id,
@@ -160,8 +156,6 @@ export function seed(now: number): AtSeed {
       purchasedAt,
       cost: spec.cost,
       warrantyUntil: purchasedAt + (2 + Math.floor(rand() * 4)) * 365 * DAY,
-      serviceEveryDays: spec.serviceEveryDays,
-      lastServiceAt: lastService,
       wms:
         spec.category === 'pallet'
           ? { code: `WH-${String.fromCharCode(65 + (i % 4))}${(i % 6) + 1}-${String(i).padStart(2, '0')}`, zoneId, syncedAt: now - 2 * HOUR }
@@ -197,9 +191,6 @@ export function seed(now: number): AtSeed {
       patch(id, { lifecycle: 'in_use', custody: { holder, holderRole: role, department, issuedBy: 'Sana Riaz', issuedAt: now - hoursAgo * HOUR, dueAt: now + dueInHours * HOUR, note } });
       audit.push({ id: `au-${id}-co`, assetId: id, at: now - hoursAgo * HOUR, actor: 'Sana Riaz', action: 'checked-out', detail: `Checked out to ${holder} (${department})` });
     },
-    order: (assetId, kind, title, status, dueInDays, assignee, extra = {}) => {
-      workOrders.push({ id: `wo-${workOrders.length + 1}`, assetId, kind, title, status, dueAt: now + dueInDays * DAY, assignee, createdAt: now - 6 * DAY, ...extra });
-    },
     dispose: (disposal, entry) => {
       disposals.push(disposal);
       audit.push({ id: `au-${disposal.id}`, assetId: disposal.assetId, ...entry });
@@ -233,7 +224,7 @@ export function seed(now: number): AtSeed {
     safetyZones.push(...added.safetyZones);
   }
 
-  return { readers: seedReaders(now), assets, movements, audit, workOrders, disposals, people, personVisits, safetyZones };
+  return { readers: seedReaders(now), assets, movements, audit, disposals, people, personVisits, safetyZones };
 }
 
-export const LIFECYCLES: readonly Lifecycle[] = ['available', 'in_use', 'maintenance', 'pending_disposal', 'retired'];
+export const LIFECYCLES: readonly Lifecycle[] = ['available', 'in_use', 'pending_disposal', 'retired'];
