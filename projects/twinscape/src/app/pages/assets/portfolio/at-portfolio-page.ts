@@ -94,7 +94,6 @@ export class AtPortfolioPage {
         ],
         actions: [
           { id: 'open', label: `Open ${FACILITY_WORD.noun}`, kind: 'primary' },
-          { id: 'map', label: 'Live map', icon: 'map', kind: 'ghost' },
         ],
         search: `${facility.short} ${facility.address} ${facility.kind}`,
         sort: { attention: row.urgent * 1000 + row.alerts, name: facility.name, assets: row.assets, use },
@@ -121,7 +120,7 @@ export class AtPortfolioPage {
   });
 
   protected run({ card, action }: PortfolioActionEvent): void {
-    const page: AssetPage = action === 'map' || action === 'alerts' ? action : '';
+    const page: AssetPage = action === 'alerts' ? action : '';
     void this.router.navigate([this.links.at(card.id, page)], { queryParams: action === 'alerts' ? { status: 'open' } : {} });
   }
 

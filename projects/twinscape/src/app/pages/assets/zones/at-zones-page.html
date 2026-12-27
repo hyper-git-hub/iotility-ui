@@ -61,7 +61,7 @@
         <tbody>
           @for (row of zones(); track row.zone.id) {
             <tr>
-              <td><button type="button" class="row-btn" (click)="links.go('map', { zone: row.zone.id })"><span class="asset-name block">{{ row.zone.name }}</span><span class="asset-sub block capitalize">{{ row.zone.kind }}</span></button></td>
+              <td><button type="button" class="row-btn" (click)="links.go('', { zone: row.zone.id })"><span class="asset-name block">{{ row.zone.name }}</span><span class="asset-sub block capitalize">{{ row.zone.kind }}</span></button></td>
               <td class="muted nowrap">{{ row.floor }}</td>
               <td class="num text-right">{{ grouped(row.assets) }}</td>
               <td class="nowrap">

@@ -22,7 +22,7 @@
             @for (reader of readers(); track reader.id) {
               <tr [class.selected]="highlight() === reader.id">
                 <td class="font-medium text-ink dark:text-white">{{ reader.name }}<small class="block font-mono text-[11px] font-normal text-muted">{{ reader.id }}</small></td>
-                <td><button type="button" class="row-btn" (click)="links.go('map', { zone: reader.zoneId })">{{ store.zoneName(reader.zoneId) }}</button></td>
+                <td><button type="button" class="row-btn" (click)="links.go('', { zone: reader.zoneId })">{{ store.zoneName(reader.zoneId) }}</button></td>
                 <td class="muted">{{ tech[reader.tech].label }}</td>
                 <td class="nowrap muted">{{ ago(reader.lastHeartbeatAt, store.now()) }}</td>
                 <td><span class="ui-chip" [attr.data-tone]="reader.online ? 'success' : 'danger'"><i></i>{{ reader.online ? 'Online' : 'Offline' }}</span></td>
@@ -44,7 +44,7 @@
         <header class="ui-card-head"><div><h2 class="ui-card-title">Coverage gaps</h2><p class="ui-card-sub">Zones with no online reader: tags there go uncertain</p></div></header>
         <ul class="at-list">
           @for (zone of gaps(); track zone.id) {
-            <li><ts-icon name="wifiOff" class="text-warning" /><span class="min-w-0 flex-1"><strong>{{ zone.name }}</strong><small class="capitalize">{{ zone.kind }}</small></span><button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="links.go('map', { zone: zone.id })">Map</button></li>
+            <li><ts-icon name="wifiOff" class="text-warning" /><span class="min-w-0 flex-1"><strong>{{ zone.name }}</strong><small class="capitalize">{{ zone.kind }}</small></span><button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="links.go('', { zone: zone.id })">Map</button></li>
           } @empty {
             <li class="ui-empty"><strong>Fully covered</strong><p>Every zone has an online reader.</p></li>
           }

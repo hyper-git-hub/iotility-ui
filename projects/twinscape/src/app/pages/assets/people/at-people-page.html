@@ -96,7 +96,7 @@
       @if (p.tech === 'rfid' && store.canManage()) {
         <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm text-danger" (click)="returning.set(p)"><ts-icon name="trash" />Return badge</button>
       }
-      <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="links.go('map', { zone: p.zoneId })"><ts-icon name="map" />Show on map</button>
+      <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="links.go('', { zone: p.zoneId })"><ts-icon name="map" />Show on map</button>
     </div>
   }
 </ui-drawer>

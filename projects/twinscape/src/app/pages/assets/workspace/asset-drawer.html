@@ -33,7 +33,7 @@
             {{ store.locationLabel(a) }}
             <small>{{ tech().label }} · {{ tech().accuracy }}@if (a.zoneId !== a.homeZoneId) { · home: {{ store.zoneName(a.homeZoneId) }} }</small>
             @if (mapLink()) {
-              <a class="dr-link" [routerLink]="links.to('map')" [queryParams]="{ asset: a.id }"><ts-icon name="map" />Show on map</a>
+              <a class="dr-link" [routerLink]="links.to('')" [queryParams]="{ asset: a.id }"><ts-icon name="map" />Show on map</a>
             }
           </dd>
         </div>

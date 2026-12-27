@@ -1,0 +1,81 @@
+@reference "../../../../styles.css";
+
+:host { @apply block min-h-full bg-canvas dark:bg-dark-canvas; }
+
+.cc { @apply flex flex-col gap-5 p-4 sm:p-6; }
+
+.cc-count {
+  @apply -mr-1 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1.5 text-[11px] font-semibold text-white;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Five figures, always in full rows: two across on phones (the fifth spans the row), three then two
+ * on tablets and small laptops, all five across from 1280px.
+ */
+.cc-kpis { @apply grid grid-cols-2 gap-4 md:grid-cols-6 xl:grid-cols-5; }
+.cc-kpis > * { @apply md:col-span-2 xl:col-span-1; }
+.cc-kpis > :nth-child(n + 4) { @apply md:col-span-3 xl:col-span-1; }
+.cc-kpis > :last-child:nth-child(odd) { @apply col-span-2 md:col-span-3 xl:col-span-1; }
+
+/*
+ * The map leads on wide screens, with what needs attention beside it. Narrower, what needs someone
+ * comes first (a supervisor on a tablet acts on the list), then the map at full width.
+ */
+.cc-body { @apply grid grid-cols-1 items-start gap-5; }
+.cc-rail { @apply order-first flex min-w-0 flex-col gap-5; }
+@media (min-width: 80rem) {
+  .cc-body { grid-template-columns: minmax(0, 1fr) 22.5rem; }
+  .cc-rail { @apply sticky top-4 order-none max-h-[calc(100dvh-2rem)] overflow-y-auto; scrollbar-width: thin; }
+}
+
+/* ── Map ─────────────────────────────────────────────────────────────────────────────────────── */
+.cc-map { @apply flex min-w-0 flex-col; }
+.cc-tools { @apply flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 dark:border-dark-line; }
+.cc-layers { @apply flex flex-wrap gap-1.5; }
+.cc-layer {
+  @apply inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-medium text-muted dark:border-dark-line;
+  transition: background-color var(--duration-hover) ease, color var(--duration-hover) ease, border-color var(--duration-hover) ease;
+}
+.cc-layer ts-icon { @apply text-sm; }
+.cc-layer[aria-pressed='true'] { @apply border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300; }
+@media (hover: hover) and (pointer: fine) {
+  .cc-layer[aria-pressed='false']:hover { @apply border-brand-300 text-ink dark:border-brand-700 dark:text-white; }
+}
+.cc-layer:focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+.cc-tools-end { @apply flex items-center gap-3; }
+.cc-names { @apply inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-muted; }
+/* Full screen: the card fills the display, the map as large as the screen allows. */
+.cc-map:fullscreen { @apply overflow-auto rounded-none bg-white dark:bg-dark-surface; }
+.cc-map:fullscreen .cc-map-wrap { @apply mx-auto w-full max-w-[min(100%,calc((100dvh-9rem)*1.67))]; }
+.cc-map-wrap { @apply p-3 sm:p-4; }
+.cc-legend { @apply border-t border-line px-4 py-3 dark:border-dark-line; }
+
+/* ── Needs attention ─────────────────────────────────────────────────────────────────────────── */
+.cc-attention { @apply flex min-w-0 flex-col; }
+.cc-group + .cc-group { @apply border-t border-line pt-2 dark:border-dark-line; }
+.cc-group-title { @apply px-5 pb-1 pt-2; }
+.cc-group .ts-alert-list { @apply pb-1; }
+.cc-more { @apply mx-4 mb-3 inline-flex items-center gap-1 text-xs font-medium text-brand-600 dark:text-brand-300; }
+@media (hover: hover) and (pointer: fine) {
+  .cc-more:hover { @apply underline; }
+}
+
+/* ── Zone panel (the old Live Map's), above the list while a zone is picked ─────────────────── */
+.cc-zone { @apply flex min-w-0 flex-col; }
+.cc-zone-body { @apply flex flex-col gap-5 px-5 pb-5; }
+.cc-zone-body section { @apply flex flex-col gap-2; }
+.cc-zone-list { @apply flex flex-col gap-2; }
+.cc-zone-list li { @apply flex items-center gap-2; }
+.cc-zone-alert { @apply relative flex w-full items-center gap-3 rounded-xl border border-line py-2 pl-4 pr-3 text-left text-muted dark:border-dark-line; }
+.cc-zone-alert::before { content: ''; @apply absolute bottom-2 left-1.5 top-2 w-[3px] rounded-full; background: var(--sev); }
+.cc-zone-alert strong { @apply block truncate text-xs font-semibold text-ink dark:text-white; }
+.cc-zone-alert small { @apply block text-[11px] text-muted; }
+.dock-in { animation: dock-in 320ms var(--ease-drawer) both; }
+@keyframes dock-in {
+  from { opacity: 0; transform: translateY(-8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-in { animation: dock-fade 160ms ease both; }
+  @keyframes dock-fade { from { opacity: 0; } }
+}

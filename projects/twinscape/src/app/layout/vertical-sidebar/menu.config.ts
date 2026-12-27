@@ -114,11 +114,9 @@ export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
       {
         title: 'Monitor',
         items: [
-          { label: 'Dashboard', route: '/vertical/assets/{site}/dashboard', icon: 'meter' },
+          { label: 'Command Center', route: '/vertical/assets/{site}', icon: 'home', exact: true },
           { label: 'Playback', route: '/vertical/assets/{site}/playback', icon: 'history' },
-          { label: 'Facility Overview', route: '/vertical/assets/{site}', icon: 'home', exact: true },
-          { label: 'Live Overview', route: '/vertical/assets/{site}/overview', icon: 'grid' },
-          { label: 'Live Map', route: '/vertical/assets/{site}/map', icon: 'floorPlan' },
+          { label: 'Dashboard', route: '/vertical/assets/{site}/dashboard', icon: 'meter' },
         ],
       },
       {

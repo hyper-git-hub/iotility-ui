@@ -31,7 +31,7 @@
       <div class="flex flex-wrap gap-2">
         @if (asset(); as item) {
           <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="openAsset.emit(item.id)"><ts-icon name="target" />Open asset</button>
-          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="links.go('map', { asset: item.id })"><ts-icon name="map" />Show on map</button>
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="links.go('', { asset: item.id })"><ts-icon name="map" />Show on map</button>
         }
         @if (person(); as item) {
           <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="links.go('people', { person: item.id })"><ts-icon name="user" />Open person</button>
