@@ -4,16 +4,46 @@
 
 .home-wrap { @apply mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8; }
 
-/* ── Header: the same band as the portfolio pages the cards open into ─────────────────────────── */
-.home-head { @apply border-b border-line bg-white pb-7 pt-5 dark:border-dark-line dark:bg-dark-surface; }
-/* The chooser's one way back out, styled like the portfolio's "All verticals" link. */
-.home-back { @apply -ml-2 mb-3 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted transition-colors; }
+/*
+ * ── Header: a band over a rendered digital twin of a working site ─────────────────────────────
+ * The picture sits to the right; a gradient from the band's own ink keeps the words on the left
+ * readable at every width. It is decoration only (aria-hidden), in both themes.
+ */
+.home-head { @apply relative isolate overflow-hidden border-b border-line pb-8 pt-5 dark:border-dark-line; background: #121a27; }
+.home-hero { @apply pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover; object-position: 70% 55%; animation: hero-in 900ms var(--ease-out) both; }
+.home-head::before {
+  content: '';
+  /* Over the picture (which sits at -10), under the words. */
+  @apply pointer-events-none absolute inset-0 -z-5;
+  background:
+    linear-gradient(90deg, #121a27 0%, rgb(18 26 39 / 0.92) 32%, rgb(18 26 39 / 0.55) 58%, rgb(18 26 39 / 0.15) 100%),
+    linear-gradient(0deg, rgb(18 26 39 / 0.65) 0%, transparent 45%);
+}
+@media (max-width: 767px) {
+  .home-head::before { background: linear-gradient(0deg, #121a27 0%, rgb(18 26 39 / 0.85) 55%, rgb(18 26 39 / 0.55) 100%); }
+}
+@keyframes hero-in {
+  from { opacity: 0; transform: scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-hero { animation: none; }
+}
+.home-head-inner { @apply relative; }
+/* The chooser's one way back out. */
+.home-back { @apply -ml-2 mb-3 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-white/70 transition-colors; }
 .home-back ts-icon { transform: rotate(180deg); }
 @media (hover: hover) and (pointer: fine) {
-  .home-back:hover { @apply bg-canvas text-ink dark:bg-white/5 dark:text-white; }
+  .home-back:hover { @apply bg-white/10 text-white; }
 }
-.home-title h1 { @apply text-[28px] font-bold leading-none tracking-[-0.02em] text-ink dark:text-white; }
-.home-title p { @apply mt-2 max-w-2xl text-[13px] leading-5 text-muted; }
+.home-title { @apply max-w-xl py-4 sm:py-8; }
+.home-title h1 { @apply text-[32px] font-bold leading-none tracking-[-0.02em] text-white; }
+.home-title p { @apply mt-3 text-[13px] leading-5 text-white/75; }
+.home-facts { @apply mt-5 flex flex-wrap gap-2; }
+.home-facts li {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-white;
+  backdrop-filter: blur(6px);
+}
+.home-facts ts-icon { @apply text-sm text-brand-300; }
 
 /* ── Body: the live verticals side by side, then the roadmap ───────────────────────────────────── */
 .home-body { @apply flex flex-col gap-8 pb-12 pt-6 sm:pt-8; }

@@ -43,9 +43,9 @@ const ZONES: readonly Zone[] = [
 
 const SPECS: readonly CategorySpec[] = [
   { category: 'bed', label: 'Bed', count: 14, zones: ['ward-a', 'ward-b', 'icu', 'daycare'], tech: 'ble', model: 'Hill-Rom Progressa', maker: 'Hill-Rom', cost: 1_450_000 },
-  { category: 'infusion-pump', label: 'Infusion Pump', count: 12, zones: ['icu', 'ward-a', 'ward-b', 'er'], tech: 'uwb', critical: true, model: 'Alaris GP', maker: 'BD', cost: 420_000 },
-  { category: 'ventilator', label: 'Ventilator', count: 5, zones: ['icu', 'ot1', 'ot2'], tech: 'uwb', critical: true, model: 'Hamilton C6', maker: 'Hamilton Medical', cost: 6_800_000 },
-  { category: 'defibrillator', label: 'Defibrillator', count: 4, zones: ['er', 'icu', 'ward-a', 'nurses'], tech: 'uwb', critical: true, model: 'LIFEPAK 15', maker: 'Stryker', cost: 2_300_000 },
+  { category: 'infusion-pump', label: 'Infusion Pump', count: 12, zones: ['icu', 'ward-a', 'ward-b', 'er'], tech: 'ble', critical: true, model: 'Alaris GP', maker: 'BD', cost: 420_000 },
+  { category: 'ventilator', label: 'Ventilator', count: 5, zones: ['icu', 'ot1', 'ot2'], tech: 'ble', critical: true, model: 'Hamilton C6', maker: 'Hamilton Medical', cost: 6_800_000 },
+  { category: 'defibrillator', label: 'Defibrillator', count: 4, zones: ['er', 'icu', 'ward-a', 'nurses'], tech: 'ble', critical: true, model: 'LIFEPAK 15', maker: 'Stryker', cost: 2_300_000 },
   { category: 'monitor', label: 'Patient Monitor', count: 10, zones: ['icu', 'er', 'ward-a', 'ward-b', 'ot1'], tech: 'ble', critical: true, model: 'IntelliVue MX450', maker: 'Philips', cost: 1_100_000 },
   { category: 'ultrasound', label: 'Ultrasound', count: 3, zones: ['radiology', 'er'], tech: 'ble', model: 'LOGIQ E10', maker: 'GE HealthCare', cost: 9_500_000 },
   { category: 'wheelchair', label: 'Wheelchair', count: 10, zones: ['lobby', 'er', 'ward-a', 'ward-b', 'daycare'], tech: 'ble', model: 'Action 3', maker: 'Invacare', cost: 85_000 },
@@ -79,21 +79,13 @@ const DEPARTMENTS: Readonly<Record<string, string>> = {
   ot2: 'Theatres',
 };
 
-/** The cases every rule should show: zone breaches, offline tags, low batteries, overdue returns. */
+/** The cases every rule should show: zone breaches and offline tags. */
 function scenario(ctx: SeedContext): PackScenario {
-  const { now, patch, move, checkout } = ctx;
-  move('hs-ventilator-04', 'ward-b'); // keep-in breach: ventilators stay in ICU and theatres
-  move('hs-wheelchair-03', 'ot1'); // keep-out breach: no wheelchairs in theatres
+  const { now, patch, move } = ctx;
+  move('hs-ventilator-04', 'ward-b'); // breaks the exit rule: ventilators stay in ICU and theatres
+  move('hs-wheelchair-03', 'ot1'); // breaks the enter rule: no wheelchairs in theatres
   patch('hs-infusion-pump-07', { lastSeenAt: now - 3 * HOUR - 12 * MIN }); // offline
   patch('hs-monitor-06', { lastSeenAt: now - 5 * HOUR }); // offline
-  patch('hs-wheelchair-08', { lastSeenAt: now - 22 * MIN }); // uncertain
-  patch('hs-infusion-pump-02', { battery: 9 });
-  patch('hs-defibrillator-03', { battery: 14 });
-  patch('hs-monitor-02', { battery: 17 });
-  checkout('hs-infusion-pump-01', 'Bilal Ahmed', 'Staff Nurse', 'Critical Care', 30, -6, 'Post-op observation, bed 12');
-  checkout('hs-wheelchair-01', 'Hina Shah', 'Porter', 'Patient Services', 5, 3);
-  checkout('hs-ultrasound-02', 'Dr. Ayesha Malik', 'Consultant', 'Emergency', 50, -26);
-  checkout('hs-monitor-04', 'Imran Qureshi', 'Charge Nurse', 'Surgery', 12, 36);
   patch('hs-bed-05', { warrantyUntil: now + 12 * DAY });
   patch('hs-ultrasound-01', { warrantyUntil: now + 25 * DAY });
   patch('hs-stretcher-06', { lifecycle: 'pending_disposal' });
@@ -117,7 +109,7 @@ function scenario(ctx: SeedContext): PackScenario {
       person('pat-003', 'Rashid Mehmood', 'patient', 'Ward A · Bed 2', 'ward-a', ['ward-a', 'corridor-1']),
       person('pat-004', 'Nasreen Akhtar', 'patient', 'Ward B · Bed 5 · post-op', 'ward-b', ['ward-b']),
       person('pat-005', 'Ahmed Raza', 'patient', 'Day Care · Chair 4', 'daycare', ['daycare', 'radiology', 'corridor-g']),
-      person('pat-006', 'Child — Aliya (6)', 'patient', 'Ward B · Paediatric bay', 'ward-b', ['ward-b'], 'Mother — 0321 555 0199', 18),
+      person('pat-006', 'Child — Aliya (6)', 'patient', 'Ward B · Paediatric bay', 'ward-b', ['ward-b'], 'Mother — 0321 555 0199'),
       staff('stf-001', STAFF[0], 'Staff Nurse', ['icu', 'nurses', 'corridor-1']),
       staff('stf-002', STAFF[1], 'Consultant', ['er', 'radiology', 'corridor-g']),
       staff('stf-003', STAFF[2], 'Ward Clerk', ['nurses', 'ward-a']),
@@ -125,9 +117,9 @@ function scenario(ctx: SeedContext): PackScenario {
       staff('stf-005', STAFF[4], 'Porter', ['lobby', 'corridor-g', 'er', 'store']),
     ],
     safetyZones: [
-      { id: 'sz-1', facilityId: 'alshifa', name: 'Ventilators stay in critical areas', rule: 'keep-in', zoneIds: ['icu', 'ot1', 'ot2', 'biomed'], categories: ['ventilator'], appliesTo: 'assets', active: true, notify: { recipients: ['Biomedical team', 'Charge nurse'], channels: ['app', 'sms'] } },
-      { id: 'sz-2', facilityId: 'alshifa', name: 'No wheelchairs in theatres', rule: 'keep-out', zoneIds: ['ot1', 'ot2'], categories: ['wheelchair', 'stretcher'], appliesTo: 'assets', active: true, notify: { recipients: ['Charge nurse'], channels: ['app'] } },
-      { id: 'sz-3', facilityId: 'alshifa', name: 'Pharmacy restricted', rule: 'keep-out', zoneIds: ['pharmacy'], categories: [], appliesTo: 'people', active: true, notify: { recipients: ['Security desk', 'Charge nurse'], channels: ['app', 'sms', 'email'] } },
+      { id: 'sz-1', facilityId: 'alshifa', name: 'Ventilators stay in critical areas', rule: 'exit', zoneIds: ['icu', 'ot1', 'ot2', 'biomed'], categories: ['ventilator'], appliesTo: 'assets', active: true, notify: { recipients: ['Biomedical team', 'Charge nurse'], channels: ['app', 'email'] } },
+      { id: 'sz-2', facilityId: 'alshifa', name: 'No wheelchairs in theatres', rule: 'enter', zoneIds: ['ot1', 'ot2'], categories: ['wheelchair', 'stretcher'], appliesTo: 'assets', active: true, notify: { recipients: ['Charge nurse'], channels: ['app'] } },
+      { id: 'sz-3', facilityId: 'alshifa', name: 'Pharmacy restricted', rule: 'enter', zoneIds: ['pharmacy'], categories: [], appliesTo: 'people', active: true, notify: { recipients: ['Security desk', 'Charge nurse'], channels: ['app', 'email'] } },
     ],
   };
 }
@@ -143,7 +135,7 @@ export const HOSPITAL_PACK: FacilityPack = {
   categories: HOSPITAL_CATEGORIES,
   notifyRecipients: HOSPITAL_RECIPIENTS,
   ownerOf: (zoneId) => DEPARTMENTS[zoneId] ?? 'Biomedical',
-  readerTech: (z) => (z.kind === 'icu' || z.kind === 'theatre' ? 'uwb' : 'ble'),
+  readerTech: () => 'ble',
   offlineReaders: { ot2: 47 },
   scenario,
 };

@@ -5,12 +5,12 @@ import { Switch } from '@iotility/shared-ui';
 import { TsFloorDeviceIcon } from './floor-device-icon';
 import { TsFloorPin } from './floor-pin';
 import { TsFloor3d } from './three/floor-3d';
-import type { Floor3dApi, Floor3dModel, Floor3dPin, Floor3dScreenPoint } from './three/floor-3d.model';
+import type { Floor3dApi, Floor3dHighlight, Floor3dModel, Floor3dPin, Floor3dScreenPoint } from './three/floor-3d.model';
 import { solid } from './floor-map.icons';
 import { FLOOR_DEVICE_STATES, deviceState, newlyAlarmed, worstState } from './floor-map.status';
 import { FLOOR_DEVICE_TYPES, floorDeviceType, isFloorLight } from './floor-map.devices';
 import { CHIP, FLOOR_MARGIN, SceneRoom, buildFloorScene, placeDevices } from './floor-map.layout';
-import { FloorDeviceState, FloorMapData, FloorMapDevice, FloorMapFocus, FloorMapOverlay, FloorMapPalette, FloorMapSite, FloorMapSiteBuilding, FloorPoint, FloorRect } from './floor-map.model';
+import { FloorDeviceState, FloorMapData, FloorMapDevice, FloorMapFocus, FloorMapHighlight, FloorMapOverlay, FloorMapPalette, FloorMapSite, FloorMapSiteBuilding, FloorPoint, FloorRect } from './floor-map.model';
 import { IDENTITY, Placement, fitInto, outlineCentre, outlinePath, outlinePoints, place } from './floor-map.site';
 import { Projection, TILTED, mullions, planTransform, pointsAttr, prismFaces, project, projectedBounds } from './floor-map.projection';
 import { MAX_ZOOM, MIN_ZOOM, Point, ViewBox, blendView, clampView, clusterPoints, focusPointView, focusView, splitView, zoomView } from './floor-map.viewport';
@@ -91,6 +91,7 @@ let nextMapId = 0;
   host: {
     '[class.fullscreen]': 'fullscreen()',
     '[class.glide]': 'glide()',
+    '[class.highlighting]': '!!highlight()',
     '[attr.data-palette]': 'palette()',
     '(document:fullscreenchange)': 'syncFullscreen()',
     '(document:keydown.escape)': 'closeDevice()',
@@ -136,6 +137,24 @@ export class TsFloorMap {
   readonly palette = input<FloorMapPalette>('type');
   /** Fly to a device or room and pulse it. Waits until the target is drawn; a new `seq` asks again. */
   readonly focus = input<FloorMapFocus | null>(null);
+  /** Rooms and devices to isolate; the rest of the map greys out (see `FloorMapHighlight`). */
+  readonly highlight = input<FloorMapHighlight | null>(null);
+  protected readonly litRooms = computed(() => new Set(this.highlight()?.rooms ?? []));
+  /** The devices kept in colour: the ones named, or with none named, every device in a lit room. */
+  protected readonly litDevices = computed(() => {
+    const highlight = this.highlight();
+    if (!highlight) return new Set<string>();
+    if (highlight.devices.length) return new Set(highlight.devices);
+    const rooms = this.litRooms();
+    return new Set((this.devices() ?? this.data().devices ?? []).filter((device) => device.roomId && rooms.has(device.roomId)).map((device) => device.id));
+  });
+  protected litCluster(items: readonly { readonly device: FloorMapDevice }[]): boolean {
+    const lit = this.litDevices();
+    return items.some((item) => lit.has(item.device.id));
+  }
+  /** Devices picked by name, as opposed to lit because their room is: only these get a ring. */
+  protected readonly pickedDevices = computed(() => new Set(this.highlight()?.devices ?? []));
+  protected readonly highlight3d = computed<Floor3dHighlight | null>(() => (this.highlight() ? { rooms: [...this.litRooms()], pins: [...this.litDevices()], marks: [...this.pickedDevices()] } : null));
   /** Accuracy halos (devices with `accuracy`): only on the device in hand, or round every lone pin. */
   readonly halos = input<'focus' | 'all'>('focus');
   /** Storeys of the floor's own building, ground first, when there is no site to give them. */
@@ -544,11 +563,13 @@ export class TsFloorMap {
   protected readonly clusters = computed(() => {
     const pin = CHIP * this.pinScale();
     const travelling = this.travelling();
+    // A pin on its way, or one picked in the highlight, stands alone: it never hides inside a count.
+    const picked = this.pickedDevices();
+    const alone = (id: string) => travelling.has(id) || picked.has(id);
     const points = this.placed().map((entry) => ({ item: entry, x: entry.screen.x, y: entry.screen.y }));
     const clusters = [
-      ...clusterPoints(points.filter(({ item }) => !travelling.has(item.device.id)), pin * CLUSTER_OVERLAP, (entry) => entry.device.id),
-      // On its way a pin stands alone; it joins a count where it stops.
-      ...points.filter(({ item }) => travelling.has(item.device.id)).map(({ item, x, y }) => ({ id: item.device.id, x, y, items: [item] })),
+      ...clusterPoints(points.filter(({ item }) => !alone(item.device.id)), pin * CLUSTER_OVERLAP, (entry) => entry.device.id),
+      ...points.filter(({ item }) => alone(item.device.id)).map(({ item, x, y }) => ({ id: item.device.id, x, y, items: [item] })),
     ];
     this.rememberCounts(clusters);
     const crowded = (cluster: { x: number; y: number }) =>
@@ -891,7 +912,7 @@ export class TsFloorMap {
     if (this.palette() !== 'status') return { tone: device.alarm || !device.online ? 'danger' : 'success', label: device.alarm ? 'Alarm' : device.online ? 'Online' : 'Offline' };
     const state = deviceState(device);
     const tone: Record<FloorDeviceState, string> = { normal: 'success', idle: 'warning', stale: 'warning', offline: 'neutral', alarm: 'danger' };
-    return { tone: tone[state], label: state === 'normal' ? 'Located' : FLOOR_DEVICE_STATES[state].label };
+    return { tone: tone[state], label: state === 'normal' ? 'Online' : FLOOR_DEVICE_STATES[state].label };
   }
 
   // ── Attention rings ────────────────────────────────────────────────────────────────────────────

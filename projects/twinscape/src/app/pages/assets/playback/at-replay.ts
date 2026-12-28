@@ -2,12 +2,15 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, com
 import { Segmented, SegmentOption } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { IconName } from '../../../shared/ui/icons';
-import { TsSelect } from '../../../shared/ui/select/select';
 import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
 import { FloorMapDevice, FloorMapOverlay } from '../../../shared/ui/floor-map/floor-map.model';
+import { TsMapPicker } from '../../../shared/ui/map-picker/ts-map-picker';
+import { FindItem } from '../../../shared/find/find';
 import { AssetStore } from '../workspace/at-store';
+import { AtPrivacy } from '../workspace/at-privacy';
 import { assetModel, atFloorPlan } from '../workspace/at-floor-map';
-import { AuditAction } from '../workspace/at.model';
+import { AtMapSelection, MapPick, PICK_ORDER, mapPickItems, parsePick } from '../workspace/at-map-selection';
+import { AuditAction, PersonVisit } from '../workspace/at.model';
 import { categoryMeta, isVehicle } from '../workspace/at.format';
 import { clock } from '../../buildings/workspace/sb.format';
 import { countUpTo, movesByAsset, pointInZone, zoneAt } from './playback';
@@ -35,22 +38,21 @@ interface TrailEvent {
 const AUDIT_ICON: Record<AuditAction, IconName> = {
   created: 'plus',
   edited: 'edit',
-  'checked-out': 'user',
-  'checked-in': 'check',
   disposal: 'trash',
   retired: 'trash',
   moved: 'arrow',
 };
 
 /**
- * Replay: the facility's tracking history replayed on its map. Used whole by the Playback page and
- * by the Command Center's Replay mode. Pick a window and, if you like, one
- * asset; play, scrub or step through the audit trail, and every pin sits where its tags were read at
- * that moment. Positions come from recorded zone moves, so a pin shows the zone, not the exact spot.
+ * Replay: the facility's tracking history replayed on its map, for the Playback page. Pick a window;
+ * play, scrub or step through the audit trail, and every pin sits where its tag was read at that
+ * moment. Positions come from recorded zone moves and doorway reads, so a pin shows the zone, not the
+ * exact spot. The same picker and highlight engine as the live map isolates a room, an area, an asset
+ * or a person, and the highlight follows them through the timeline without resetting it.
  */
 @Component({
   selector: 'at-replay',
-  imports: [TsIcon, TsSelect, TsFloorMap, Segmented],
+  imports: [TsIcon, TsFloorMap, TsMapPicker, Segmented],
   templateUrl: './at-replay.html',
   styleUrl: './at-replay.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -75,9 +77,10 @@ export class AtReplay {
   protected readonly speed = signal<Speed>('15');
   /** The faster time runs, the quicker a move plays out, so the map keeps up with the clock. */
   protected readonly tripMs = computed(() => ({ '5': 7000, '15': 5000, '60': 3000 })[this.speed()]);
-  /** '' replays every asset; an id follows one. */
-  protected readonly assetId = signal('');
   protected readonly playing = signal(false);
+  private readonly privacy = inject(AtPrivacy);
+  protected readonly namesShown = this.privacy.showNames;
+  protected readonly pickOrder = PICK_ORDER;
 
   /** The window ends now; `now` ticks every few seconds, so the window keeps up with live tracking. */
   protected readonly end = computed(() => this.store.now());
@@ -93,36 +96,57 @@ export class AtReplay {
   /** Moves applied so far: the map only redraws when the cursor crosses one, not on every frame. */
   private readonly applied = computed(() => countUpTo(this.history(), this.cursor()));
 
-  protected readonly assetOptions = computed(() => {
-    const moves = this.byAsset();
-    return [
-      { id: '', label: 'All assets', description: `${this.assets().length} tracked` },
-      ...this.assets()
-        .slice()
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((asset) => {
-          const count = (moves.get(asset.id) ?? []).filter((move) => move.at >= this.start()).length;
-          return { id: asset.id, label: asset.name, description: count ? `${count} ${count === 1 ? 'move' : 'moves'} in window` : 'No moves in window' };
-        }),
-    ];
+  /** The facility's people and their doorway reads, oldest first, so they replay too. */
+  private readonly people = computed(() => this.store.people());
+  private readonly visits = computed(() => {
+    const ids = new Set(this.people().map((person) => person.id));
+    return this.store
+      .allVisits()
+      .filter((visit) => ids.has(visit.personId))
+      .map((visit) => ({ ...visit, at: visit.enteredAt }))
+      .sort((a, b) => a.at - b.at);
+  });
+  private readonly visitsByPerson = computed(() => {
+    const out = new Map<string, (PersonVisit & { at: number })[]>();
+    for (const visit of this.visits()) out.set(visit.personId, [...(out.get(visit.personId) ?? []), visit]);
+    return out;
+  });
+  private readonly appliedVisits = computed(() => countUpTo(this.visits(), this.cursor()));
+
+  // ── Selection: the same engine as the live map, fed with replayed positions ──────────────────
+
+  /** Which room a picked asset or person was in at the cursor, so the highlight follows the replay. */
+  protected readonly selection = new AtMapSelection((pick) => this.zoneAtCursor(pick));
+  protected readonly pickItems = computed(() => {
+    const floor = this.store.floorId();
+    return mapPickItems(this.store, this.privacy, this.store.zones().filter((zone) => zone.floorId === floor), this.assets(), this.people());
   });
 
-  /** The audit trail for the window: zone moves and audit entries, oldest first. */
+  /** The audit trail for the window, narrowed to what is picked: oldest first. */
   protected readonly trail = computed<TrailEvent[]>(() => {
     const from = this.start();
     const to = this.end();
-    const only = this.assetId();
+    const pick = this.selection.pick();
     const names = new Map(this.assets().map((asset) => [asset.id, asset.name]));
     const zoneName = (id: string) => this.store.zoneName(id);
+    const forAsset = (id: string, zones: readonly string[]) => !pick || (pick.kind === 'asset' ? pick.id === id : pick.kind === 'person' ? false : zones.includes(pick.id));
     const moves: TrailEvent[] = this.history()
-      .filter((move) => move.at >= from && move.at <= to && names.has(move.assetId) && (!only || move.assetId === only))
+      .filter((move) => move.at >= from && move.at <= to && names.has(move.assetId) && forAsset(move.assetId, [move.fromZoneId, move.toZoneId]))
       .map((move) => ({ id: move.id, at: move.at, assetId: move.assetId, asset: names.get(move.assetId)!, text: `${zoneName(move.fromZoneId)} → ${zoneName(move.toZoneId)}`, icon: 'arrow', move: true }));
     // Moves are drawn from the tracking log; audit "moved" entries would repeat them.
     const audit: TrailEvent[] = this.store
       .auditLog()
-      .filter((entry) => entry.action !== 'moved' && entry.at >= from && entry.at <= to && names.has(entry.assetId) && (!only || entry.assetId === only))
+      .filter((entry) => entry.action !== 'moved' && entry.at >= from && entry.at <= to && names.has(entry.assetId) && (!pick || (pick.kind === 'asset' && pick.id === entry.assetId)))
       .map((entry) => ({ id: entry.id, at: entry.at, assetId: entry.assetId, asset: names.get(entry.assetId)!, text: `${entry.detail} · ${entry.actor}`, icon: AUDIT_ICON[entry.action], move: false }));
-    return [...moves, ...audit].sort((a, b) => a.at - b.at);
+    // People's doorway reads join the trail when a person, or the place they walked into, is picked.
+    const people = new Map(this.people().map((person) => [person.id, this.privacy.personLabel(person)]));
+    const reads: TrailEvent[] =
+      pick && pick.kind !== 'asset'
+        ? this.visits()
+            .filter((visit) => visit.at >= from && visit.at <= to && (pick.kind === 'person' ? visit.personId === pick.id : visit.zoneId === pick.id))
+            .map((visit) => ({ id: visit.id, at: visit.at, assetId: visit.personId, asset: people.get(visit.personId) ?? visit.personId, text: `Entered ${zoneName(visit.zoneId)}`, icon: 'user', move: true }))
+        : [];
+    return [...moves, ...audit, ...reads].sort((a, b) => a.at - b.at);
   });
   protected readonly moveCount = computed(() => this.trail().filter((event) => event.move).length);
   /** Trail events already replayed; the last of them is the current one. */
@@ -148,17 +172,15 @@ export class AtReplay {
   /** The floor itself, laid out once per floor; only the pins change as the replay runs. */
   protected readonly plan = computed(() => atFloorPlan(this.store, this.store.floor()));
 
-  /** Every asset (or the one followed) in the zone it was in at the cursor. */
+  /** Every asset and person in the zone they were in at the cursor. */
   protected readonly devices = computed<FloorMapDevice[]>(() => {
     const applied = this.applied();
     const cutoff = applied ? this.history()[applied - 1].at : -Infinity;
     const floor = this.store.floor();
     const zones = this.store.zoneById();
     const moves = this.byAsset();
-    const only = this.assetId();
     const devices: FloorMapDevice[] = [];
     for (const asset of this.assets()) {
-      if (only && asset.id !== only) continue;
       const zone = zones.get(zoneAt(asset.zoneId, moves.get(asset.id) ?? [], cutoff));
       if (!zone || zone.floorId !== floor.id) continue;
       devices.push({
@@ -173,8 +195,58 @@ export class AtReplay {
         reading: zone.name,
       });
     }
+    const reads = this.appliedVisits();
+    const readCutoff = reads ? this.visits()[reads - 1].at : -Infinity;
+    for (const person of this.people()) {
+      const zone = zones.get(this.personZoneAt(person.id, person.zoneId, readCutoff));
+      if (!zone || zone.floorId !== floor.id) continue;
+      devices.push({
+        id: person.id,
+        name: this.privacy.personLabel(person),
+        type: 'person',
+        ...(person.role === 'staff' && this.store.kind() === 'warehouse' ? { model: 'worker' as const } : {}),
+        roomId: zone.id,
+        position: pointInZone(person, zone),
+        online: true,
+        reading: zone.name,
+      });
+    }
     return devices;
   });
+
+  /**
+   * The zone a person's doorway reads put them in by `cutoff` (the last read the replay has passed, so
+   * this only changes when the cursor crosses a read); their current zone when they have no reads.
+   */
+  private personZoneAt(personId: string, current: string, cutoff: number): string {
+    const visits = this.visitsByPerson().get(personId) ?? [];
+    let zone = visits.length ? visits[0].zoneId : current;
+    for (const visit of visits) if (visit.at <= cutoff) zone = visit.zoneId;
+    return zone;
+  }
+
+  private zoneAtCursor(pick: MapPick): string | null {
+    return this.devices().find((device) => device.id === pick.id)?.roomId ?? null;
+  }
+
+  /** Where a picked asset or person was at the cursor, across floors (`devices` only holds the floor on show). */
+  private floorAtCursor(pick: MapPick): string | null {
+    const zones = this.store.zoneById();
+    if (pick.kind === 'asset') {
+      const asset = this.assets().find((item) => item.id === pick.id);
+      if (!asset) return null;
+      const applied = this.applied();
+      const cutoff = applied ? this.history()[applied - 1].at : -Infinity;
+      return zones.get(zoneAt(asset.zoneId, this.byAsset().get(asset.id) ?? [], cutoff))?.floorId ?? null;
+    }
+    if (pick.kind === 'person') {
+      const person = this.people().find((item) => item.id === pick.id);
+      const reads = this.appliedVisits();
+      const cutoff = reads ? this.visits()[reads - 1].at : -Infinity;
+      return person ? (zones.get(this.personZoneAt(person.id, person.zoneId, cutoff))?.floorId ?? null) : null;
+    }
+    return zones.get(pick.id)?.floorId ?? null;
+  }
 
   /** Zones shaded by how many of the replayed assets were in them at the cursor. */
   protected readonly overlays = computed(() => {
@@ -197,18 +269,18 @@ export class AtReplay {
       this.span();
       untracked(() => this.reset());
     });
-    // Follow the chosen asset to whichever floor it was on.
+    // Follow what is picked to whichever floor it was on at the cursor (the replay keeps running).
     effect(() => {
-      const only = this.assetId();
+      const pick = this.selection.pick();
       this.applied();
-      if (!only) return;
+      this.appliedVisits();
+      if (!pick) return;
       untracked(() => {
-        const asset = this.assets().find((item) => item.id === only);
-        if (!asset) return;
-        const applied = this.applied();
-        const cutoff = applied ? this.history()[applied - 1].at : -Infinity;
-        const floorId = this.store.zoneById().get(zoneAt(asset.zoneId, this.byAsset().get(asset.id) ?? [], cutoff))?.floorId;
-        if (floorId && floorId !== this.store.floorId()) this.store.setFloor(floorId);
+        const floorId = this.floorAtCursor(pick);
+        if (floorId && floorId !== this.store.floorId()) {
+          this.store.setFloor(floorId);
+          this.selection.refocus();
+        }
       });
     });
     // Keep the current trail event in view while it plays.
@@ -284,8 +356,14 @@ export class AtReplay {
     this.cursorState.set(target ? target.at : direction > 0 ? this.end() : this.start());
   }
 
+  /** A pin's "Follow": isolate that asset or person on the map, without touching the timeline. */
   protected follow(id: string): void {
-    this.assetId.set(id);
+    const kind = this.assets().some((asset) => asset.id === id) ? 'asset' : this.people().some((person) => person.id === id) ? 'person' : null;
+    if (kind) this.selection.select({ kind, id });
+  }
+
+  protected pickItem(item: FindItem | null): void {
+    this.selection.select(item ? parsePick(item.id) : null);
   }
 
   protected eventTime(at: number): string {

@@ -9,14 +9,14 @@ import { AssetLinks } from './at-links';
 import { AssetAction, AssetDialog } from './asset-dialog';
 import { AssetEditor } from './asset-editor';
 import { printLabels } from './at-labels';
-import { CONNECTIVITY, LIFECYCLE, MOTION, TECH, ago, categoryMeta, dueLabel, shortDate, stamp } from './at.format';
+import { CONNECTIVITY, LIFECYCLE, MOTION, TECH, ago, categoryMeta, shortDate, stamp } from './at.format';
 
 type Tab = 'movement' | 'audit';
 
 /**
- * Everything about one asset in a side drawer: where it is and how sure we are, who holds it, its
- * value and warranty, its movement and audit trail, and the lifecycle actions the current
- * role is allowed to take. Any page can open it.
+ * Everything about one asset in a side drawer: where it is, whether it is online and when it was last
+ * seen, its make and warranty, its movement and audit trail, and the actions the current role is
+ * allowed to take. Any page can open it.
  */
 @Component({
   selector: 'at-asset-drawer',
@@ -43,7 +43,6 @@ export class AssetDrawer {
     return { tone: MOTION[this.store.motion(asset).state].tone, text: motionLabel(this.store, asset, this.store.now()) };
   });
   protected readonly ago = ago;
-  protected readonly dueLabel = dueLabel;
 
   protected readonly tab = signal<Tab>('movement');
   protected readonly tabs = [
@@ -89,9 +88,9 @@ export class AssetDrawer {
     return stamp(at, this.store.facility().timeZone);
   }
 
-  protected run(kind: 'checkout' | 'checkin' | 'extend' | 'dispose'): void {
+  protected dispose(): void {
     const asset = this.asset();
-    if (asset) this.action.set({ kind, asset } as AssetAction);
+    if (asset) this.action.set({ kind: 'dispose', asset });
   }
 
   protected returnHome(): void {

@@ -10,7 +10,7 @@ import { AssetStore } from '../workspace/at-store';
 import { AssetLinks } from '../workspace/at-links';
 import { AtPrivacy } from '../workspace/at-privacy';
 import { Person, PersonVisit } from '../workspace/at.model';
-import { ago, clock, grouped, hoursLabel } from '../workspace/at.format';
+import { CONNECTIVITY, TECH, ago, clock, grouped, hoursLabel, stamp } from '../workspace/at.format';
 
 type RoleFilter = 'all' | 'patient' | 'staff';
 
@@ -37,6 +37,8 @@ export class AtPeoplePage {
   private readonly route = inject(ActivatedRoute);
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
   protected readonly ago = ago;
+  protected readonly connectivity = CONNECTIVITY;
+  protected readonly tech = TECH;
   protected readonly grouped = grouped;
 
   protected readonly hospital = computed(() => this.store.kind() === 'hospital');
@@ -72,14 +74,13 @@ export class AtPeoplePage {
       patients: people.filter((person) => person.role === 'patient').length,
       staff: people.filter((person) => person.role === 'staff').length,
       outside: people.filter((person) => this.outside(person)).length,
-      lowBand: people.filter((person) => this.lowBattery(person)).length,
+      offline: people.filter((person) => this.store.connectivity(person) === 'offline').length,
       restricted: this.store.openAlerts().filter((alert) => alert.personId && alert.ruleId).length,
     };
   });
 
   protected readonly person = computed(() => this.store.people().find((item) => item.id === this.openId()));
   protected readonly visits = computed(() => (this.openId() ? this.store.visitsFor(this.openId()!) : []));
-  private readonly readerNames = computed(() => new Map(this.store.readers().map((reader) => [reader.id, reader.name])));
   protected readonly personAlert = computed(() => (this.openId() ? this.alerting().get(this.openId()!) : undefined));
 
   protected outside(person: Person): boolean {
@@ -96,8 +97,8 @@ export class AtPeoplePage {
     return ids?.map((id) => this.store.zoneName(id)).join(', ') ?? 'Anywhere';
   }
 
-  protected lowBattery(person: Person): boolean {
-    return person.battery !== null && person.battery <= this.store.thresholds().batteryLowPct;
+  protected stampOf(at: number): string {
+    return stamp(at, this.store.facility().timeZone);
   }
 
   /** Staff on shift as faces beside the count; anonymous until names are shown. */
@@ -121,8 +122,10 @@ export class AtPeoplePage {
     return this.privacy.personLabel(person);
   }
 
+  /** Where a badge was read: the doorway reader of that zone (badges are read at doorways, whatever the zone's tracking reader is). */
   protected readerName(id: string): string {
-    return this.readerNames().get(id) ?? id;
+    const reader = this.store.readers().find((item) => item.id === id);
+    return reader ? `Doorway reader · ${this.store.zoneName(reader.zoneId)}` : 'Doorway reader';
   }
 
   protected time(at: number): string {

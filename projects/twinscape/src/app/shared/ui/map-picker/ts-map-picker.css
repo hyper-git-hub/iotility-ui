@@ -1,0 +1,58 @@
+@reference "../../../../styles.css";
+
+:host { @apply relative block w-full min-w-0 sm:w-80 lg:w-96; }
+.mp { @apply relative; }
+
+.mp-box { @apply relative flex items-center; }
+.mp-glyph { @apply pointer-events-none absolute left-3 text-muted; }
+.mp-input {
+  @apply h-9 w-full rounded-xl border border-line bg-white pl-9 pr-9 text-[13px] text-ink placeholder:text-muted dark:border-dark-line dark:bg-dark-surface dark:text-white;
+  transition: border-color var(--duration-hover) ease, box-shadow var(--duration-hover) ease;
+}
+.mp-input::-webkit-search-cancel-button { display: none; }
+.mp-input:focus { @apply border-brand-500 outline-none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-500) 22%, transparent); }
+
+/* The chosen item: what the map is isolating, with one click to show everything again. */
+.mp-chosen {
+  @apply flex h-9 items-center gap-1 rounded-xl border border-brand-500 bg-brand-50 pr-1 dark:bg-brand-500/10;
+}
+.mp-chosen-main { @apply flex h-full min-w-0 flex-1 items-center gap-2 rounded-l-xl pl-1.5 text-ink dark:text-white; }
+.mp-chosen strong { @apply block truncate text-[13px] font-semibold leading-4; }
+.mp-chosen small { @apply block truncate text-[11px] leading-3 text-muted; }
+.mp-chosen .mp-icon { @apply size-6 rounded-md bg-white text-sm text-brand-600 dark:bg-white/10 dark:text-brand-300; }
+.mp-clear { @apply grid size-7 shrink-0 place-items-center rounded-lg text-muted; }
+.mp-clear:hover { @apply bg-black/5 text-ink dark:bg-white/10 dark:text-white; }
+.mp-clear-query { @apply absolute right-1; }
+
+.mp-panel {
+  @apply absolute inset-x-0 top-full z-(--z-dropdown) mt-1.5 max-h-[min(60vh,26rem)] overflow-y-auto rounded-2xl border border-line bg-white p-1.5 dark:border-dark-line dark:bg-dark-surface;
+  box-shadow: var(--shadow-popover);
+}
+.mp-head { @apply px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted; }
+.mp-row { @apply flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-1.5; }
+.mp-row[aria-selected='true'] { @apply bg-brand-50 dark:bg-brand-500/10; }
+.mp-row strong { @apply block truncate text-[13px] font-medium text-ink dark:text-white; }
+.mp-row.current strong { @apply text-brand-600 dark:text-brand-300; }
+.mp-row small { @apply block truncate text-xs text-muted; }
+.mp-icon { @apply relative grid size-7 shrink-0 place-items-center rounded-lg bg-canvas text-sm text-ink dark:bg-white/5 dark:text-white; }
+.mp-dot { @apply absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-white dark:border-dark-surface; }
+.mp-dot[data-tone='danger'] { @apply bg-danger; }
+.mp-dot[data-tone='warning'] { @apply bg-warning; }
+.mp-dot[data-tone='muted'] { @apply bg-muted; }
+.mp-tick { @apply text-brand-600 dark:text-brand-300; }
+.mp-more { @apply px-2.5 pb-1 pt-0.5 text-[11px] text-muted; }
+.mp-none { @apply px-3 py-4 text-xs text-muted; }
+
+@media (pointer: coarse) {
+  .mp-input, .mp-chosen { @apply h-11; }
+  .mp-row { @apply min-h-11; }
+  .mp-clear { @apply size-9; }
+}
+
+.mp-in { animation: mp-in 160ms var(--ease-out) both; }
+@keyframes mp-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mp-in { animation: none; }
+}

@@ -79,7 +79,7 @@ export interface FloorMapDevice {
   readonly state?: FloorDeviceState;
   /** How precisely it is located: a radius in the plan's own units (metres for tracked tags), drawn as a halo. */
   readonly accuracy?: number;
-  /** False for tags read only at gates or scans (RFID, barcode): drawn as a ghost at its last read. */
+  /** False for tags read only at gates or scans (passive RFID): drawn as a ghost at its last read. */
   readonly live?: boolean;
   /** When and where a tag that isn't live was last read, e.g. "Last read 3 h ago at Gate B". */
   readonly seen?: string;
@@ -93,6 +93,16 @@ export type FloorMapPalette = 'type' | 'status';
 
 /** A pin's state in the status palette, quietest first. */
 export type FloorDeviceState = 'normal' | 'idle' | 'stale' | 'offline' | 'alarm';
+
+/**
+ * Isolate part of the map: these rooms (zones) and devices stay in full colour, everything else greys
+ * out, in 2D and in the three.js view alike. With no devices listed, the devices inside the rooms stay
+ * lit. Positions keep updating underneath, so a highlighted asset or person is followed as it moves.
+ */
+export interface FloorMapHighlight {
+  readonly rooms: readonly string[];
+  readonly devices: readonly string[];
+}
 
 /** Ask the map to fly to a device or a room and pulse it; a new `seq` repeats the request for the same id. */
 export interface FloorMapFocus {

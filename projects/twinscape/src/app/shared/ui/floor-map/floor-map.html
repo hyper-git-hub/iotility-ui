@@ -37,6 +37,7 @@
             [glide]="glide()"
             [tripMs]="tripMs()"
             [focus]="focus()"
+            [highlight]="highlight3d()"
             [tracked]="tracked3d()"
             (ready)="three = $event"
             (failed)="webglFailed.set(true)"
@@ -180,6 +181,7 @@
             [class.selected]="selectedRoomId() === room.id"
             [class.located]="locatedRoomId() === room.id"
             [class.flash]="flashRoomId() === room.id"
+            [class.lit]="litRooms().has(room.id)"
             [attr.tabindex]="0"
             role="button"
             [attr.aria-label]="room.name + (overlays()[room.id]?.value ? ', ' + overlays()[room.id].value : '')"
@@ -281,7 +283,7 @@
           @if (cluster.items.length === 1) {
             @let item = cluster.items[0];
             <!-- Enter and leave run on the element the loop adds and removes (it only places the pin); the pin inside it animates. -->
-            <g class="pin-at" [class.carried]="travelling().has(item.device.id)" [attr.data-pin]="item.device.id" [style.translate]="item.screen.x + 'px ' + item.screen.y + 'px'" [style.scale]="pinScale()" (animate.enter)="pinEnter($event, item.device.id)" (animate.leave)="pinLeave($event, item.device.id)">
+            <g class="pin-at" [class.carried]="travelling().has(item.device.id)" [class.lit]="litDevices().has(item.device.id)" [class.picked]="pickedDevices().has(item.device.id)" [attr.data-pin]="item.device.id" [style.translate]="item.screen.x + 'px ' + item.screen.y + 'px'" [style.scale]="pinScale()" (animate.enter)="pinEnter($event, item.device.id)" (animate.leave)="pinLeave($event, item.device.id)">
               <g
                 class="device"
                 [style.--i]="index"
@@ -309,7 +311,7 @@
               </g>
             </g>
           } @else {
-            <g class="pin-at" [style.translate]="cluster.x + 'px ' + cluster.y + 'px'" [style.scale]="pinScale()" (animate.leave)="countLeave($event)">
+            <g class="pin-at" [class.lit]="litCluster(cluster.items)" [style.translate]="cluster.x + 'px ' + cluster.y + 'px'" [style.scale]="pinScale()" (animate.leave)="countLeave($event)">
               <g
                 class="device cluster"
                 animate.enter="device-in"

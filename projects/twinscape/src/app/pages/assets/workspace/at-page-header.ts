@@ -79,10 +79,10 @@ export class AtPageHeader {
           id: `asset:${asset.id}`,
           group: 'Asset',
           label: asset.name,
-          detail: `${asset.tagId} · ${store.locationLabel(asset)} · ${seen === 'online' ? `seen ${ago(asset.lastSeenAt, now)}` : CONNECTIVITY[seen].label.toLowerCase()}`,
+          detail: `${asset.tagId} · ${store.locationLabel(asset)} · ${seen === 'online' ? 'online' : `offline, last seen ${ago(asset.lastSeenAt, now)}`}`,
           icon: meta.icon,
-          keywords: `${asset.tagId} ${asset.serial} ${meta.label} ${asset.model} ${asset.owner} ${asset.wms?.code ?? ''}`,
-          tone: urgent.has(asset.id) ? 'danger' : seen === 'missing' ? 'muted' : seen === 'uncertain' ? 'warning' : undefined,
+          keywords: `${asset.tagId} ${asset.serial} ${meta.label} ${asset.model} ${asset.owner} ${CONNECTIVITY[seen].label}`,
+          tone: urgent.has(asset.id) ? 'danger' : seen === 'offline' ? 'muted' : undefined,
         };
       });
     const zones = store.zones().map((zone): FindItem => ({
@@ -108,18 +108,16 @@ export class AtPageHeader {
   /** An asset or zone flies the Command Center's map to it; a person opens on the People page. */
   private found(item: FindItem): void {
     const [kind, id] = [item.id.slice(0, item.id.indexOf(':')), item.id.slice(item.id.indexOf(':') + 1)];
-    if (kind === 'person') {
-      this.links.go('people', { person: id });
-      return;
-    }
     const home = this.links.to('');
-    // Already on the Command Center: ask it directly, so choosing the same asset again still works.
+    // Everything found is shown on the Command Center map, isolated there. Already on it: ask it
+    // directly, so choosing the same thing again still flies to it.
     if (this.router.url.split('?')[0] === home) {
       if (kind === 'asset') this.focus.asset(id);
+      else if (kind === 'person') this.focus.person(id);
       else this.focus.zone(id);
       return;
     }
-    void this.router.navigate([home], { queryParams: kind === 'asset' ? { asset: id } : { zone: id } });
+    void this.router.navigate([home], { queryParams: kind === 'asset' ? { asset: id } : kind === 'person' ? { person: id } : { zone: id } });
   }
 
   protected readonly floorPicker = computed<HeaderPicker | null>(() =>

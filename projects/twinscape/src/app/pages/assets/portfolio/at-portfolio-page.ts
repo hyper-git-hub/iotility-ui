@@ -14,12 +14,12 @@ const SORTS: readonly PortfolioSort[] = [
   { id: 'attention', label: 'Needs attention', description: 'Most open alerts first', direction: 'desc' },
   { id: 'name', label: 'Name', direction: 'asc' },
   { id: 'assets', label: 'Assets tracked', direction: 'desc' },
-  { id: 'use', label: 'In use', direction: 'desc' },
+  { id: 'use', label: 'Online', direction: 'desc' },
 ];
 const COLUMNS: readonly PortfolioColumn[] = [
   { id: 'type', label: 'Type', from: '3xl' },
   { id: 'assets', label: 'Assets', numeric: true },
-  { id: 'use', label: 'In use', numeric: true, from: 'lg' },
+  { id: 'use', label: 'Online', numeric: true, from: 'lg' },
   { id: 'tags', label: 'Tags online', numeric: true, from: '2xl' },
   { id: 'readers', label: 'Readers online', numeric: true, from: '4xl' },
   { id: 'moving', label: 'Moving now', numeric: true, from: '4xl' },
@@ -60,7 +60,7 @@ export class AtPortfolioPage {
     return [
       { label: 'Assets tracked', icon: 'cube', accent: 'brand', value: grouped(assets), note: `${grouped(sum((row) => row.critical))} critical`, live: true },
       { label: 'Tags online', icon: 'sensor', accent: 'emerald', value: grouped(assets - offline), unit: `/ ${grouped(assets)}`, note: offline ? `${grouped(offline)} offline` : 'All reporting', tone: offline ? 'warn' : undefined },
-      { label: 'In use', icon: 'people', accent: 'blue', value: grouped(sum((row) => row.inUse)), note: `${grouped(sum((row) => row.moving))} moving now` },
+      { label: 'Moving now', icon: 'people', accent: 'blue', value: grouped(sum((row) => row.moving)), note: `${grouped(sum((row) => row.people))} people tracked` },
       { label: 'Readers online', icon: 'chip', accent: 'amber', value: grouped(readersOnline), unit: `/ ${grouped(readers)}`, note: readers - readersOnline ? `${readers - readersOnline} offline` : 'Full coverage', tone: readers - readersOnline ? 'warn' : undefined },
       { label: 'Open alerts', icon: 'bell', accent: 'red', value: grouped(alerts), note: urgent ? `${urgent} high or critical` : alerts ? 'None urgent' : 'All clear', tone: urgent ? 'danger' : undefined },
     ];
@@ -70,8 +70,8 @@ export class AtPortfolioPage {
     const now = this.store.now();
     return this.store.portfolio().map((row) => {
       const { facility } = row;
-      const use = row.assets ? Math.round((row.inUse / row.assets) * 100) : 0;
       const online = row.assets - row.offline;
+      const use = row.assets ? Math.round((online / row.assets) * 100) : 0;
       return {
         id: facility.id,
         name: facility.name,
@@ -81,15 +81,13 @@ export class AtPortfolioPage {
         urgent: row.urgent > 0,
         figures: [
           { label: 'Assets tracked', value: grouped(row.assets), note: `${row.critical} critical` },
-          { label: 'In use', value: String(use), unit: '%', note: `${row.inUse} of ${row.assets}` },
-          { label: 'Tags online', value: grouped(online), note: row.offline ? `${row.offline} offline` : 'All reporting', tone: row.offline ? 'warn' : undefined },
+          { label: 'Online', value: String(use), unit: '%', note: row.offline ? `${row.offline} offline` : 'All reporting', tone: row.offline ? 'warn' : undefined },
+          { label: 'People tracked', value: grouped(row.people), note: `${row.moving} assets moving` },
           { label: 'Readers online', value: `${row.readersOnline}`, note: `of ${row.readers}` },
         ],
         readings: [
           { label: 'Moving now', value: String(row.moving), unit: row.moving === 1 ? 'asset' : 'assets' },
-          facility.kind === 'hospital'
-            ? { label: 'People tracked', value: String(row.people), unit: 'patients and staff' }
-            : { label: 'Zones', value: String(row.zones), unit: 'mapped' },
+          { label: 'Zones', value: String(row.zones), unit: 'mapped' },
         ],
         actions: [
           { id: 'open', label: `Open ${FACILITY_WORD.noun}`, kind: 'primary' },

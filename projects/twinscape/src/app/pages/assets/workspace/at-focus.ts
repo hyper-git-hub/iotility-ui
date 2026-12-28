@@ -1,8 +1,8 @@
 import { Injectable, signal } from '@angular/core';
 
-/** A request to show an asset or a zone on the Command Center map. */
+/** A request to show an asset, a person or a zone on the Command Center map. */
 export interface AtFocusRequest {
-  readonly kind: 'asset' | 'zone';
+  readonly kind: 'asset' | 'zone' | 'person';
   readonly id: string;
   /** Rises with every request, so asking for the same asset twice still flies to it again. */
   readonly seq: number;
@@ -24,5 +24,9 @@ export class AtFocus {
 
   zone(id: string): void {
     this.request.set({ kind: 'zone', id, seq: ++this.seq });
+  }
+
+  person(id: string): void {
+    this.request.set({ kind: 'person', id, seq: ++this.seq });
   }
 }

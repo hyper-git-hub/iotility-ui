@@ -51,14 +51,7 @@
     <div class="pb-options">
       <ui-segmented label="Window" size="sm" [options]="spanOptions" [value]="span()" (valueChange)="span.set($any($event))" />
       <ui-segmented label="Speed" size="sm" [options]="speedOptions" [value]="speed()" (valueChange)="speed.set($any($event))" />
-      <ts-select
-        class="pb-asset"
-        ariaLabel="Asset to replay"
-        [searchable]="true"
-        [options]="assetOptions()"
-        [value]="assetId()"
-        (valueChange)="follow($event)"
-      />
+      <ts-map-picker class="pb-asset" [items]="pickItems()" [value]="selection.key()" [groupOrder]="pickOrder" [emptyHint]="namesShown() ? 'Try a name, tag or zone.' : 'Try a tag, badge or zone. People are searchable by name once names are shown.'" (picked)="pickItem($event)" />
     </div>
   </section>
 
@@ -72,6 +65,8 @@
         [tripMs]="tripMs()"
         [(mode)]="store.mapMode"
         palette="status"
+        [focus]="selection.focus()"
+        [highlight]="selection.highlight()"
         [toolbar]="false"
         [canControl]="false"
         deviceAction="Follow"
@@ -85,8 +80,8 @@
           <h2 id="pb-trail-title" class="ui-card-title">Audit trail</h2>
           <p class="ui-card-sub">{{ trail().length }} events · {{ moveCount() }} zone moves</p>
         </div>
-        @if (assetId()) {
-          <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="follow('')">All assets</button>
+        @if (selection.pick()) {
+          <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="selection.select(null)">Show everything</button>
         }
       </header>
       @if (trail().length) {
@@ -115,7 +110,7 @@
         <div class="ui-empty">
           <ts-icon name="history" />
           <strong>Nothing to replay</strong>
-          <p>No moves or audit events in this window{{ assetId() ? ' for this asset' : '' }}. Try a longer window.</p>
+          <p>No moves or audit events in this window{{ selection.pick() ? ' for this selection' : '' }}. Try a longer window.</p>
         </div>
       }
     </aside>

@@ -20,10 +20,10 @@
         <ts-avatar-stack [people]="staffStack()" [max]="6" label="Staff on shift" (picked)="open($event.id)" />
       </span>
     </div>
-    <div><span class="ui-eyebrow">In restricted areas</span><strong [class.text-danger]="figures().restricted">{{ grouped(figures().restricted) }}</strong></div>
+    <div><span class="ui-eyebrow">Breaking a rule</span><strong [class.text-danger]="figures().restricted">{{ grouped(figures().restricted) }}</strong></div>
+    <div><span class="ui-eyebrow">Offline</span><strong [class.text-danger]="figures().offline">{{ grouped(figures().offline) }}</strong></div>
     @if (hospital()) {
       <div><span class="ui-eyebrow">Outside safe area</span><strong [class.text-danger]="figures().outside">{{ grouped(figures().outside) }}</strong></div>
-      <div><span class="ui-eyebrow">Band battery low</span><strong [class.text-warning]="figures().lowBand">{{ grouped(figures().lowBand) }}</strong></div>
       <div class="at-summary-end"><ui-segmented label="Who" size="sm" [options]="roleOptions" [value]="role()" (valueChange)="setRole($event)" /></div>
     }
   </section>
@@ -31,7 +31,7 @@
   <section class="ui-card at-card">
     <div class="at-table-wrap">
       <table class="ts-table">
-        <thead><tr><th>Name</th><th>Role</th><th>Now in</th><th>{{ hospital() ? 'Allowed / usual zones' : 'Usual zones' }}</th><th>Last read</th><th class="text-right">Tag</th></tr></thead>
+        <thead><tr><th>Name</th><th>Role</th><th>Now in</th><th>{{ hospital() ? 'Allowed / usual zones' : 'Usual zones' }}</th><th>Status</th><th>Last seen</th></tr></thead>
         <tbody>
           @for (person of rows(); track person.id) {
             <tr [class.selected]="openId() === person.id" (animate.leave)="leaveRow($event, person.id)">
@@ -48,11 +48,12 @@
                 @else if (person.readerId) { <small class="block text-[11px] text-muted">via {{ readerName(person.readerId) }}</small> }
               </td>
               <td class="muted max-w-[14rem]">{{ zonesOf(person) }}</td>
-              <td class="nowrap muted">{{ ago(person.lastSeenAt, store.now()) }}</td>
-              <td class="num text-right nowrap" [class.text-danger]="lowBattery(person)">{{ person.battery === null ? 'RFID badge' : person.battery + '%' }}</td>
+              @let seen = store.connectivity(person);
+              <td class="nowrap"><span class="ui-chip" [attr.data-tone]="connectivity[seen].tone" [title]="connectivity[seen].hint"><i></i>{{ connectivity[seen].label }}</span><small class="block text-[11px] text-muted">{{ tech[person.tech].label }} {{ person.tech === 'rfid' ? 'badge' : 'wristband' }}</small></td>
+              <td class="nowrap" [class.muted]="seen === 'online'" [class.text-danger]="seen === 'offline'">{{ seen === 'offline' ? stampOf(person.lastSeenAt) : ago(person.lastSeenAt, store.now()) }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="6"><div class="ui-empty"><strong>No one tagged</strong><p>Issue a wristband or badge to see people here.</p></div></td></tr>
+            <tr><td colspan="6"><div class="ui-empty"><strong>No one tagged</strong><p>Issue a badge to see people here.</p>@if (store.canManage()) {<button type="button" class="ui-btn ui-btn-primary mt-3" (click)="issuing.set(true)"><ts-icon name="plus" />Issue badge</button>}</div></td></tr>
           }
         </tbody>
       </table>
@@ -83,7 +84,9 @@
         <div><dt>{{ p.role === 'patient' ? 'Ward / condition' : 'Role' }}</dt><dd>{{ p.detail }}</dd></div>
         <div><dt>{{ p.role === 'patient' ? 'Safe area' : 'Usual zones' }}</dt><dd>{{ zonesOf(p) }}</dd></div>
         @if (p.contact && privacy.showNames()) { <div><dt>Contact</dt><dd>{{ p.contact }}</dd></div> }
-        <div><dt>Tag</dt><dd [class.text-danger]="lowBattery(p)">{{ p.battery === null ? 'Passive RFID badge' : 'UWB wristband · ' + p.battery + '%' }}</dd></div>
+        @let pSeen = store.connectivity(p);
+        <div><dt>Status</dt><dd [class.text-danger]="pSeen === 'offline'">{{ connectivity[pSeen].label }}<small>Last seen {{ stampOf(p.lastSeenAt) }} · {{ ago(p.lastSeenAt, store.now()) }}</small></dd></div>
+        <div><dt>Tag</dt><dd>{{ p.tech === 'rfid' ? 'Passive RFID badge' : 'BLE wristband' }} <small class="font-mono">{{ p.tagId }}</small></dd></div>
       </dl>
 
       @if (p.tech === 'rfid') {
@@ -106,7 +109,7 @@
       @if (p.tech === 'rfid' && store.canManage()) {
         <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm text-danger" (click)="returning.set(p)"><ts-icon name="trash" />Return badge</button>
       }
-      <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="links.go('', { zone: p.zoneId })"><ts-icon name="map" />Show on map</button>
+      <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="links.go('', { person: p.id })"><ts-icon name="map" />Show on map</button>
     </div>
   }
 </ui-drawer>

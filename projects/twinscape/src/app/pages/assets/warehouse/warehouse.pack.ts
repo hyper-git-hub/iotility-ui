@@ -72,7 +72,7 @@ const SPECS: readonly CategorySpec[] = [
   },
   { category: 'scanner', label: 'Handheld Scanner', count: 12, zones: ['receiving', 'picking', 'packing', 'shipping', 'quality', 'returns', 'kitting'], tech: 'ble', model: 'TC52', maker: 'Zebra', cost: 260_000 },
   {
-    category: 'tool', label: 'Tool Kit', count: 6, zones: ['workshop', 'receiving', 'workshop', 'yard'], tech: 'barcode', model: 'GSR 18V kit', maker: 'Bosch', cost: 95_000,
+    category: 'tool', label: 'Tool Kit', count: 6, zones: ['workshop', 'receiving', 'workshop', 'yard'], tech: 'rfid', model: 'GSR 18V kit', maker: 'Bosch', cost: 95_000,
     names: ['Drill Driver Kit', 'Dock Leveller Kit', 'Electrical Test Kit', 'Battery Service Kit', 'Racking Repair Kit', 'Pallet Strapping Kit'],
   },
 ];
@@ -88,15 +88,10 @@ export const WAREHOUSE_CATEGORIES: Readonly<Record<string, CategoryMeta>> = {
 
 export const WAREHOUSE_RECIPIENTS: readonly string[] = ['Security desk', 'Shift supervisor', 'Safety officer', 'Warehouse Manager'];
 
-/** A pallet put away in the wrong storage, WMS out of step, a forklift running flat. */
+/** A pallet put away in the wrong storage, a forklift on the packing floor, scanners gone quiet. */
 function scenario(ctx: SeedContext): PackScenario {
-  const { now, patch, move, checkout, find } = ctx;
+  const { now, patch, move } = ctx;
   move('wh-pallet-03', 'storage-b');
-  const conflict = find('wh-pallet-08');
-  if (conflict?.wms) patch('wh-pallet-08', { wms: { ...conflict.wms, zoneId: 'storage-a' }, zoneId: 'packing', floorId: 'metro-g', ...ctx.pointIn('packing') });
-  const second = find('wh-pallet-14');
-  if (second?.wms) patch('wh-pallet-14', { wms: { ...second.wms, zoneId: 'shipping' } });
-  patch('wh-forklift-02', { battery: 12 });
   patch('wh-scanner-05', { lastSeenAt: now - 2 * HOUR - 40 * MIN });
   patch('wh-scanner-06', { lastSeenAt: now - 3 * DAY - 4 * HOUR }); // long gone: a disposal candidate
   // Motion from the forklifts' tags: half on the move, half parked.
@@ -108,9 +103,6 @@ function scenario(ctx: SeedContext): PackScenario {
   patch('wh-forklift-06', { motion: { state: 'stationary', since: now - 41 * MIN } });
   patch('wh-forklift-07', { motion: { state: 'moving', since: now - 3 * MIN } });
   patch('wh-forklift-08', { motion: { state: 'stationary', since: now - 2 * HOUR } });
-  checkout('wh-scanner-01', 'Faisal Khan', 'Picker', 'Picking', 9, -1);
-  checkout('wh-tool-02', 'Kamran Ali', 'Technician', 'Engineering', 26, 22);
-
 
   // The demo's retired scanner, so the disposal workflow has a finished case.
   patch('wh-scanner-04', { lifecycle: 'retired' });
@@ -138,13 +130,13 @@ function scenario(ctx: SeedContext): PackScenario {
       staff('stf-114', 'Waqas Haider', 'Picker', ['picking', 'packing', 'break-room']),
     ],
     safetyZones: [
-      { id: 'sz-4', facilityId: 'metro', name: 'Forklifts off packing floor', rule: 'keep-out', zoneIds: ['packing'], categories: ['forklift'], appliesTo: 'assets', active: true, notify: { recipients: ['Shift supervisor', 'Safety officer'], channels: ['app', 'sms'] } },
-      { id: 'sz-5', facilityId: 'metro', name: 'Hazmat Store: authorised staff only', rule: 'keep-out', zoneIds: ['hazmat'], categories: [], appliesTo: 'people', active: true, notify: { recipients: ['Security desk', 'Shift supervisor'], channels: ['app', 'sms'] } },
+      { id: 'sz-4', facilityId: 'metro', name: 'Forklifts off packing floor', rule: 'enter', zoneIds: ['packing'], categories: ['forklift'], appliesTo: 'assets', active: true, notify: { recipients: ['Shift supervisor', 'Safety officer'], channels: ['app', 'email'] } },
+      { id: 'sz-5', facilityId: 'metro', name: 'Hazmat Store: authorised staff only', rule: 'enter', zoneIds: ['hazmat'], categories: [], appliesTo: 'people', active: true, notify: { recipients: ['Security desk', 'Shift supervisor'], channels: ['app'] } },
     ],
   };
 }
 
-/** Warehouse: pallets, forklifts and zone-compliance tracking. */
+/** A distribution warehouse: pallets, vehicles and safety rules. */
 export const WAREHOUSE_PACK: FacilityPack = {
   facility: FACILITY,
   floors: FLOORS,

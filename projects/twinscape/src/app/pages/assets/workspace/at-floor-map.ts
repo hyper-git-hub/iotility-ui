@@ -11,15 +11,12 @@ export interface AtDeviceOptions {
 }
 
 /**
- * An asset's state on the map, worst first: an urgent alert, then not seen, then a position the
- * tracker isn't sure of. Moving or standing still is not an exception, so neither changes the pin.
+ * An asset's state on the map, worst first: an urgent alert, then offline. Moving or standing still is
+ * not an exception, so neither changes the pin.
  */
 export function atAssetState(store: AssetStore, asset: Asset): FloorDeviceState {
   if (store.openAlerts().some((alert) => alert.assetId === asset.id && (alert.severity === 'critical' || alert.severity === 'high'))) return 'alarm';
-  const seen = store.connectivity(asset);
-  if (seen === 'missing') return 'offline';
-  if (seen === 'uncertain') return 'stale';
-  return 'normal';
+  return store.connectivity(asset) === 'offline' ? 'offline' : 'normal';
 }
 
 /** "Moving", or "Stationary · 2 h" once it has been at rest a while. */
@@ -127,7 +124,7 @@ export function atFloorDevices(store: AssetStore, floor: AtFloor, layers: Readon
         ...assetModel(asset),
         roomId: asset.zoneId,
         position: { x: asset.x, y: asset.y },
-        online: state !== 'missing',
+        online: state === 'online',
         alarm: store.openAlerts().some((alert) => alert.assetId === asset.id && (alert.severity === 'critical' || alert.severity === 'high')),
         // Indoor tracking reports where a thing is and whether it moves; nothing else.
         reading: motionLabel(store, asset, now),
@@ -166,7 +163,7 @@ export function atFloorDevices(store: AssetStore, floor: AtFloor, layers: Readon
   if (layers.has('readers')) {
     for (const reader of store.readers()) {
       if (reader.floorId !== floor.id) continue;
-      devices.push({ id: reader.id, name: reader.name, type: 'reader', roomId: reader.zoneId, position: { x: reader.x, y: reader.y }, online: reader.online, reading: reader.tech.toUpperCase() });
+      devices.push({ id: reader.id, name: reader.name, type: 'reader', roomId: reader.zoneId, position: { x: reader.x, y: reader.y }, online: store.readerStatus(reader) === 'online', reading: TECH[reader.tech].label });
     }
   }
   return devices;
@@ -177,7 +174,7 @@ export function atZoneOverlays(store: AssetStore, floor: AtFloor): Record<string
   const counts = new Map<string, number>();
   for (const asset of store.activeAssets()) if (asset.floorId === floor.id) counts.set(asset.zoneId, (counts.get(asset.zoneId) ?? 0) + 1);
   const alerting = new Set(store.openAlerts().flatMap((alert) => (alert.zoneId && (alert.severity === 'critical' || alert.severity === 'high') ? [alert.zoneId] : [])));
-  const restricted = new Set(store.safetyZones().flatMap((rule) => (rule.active && rule.rule === 'keep-out' ? rule.zoneIds : [])));
+  const restricted = new Set(store.safetyZones().flatMap((rule) => (rule.active && rule.rule === 'enter' ? rule.zoneIds : [])));
   const most = Math.max(1, ...counts.values());
   const out: Record<string, FloorMapOverlay> = {};
   for (const zone of store.zones()) {

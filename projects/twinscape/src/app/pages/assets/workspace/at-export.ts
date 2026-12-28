@@ -28,8 +28,7 @@ export function exportRegister(store: AssetStore, assets: readonly Asset[], name
     CONNECTIVITY[store.connectivity(asset)].label,
     TECH[asset.tech].label,
     shortDate(asset.lastSeenAt, timeZone),
-    asset.custody?.holder ?? '',
   ]);
-  const head = [...REGISTER_COLUMNS, 'category_label', 'location', 'status', 'signal', 'tracking', 'last_seen', 'held_by'];
+  const head = [...REGISTER_COLUMNS, 'category_label', 'location', 'lifecycle', 'status', 'tracking', 'last_seen'];
   downloadText(name, toCsv([head, ...rows]));
 }

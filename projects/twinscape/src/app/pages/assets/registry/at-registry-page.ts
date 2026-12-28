@@ -9,27 +9,26 @@ import { AssetStore } from '../workspace/at-store';
 import { AssetDrawer } from '../workspace/asset-drawer';
 import { AssetEditor } from '../workspace/asset-editor';
 import { ImportDialog } from '../workspace/import-dialog';
-import { Asset, Connectivity, Lifecycle } from '../workspace/at.model';
-import { CONNECTIVITY, LIFECYCLE, TECH, ago, categoryMeta } from '../workspace/at.format';
+import { Asset, Lifecycle } from '../workspace/at.model';
+import { CONNECTIVITY, LIFECYCLE, TECH, TECHS, ago, categoryMeta, stamp } from '../workspace/at.format';
 import { exportRegister } from '../workspace/at-export';
 import { printLabels } from '../workspace/at-labels';
 
 const PAGE = 30;
 
-type QuickFilter = 'all' | 'violation' | 'wms' | 'battery' | 'offline';
+type QuickFilter = 'all' | 'online' | 'offline' | 'violation';
 const QUICK: readonly { id: QuickFilter; label: string }[] = [
   { id: 'all', label: 'All' },
-  { id: 'violation', label: 'Zone Violations' },
-  { id: 'wms', label: 'WMS Conflicts' },
-  { id: 'battery', label: 'Critical Battery' },
+  { id: 'online', label: 'Online' },
   { id: 'offline', label: 'Offline' },
+  { id: 'violation', label: 'Breaking a rule' },
 ];
 const isQuick = (value: string | null): value is QuickFilter => QUICK.some((item) => item.id === value);
 
 /**
- * The asset register: every tag in the facility with where it is, what state it is in and who has
- * it. Filters live in the URL so a figure on the overview opens the same list; rows can be selected
- * in bulk for labels or export.
+ * The asset register: every tag in the facility with where it is, whether it is online and when it
+ * was last seen. Filters live in the URL so a figure elsewhere opens the same list; rows can be
+ * selected in bulk for labels or export.
  */
 @Component({
   selector: 'app-at-registry-page',
@@ -46,6 +45,7 @@ export class AtRegistryPage {
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected readonly connectivityMeta = CONNECTIVITY;
+  protected readonly lifecycleMeta = LIFECYCLE;
   protected readonly tech = TECH;
   protected readonly ago = ago;
 
@@ -53,7 +53,7 @@ export class AtRegistryPage {
   protected readonly quick = signal<QuickFilter>('all');
   protected readonly category = signal('all');
   protected readonly lifecycle = signal('all');
-  protected readonly connectivity = signal('all');
+  protected readonly techFilter = signal('all');
   protected readonly zone = signal('all');
   protected readonly openId = signal<string | null>(null);
   /** undefined: editor closed; null: new asset. */
@@ -66,11 +66,12 @@ export class AtRegistryPage {
     effect(() => {
       const params = this.query();
       untracked(() => {
-        const show = params.get('show');
+        // Older links filtered by `connectivity=missing|uncertain`: both mean offline now.
+        const show = params.get('show') ?? (params.get('connectivity') ? (params.get('connectivity') === 'online' ? 'online' : 'offline') : null);
         this.quick.set(isQuick(show) ? show : 'all');
         this.category.set(params.get('category') ?? 'all');
         this.lifecycle.set(params.get('lifecycle') ?? 'all');
-        this.connectivity.set(params.get('connectivity') ?? 'all');
+        this.techFilter.set(params.get('tech') ?? 'all');
         this.zone.set(params.get('zone') ?? 'all');
         this.openId.set(params.get('asset'));
       });
@@ -93,7 +94,7 @@ export class AtRegistryPage {
       this.quick();
       this.category();
       this.lifecycle();
-      this.connectivity();
+      this.techFilter();
       this.zone();
       untracked(() => this.limit.set(PAGE));
     });
@@ -103,13 +104,13 @@ export class AtRegistryPage {
     const all = (label: string): DropdownOption => ({ id: 'all', label });
     const categories = Object.entries(this.store.categories()).map(([id, meta]) => ({ id, label: meta.label }));
     const lifecycles = (Object.keys(LIFECYCLE) as Lifecycle[]).map((id) => ({ id, label: LIFECYCLE[id].label }));
-    const signals = (Object.keys(CONNECTIVITY) as Connectivity[]).map((id) => ({ id, label: CONNECTIVITY[id].label }));
+    const techs = TECHS.map((id) => ({ id, label: TECH[id].label }));
     const zones = this.store.zones().map((zone) => ({ id: zone.id, label: zone.name }));
     return [
       { id: 'category', label: 'Category', options: [all('All categories'), ...categories], selected: this.category(), mode: 'single', width: '12rem', searchable: true },
-      { id: 'lifecycle', label: 'Status', options: [all('Any status'), ...lifecycles], selected: this.lifecycle(), mode: 'single', width: '11rem' },
-      { id: 'connectivity', label: 'Signal', options: [all('Any signal'), ...signals], selected: this.connectivity(), mode: 'single', width: '10rem' },
       { id: 'zone', label: 'Zone', options: [all('All zones'), ...zones], selected: this.zone(), mode: 'single', width: '12rem', searchable: true },
+      { id: 'tech', label: 'Tracking', options: [all('BLE and RFID'), ...techs], selected: this.techFilter(), mode: 'single', width: '10rem' },
+      { id: 'lifecycle', label: 'Lifecycle', options: [all('Any lifecycle'), ...lifecycles], selected: this.lifecycle(), mode: 'single', width: '11rem' },
     ];
   });
 
@@ -118,12 +119,9 @@ export class AtRegistryPage {
     switch (quick) {
       case 'violation':
         return this.store.breaches(asset).length > 0;
-      case 'wms':
-        return this.store.wmsConflict(asset);
-      case 'battery':
-        return asset.battery !== null && asset.battery < this.store.thresholds().batteryLowPct;
+      case 'online':
       case 'offline':
-        return this.store.connectivity(asset) === 'missing';
+        return asset.lifecycle !== 'retired' && this.store.connectivity(asset) === quick;
       default:
         return true;
     }
@@ -143,10 +141,10 @@ export class AtRegistryPage {
         if (!this.matchesQuick(asset, quick)) return false;
         if (this.category() !== 'all' && asset.category !== this.category()) return false;
         if (this.lifecycle() !== 'all' && asset.lifecycle !== this.lifecycle()) return false;
-        if (this.connectivity() !== 'all' && this.store.connectivity(asset) !== this.connectivity()) return false;
+        if (this.techFilter() !== 'all' && asset.tech !== this.techFilter()) return false;
         if (this.zone() !== 'all' && asset.zoneId !== this.zone()) return false;
         if (!search) return true;
-        return `${asset.name} ${asset.tagId} ${asset.serial} ${asset.model} ${asset.owner} ${asset.custody?.holder ?? ''} ${this.store.zoneName(asset.zoneId)}`.toLowerCase().includes(search);
+        return `${asset.name} ${asset.tagId} ${asset.serial} ${asset.model} ${asset.owner} ${this.store.zoneName(asset.zoneId)}`.toLowerCase().includes(search);
       })
       .sort((a, b) => a.name.localeCompare(b.name));
   });
@@ -160,11 +158,15 @@ export class AtRegistryPage {
   }
 
   protected flagged(asset: Asset): boolean {
-    return this.store.wmsConflict(asset) || this.store.breaches(asset).length > 0;
+    return this.store.breaches(asset).length > 0;
   }
 
   protected flagLabel(asset: Asset): string {
-    return this.store.breaches(asset).length ? 'Zone violation' : 'WMS conflict';
+    return `Breaking ${this.store.breaches(asset).map((rule) => rule.name).join(', ')}`;
+  }
+
+  protected stampOf(at: number): string {
+    return stamp(at, this.store.facility().timeZone);
   }
 
   protected setQuick(id: string): void {
@@ -177,7 +179,7 @@ export class AtRegistryPage {
   }
 
   protected filter(event: FilterChangeEvent): void {
-    const set = { category: this.category, lifecycle: this.lifecycle, connectivity: this.connectivity, zone: this.zone }[event.id];
+    const set = { category: this.category, lifecycle: this.lifecycle, tech: this.techFilter, zone: this.zone }[event.id];
     set?.set(event.option.id);
     this.syncUrl();
   }
@@ -187,7 +189,7 @@ export class AtRegistryPage {
     this.quick.set('all');
     this.category.set('all');
     this.lifecycle.set('all');
-    this.connectivity.set('all');
+    this.techFilter.set('all');
     this.zone.set('all');
     this.syncUrl();
   }
@@ -237,7 +239,7 @@ export class AtRegistryPage {
     void this.router.navigate([], {
       relativeTo: this.route,
       replaceUrl: true,
-      queryParams: { show: value(this.quick()), category: value(this.category()), lifecycle: value(this.lifecycle()), connectivity: value(this.connectivity()), zone: value(this.zone()), asset: this.openId() },
+      queryParams: { show: value(this.quick()), category: value(this.category()), lifecycle: value(this.lifecycle()), tech: value(this.techFilter()), zone: value(this.zone()), asset: this.openId() },
     });
   }
 }

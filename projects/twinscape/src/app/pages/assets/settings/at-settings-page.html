@@ -1,53 +1,106 @@
-<at-page-header title="Settings" subtitle="Alert thresholds, facility profile and what each role can do." />
+<at-page-header title="Settings" [subtitle]="'Statuses, alerts, map display and data for ' + store.facility().name + '.'" />
 
 <div class="ui-page">
-  <section class="at-grid">
-    <article class="ui-card at-card">
-      <header class="ui-card-head">
-        <div>
-          <h2 class="ui-card-title">Alert thresholds</h2>
-          <p class="ui-card-sub">Apply to {{ store.facility().name }} as soon as they are saved</p>
-        </div>
-      </header>
-      <form class="st-form" novalidate (submit)="$event.preventDefault(); save()">
+  <div class="st-grid">
+    <form class="st-main" novalidate (submit)="$event.preventDefault(); save()">
+      <section class="ui-card at-card" aria-labelledby="st-status">
+        <header class="ui-card-head">
+          <div>
+            <h2 id="st-status" class="ui-card-title">Status and connectivity</h2>
+            <p class="ui-card-sub">When assets, people and readers count as Online or Offline</p>
+          </div>
+        </header>
         <fieldset class="st-fields" [disabled]="!store.isAdmin()">
-          @for (field of fields(); track field.key) {
+          @for (field of statusFields; track field.key) {
             <label class="ui-field">
               <span>{{ field.label }}</span>
               <div class="st-input">
-                <input class="ui-control" type="number" inputmode="numeric" [min]="field.min" [max]="field.max" [value]="draft()[field.key]" (input)="set(field.key, $any($event.target).value)" [attr.aria-invalid]="!!errors()[field.key]" />
+                <input class="ui-control" type="number" inputmode="numeric" [min]="field.min" [max]="field.max" [value]="draft().numbers[field.key]" (input)="setNumber(field.key, $any($event.target).value)" [class.invalid]="!!errors()[field.key]" [attr.aria-invalid]="!!errors()[field.key]" />
                 <span>{{ field.unit }}</span>
               </div>
-              @if (errors()[field.key]; as error) { <small class="ui-error" role="alert">{{ error }}</small> } @else { <small class="ui-hint">{{ field.hint }}</small> }
+              @if (errors()[field.key]; as error) {
+                <small class="ui-error" role="alert">{{ error }}</small>
+              } @else {
+                <small class="ui-hint">{{ field.hint }}</small>
+                @if (preview()[field.key]; as note) { <small class="st-preview"><ts-icon name="eye" />{{ note }}</small> }
+              }
             </label>
           }
         </fieldset>
-        <footer class="st-foot">
-          @if (!store.isAdmin()) {
-            <p class="flex items-center gap-2 text-xs text-muted"><ts-icon name="lock" />Only administrators change thresholds.</p>
-          } @else {
-            <button type="button" class="ui-btn ui-btn-ghost" [disabled]="!dirty()" (click)="reset()">Discard</button>
-            <button type="submit" class="ui-btn ui-btn-primary" [disabled]="!dirty() || invalid()">Save thresholds</button>
-          }
-        </footer>
-      </form>
-    </article>
+      </section>
 
-    <div class="flex flex-col gap-5">
-      <article class="ui-card at-card">
-        <header class="ui-card-head"><div><h2 class="ui-card-title">Facility</h2><p class="ui-card-sub">{{ store.facility().kind === 'hospital' ? 'Hospital' : 'Warehouse' }}</p></div></header>
+      <section class="ui-card at-card" aria-labelledby="st-alerts">
+        <header class="ui-card-head">
+          <div>
+            <h2 id="st-alerts" class="ui-card-title">Alerts</h2>
+            <p class="ui-card-sub">Which alerts this site raises. A kind that is off stays silent everywhere.</p>
+          </div>
+        </header>
+        <ul class="st-alerts">
+          @for (kind of alertKinds(); track kind) {
+            <li>
+              <span class="st-alert-icon"><ts-icon [name]="alertKind[kind].icon" /></span>
+              <span class="min-w-0 flex-1">
+                <strong>{{ alertKind[kind].label }}</strong>
+                <small>{{ alertKind[kind].hint }}</small>
+              </span>
+              @if (openByKind().get(kind); as open) { <span class="ui-chip" data-tone="danger">{{ open }} open</span> }
+              <ui-switch [label]="'Raise ' + alertKind[kind].label + ' alerts'" [checked]="draft().alerts[kind]" [disabled]="!store.isAdmin()" (checkedChange)="setAlert(kind, $event)" />
+            </li>
+          }
+        </ul>
+        <fieldset class="st-fields st-fields-one" [disabled]="!store.isAdmin() || !draft().alerts.warranty">
+          <label class="ui-field">
+            <span>{{ warrantyField.label }}</span>
+            <div class="st-input">
+              <input class="ui-control" type="number" inputmode="numeric" [min]="warrantyField.min" [max]="warrantyField.max" [value]="draft().numbers.warrantyDays" (input)="setNumber('warrantyDays', $any($event.target).value)" [class.invalid]="!!errors().warrantyDays" [attr.aria-invalid]="!!errors().warrantyDays" />
+              <span>{{ warrantyField.unit }}</span>
+            </div>
+            @if (errors().warrantyDays; as error) { <small class="ui-error" role="alert">{{ error }}</small> } @else { <small class="ui-hint">{{ warrantyField.hint }}</small> }
+          </label>
+        </fieldset>
+      </section>
+
+      <footer class="ui-card st-savebar" [class.dirty]="dirty()">
+        @if (!store.isAdmin()) {
+          <p class="st-locked"><ts-icon name="lock" />Only administrators change statuses and alerts. Switch role in the header to try it.</p>
+        } @else {
+          <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm mr-auto" (click)="restoreDefaults()">Restore defaults</button>
+          @if (dirty()) { <span class="st-unsaved">Unsaved changes</span> }
+          <button type="button" class="ui-btn ui-btn-secondary" [disabled]="!dirty()" (click)="discard()">Discard</button>
+          <button type="submit" class="ui-btn ui-btn-primary" [disabled]="!dirty()">Save changes</button>
+        }
+      </footer>
+    </form>
+
+    <div class="st-side">
+      <section class="ui-card at-card" aria-labelledby="st-display">
+        <header class="ui-card-head"><div><h2 id="st-display" class="ui-card-title">Map and display</h2><p class="ui-card-sub">Applies at once, in this browser</p></div></header>
+        <div class="st-rows">
+          <div class="st-row">
+            <span class="min-w-0 flex-1"><strong>Default map view</strong><small>How the Command Center and Playback maps open</small></span>
+            <ui-segmented label="Default map view" size="sm" [options]="mapOptions" [value]="store.mapMode()" (valueChange)="setMapMode($event)" />
+          </div>
+          <div class="st-row">
+            <span class="min-w-0 flex-1"><strong>Show people's names</strong><small>Off: people show as role and badge (e.g. Staff · RFID-S104)</small></span>
+            <ui-switch label="Show people's names" [checked]="privacy.showNames()" (checkedChange)="setShowNames($event)" />
+          </div>
+        </div>
+      </section>
+
+      <section class="ui-card at-card" aria-labelledby="st-site">
+        <header class="ui-card-head"><div><h2 id="st-site" class="ui-card-title">Site</h2><p class="ui-card-sub">{{ store.facility().address }}</p></div></header>
         <dl class="ui-facts px-5 pb-5">
           <div><dt>Name</dt><dd>{{ store.facility().name }}</dd></div>
-          <div><dt>Address</dt><dd>{{ store.facility().address }}</dd></div>
           <div><dt>Time zone</dt><dd>{{ store.facility().timeZone }}</dd></div>
-          <div><dt>Currency</dt><dd>{{ store.facility().currency }}</dd></div>
           <div><dt>Floors · zones</dt><dd>{{ store.floors().length }} · {{ store.zones().length }}</dd></div>
-          <div><dt>Readers</dt><dd>{{ store.readers().length }}</dd></div>
+          <div><dt>Readers</dt><dd>{{ store.summary().readers }} <button type="button" class="st-link" (click)="links.go('infrastructure')">Manage</button></dd></div>
+          <div><dt>Tracking</dt><dd>{{ tech.ble.label }} and {{ tech.rfid.label }}</dd></div>
         </dl>
-      </article>
+      </section>
 
-      <article class="ui-card at-card">
-        <header class="ui-card-head"><div><h2 class="ui-card-title">Roles</h2><p class="ui-card-sub">You are signed in as {{ store.userName() }}</p></div></header>
+      <section class="ui-card at-card" aria-labelledby="st-roles">
+        <header class="ui-card-head"><div><h2 id="st-roles" class="ui-card-title">Roles</h2><p class="ui-card-sub">You are signed in as {{ store.userName() }}</p></div></header>
         <ul class="at-list">
           @for (role of roles; track role[0]) {
             <li>
@@ -57,8 +110,18 @@
           }
         </ul>
         <p class="px-5 pb-4 text-[11px] text-muted">Disposals need a second administrator: the requester can't approve their own.</p>
-      </article>
+      </section>
+
+      <section class="ui-card at-card" aria-labelledby="st-data">
+        <header class="ui-card-head"><div><h2 id="st-data" class="ui-card-title">Asset data</h2><p class="ui-card-sub">Take the register out, or bring assets in</p></div></header>
+        <div class="flex flex-wrap gap-2 px-5 pb-5">
+          <button type="button" class="ui-btn ui-btn-secondary" (click)="exportAssets()"><ts-icon name="download" />Export assets (CSV)</button>
+          @if (store.canManage()) {
+            <button type="button" class="ui-btn ui-btn-secondary" (click)="links.go('registry')"><ts-icon name="upload" />Import from the Assets page</button>
+          }
+        </div>
+      </section>
       <ts-reset-demo />
     </div>
-  </section>
+  </div>
 </div>

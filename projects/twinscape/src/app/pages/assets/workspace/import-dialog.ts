@@ -109,7 +109,7 @@ export class ImportDialog {
     if (!draft.tagId.trim()) return 'tag is missing';
     if (!draft.category) return `unknown category "${record['category'] ?? ''}"`;
     if (!draft.homeZoneId) return `unknown zone "${record['zone'] ?? ''}"`;
-    if (record['tech'] && !(record['tech'].toLowerCase() in TECH)) return `unknown tech "${record['tech']}"`;
+    if (record['tech'] && !(record['tech'].toLowerCase() in TECH)) return `unknown tech "${record['tech']}" (use ble or rfid)`;
     if (draft.warrantyUntil < draft.purchasedAt) return 'warranty ends before purchase';
     const tag = draft.tagId.toLowerCase();
     if (this.store.allTags().some((item) => item.tag === tag)) return `tag ${draft.tagId} is already registered`;

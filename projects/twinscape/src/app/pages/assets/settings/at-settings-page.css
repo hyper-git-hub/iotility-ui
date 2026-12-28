@@ -1,8 +1,34 @@
 @reference "../../../../styles.css";
 
-.st-form { @apply flex flex-col; }
+/* Thresholds and alerts on the left (one form, one save); everything that applies at once on the right. */
+.st-grid { @apply grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]; }
+.st-main, .st-side { @apply flex min-w-0 flex-col gap-5; }
+
 .st-fields { @apply m-0 grid gap-x-5 gap-y-4 border-0 px-5 pb-5 sm:grid-cols-2; }
+.st-fields-one { @apply border-t border-line pt-4 sm:grid-cols-2 dark:border-dark-line; }
+.st-fields:disabled { @apply opacity-60; }
 .st-input { @apply relative flex items-center; }
-.st-input .ui-control { @apply w-full pr-14; }
+.st-input .ui-control { @apply w-full pr-16; }
 .st-input span { @apply pointer-events-none absolute right-3 text-xs text-muted; }
-.st-foot { @apply flex items-center justify-end gap-2 border-t border-line px-5 py-3 dark:border-dark-line; }
+.st-preview { @apply mt-1 flex items-center gap-1.5 text-[11px] font-medium text-brand-600 dark:text-brand-300; }
+
+.st-alerts { @apply flex flex-col px-5 pb-3; }
+.st-alerts li { @apply flex items-center gap-3 border-t border-line py-3 first:border-t-0 dark:border-dark-line; }
+.st-alerts strong { @apply block text-[13px] font-semibold text-ink dark:text-white; }
+.st-alerts small { @apply block text-xs text-muted; }
+.st-alert-icon { @apply grid size-8 shrink-0 place-items-center rounded-lg bg-canvas text-sm text-ink dark:bg-white/5 dark:text-white; }
+
+/* The save bar sticks to the bottom of the screen while there are unsaved changes. */
+.st-savebar { @apply flex flex-wrap items-center justify-end gap-2 px-5 py-3; }
+.st-savebar.dirty { @apply sticky bottom-3 z-(--z-sidebar) border-brand-300 dark:border-brand-700; box-shadow: var(--shadow-popover); }
+.st-unsaved { @apply text-xs font-medium text-warning; }
+.st-locked { @apply flex items-center gap-2 text-xs text-muted; }
+
+.st-rows { @apply flex flex-col px-5 pb-3; }
+.st-row { @apply flex flex-wrap items-center gap-3 border-t border-line py-3 first:border-t-0 dark:border-dark-line; }
+.st-row strong { @apply block text-[13px] font-semibold text-ink dark:text-white; }
+.st-row small { @apply block text-xs text-muted; }
+.st-link { @apply ml-2 text-xs font-medium text-brand-600 dark:text-brand-300; }
+@media (hover: hover) and (pointer: fine) {
+  .st-link:hover { @apply underline; }
+}

@@ -29,10 +29,9 @@ export interface SeedContext {
   patch(id: string, changes: Partial<Asset>): void;
   move(id: string, zoneId: string): void;
   pointIn(zoneId: string): { x: number; y: number };
-  checkout(id: string, holder: string, role: string, department: string, hoursAgo: number, dueInHours: number, note?: string): void;
   dispose(disposal: Disposal, audit: { actor: string; action: 'disposal' | 'retired'; detail: string; at: number }): void;
-  /** A person on a live UWB tag (patients); `allowed` are the zones they must stay in. */
-  person(id: string, name: string, role: Person['role'], detail: string, zoneId: string, allowed?: string[], contact?: string, battery?: number): Person;
+  /** A person on a live BLE wristband (patients, visitors); `allowed` are the zones they must stay in. */
+  person(id: string, name: string, role: Person['role'], detail: string, zoneId: string, allowed?: string[], contact?: string): Person;
   /** Staff on a passive RFID badge, walking between `rounds`. */
   staff(id: string, name: string, detail: string, rounds: string[]): Person;
 }

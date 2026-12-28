@@ -59,7 +59,7 @@
 .pb-range:focus-visible::-moz-range-thumb { @apply outline-2 outline-offset-2 outline-brand-500; }
 
 .pb-options { @apply flex flex-wrap items-center gap-3 border-t border-line pt-4 dark:border-dark-line; }
-.pb-asset { @apply w-full sm:ml-auto sm:w-72; }
+.pb-asset { @apply w-full sm:ml-auto sm:w-80; }
 
 /* ── Map beside the audit trail ───────────────────────────────────────────────────────────── */
 .pb-body { @apply grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]; }

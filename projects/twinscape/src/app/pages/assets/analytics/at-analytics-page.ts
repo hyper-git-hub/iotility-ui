@@ -8,8 +8,8 @@ import { AtAnalyticsReports } from './at-analytics-reports';
 import { AnalyticsTab } from './to-analytics';
 
 const SUBTITLE: Readonly<Record<AnalyticsTab, string>> = {
-  overview: 'Stock, tag health, alerts and movement across your facilities, from live tracking.',
-  reports: 'Tables to search, sort and share: inventory, utilisation, movement, alerts, custody and more.',
+  overview: 'Connectivity, readers, safety events and tracking activity over time, for this site.',
+  reports: 'Tables to search, sort and share: inventory, connectivity, readers, movement, alerts and more.',
 };
 
 /** Analytics: how the estate is doing (Overview) and the tables behind it (Reports), on one page. */

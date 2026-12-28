@@ -1,0 +1,186 @@
+<!doctype html>
+<!--
+  The Twinscape home page's hero, public/assets/twinscape/hero/warehouse.webp, is a render of this
+  scene: the 3D models in projects/twinscape/3d-icons, stocked racking, and the live-tag layer the
+  maps draw. To change it, serve the repository root over HTTP (any static server), open this file at
+  /projects/twinscape/scripts/hero/warehouse-scene.html at 1600x700 with a device pixel ratio of 1.5,
+  wait for window.__ready, and save the page as WebP (quality 80).
+-->
+<html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#0b1220;overflow:hidden}canvas{display:block;width:100%;height:100%}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head><body><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+let seed = 11;
+const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+
+const scene = new THREE.Scene();
+const fogColor = new THREE.Color('#121a27');
+scene.background = fogColor;
+scene.fog = new THREE.Fog(fogColor, 18, 78);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.28;
+
+const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 400);
+camera.position.set(-6.5, 4.1, 14.5);
+camera.lookAt(3.4, 1.6, -16);
+
+scene.add(new THREE.HemisphereLight('#9fb4d8', '#20242c', 0.55));
+const sun = new THREE.DirectionalLight('#ffe7c2', 1.6);
+sun.position.set(-18, 30, 14);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 120 });
+sun.shadow.bias = -0.0003;
+sun.shadow.radius = 4;
+scene.add(sun, sun.target);
+sun.target.position.set(4, 0, -12);
+
+// Polished concrete floor with painted lanes.
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: '#59606b', roughness: 0.32, metalness: 0.08 }));
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+const lane = (x, z, w, d, color = '#f2c230') => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.01, z); m.receiveShadow = true; scene.add(m);
+};
+for (const x of [-1.6, 7.6]) lane(x, -20, 0.14, 80);
+for (let z = 4; z > -60; z -= 3.2) lane(3, z, 1.2, 0.18, '#ffffff');
+// Expansion joints in the slab.
+const joints = new THREE.GridHelper(200, 50, '#6b7380', '#6b7380');
+joints.position.y = 0.005; joints.material.opacity = 0.3; joints.material.transparent = true; scene.add(joints);
+
+// The far wall and ceiling beams, with skylight panels, so the hall reads as a building.
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(200, 22), new THREE.MeshStandardMaterial({ color: '#2a3342', roughness: 0.9 }));
+wall.position.set(0, 11, -70); scene.add(wall);
+for (let z = 6; z > -70; z -= 8) {
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(80, 0.5, 0.35), new THREE.MeshStandardMaterial({ color: '#59616d', roughness: 0.6, metalness: 0.4 }));
+  beam.position.set(0, 12.5, z); scene.add(beam);
+  for (const x of [-9, 3, 15]) {
+    const light = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 5), new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffe6bd', emissiveIntensity: 1.5 }));
+    light.position.set(x, 11.6, z - 4); scene.add(light);
+    const pool = new THREE.PointLight('#ffdcaa', 42, 22, 1.6);
+    pool.position.set(x, 10.5, z - 4); scene.add(pool);
+  }
+}
+
+const loader = new GLTFLoader();
+const load = (name) => new Promise((ok, fail) => loader.load(`/projects/twinscape/3d-icons/${encodeURIComponent(name)}.glb`, (g) => ok(g.scene), undefined, fail));
+/** A model scaled so its largest horizontal side (or its height) is `size` metres, standing on the floor. */
+function fit(model, size, by = 'height') {
+  const box = new THREE.Box3().setFromObject(model);
+  const dims = box.getSize(new THREE.Vector3());
+  const k = size / (by === 'height' ? dims.y : Math.max(dims.x, dims.z));
+  model.scale.multiplyScalar(k);
+  const after = new THREE.Box3().setFromObject(model);
+  const centre = after.getCenter(new THREE.Vector3());
+  model.position.sub(new THREE.Vector3(centre.x, after.min.y, centre.z));
+  const group = new THREE.Group(); group.add(model);
+  group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return group;
+}
+const [shelves, forklift, worker, pallet, box, container] = await Promise.all(['Shelves', 'Forklift', 'Worker', 'Pallet', 'Box', 'Shipping Container'].map(load));
+const sizes = {};
+for (const [n, m] of Object.entries({ shelves, forklift, worker, pallet, box, container })) sizes[n] = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2));
+window.__sizes = sizes;
+
+const rack = fit(shelves, 5.2);
+const rackDims = new THREE.Box3().setFromObject(rack).getSize(new THREE.Vector3());
+// Find the shelf boards' tops by casting down through the rack, so stock sits on them exactly.
+scene.add(rack); rack.updateMatrixWorld(true);
+const levels = [];
+for (const hit of new THREE.Raycaster(new THREE.Vector3(0, 10, 0), new THREE.Vector3(0, -1, 0)).intersectObject(rack, true)) {
+  const n = hit.face?.normal?.clone().transformDirection(hit.object.matrixWorld);
+  if (n && n.y > 0.7 && !levels.some((y) => Math.abs(y - hit.point.y) < 0.15)) levels.push(hit.point.y);
+}
+scene.remove(rack);
+window.__levels = levels;
+const place = (proto, x, z, rot = 0) => { const c = proto.clone(); c.position.set(x, 0, z); c.rotation.y = rot; scene.add(c); return c; };
+// Two long racking rows either side of the aisle, and more rows behind for depth.
+const run = rackDims.x > rackDims.z ? rackDims.x : rackDims.z;
+const turn = rackDims.x > rackDims.z ? Math.PI / 2 : 0;
+const tones = ['#c8955a', '#d4a46a', '#b9824b', '#e0b77d', '#a8743f'];
+const boxMats = tones.map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+const deep = Math.min(rackDims.x, rackDims.z);
+function stock(x, z) {
+  for (const y of levels) {
+    if (y > 4.9) continue;
+    for (let along = -run / 2 + 0.35; along < run / 2 - 0.3; along += 0.62) {
+      if (rnd() < 0.22) continue;
+      const tall = 0.32 + rnd() * 0.3;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(deep * 0.78, tall, 0.52), boxMats[Math.floor(rnd() * boxMats.length)]);
+      b.position.set(x, y + tall / 2 + 0.005, z + along);
+      b.castShadow = true; b.receiveShadow = true; scene.add(b);
+    }
+  }
+}
+for (let z = 0; z > -64; z -= run + 0.15) {
+  for (const x of [-3.2, 9.2, -10.5, 16.5]) {
+    place(rack, x, z, turn);
+    stock(x, z);
+  }
+}
+const fl = fit(forklift, 2.6, 'length');
+place(fl, 2.2, -4.5, Math.PI * 0.92);
+place(fl, 4.6, -22, Math.PI * 0.08);
+const pal = fit(pallet, 1.2, 'length');
+const bx = fit(box, 0.55, 'length');
+const stack = (x, z, rot, levels) => {
+  const p = place(pal, x, z, rot);
+  const h = new THREE.Box3().setFromObject(p).max.y;
+  for (let l = 0; l < levels; l++) for (const [dx, dz] of [[-0.3, -0.22], [0.3, -0.22], [-0.3, 0.22], [0.3, 0.22]]) {
+    const b = bx.clone(); b.position.set(x + dx, h + l * 0.48, z + dz); b.rotation.y = rot; scene.add(b);
+  }
+};
+stack(0.4, 2.5, 0.1, 3); stack(1.9, 3.6, -0.15, 2); stack(5.8, -11, 0.05, 3); stack(6.2, 1.4, 0.3, 2); stack(-0.2, -14, 0, 3);
+const wk = fit(worker, 1.78);
+place(wk, 4.2, 3.2, -0.6);
+place(wk, 0.9, -8.5, 2.2);
+place(wk, 6.4, -15, 3.6);
+const ct = fit(container, 6.1, 'length');
+place(ct, 26, -6, Math.PI / 2);
+
+// The digital twin layer: BLE tags read live, drawn as soft rings and beacons over tracked things.
+const brand = new THREE.Color('#a78bfa');
+const tags = [[2.2, -4.5, 2.4], [4.6, -22, 2.4], [4.2, 3.2, 2.1], [0.9, -8.5, 2.1], [0.4, 2.5, 1.9], [5.8, -11, 1.9], [6.4, -15, 2.1]];
+for (const [x, z, h] of tags) {
+  for (const [r, o] of [[1.25, 0.55], [1.9, 0.22]]) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.06, r, 64), new THREE.MeshBasicMaterial({ color: brand, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.03, z); scene.add(ring);
+  }
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, h + 0.4, 8), new THREE.MeshBasicMaterial({ color: brand, transparent: true, opacity: 0.6 }));
+  beam.position.set(x, (h + 0.4) / 2 + 0.05, z); scene.add(beam);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 24, 16), new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: brand, emissiveIntensity: 3.5 }));
+  dot.position.set(x, h + 0.55, z); scene.add(dot);
+}
+// A highlighted zone outline on the floor, as the Command Center draws a selected area.
+const zone = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-1.4, 6], [7.4, 6], [7.4, -9.5], [-1.4, -9.5]].map(([x, z]) => new THREE.Vector3(x, 0.04, z))), new THREE.LineBasicMaterial({ color: brand, transparent: true, opacity: 0.9 }));
+scene.add(zone);
+const zoneFill = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 15.5), new THREE.MeshBasicMaterial({ color: brand, transparent: true, opacity: 0.1, depthWrite: false }));
+zoneFill.rotation.x = -Math.PI / 2; zoneFill.position.set(3, 0.02, -1.75); scene.add(zoneFill);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.55, 0.9));
+composer.addPass(new OutputPass());
+composer.render();
+window.__ready = true;
+</script></body></html>

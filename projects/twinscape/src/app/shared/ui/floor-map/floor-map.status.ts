@@ -19,7 +19,7 @@ export const FLOOR_DEVICE_STATES: Readonly<Record<FloorDeviceState, FloorDeviceS
   normal: { label: 'Normal', rank: 0, badge: null },
   idle: { label: 'Idle', rank: 1, badge: 'pause' },
   stale: { label: 'Position uncertain', rank: 2, badge: 'unknown' },
-  offline: { label: 'Not seen', rank: 3, badge: null },
+  offline: { label: 'Offline', rank: 3, badge: null },
   alarm: { label: 'Alert', rank: 4, badge: 'alert' },
 };
 

@@ -19,7 +19,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { BuiltFloor, BuiltSite, Floor3dPalette, buildFloor, buildSite, disposeTree, furnishFloor, hatchTexture } from './floor-3d.build';
 import { FleetBody, Floor3dFleet, MODEL_REACH } from './floor-3d.fleet';
-import { Floor3dApi, Floor3dModel, Floor3dPin, Floor3dScreenPoint } from './floor-3d.model';
+import { Floor3dApi, Floor3dHighlight, Floor3dModel, Floor3dPin, Floor3dScreenPoint } from './floor-3d.model';
 import { Floor3dKit, loadFloor3dKit } from './floor-3d.models';
 import { PIN_PX, beamTexture, countTexture, glowTexture, pinTexture } from './floor-3d.pins';
 import { FloorPoint } from '../floor-map.model';
@@ -80,7 +80,13 @@ interface PinNode {
   readonly body: PinBody | null;
   halo: THREE.Group | null;
   alarm: THREE.Group | null;
+  /** The breathing ring under a highlighted pin; it rides along in the pin's group. */
+  mark: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | null;
 }
+
+/** How far a greyed-out part of the scene fades (0 = untouched, 1 = gone) at full highlight. */
+const DIM_FADE = 0.68;
+const DIM_MS = 380;
 
 /** The model a pin stands on the floor as, and what it is doing. */
 interface PinBody {
@@ -210,6 +216,8 @@ export class TsFloor3d {
   /** The longest a move between two readings may take, in ms. */
   readonly tripMs = input(TRIP_MS);
   readonly focus = input<{ readonly kind: 'device' | 'room'; readonly id: string; readonly seq: number } | null>(null);
+  /** Rooms and pins kept in colour while the rest of the scene greys out; null shows everything. */
+  readonly highlight = input<Floor3dHighlight | null>(null);
   /** Pins whose place on screen the map follows (its pop-ups); reported through `screen`. */
   readonly tracked = input<readonly string[]>([]);
 
@@ -262,6 +270,18 @@ export class TsFloor3d {
   private readonly fxLayer = new THREE.Group();
   private readonly nodes = new Map<string, PinNode>();
   private readonly outline = new THREE.Group();
+  /** Lit volumes over highlighted rooms. */
+  private readonly spot = new THREE.Group();
+  /** Highlight: how greyed-out the scene is now, and where it is heading (0 = full colour, 1 = isolated). */
+  private dim = 0;
+  private dimTo = 0;
+  private litRooms: ReadonlySet<string> = new Set();
+  private litPins: ReadonlySet<string> = new Set();
+  private markPins: ReadonlySet<string> = new Set();
+  /** Each room floor's colour before the highlight greys it. */
+  private readonly roomBase = new Map<string, THREE.Color>();
+  /** A material's own opacity and transparency, kept while the highlight fades it. */
+  private readonly faded = new WeakMap<THREE.Material, { opacity: number; transparent: boolean }>();
   private readonly raycaster = new THREE.Raycaster();
 
   private frame = 0;
@@ -307,6 +327,18 @@ export class TsFloor3d {
       });
     });
     effect(() => {
+      const highlight = this.highlight();
+      untracked(() => {
+        this.litRooms = new Set(highlight?.rooms ?? []);
+        this.litPins = new Set(highlight?.pins ?? []);
+        this.markPins = new Set(highlight?.marks ?? []);
+        this.dimTo = highlight ? 1 : 0;
+        if (reducedMotion()) this.dim = this.dimTo;
+        this.buildSpot();
+        this.applyDim();
+      });
+    });
+    effect(() => {
       this.tracked();
       untracked(() => {
         this.lastScreen = '';
@@ -349,7 +381,7 @@ export class TsFloor3d {
     this.sun.shadow.bias = -0.0004;
     // Soft-edged shadows, like overcast daylight on a model.
     this.sun.shadow.radius = 3;
-    this.scene.add(this.sky, this.sun, this.sun.target, this.world, this.pinLayer, this.fxLayer, this.outline);
+    this.scene.add(this.sky, this.sun, this.sun.target, this.world, this.pinLayer, this.fxLayer, this.outline, this.spot);
 
     const controls = new OrbitControls(this.camera, canvas);
     controls.enableDamping = true;
@@ -436,6 +468,7 @@ export class TsFloor3d {
     disposeTree(this.world);
     disposeTree(this.fxLayer);
     disposeTree(this.outline);
+    disposeTree(this.spot);
     for (const beacon of this.beacons.values()) beacon.material.dispose();
     this.scene.environment?.dispose();
     this.renderer?.dispose();
@@ -543,6 +576,8 @@ export class TsFloor3d {
     this.floor.group.add(group);
     this.furniture = { group, start: reducedMotion() ? -Infinity : performance.now() };
     this.shadowsDirty = true;
+    // Furniture and dressed walls that arrive during a highlight grey out with the rest.
+    if (this.dim > 0) this.applyDim();
   }
 
   /** Models not yet up rise one after another, a light ripple across the floor. */
@@ -593,6 +628,7 @@ export class TsFloor3d {
         const color = base.clone();
         if (room.tint) color.lerp(new THREE.Color(this.resolve(room.tint.color)), Math.min(0.55, room.tint.strength * 2.4));
         if (room.id === this.selectedRoomId()) color.lerp(new THREE.Color(palette.brand), 0.14);
+        this.roomBase.set(room.id, color.clone());
         mesh.material.color.copy(color);
         mesh.material.emissive.set(room.alert ? palette.danger : '#000000');
         mesh.material.emissiveIntensity = room.alert ? 0.12 : 0;
@@ -606,7 +642,139 @@ export class TsFloor3d {
       }
     }
     for (const node of this.nodes.values()) this.styleHalo(node);
+    this.applyDim();
     this.dirty = true;
+  }
+
+  // ── Highlight ───────────────────────────────────────────────────────────────────────────────────
+
+  /** A translucent volume and a bright top edge over each highlighted room, standing as high as its walls. */
+  private buildSpot(): void {
+    disposeTree(this.spot);
+    this.spot.clear();
+    const palette = this.palette;
+    const model = this.model();
+    if (!palette || !this.litRooms.size) return;
+    const height = model.wallHeight * 1.02;
+    for (const room of model.floor?.rooms ?? []) {
+      if (!this.litRooms.has(room.id) || room.outline.length < 3) continue;
+      const shape = new THREE.Shape(room.outline.map((point) => new THREE.Vector2(point.x, -point.y)));
+      const geometry = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
+      geometry.rotateX(-Math.PI / 2);
+      const volume = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: palette.brand, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+      volume.renderOrder = 2;
+      volume.userData = { spot: 0.1 };
+      const rim = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(room.outline.map((point) => new THREE.Vector3(point.x, height, point.y))),
+        new THREE.LineBasicMaterial({ color: palette.brand, transparent: true, opacity: 0 }),
+      );
+      rim.userData = { spot: 0.95 };
+      const base = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(room.outline.map((point) => new THREE.Vector3(point.x, 1.6, point.y))),
+        new THREE.LineBasicMaterial({ color: palette.brand, transparent: true, opacity: 0 }),
+      );
+      base.userData = { spot: 0.95 };
+      this.spot.add(volume, rim, base);
+    }
+  }
+
+  /**
+   * Lays the current highlight over the scene: lit rooms warm towards the brand colour, every other
+   * room floor greys towards the paper, walls and furniture fade, and pins outside the selection fade
+   * and lose their colour. Called as the fade animates and whenever the scene is restyled.
+   */
+  private applyDim(): void {
+    const palette = this.palette;
+    if (!palette) return;
+    const d = this.dim;
+    const grey = new THREE.Color(palette.paper);
+    const brand = new THREE.Color(palette.brand);
+    const floor = this.floor;
+    if (floor) {
+      const rooms = new Set<THREE.Object3D>(floor.rooms.values());
+      const alerting = new Set((this.model().floor?.rooms ?? []).filter((room) => room.alert).map((room) => room.id));
+      for (const [id, mesh] of floor.rooms) {
+        const base = this.roomBase.get(id);
+        if (!base) continue;
+        const lit = this.litRooms.has(id);
+        mesh.material.color.copy(base).lerp(lit ? brand : grey, (lit ? 0.2 : 0.62) * d);
+        if (alerting.has(id)) mesh.material.emissiveIntensity = 0.12 * (lit ? 1 : 1 - 0.85 * d);
+      }
+      this.fade(floor.group, d, (object) => !rooms.has(object));
+    }
+    if (this.furniture) this.fade(this.furniture.group, d);
+    this.spot.traverse((object) => {
+      const material = (object as THREE.Mesh).material as THREE.Material | undefined;
+      if (material && typeof object.userData['spot'] === 'number') material.opacity = object.userData['spot'] * d;
+    });
+    for (const node of this.nodes.values()) this.dimNode(node);
+    this.dirty = true;
+  }
+
+  /** Fades a part of the scene by `d`, remembering each material's own look so it comes back exactly. */
+  private fade(root: THREE.Object3D, d: number, include: (object: THREE.Object3D) => boolean = () => true): void {
+    root.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh || !include(object)) return;
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        let own = this.faded.get(material);
+        if (!own) {
+          own = { opacity: material.opacity, transparent: material.transparent };
+          this.faded.set(material, own);
+        }
+        const transparent = d > 0.001 || own.transparent;
+        if (material.transparent !== transparent) {
+          material.transparent = transparent;
+          material.needsUpdate = true;
+        }
+        material.opacity = own.opacity * (1 - DIM_FADE * d);
+      }
+    });
+  }
+
+  /** Whether a pin stays in colour under the current highlight. */
+  private lit(node: PinNode): boolean {
+    return this.dimTo === 0 || this.litPins.has(node.pin.id);
+  }
+
+  private dimNode(node: PinNode): void {
+    const palette = this.palette;
+    if (!palette) return;
+    const { pin } = node;
+    const lit = this.lit(node);
+    const keep = lit ? 1 : 1 - 0.8 * this.dim;
+    const alarm = pin.alarm || pin.state === 'alarm';
+    node.head.material.opacity = keep;
+    node.stem.material.opacity = (pin.ghost ? 0.2 : 0.42) * keep;
+    node.glow.material.opacity = (pin.ghost ? 0.25 : alarm ? 0.75 : 0.45) * keep;
+    // An alert outside the selection quietens with the rest of the scene.
+    const beam = node.alarm?.children.find((child) => child.name !== 'ripple') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | undefined;
+    if (beam) beam.material.opacity = 0.4 * keep;
+    if (node.body) {
+      node.body.tint.set(this.bodyTint(pin));
+      if (!lit) node.body.tint.lerp(new THREE.Color('#9aa3b1'), 0.85 * this.dim);
+    }
+    const marked = this.dimTo > 0 && this.markPins.has(pin.id);
+    if (marked && !node.mark) {
+      // Drawn over racking and walls (no depth test), so the picked thing is never hidden behind them.
+      const mark = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 64), new THREE.MeshBasicMaterial({ color: palette.brand, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+      mark.rotation.x = -Math.PI / 2;
+      mark.position.y = 1.8;
+      mark.renderOrder = 12;
+      node.mark = mark;
+      node.group.add(mark);
+    } else if (!marked && node.mark) {
+      node.group.remove(node.mark);
+      node.mark.geometry.dispose();
+      node.mark.material.dispose();
+      node.mark = null;
+    }
+  }
+
+  /** A model's colour from its state: greyed when offline, warmed towards red by an alert. */
+  private bodyTint(pin: Floor3dPin): string {
+    const alarm = pin.alarm || pin.state === 'alarm';
+    return alarm ? '#ffb4ae' : pin.state === 'offline' ? '#8b95a5' : '#ffffff';
   }
 
   // ── Pins ────────────────────────────────────────────────────────────────────────────────────────
@@ -703,7 +871,7 @@ export class TsFloor3d {
     const spot = this.freeSpot(pin, this.model());
     const body = pin.model ? this.makeBody(pin, palette) : null;
     if (body) group.add(body.ring);
-    const node: PinNode = { pin, group, head, stem, glow, at: new THREE.Vector2(spot.x, spot.y), to: new THREE.Vector2(spot.x, spot.y), born: now, travel: null, grow: reducedMotion() || this.intro ? 1 : 0, chip: body ? 0 : 1, body, halo: null, alarm: null };
+    const node: PinNode = { pin, group, head, stem, glow, at: new THREE.Vector2(spot.x, spot.y), to: new THREE.Vector2(spot.x, spot.y), born: now, travel: null, grow: reducedMotion() || this.intro ? 1 : 0, chip: body ? 0 : 1, body, halo: null, alarm: null, mark: null };
     this.lookPin(node, palette);
     this.sizeHead(node);
     return node;
@@ -728,7 +896,7 @@ export class TsFloor3d {
 
   private inHand(node: PinNode): boolean {
     const { id } = node.pin;
-    return id === this.hoverPin || id === this.activeId() || id === this.focusHold?.id;
+    return id === this.hoverPin || id === this.activeId() || id === this.focusHold?.id || this.markPins.has(id);
   }
 
   private lookPin(node: PinNode, palette: Floor3dPalette): void {
@@ -744,7 +912,7 @@ export class TsFloor3d {
     if (node.body) {
       node.body.ring.material.color.set(alarm ? palette.danger : palette.brand);
       // Not seen for a while: the model greys out with its chip. An alert warms it towards red.
-      node.body.tint.set(alarm ? '#ffb4ae' : pin.state === 'offline' ? '#8b95a5' : '#ffffff');
+      node.body.tint.set(this.bodyTint(pin));
     }
     if (alarm && !node.alarm) {
       node.alarm = this.alarmBeacon(palette);
@@ -755,6 +923,7 @@ export class TsFloor3d {
       node.alarm = null;
     }
     this.styleHalo(node);
+    this.dimNode(node);
   }
 
   /** An alert stands out from any angle: a red light beam over the pin and a ripple on the floor. */
@@ -836,6 +1005,7 @@ export class TsFloor3d {
     if (node.halo) disposeTree(node.halo);
     if (node.alarm) disposeTree(node.alarm);
     if (node.body) disposeTree(node.body.ring);
+    if (node.mark) disposeTree(node.mark);
   }
 
   /** How much over life size the models stand, from how big a metre is on screen. */
@@ -1153,12 +1323,26 @@ export class TsFloor3d {
         if (ripple) {
           const phase = ((now - node.born) % PULSE_MS) / PULSE_MS;
           ripple.scale.setScalar(model.wall * (2 + phase * 9));
-          ripple.material.opacity = 0.6 * (1 - phase);
+          ripple.material.opacity = 0.6 * (1 - phase) * (this.lit(node) ? 1 : 1 - 0.85 * this.dim);
         }
         ambient = true;
       } else if (node.alarm) {
         node.alarm.getObjectByName('ripple')?.scale.setScalar(model.wall * 5);
       }
+    }
+    // The highlight fades in and out; the ring under a highlighted pin breathes.
+    if (this.dim !== this.dimTo) {
+      const step = reduce ? 1 : dt / DIM_MS;
+      this.dim = this.dimTo > this.dim ? Math.min(this.dimTo, this.dim + step) : Math.max(this.dimTo, this.dim - step);
+      this.applyDim();
+      animating = true;
+    }
+    for (const node of this.nodes.values()) {
+      if (!node.mark) continue;
+      const phase = reduce ? 0.5 : ((now - node.born) % 1800) / 1800;
+      node.mark.scale.setScalar(model.wall * (3.4 + Math.sin(phase * Math.PI * 2) * 0.5));
+      node.mark.material.opacity = 0.65 + Math.sin(phase * Math.PI * 2) * 0.25;
+      if (!reduce) ambient = true;
     }
     if (posed) {
       animating = true;
@@ -1172,7 +1356,8 @@ export class TsFloor3d {
       for (const room of model.floor?.rooms ?? []) {
         if (!room.alert) continue;
         const mesh = this.floor.rooms.get(room.id);
-        if (mesh) mesh.material.emissiveIntensity = 0.1 + (Math.sin(now / 520) + 1) * 0.06;
+        const quiet = this.litRooms.has(room.id) ? 1 : 1 - 0.85 * this.dim;
+        if (mesh) mesh.material.emissiveIntensity = (0.1 + (Math.sin(now / 520) + 1) * 0.06) * quiet;
         ambient = true;
       }
     }
@@ -1234,8 +1419,9 @@ export class TsFloor3d {
     const reach = PIN_PX * 0.95;
     const rank = (node: PinNode) => FLOOR_DEVICE_STATES[node.pin.alarm ? 'alarm' : node.pin.state].rank;
     const shown = [...this.nodes.values()].filter((node) => {
-      // Over a model the chip belongs to what is under the pointer: it never joins a count.
-      const alone = !!node.body && this.inHand(node);
+      // Over a model the chip belongs to what is under the pointer, and a picked pin stands out on its
+      // own: neither joins a count.
+      const alone = (!!node.body && this.inHand(node)) || this.markPins.has(node.pin.id);
       node.head.visible = alone && node.chip > 0;
       node.head.renderOrder = alone ? 12 : 10;
       return !alone && node.chip > 0;

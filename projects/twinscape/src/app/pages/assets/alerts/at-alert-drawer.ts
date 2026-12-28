@@ -47,7 +47,7 @@ export class AtAlertDrawer {
   protected readonly canReturnHome = computed(() => {
     const alert = this.alert();
     const asset = this.asset();
-    return !!asset && (alert?.kind === 'geofence' || alert?.kind === 'wms') && asset.zoneId !== asset.homeZoneId;
+    return !!asset && alert?.kind === 'geofence' && asset.zoneId !== asset.homeZoneId;
   });
 
   private readonly privacy = inject(AtPrivacy);

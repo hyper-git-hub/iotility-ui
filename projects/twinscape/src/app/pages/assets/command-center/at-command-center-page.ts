@@ -1,52 +1,52 @@
-import { AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Segmented, SegmentOption, StatCard, Switch, Toaster, collapseLeave } from '@iotility/shared-ui';
+import { ActivatedRoute, Router } from '@angular/router';
+import { StatCard, Switch } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { IconName } from '../../../shared/ui/icons';
-import { SwipeAction, SwipeSide, TsSwipeRow } from '../../../shared/ui/swipe/ts-swipe-row';
-import { TsCheck } from '../../../shared/ui/check/ts-check';
 import { StackPerson, TsAvatarStack } from '../../../shared/ui/avatar-stack/ts-avatar-stack';
 import { TsDepthCarousel } from '../../../shared/ui/depth-carousel/ts-depth-carousel';
 import { TsFloorMap } from '../../../shared/ui/floor-map/floor-map';
 import { TsFloorLegend } from '../../../shared/ui/floor-map/floor-legend';
 import { floorMapLegend } from '../../../shared/ui/floor-map/floor-map.legend';
-import { FloorMapFocus, FloorMapOverlay } from '../../../shared/ui/floor-map/floor-map.model';
+import { FloorMapOverlay } from '../../../shared/ui/floor-map/floor-map.model';
+import { TsMapPicker } from '../../../shared/ui/map-picker/ts-map-picker';
+import { FindItem } from '../../../shared/find/find';
 import { AtPageHeader } from '../workspace/at-page-header';
 import { AssetStore } from '../workspace/at-store';
 import { AssetLinks } from '../workspace/at-links';
 import { AtFocus } from '../workspace/at-focus';
 import { AtPrivacy } from '../workspace/at-privacy';
-import { handledAlerts } from '../workspace/at-handled';
 import { AssetDrawer } from '../workspace/asset-drawer';
-import { AtReplay } from '../playback/at-replay';
-import { atFloorDevices, atFloorPlan, atZoneOverlays } from '../workspace/at-floor-map';
-import { AlertKind, Asset, AtAlert } from '../workspace/at.model';
-import { ALERT_KIND, CONNECTIVITY, DAY, LIFECYCLE, SEVERITY, ago, categoryMeta, count, grouped, isVehicle } from '../workspace/at.format';
+import { atFloorDevices, atFloorPlan, atZoneOverlays, motionLabel } from '../workspace/at-floor-map';
+import { AtMapSelection, MapPick, PICK_ORDER, mapPickItems, parsePick, zonePickKind } from '../workspace/at-map-selection';
+import { Asset } from '../workspace/at.model';
+import { ALERT_KIND, CONNECTIVITY, RULE, SEVERITY, TECH, ago, categoryMeta, count, grouped, isVehicle, stamp } from '../workspace/at.format';
 
 /** What the map can show; readers are for setting up coverage, so they start hidden. */
 type Layer = 'assets' | 'vehicles' | 'people' | 'readers' | 'safety';
+const LAYERS: readonly Layer[] = ['assets', 'vehicles', 'people', 'readers', 'safety'];
+const LAYER_KEY = 'twinscape:ui:cc-layers';
 
-/** The attention rail's groups, most urgent first; each alert lands in the first group that lists its kind. */
-const GROUPS: readonly { readonly id: string; readonly label: string; readonly kinds: readonly AlertKind[] }[] = [
-  { id: 'safety', label: 'Safety', kinds: ['geofence', 'proximity', 'wander'] },
-  { id: 'missing', label: 'Not seen', kinds: ['missing', 'reader'] },
-  { id: 'wms', label: 'WMS location', kinds: ['wms'] },
-  { id: 'care', label: 'Batteries and returns', kinds: ['battery', 'overdue', 'warranty'] },
-];
-/** Alerts shown per group; the rest are a link to the Alerts page. */
-const PER_GROUP = 4;
-
-const CHIP_TONE: Record<AtAlert['severity'], string> = { critical: 'critical', high: 'danger', medium: 'warning', low: 'info' };
+function readLayers(): ReadonlySet<Layer> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAYER_KEY) ?? 'null') as unknown;
+    if (Array.isArray(saved)) return new Set(saved.filter((id): id is Layer => LAYERS.includes(id as Layer)));
+  } catch {
+    /* storage blocked or corrupt: start with the defaults */
+  }
+  return new Set<Layer>(['assets', 'vehicles', 'people', 'safety']);
+}
 
 /**
- * The Command Center: what's happening on the facility floor right now. The live map is the hero and
- * stays calm (normal pins are plain; only exceptions carry colour); beside it, what needs someone,
- * most urgent first. Replaces the Facility Overview, Live Overview and Live Map.
+ * The Command Center: the facility floor right now. The live map is the page: a strip of live figures
+ * above it, and a searchable picker that isolates a room, an area, an asset or a person on the map
+ * (the rest greys out and the highlight follows live movement). Alerts are handled on the Alerts page
+ * and from the header's bell, so they aren't repeated here.
  */
 @Component({
   selector: 'at-command-center-page',
-  imports: [RouterLink, Segmented, StatCard, Switch, TsIcon, TsSwipeRow, TsCheck, TsAvatarStack, TsDepthCarousel, TsFloorMap, TsFloorLegend, AtPageHeader, AssetDrawer, AtReplay],
+  imports: [StatCard, Switch, TsIcon, TsAvatarStack, TsDepthCarousel, TsFloorMap, TsFloorLegend, TsMapPicker, AtPageHeader, AssetDrawer],
   templateUrl: './at-command-center-page.html',
   styleUrls: ['../workspace/at-shared.css', './at-command-center-page.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,61 +54,43 @@ const CHIP_TONE: Record<AtAlert['severity'], string> = { critical: 'critical', h
 export class AtCommandCenterPage {
   protected readonly store = inject(AssetStore);
   protected readonly links = inject(AssetLinks);
-  private readonly focus = inject(AtFocus);
+  private readonly focusRequests = inject(AtFocus);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
+  private readonly privacy = inject(AtPrivacy);
+  private readonly mapCard = viewChild<ElementRef<HTMLElement>>('mapCard');
 
-  protected readonly lifecycle = LIFECYCLE;
   protected readonly connectivityMeta = CONNECTIVITY;
   protected readonly alertKind = ALERT_KIND;
   protected readonly severity = SEVERITY;
-  protected readonly chipTone = CHIP_TONE;
+  protected readonly ruleMeta = RULE;
+  protected readonly tech = TECH;
   protected readonly ago = ago;
-
-  // ── Live or replay ─────────────────────────────────────────────────────────────────────────────
-
-  /** Live shows the floor now; Replay rewinds the same map through the tracking history, in place. */
-  protected readonly modeOptions: readonly SegmentOption<'live' | 'replay'>[] = [
-    { id: 'live', label: 'Live' },
-    { id: 'replay', label: 'Replay' },
-  ];
-  protected readonly mode = computed<'live' | 'replay'>(() => (this.query().get('mode') === 'replay' ? 'replay' : 'live'));
-
-  protected setMode(mode: string): void {
-    this.syncUrl({ mode: mode === 'replay' ? 'replay' : null, ...(mode === 'replay' ? { asset: null, zone: null } : {}) });
-  }
+  protected readonly pickOrder = PICK_ORDER;
 
   // ── Map ────────────────────────────────────────────────────────────────────────────────────────
 
   protected readonly layerOptions: readonly { readonly id: Layer; readonly label: string; readonly icon: IconName }[] = [
     { id: 'assets', label: 'Assets', icon: 'cube' },
-    { id: 'vehicles', label: 'Forklifts', icon: 'forklift' },
+    { id: 'vehicles', label: 'Vehicles', icon: 'forklift' },
     { id: 'people', label: 'People', icon: 'people' },
     { id: 'safety', label: 'Safety zones', icon: 'shield' },
     { id: 'readers', label: 'Readers', icon: 'sensor' },
   ];
-  protected readonly layers = signal<ReadonlySet<Layer>>(new Set(['assets', 'vehicles', 'people', 'safety']));
-  /** People show as role and badge until names are switched on (shared with Find). */
-  private readonly privacy = inject(AtPrivacy);
+  protected readonly layers = signal<ReadonlySet<Layer>>(readLayers());
+  /** People show as role and badge until names are switched on (shared with Find and People). */
   protected readonly showNames = this.privacy.showNames;
-  protected readonly zoneId = signal<string | null>(null);
   protected readonly openId = signal<string | null>(null);
-  protected readonly mapFocus = signal<FloorMapFocus | null>(null);
-  /** The map card full screen, for a control-room wall display. */
   protected readonly canFullscreen = document.fullscreenEnabled;
   protected readonly fullscreen = signal(false);
-  private focusSeq = 0;
-  /** What the URL last asked for, as this page shows it, so its own URL updates aren't replayed. */
-  private readonly shown: { asset: string | null; zone: string | null } = { asset: null, zone: null };
 
   /** The floor itself: laid out once per floor, while the pins below move every few seconds. */
   protected readonly plan = computed(() => atFloorPlan(this.store, this.store.floor()));
   protected readonly devices = computed(() => {
     const layers = this.layers();
-    const devices = atFloorDevices(this.store, this.store.floor(), new Set([...(layers.has('assets') || layers.has('vehicles') ? ['assets' as const] : []), ...(layers.has('people') ? ['people' as const] : []), ...(layers.has('readers') ? ['readers' as const] : [])]), {
-      showNames: this.showNames(),
-    });
+    const kinds = new Set([...(layers.has('assets') || layers.has('vehicles') ? ['assets' as const] : []), ...(layers.has('people') ? ['people' as const] : []), ...(layers.has('readers') ? ['readers' as const] : [])]);
+    const devices = atFloorDevices(this.store, this.store.floor(), kinds, { showNames: this.showNames() });
     return devices.filter((device) => (device.type === 'vehicle' ? layers.has('vehicles') : device.type.startsWith('asset') ? layers.has('assets') : true));
   });
   protected readonly overlays = computed(() => {
@@ -116,75 +98,55 @@ export class AtCommandCenterPage {
     if (this.layers().has('safety')) return overlays;
     return Object.fromEntries(Object.entries(overlays).map(([id, overlay]): [string, FloorMapOverlay] => [id, { ...overlay, restricted: false, value: overlay.value.replace('Restricted · ', '') }]));
   });
-  /** "Not seen 2 h+", from the facility's own threshold. */
-  protected readonly notSeenLabel = computed(() => `Not seen ${duration(this.store.thresholds().missingAfterMin)}+`);
   protected readonly legend = computed(() =>
     floorMapLegend({
       palette: 'status',
-      // No "idle": moving or standing still isn't an exception indoors.
-      states: ['normal', 'stale', 'offline', 'alarm'],
-      labels: { normal: 'Located', offline: this.notSeenLabel(), alarm: 'Urgent alert' },
-      ghost: 'Read at gates',
-      halo: 'BLE accuracy',
+      states: ['normal', 'offline', 'alarm'],
+      labels: { normal: 'Online', offline: 'Offline', alarm: 'Urgent alert' },
+      ghost: 'RFID: last gate read',
+      halo: 'BLE: zone accuracy',
       zones: this.layers().has('safety') ? ['alert', 'restricted'] : ['alert'],
     }),
   );
 
-  // ── Headline figures ───────────────────────────────────────────────────────────────────────────
+  // ── Selection (shared engine with Playback) ────────────────────────────────────────────────────
 
-  protected readonly kpis = computed(() => {
-    const assets = this.store.activeAssets();
-    const total = assets.length;
-    const located = assets.filter((asset) => this.store.connectivity(asset) === 'online').length;
-    const uncertain = assets.filter((asset) => this.store.connectivity(asset) === 'uncertain').length;
-    const summary = this.store.summary();
-    const breaches = this.store.openAlerts().filter((alert) => alert.kind === 'geofence' || alert.kind === 'proximity' || alert.kind === 'wander');
-    const people = breaches.filter((alert) => alert.personId).length;
-    const since = this.store.now() - DAY;
-    const moved = new Set(this.store.movements().filter((move) => move.at > since).map((move) => move.assetId));
-    const still = assets.filter((asset) => !moved.has(asset.id)).length;
-    const tracked = assets.filter((asset) => asset.wms);
-    const off = tracked.filter((asset) => this.store.wmsConflict(asset)).length;
-    return {
-      located: String(percent(located, total)),
-      locatedNote: uncertain ? `${grouped(uncertain)} position uncertain` : `${grouped(located)} of ${grouped(total)} tags`,
-      locatedLink: uncertain ? { connectivity: 'uncertain' } : null,
-      notSeen: grouped(summary.missing),
-      notSeenNote: summary.missing ? `${grouped(assets.filter((asset) => asset.critical && this.store.connectivity(asset) === 'missing').length)} critical` : 'Every tag reporting',
-      breaches: grouped(breaches.length),
-      breachesNote: breaches.length ? `${count(breaches.length - people, 'asset')} · ${count(people, 'person', 'people')}` : 'All zones clear',
-      utilisation: String(percent(summary.inUse, total)),
-      utilisationNote: `${grouped(still)} not moved in 24 h`,
-      wms: tracked.length ? String(percent(tracked.length - off, tracked.length)) : '—',
-      wmsNote: tracked.length ? (off ? `${grouped(off)} off their WMS location` : 'All where WMS says') : 'No WMS-linked stock',
-    };
+  /** Where a picked asset or person is right now: the highlight follows them as they move. */
+  protected readonly selection = new AtMapSelection((pick) =>
+    pick.kind === 'asset' ? (this.store.assetById().get(pick.id)?.zoneId ?? null) : pick.kind === 'person' ? (this.store.people().find((person) => person.id === pick.id)?.zoneId ?? null) : null,
+  );
+  protected readonly pickItems = computed(() => {
+    const floor = this.store.floorId();
+    return mapPickItems(
+      this.store,
+      this.privacy,
+      this.store.zones().filter((zone) => zone.floorId === floor),
+      this.store.assets().filter((asset) => asset.floorId === floor && asset.lifecycle !== 'retired'),
+      this.store.people().filter((person) => person.floorId === floor),
+    );
   });
 
-  // ── Needs attention ────────────────────────────────────────────────────────────────────────────
-
-  protected readonly attention = computed(() => {
-    const open = this.store.openAlerts();
-    return GROUPS.map((group) => {
-      const alerts = open.filter((alert) => group.kinds.includes(alert.kind));
-      return { ...group, alerts: alerts.slice(0, PER_GROUP), more: Math.max(0, alerts.length - PER_GROUP), link: group.kinds.length === 1 ? { kind: group.kinds[0] } : { status: 'open' } };
-    }).filter((group) => group.alerts.length);
-  });
-  protected readonly openCount = computed(() => this.store.openAlerts().length);
-
-  // ── Zone panel ─────────────────────────────────────────────────────────────────────────────────
-
-  protected readonly zone = computed(() => {
-    const zone = this.zoneId() ? this.store.zoneById().get(this.zoneId()!) : undefined;
-    return zone && zone.floorId === this.store.floorId() ? zone : undefined;
-  });
-  protected readonly zoneDetail = computed(() => {
-    const zone = this.zone();
+  /** The card over the map for what is picked: a place, an asset or a person. */
+  protected readonly picked = computed(() => {
+    const pick = this.selection.pick();
+    if (!pick) return null;
+    if (pick.kind === 'asset') {
+      const asset = this.store.assetById().get(pick.id);
+      return asset ? { kind: 'asset' as const, asset } : null;
+    }
+    if (pick.kind === 'person') {
+      const person = this.store.people().find((item) => item.id === pick.id);
+      return person ? { kind: 'person' as const, person } : null;
+    }
+    const zone = this.store.zoneById().get(pick.id);
     if (!zone) return null;
     const assets = this.store.assets().filter((asset) => asset.zoneId === zone.id && asset.lifecycle !== 'retired');
     return {
+      kind: 'place' as const,
       zone,
+      place: zonePickKind(zone) === 'room' ? 'Room' : 'Area',
       assets: assets.slice().sort((a, b) => Number(b.critical) - Number(a.critical) || a.name.localeCompare(b.name)),
-      away: this.store.activeAssets().filter((asset) => asset.homeZoneId === zone.id && asset.zoneId !== zone.id).length,
+      offline: assets.filter((asset) => this.store.connectivity(asset) === 'offline').length,
       people: this.store.people().filter((person) => person.zoneId === zone.id),
       readers: this.store.readers().filter((reader) => reader.zoneId === zone.id),
       rules: this.store.safetyZones().filter((rule) => rule.active && rule.zoneIds.includes(zone.id)),
@@ -192,24 +154,126 @@ export class AtCommandCenterPage {
     };
   });
 
+  // ── Live figures ──────────────────────────────────────────────────────────────────────────────
+
+  protected readonly kpis = computed(() => {
+    const summary = this.store.summary();
+    const assets = this.store.activeAssets();
+    const breaches = this.store.openAlerts().filter((alert) => alert.kind === 'geofence' || alert.kind === 'proximity' || alert.kind === 'wander');
+    const people = breaches.filter((alert) => alert.personId).length;
+    const criticalOffline = assets.filter((asset) => asset.critical && this.store.connectivity(asset) === 'offline').length;
+    return {
+      online: String(percent(summary.online, summary.total)),
+      onlineNote: `${grouped(summary.online)} of ${grouped(summary.total)} assets · ${grouped(summary.moving)} moving`,
+      offline: grouped(summary.offline),
+      offlineNote: summary.offline ? (criticalOffline ? `${count(criticalOffline, 'critical asset')}` : 'None critical') : 'Every tag reporting',
+      breaches: grouped(breaches.length),
+      breachesNote: breaches.length ? `${count(breaches.length - people, 'asset')} · ${count(people, 'person', 'people')}` : 'All zones clear',
+      people: grouped(summary.people),
+      peopleNote: `${grouped(this.store.people().filter((person) => this.store.connectivity(person) === 'online').length)} online now`,
+      readers: `${summary.readersOnline}`,
+      readersNote: summary.readersOffline ? `of ${summary.readers} · ${summary.readersOffline} offline` : `of ${summary.readers} · full coverage`,
+    };
+  });
+
   constructor() {
-    // Deep links from other pages: `?asset=` flies to the asset, `?zone=` shows the zone. The URL this
-    // page writes itself (syncUrl) comes back through here too, so what is already shown is skipped.
+    // Deep links (`?asset=`, `?person=`, `?zone=`, from Show on map and other pages) pick the thing,
+    // bring its floor up, frame it, and scroll the page so the map is in view.
     effect(() => {
       const params = this.query();
       untracked(() => {
-        const asset = params.get('asset');
-        const zone = params.get('zone');
-        if (asset && asset !== this.shown.asset) this.locate(asset, false);
-        else if (!asset && zone && zone !== this.shown.zone && this.store.zoneById().has(zone)) this.selectZone(zone, false, true);
+        const pick: MapPick | null = params.get('asset')
+          ? { kind: 'asset', id: params.get('asset')! }
+          : params.get('person')
+            ? { kind: 'person', id: params.get('person')! }
+            : params.get('zone')
+              ? this.zonePick(params.get('zone')!)
+              : parsePick(params.get('pick'));
+        if (pick && this.selection.key() !== `${pick.kind}:${pick.id}`) this.choose(pick, true);
       });
     });
-    // The same request on this page (Find, choosing the same asset again).
+    // The same request on this page (Find in the header, choosing the same thing again).
     effect(() => {
-      const request = this.focus.request();
+      const request = this.focusRequests.request();
       if (!request) return;
-      untracked(() => (request.kind === 'asset' ? this.locate(request.id) : this.selectZone(request.id, true, true)));
+      untracked(() => {
+        const pick: MapPick | null = request.kind === 'zone' ? this.zonePick(request.id) : { kind: request.kind, id: request.id };
+        if (pick) this.choose(pick, true);
+      });
     });
+    effect(() => {
+      const layers = [...this.layers()];
+      try {
+        localStorage.setItem(LAYER_KEY, JSON.stringify(layers));
+      } catch {
+        /* storage blocked: the layers last for this visit */
+      }
+    });
+    // A picked thing that leaves (a facility switch, a badge returned) clears the highlight.
+    effect(() => {
+      const pick = this.selection.pick();
+      if (pick && !this.picked()) untracked(() => this.select(null));
+    });
+  }
+
+  private zonePick(id: string): MapPick | null {
+    const zone = this.store.zoneById().get(id);
+    return zone ? { kind: zonePickKind(zone), id } : null;
+  }
+
+  /** From the picker: isolate the item, or show everything again. */
+  protected pickItem(item: FindItem | null): void {
+    this.select(item ? parsePick(item.id) : null);
+  }
+
+  /** Isolate something on the map: its floor comes up, the layer it is on turns on, the camera frames it once. */
+  protected select(pick: MapPick | null, reveal = false): void {
+    this.choose(pick, reveal);
+    this.syncUrl(pick);
+  }
+
+  private choose(pick: MapPick | null, reveal: boolean): void {
+    if (pick) {
+      const floor = this.floorOf(pick);
+      if (!floor) return;
+      if (floor !== this.store.floorId()) this.store.setFloor(floor);
+      const layer = this.layerOf(pick);
+      if (layer && !this.layers().has(layer)) this.toggleLayer(layer);
+    }
+    this.selection.select(pick);
+    if (pick && reveal) this.revealMap();
+  }
+
+  private floorOf(pick: MapPick): string | null {
+    if (pick.kind === 'asset') return this.store.assetById().get(pick.id)?.floorId ?? null;
+    if (pick.kind === 'person') return this.store.people().find((person) => person.id === pick.id)?.floorId ?? null;
+    return this.store.zoneById().get(pick.id)?.floorId ?? null;
+  }
+
+  private layerOf(pick: MapPick): Layer | null {
+    if (pick.kind === 'person') return 'people';
+    if (pick.kind !== 'asset') return null;
+    const asset = this.store.assetById().get(pick.id);
+    return asset && isVehicle(asset) ? 'vehicles' : 'assets';
+  }
+
+  /**
+   * Arriving from Show on map: scroll the page so the map, not the figures above it, fills the view.
+   * After a navigation the map lays itself out a few frames later, so this waits until the card has
+   * its real height (or gives up after two seconds) before scrolling.
+   */
+  private revealMap(): void {
+    const started = performance.now();
+    const attempt = () => {
+      const card = this.mapCard()?.nativeElement;
+      if (card && card.getBoundingClientRect().height > 320) {
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        card.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+        return;
+      }
+      if (performance.now() - started < 2000) requestAnimationFrame(attempt);
+    };
+    requestAnimationFrame(attempt);
   }
 
   protected toggleLayer(id: Layer): void {
@@ -236,75 +300,31 @@ export class AtCommandCenterPage {
     return categoryMeta(this.store.kind(), asset.category).icon;
   }
 
-  /** People in the selected zone as avatars: anonymous (role glyph) until names are shown. */
+  protected categoryLabel(asset: Asset): string {
+    return categoryMeta(this.store.kind(), asset.category).label;
+  }
+
+  protected motionOf(asset: Asset): string {
+    return motionLabel(this.store, asset, this.store.now());
+  }
+
+  protected stampOf(at: number): string {
+    return stamp(at, this.store.facility().timeZone);
+  }
+
+  /** People in the picked place as avatars: anonymous (role glyph) until names are shown. */
   protected peopleStack(people: readonly { readonly id: string; readonly name: string; readonly role: string; readonly tagId: string }[]): StackPerson[] {
     return people.map((person) => ({ id: person.id, label: this.privacy.personLabel(person), anonymous: !this.showNames() }));
-  }
-
-  protected openPerson(person: StackPerson): void {
-    this.links.go('people', { person: person.id });
-  }
-
-  // ── Attention rail on a tablet: swipe to acknowledge or resolve; handled rows fold away ────────
-
-  private readonly toast = inject(Toaster);
-  private readonly handled = handledAlerts();
-  protected readonly ackAction: SwipeAction = { label: 'Acknowledge', icon: 'eye', tone: 'var(--color-info)' };
-  protected readonly resolveAction: SwipeAction = { label: 'Resolve', icon: 'check', tone: 'var(--color-success)', check: true };
-
-  protected swipe(alert: AtAlert, side: SwipeSide): void {
-    if (side === 'start') {
-      this.store.acknowledge(alert.id);
-      this.toast.info('Acknowledged', alert.title);
-    } else {
-      this.store.resolve(alert.id);
-      this.toast.success('Resolved', alert.title);
-    }
-  }
-
-  protected leave(event: AnimationCallbackEvent, id: string): void {
-    if (this.handled.has(id)) collapseLeave(event);
-    else event.animationComplete();
   }
 
   protected personLabel(person: { readonly name: string; readonly role: string; readonly tagId: string }): string {
     return this.privacy.personLabel(person);
   }
 
-  /** Show a zone; with `fly`, the map also flies to it. */
-  protected selectZone(id: string | null, sync = true, fly = false): void {
-    this.zoneId.set(id);
-    if (id && fly) {
-      const zone = this.store.zoneById().get(id);
-      if (zone && zone.floorId !== this.store.floorId()) this.store.setFloor(zone.floorId);
-      this.mapFocus.set({ kind: 'room', id, seq: ++this.focusSeq });
-    }
-    this.shown.zone = id;
-    if (sync) this.syncUrl({ zone: id, asset: null });
-  }
-
-  /**
-   * Fly to an asset on its floor, pulse it and show its zone. Its record opens only when asked
-   * (`open`): the drawer would cover the very spot the map just flew to.
-   */
-  protected locate(id: string, sync = true, open = false): void {
-    const asset = this.store.assetById().get(id);
-    if (!asset) return;
-    this.store.setFloor(asset.floorId);
-    this.zoneId.set(asset.zoneId);
-    this.openId.set(open ? id : null);
-    const layer: Layer = isVehicle(asset) ? 'vehicles' : 'assets';
-    if (!this.layers().has(layer)) this.toggleLayer(layer);
-    this.mapFocus.set({ kind: 'device', id, seq: ++this.focusSeq });
-    this.shown.asset = id;
-    if (sync) this.syncUrl({ zone: null, asset: id });
-  }
-
-  /** An alert in the rail: its asset on the map, else its zone, else the alert itself. */
-  protected openAlert(alert: AtAlert): void {
-    if (alert.assetId && this.store.assetById().has(alert.assetId)) this.locate(alert.assetId);
-    else if (alert.zoneId && this.store.zoneById().has(alert.zoneId)) this.selectZone(alert.zoneId, true, true);
-    else this.links.go('alerts', { alert: alert.id });
+  /** A room clicked on the map isolates it; clicking it again shows everything. */
+  protected clickRoom(id: string): void {
+    const pick = this.zonePick(id);
+    this.select(pick && this.selection.key() === `${pick.kind}:${pick.id}` ? null : pick);
   }
 
   /** A pin's "Details": an asset's record opens here (it is already on screen); a person or a reader opens on its own page. */
@@ -314,14 +334,8 @@ export class AtCommandCenterPage {
     else this.links.go('infrastructure', { reader: id });
   }
 
-  protected closeAsset(): void {
-    this.openId.set(null);
-    this.syncUrl({ asset: null });
-  }
-
-  private syncUrl(params: Record<string, string | null>): void {
-    if ('asset' in params) this.shown.asset = params['asset'];
-    if ('zone' in params) this.shown.zone = params['zone'];
+  private syncUrl(pick: MapPick | null): void {
+    const params = { asset: null, person: null, zone: null, pick: pick ? `${pick.kind}:${pick.id}` : null };
     void this.router.navigate([], { relativeTo: this.route, queryParams: params, queryParamsHandling: 'merge', replaceUrl: true });
   }
 }
@@ -329,9 +343,3 @@ export class AtCommandCenterPage {
 function percent(part: number, whole: number): number {
   return whole ? Math.round((part / whole) * 100) : 0;
 }
-
-/** "2 h", "90 min": a threshold the way people say it. */
-function duration(minutes: number): string {
-  return minutes % 60 === 0 ? `${minutes / 60} h` : `${minutes} min`;
-}
-

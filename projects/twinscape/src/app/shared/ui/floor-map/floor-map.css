@@ -92,6 +92,25 @@
 .name { font-size: 12px; font-weight: 650; }
 .reading { font-size: 11px; font-weight: 500; opacity: 0.82; font-variant-numeric: tabular-nums; }
 
+/*
+ * Highlight (FloorMapHighlight): the selected rooms and devices keep their colour; the rest of the plan
+ * greys out but stays readable, so the selection is placed in its surroundings. Same rule in 3D.
+ */
+.plan .room .floor, .plan .room .tint, .plan .passive, .pin-at > .device { transition: opacity 360ms var(--ease-out), filter 360ms var(--ease-out), fill 420ms var(--ease-out); }
+:host(.highlighting) .plan .room:not(.lit) .floor, :host(.highlighting) .plan .room:not(.lit) .tint { opacity: 0.38; filter: grayscale(1); }
+:host(.highlighting) .plan .passive { opacity: 0.5; filter: grayscale(1); }
+:host(.highlighting) .plan .room.lit .floor { fill: color-mix(in srgb, var(--color-brand-500) 12%, var(--floor, var(--paper))); stroke: var(--color-brand-500); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+:host(.highlighting) .plan .room.lit .pick { fill: var(--color-brand-500); fill-opacity: 0.08; }
+:host(.highlighting) .pin-at:not(.lit) > .device { opacity: 0.2; filter: grayscale(1); }
+:host(.highlighting) .pin-at.picked > .device:not(.cluster) { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-brand-500) 70%, transparent)); }
+:host(.highlighting) .pin-at.picked > .device:not(.cluster) .pin-select { stroke: var(--color-brand-500); stroke-width: 2.5; fill: none; opacity: 1; animation: lit-breathe 1.8s ease-in-out infinite; }
+@keyframes lit-breathe {
+  50% { stroke-opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :host(.highlighting) .pin-at.picked > .device .pin-select { animation: none; }
+}
+
 /* Devices */
 /* A pin's place on the sheet. Gliding, a moved device slides there; zoom (scale) always applies at once. */
 .pin-at { transform-origin: 0 0; }

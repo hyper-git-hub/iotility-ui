@@ -1,7 +1,7 @@
 import { IconName } from '../../../shared/ui/icons';
 import { AssetStore } from '../workspace/at-store';
-import { AuditEntry, Lifecycle } from '../workspace/at.model';
-import { ALERT_KIND, CONNECTIVITY, DISPOSAL_METHOD, DISPOSAL_STATUS, LIFECYCLE, SEVERITY, TECH, categoryMeta, shortDate } from '../workspace/at.format';
+import { AuditEntry } from '../workspace/at.model';
+import { ALERT_KIND, CONNECTIVITY, DISPOSAL_METHOD, DISPOSAL_STATUS, LIFECYCLE, SEVERITY, TECH, ago, categoryMeta, shortDate, stamp } from '../workspace/at.format';
 import { FLAG, complianceFlags } from '../workspace/at-insights';
 
 /** A cell shown as text; dates carry a number so they sort by time, not alphabetically. */
@@ -42,6 +42,11 @@ function date(store: AssetStore, at: number | null | undefined): ReportCell {
   return at ? { text: shortDate(at, store.facility().timeZone), sort: at } : '';
 }
 
+/** A date and time, for "last seen" columns, sortable by time. */
+function moment(store: AssetStore, at: number): ReportCell {
+  return { text: stamp(at, store.facility().timeZone), sort: at };
+}
+
 function assetName(store: AssetStore, assetId: string): string {
   return store.assetById().get(assetId)?.name ?? assetId;
 }
@@ -59,9 +64,7 @@ function auditTable(store: AssetStore, entries: readonly AuditEntry[]): ReportTa
   };
 }
 
-const UTILISATION: readonly Lifecycle[] = ['in_use', 'available'];
-
-/** The six reports the demo offers, then the logs Twinscape adds. */
+/** The reports the tracker offers: snapshots of what is tracked, then the logs behind them. */
 export const REPORTS: readonly ReportDef[] = [
   {
     id: 'inventory',
@@ -76,9 +79,7 @@ export const REPORTS: readonly ReportDef[] = [
         { key: 'tech', label: 'Tech' },
         { key: 'zone', label: 'Zone' },
         { key: 'status', label: 'Status' },
-        { key: 'signal', label: 'Signal' },
-        { key: 'battery', label: 'Battery', numeric: true },
-        { key: 'wms', label: 'WMS Location' },
+        { key: 'lifecycle', label: 'Lifecycle' },
         { key: 'serial', label: 'Serial' },
         { key: 'owner', label: 'Owner' },
         { key: 'seen', label: 'Last Seen' },
@@ -89,20 +90,18 @@ export const REPORTS: readonly ReportDef[] = [
         tag: asset.tagId,
         tech: TECH[asset.tech].label,
         zone: store.locationLabel(asset),
-        status: LIFECYCLE[asset.lifecycle].label,
-        signal: CONNECTIVITY[store.connectivity(asset)].label,
-        battery: asset.battery ?? '',
-        wms: asset.wms?.code ?? '',
+        status: CONNECTIVITY[store.connectivity(asset)].label,
+        lifecycle: LIFECYCLE[asset.lifecycle].label,
         serial: asset.serial,
         owner: asset.owner,
-        seen: date(store, asset.lastSeenAt),
+        seen: moment(store, asset.lastSeenAt),
       })),
     }),
   },
   {
     id: 'compliance',
-    title: 'Zone Compliance',
-    description: 'Zone violations and WMS location conflicts',
+    title: 'Rule Breaches',
+    description: 'Assets breaking a safety rule right now',
     icon: 'warning',
     build: (store) => ({
       columns: [
@@ -122,27 +121,86 @@ export const REPORTS: readonly ReportDef[] = [
     }),
   },
   {
-    id: 'utilisation',
-    title: 'Asset Utilization',
-    description: 'In use vs. available, by zone',
-    icon: 'meter',
+    id: 'connectivity',
+    title: 'Connectivity by Zone',
+    description: 'Online and offline assets per zone, with reader coverage',
+    icon: 'sensor',
     build: (store) => ({
       columns: [
         { key: 'zone', label: 'Zone' },
-        { key: 'in_use', label: 'In use', numeric: true },
-        { key: 'available', label: 'Available', numeric: true },
+        { key: 'online', label: 'Online', numeric: true },
+        { key: 'offline', label: 'Offline', numeric: true },
         { key: 'total', label: 'Total', numeric: true },
-        { key: 'pct', label: 'Utilization %', numeric: true },
+        { key: 'pct', label: 'Online %', numeric: true },
+        { key: 'readers', label: 'Readers' },
       ],
       rows: store
         .zones()
         .map((zone) => {
           const items = store.activeAssets().filter((asset) => asset.zoneId === zone.id);
-          const count = (state: Lifecycle) => items.filter((asset) => asset.lifecycle === state).length;
-          const [inUse, available] = UTILISATION.map(count);
-          return { zone: zone.name, in_use: inUse, available, total: items.length, pct: items.length ? Math.round((inUse / items.length) * 100) : 0 };
+          const offline = items.filter((asset) => store.connectivity(asset) === 'offline').length;
+          const readers = store.readers().filter((reader) => reader.zoneId === zone.id);
+          const down = readers.filter((reader) => store.readerStatus(reader) === 'offline').length;
+          return {
+            zone: zone.name,
+            online: items.length - offline,
+            offline,
+            total: items.length,
+            pct: items.length ? Math.round(((items.length - offline) / items.length) * 100) : 0,
+            readers: readers.length ? (down ? `${down} of ${readers.length} offline` : `${readers.length} online`) : 'None',
+          };
         })
         .filter((row) => row.total > 0),
+    }),
+  },
+  {
+    id: 'offline',
+    title: 'Offline Assets',
+    description: 'Assets not reporting, with where and when they were last seen',
+    icon: 'wifiOff',
+    build: (store) => ({
+      columns: [
+        { key: 'name', label: 'Asset' },
+        { key: 'tag', label: 'Tag ID' },
+        { key: 'tech', label: 'Tech' },
+        { key: 'zone', label: 'Last seen in' },
+        { key: 'seen', label: 'Last seen' },
+        { key: 'silent', label: 'Silent for' },
+      ],
+      rows: store
+        .activeAssets()
+        .filter((asset) => store.connectivity(asset) === 'offline')
+        .sort((a, b) => a.lastSeenAt - b.lastSeenAt)
+        .map((asset) => ({
+          name: asset.name,
+          tag: asset.tagId,
+          tech: TECH[asset.tech].label,
+          zone: store.locationLabel(asset),
+          seen: moment(store, asset.lastSeenAt),
+          silent: { text: ago(asset.lastSeenAt, store.now()).replace(/ ago$/, ''), sort: asset.lastSeenAt },
+        })),
+    }),
+  },
+  {
+    id: 'readers',
+    title: 'Reader Status',
+    description: 'Every BLE gateway and RFID gate, online or offline',
+    icon: 'chip',
+    build: (store) => ({
+      columns: [
+        { key: 'name', label: 'Reader' },
+        { key: 'tech', label: 'Tech' },
+        { key: 'zone', label: 'Zone' },
+        { key: 'status', label: 'Status' },
+        { key: 'heartbeat', label: 'Last heartbeat' },
+      ],
+      rows: store.readers().map((reader) => ({
+        name: reader.name,
+        tech: TECH[reader.tech].label,
+        zone: store.zoneName(reader.zoneId),
+        status: CONNECTIVITY[store.readerStatus(reader)].label,
+        heartbeat: moment(store, reader.lastHeartbeatAt),
+      })),
     }),
   },
   {
@@ -215,13 +273,6 @@ export const REPORTS: readonly ReportDef[] = [
         by: alert.handledBy ?? '',
       })),
     }),
-  },
-  {
-    id: 'custody',
-    title: 'Custody History',
-    description: 'Issues and returns, by asset, holder and user',
-    icon: 'user',
-    build: (store) => auditTable(store, store.auditLog().filter((entry) => entry.action === 'checked-out' || entry.action === 'checked-in')),
   },
   {
     id: 'audit',

@@ -11,7 +11,6 @@ import { DAY, DISPOSAL_METHOD, DISPOSAL_STATUS, categoryMeta, grouped, money, sh
 const ORDER: Readonly<Record<DisposalStatus, number>> = { requested: 0, approved: 1, completed: 2, rejected: 3 };
 /** Offline this long and an asset is suggested for write-off. */
 const GONE_AFTER = 2 * DAY;
-const DEAD_BATTERY_PCT = 10;
 
 /** An asset no one has asked to dispose of yet, but which looks lost or dead. */
 interface Candidate {
@@ -59,12 +58,8 @@ export class AtDisposalsPage {
     const open = new Set(this.store.disposals().filter((item) => item.status !== 'rejected').map((item) => item.assetId));
     return this.store
       .activeAssets()
-      .filter((asset) => !open.has(asset.id) && this.store.connectivity(asset) === 'missing' && now - asset.lastSeenAt >= GONE_AFTER)
-      .map((asset) => {
-        const days = Math.floor((now - asset.lastSeenAt) / DAY);
-        const dead = asset.battery !== null && asset.battery < DEAD_BATTERY_PCT;
-        return { asset, reason: dead ? `Tag dead: battery ${asset.battery}%, silent ${days} days` : `Offline for ${days} days` };
-      })
+      .filter((asset) => !open.has(asset.id) && this.store.connectivity(asset) === 'offline' && now - asset.lastSeenAt >= GONE_AFTER)
+      .map((asset) => ({ asset, reason: `Offline for ${Math.floor((now - asset.lastSeenAt) / DAY)} days` }))
       .sort((a, b) => a.asset.lastSeenAt - b.asset.lastSeenAt);
   });
 

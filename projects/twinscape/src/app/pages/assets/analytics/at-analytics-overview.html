@@ -1,109 +1,57 @@
 <div class="dash">
-  <div class="dash-scope">
-    <span>Facilities shown</span>
-    <ui-segmented
-      label="Facilities shown"
-      size="sm"
-      [options]="scopeOptions()"
-      [value]="scope()"
-      (valueChange)="scope.set($event)"
-    />
+  <div class="dash-window" role="group" aria-label="Time window">
+    <ui-segmented label="Time window" size="sm" [options]="rangeOptions" [value]="range()" (valueChange)="setRange($event)" />
+    @if (range() === 'custom') {
+      <div class="dash-dates">
+        <label class="dash-date"><span>From</span><input type="date" class="ui-control" [min]="earliest()" [max]="today()" [value]="from()" [class.invalid]="!!rangeError()" (change)="from.set($any($event.target).value)" /></label>
+        <label class="dash-date"><span>To</span><input type="date" class="ui-control" [min]="earliest()" [max]="today()" [value]="to()" [class.invalid]="!!rangeError()" (change)="to.set($any($event.target).value)" /></label>
+      </div>
+    }
+    <span class="dash-window-label" aria-live="polite">{{ rangeError() || windowLabel() }}</span>
   </div>
+
   <section class="dash-kpis ui-stagger" tsDepthCarousel aria-label="Headline figures">
-    <ui-stat-card style="--i: 0" label="Assets tracked" [value]="kpis().total" [sub]="kpis().critical" tone="brand" [link]="cardLink('registry')">
+    <ui-stat-card style="--i: 0" label="Tracked assets" [value]="kpis().total" [sub]="kpis().totalNote" tone="brand" [link]="links.to('registry')">
       <ts-icon stat-card-icon name="cube" />
     </ui-stat-card>
-    <ui-stat-card style="--i: 1" label="Utilisation" [value]="kpis().utilisation" suffix="%" [sub]="kpis().inUse" tone="info" [link]="cardLink('registry')">
-      <ts-icon stat-card-icon name="target" />
-    </ui-stat-card>
-    <ui-stat-card style="--i: 2" label="Tags online" [value]="kpis().online" [sub]="kpis().onlineNote" tone="success" [live]="true">
+    <ui-stat-card style="--i: 1" label="Online now" [value]="kpis().online" suffix="%" [sub]="kpis().onlineNote" tone="success" [live]="true" [link]="links.to('registry')" [query]="{ show: 'offline' }">
       <ts-icon stat-card-icon name="sensor" />
     </ui-stat-card>
-    <ui-stat-card style="--i: 3" label="Open alerts" [value]="kpis().alerts" [sub]="kpis().alertsNote" tone="danger" [link]="cardLink('alerts')">
-      <ts-icon stat-card-icon name="bell" />
+    <ui-stat-card style="--i: 2" label="Reader availability" [value]="kpis().uptime" suffix="%" [sub]="kpis().uptimeNote" tone="info" [link]="links.to('infrastructure')">
+      <ts-icon stat-card-icon name="chip" />
     </ui-stat-card>
-    <ui-stat-card style="--i: 4" label="Zone moves · 24 h" [value]="kpis().moves" [sub]="kpis().movesNote" tone="neutral" [link]="cardLink('playback')">
+    <ui-stat-card style="--i: 3" label="Safety events" [value]="kpis().events" [sub]="kpis().eventsNote" tone="danger" [link]="links.to('alerts')" [query]="{ kind: 'geofence', status: 'all' }">
+      <ts-icon stat-card-icon name="shield" />
+    </ui-stat-card>
+    <ui-stat-card style="--i: 4" label="Zone moves" [value]="kpis().moves" [sub]="kpis().movesNote" tone="neutral" [link]="links.to('playback')">
       <ts-icon stat-card-icon name="history" />
     </ui-stat-card>
   </section>
 
-  <section class="dash-row dash-row-wide">
-    <ui-chart-card
-      title="Zone moves by hour"
-      subtitle="Last 24 hours. A move is a tag read in a new zone."
-      [height]="260"
-      [empty]="!hasMoves()"
-      emptyMessage="No zone moves in the last 24 hours"
-    >
-      <ui-bar-chart [categories]="hourly().categories" [series]="hourly().series" [legend]="false" [maxVisible]="24" />
+  <section class="dash-row">
+    <ui-chart-card title="Asset connectivity" [subtitle]="'Online and offline assets · ' + windowLabel()" [height]="260" skeleton="line">
+      <ui-line-chart [categories]="categories()" [series]="connectivity()" [stacked]="true" [overrides]="wholeNumbers" />
     </ui-chart-card>
-    <ui-chart-card title="Busiest zones" subtitle="Arrivals in the last 24 hours" [height]="260" skeleton="bar-horizontal" [empty]="!busiestZones().categories.length" emptyMessage="No arrivals in the last 24 hours">
-      <ui-bar-chart [categories]="busiestZones().categories" [series]="busiestZones().series" [horizontal]="true" [legend]="false" />
+    <ui-chart-card title="Reader availability" subtitle="Share of reader time online. Dips explain assets going offline." [height]="260" skeleton="line">
+      <ui-line-chart [categories]="categories()" [series]="uptime()" [legend]="false" [valueFormatter]="uptimeFormat" [overrides]="{ yAxis: { min: 75, max: 100 } }" />
     </ui-chart-card>
   </section>
 
-  <section class="dash-row dash-row-three">
-    <ui-chart-card title="Assets by status" subtitle="Active stock, by lifecycle" [height]="260" skeleton="donut" [empty]="!statusSlices().length" emptyMessage="No active assets">
-      <ui-donut-chart [slices]="statusSlices()" centerLabel="Assets" />
+  <section class="dash-row">
+    <ui-chart-card title="Safety events" subtitle="Rule breaches and near misses, by type" [height]="260" skeleton="bar" [empty]="noSafety()" emptyMessage="No safety events in this window">
+      <ui-bar-chart [categories]="categories()" [series]="safety()" [stacked]="true" [maxVisible]="31" [overrides]="wholeNumbers" />
     </ui-chart-card>
-    <ui-chart-card title="Utilisation by category" subtitle="Share of each category in use now" [height]="260" skeleton="bar-horizontal" [empty]="!utilisation().categories.length" emptyMessage="No active assets">
-      <ui-bar-chart [categories]="utilisation().categories" [series]="utilisation().series" [horizontal]="true" [legend]="false" />
-    </ui-chart-card>
-    <ui-chart-card title="Open alerts by type" [height]="260" skeleton="bar-horizontal" [empty]="!alertKinds().categories.length" emptyMessage="No open alerts. All clear.">
-      <ui-bar-chart [categories]="alertKinds().categories" [series]="alertKinds().series" [horizontal]="true" [legend]="false" />
+    <ui-chart-card title="Tracking activity" subtitle="Assets changing zone, and people read at doorways" [height]="260" skeleton="bar">
+      <ui-bar-chart [categories]="categories()" [series]="activity()" [maxVisible]="31" [overrides]="wholeNumbers" />
     </ui-chart-card>
   </section>
 
-  @if (facilities().length) {
-    <article class="ui-card">
-      <header class="ui-card-head">
-        <div>
-          <h2 class="ui-card-title">Facilities</h2>
-          <p class="ui-card-sub">Side by side. Pick one to focus the figures on it.</p>
-        </div>
-      </header>
-      <div class="dash-table-wrap">
-        <table class="ts-table">
-          <thead>
-            <tr>
-              <th scope="col">Facility</th>
-              <th scope="col" class="num">Assets</th>
-              <th scope="col" class="num">Utilisation</th>
-              <th scope="col" class="num">Tags online</th>
-              <th scope="col" class="num">Readers online</th>
-              <th scope="col" class="num">Open alerts</th>
-              <th scope="col"><span class="sr-only">Open</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of facilities(); track row.id) {
-              <tr>
-                <th scope="row">
-                  <button type="button" class="dash-facility" (click)="scope.set(row.id)">
-                    <strong>{{ row.name }}</strong>
-                    <small>{{ row.kind }}</small>
-                  </button>
-                </th>
-                <td class="num">{{ row.assets }}</td>
-                <td class="num">{{ row.utilisation }}</td>
-                <td class="num" [class.warn]="row.offline > 0">{{ row.online }}</td>
-                <td class="num">{{ row.readers }}</td>
-                <td class="num">
-                  <span [class.danger]="row.urgent > 0">{{ row.alerts }}</span>
-                  @if (row.urgent) {
-                    <small class="dash-urgent">{{ row.urgent }} urgent</small>
-                  }
-                </td>
-                <td class="dash-open">
-                  <a class="ui-btn ui-btn-ghost ui-btn-sm" [routerLink]="facilityLink(row.id)">
-                    Overview<ts-icon name="chevron" />
-                  </a>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </article>
-  }
+  <section class="dash-row dash-row-split">
+    <ui-chart-card title="Assets by zone" subtitle="Where assets are now, busiest first. Offline clusters point to coverage gaps." [height]="300" skeleton="bar-horizontal" [empty]="!zones().categories.length" emptyMessage="No active assets">
+      <ui-bar-chart [categories]="zones().categories" [series]="zones().series" [horizontal]="true" [stacked]="true" />
+    </ui-chart-card>
+    <ui-chart-card title="Tracking technology" subtitle="BLE reports continuously; RFID is read at gates" [height]="300" skeleton="donut" [empty]="!techSlices().length" emptyMessage="No active assets">
+      <ui-donut-chart [slices]="techSlices()" centerLabel="Assets" />
+    </ui-chart-card>
+  </section>
 </div>

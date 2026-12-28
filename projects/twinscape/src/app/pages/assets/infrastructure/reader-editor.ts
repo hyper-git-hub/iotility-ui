@@ -5,8 +5,8 @@ import { Reader, TrackingTech } from '../workspace/at.model';
 import { TECH } from '../workspace/at.format';
 import { TsSelect } from '../../../shared/ui/select/select';
 
-/** Barcode is scanned by hand, so it never has a fixed reader. */
-const READER_TECH: readonly TrackingTech[] = ['ble', 'uwb', 'rfid'];
+/** The two technologies the tracker supports, each with its own kind of reader. */
+const READER_TECH: readonly TrackingTech[] = ['ble', 'rfid'];
 
 /** Add a reader to a zone, or rename and move one. `reader` undefined = closed, null = new. */
 @Component({

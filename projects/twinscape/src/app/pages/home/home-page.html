@@ -1,5 +1,7 @@
 <header class="home-head">
-  <div class="home-wrap">
+  <!-- A digital twin of a working site, rendered from the same 3D models the maps use. -->
+  <img class="home-hero" src="assets/twinscape/hero/warehouse.webp" alt="" aria-hidden="true" decoding="async" fetchpriority="high" />
+  <div class="home-wrap home-head-inner">
     @if (hosted) {
       <button type="button" class="home-back" (click)="backToHost()">
         <ts-icon name="arrow" />Back to IoTility
@@ -8,9 +10,15 @@
     <div class="home-title">
       <h1>Twinscape</h1>
       <p>
-        Live digital twins of your buildings and assets. Each workspace runs on your IoTility
+        Live digital twins of your buildings and the assets and people moving through them, in
+        warehouses, hospitals, plants and offices alike. Each workspace runs on your IoTility
         sign-in and data platform.
       </p>
+      <ul class="home-facts" aria-label="Highlights">
+        <li><ts-icon name="cube" />Live 3D floor maps</li>
+        <li><ts-icon name="sensor" />BLE and RFID tracking</li>
+        <li><ts-icon name="shield" />Safety rules and alerts</li>
+      </ul>
     </div>
   </div>
 </header>

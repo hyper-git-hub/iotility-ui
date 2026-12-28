@@ -3,6 +3,7 @@ import { FloorMapMode } from '../../../shared/ui/floor-map/floor-map';
 import {
   AlertAssignment,
   AlertDecision,
+  AlertKind,
   Asset,
   AssetMotion,
   AtAlert,
@@ -10,7 +11,6 @@ import {
   AuditAction,
   AuditEntry,
   Connectivity,
-  Custody,
   Disposal,
   DisposalMethod,
   AtFloor,
@@ -27,11 +27,12 @@ import {
 } from './at.model';
 import { sharedZoneAlerts } from './at-proximity';
 import { ACTIVE_KINDS, FACILITIES, FLOORS, ZONES, insideItsZone, readerIn, readerSpot, seed } from './at.seed';
-import { CATEGORIES, DAY, TECH, isVehicle } from './at.format';
+import { ALERT_KINDS, CATEGORIES, DAY, TECH, isVehicle } from './at.format';
 import { zoneOffset } from '../../buildings/workspace/sb.seed';
 import { ChangeLog, loadValue, saveValue } from '../../../shared/state/demo-storage';
 
 const MIN = 60_000;
+const HOUR = 60 * MIN;
 const TICK_MS = 5000;
 /** Chance per tick that a vehicle in motion leaves for another of its kind's zones, and that a person walks across theirs. */
 const VEHICLE_TRIP = 0.06;
@@ -56,9 +57,6 @@ function nextMotion(motion: AssetMotion, usable: boolean, now: number): AssetMot
   const state = !usable ? 'stationary' : Math.random() < 0.04 ? (motion.state === 'moving' ? 'stationary' : 'moving') : motion.state;
   return state === motion.state ? motion : { state, since: now };
 }
-
-/** A tag with no motion report of its own counts as moving this long after it changes zone. */
-const MOVING_WINDOW = 3 * 60_000;
 
 const USER: Readonly<Record<AtRole, string>> = { admin: 'Ali Mujtaba', manager: 'Sana Riaz', viewer: 'Guest viewer' };
 
@@ -131,46 +129,86 @@ export interface AssetDraft {
   readonly warrantyUntil: number;
 }
 
-export interface CheckoutDraft {
-  readonly holder: string;
-  readonly holderRole: string;
-  readonly department: string;
-  readonly dueAt: number;
-  readonly note?: string;
-}
-
 export interface ImportResult {
   readonly added: number;
   readonly skipped: readonly string[];
 }
 
-/**
- * Indoor Asset Tracker state for the demo: facilities, their zones, readers and tags, the asset
- * lifecycle (custody, disposal) and the alert rules evaluated over all of it. Tags move
- * on their own every few seconds so the map and "last seen" stay live. Every change is written to the
- * asset's audit trail with the acting user.
- */
+/** Is the tracked thing breaking this rule where it stands: inside an "enter" rule's zones, or outside an "exit" rule's. */
+function breaks(rule: SafetyZone, zoneId: string): boolean {
+  const inside = rule.zoneIds.includes(zoneId);
+  return rule.rule === 'exit' ? !inside : inside;
+}
+
 function breachedRules(asset: Asset, rules: readonly SafetyZone[]): SafetyZone[] {
-  return rules.filter((rule) => {
-    if (!rule.active || rule.appliesTo !== 'assets' || (rule.categories.length && !rule.categories.includes(asset.category))) return false;
-    const inside = rule.zoneIds.includes(asset.zoneId);
-    return rule.rule === 'keep-in' ? !inside : inside;
-  });
+  return rules.filter((rule) => rule.active && rule.appliesTo === 'assets' && (!rule.categories.length || rule.categories.includes(asset.category)) && breaks(rule, asset.zoneId));
 }
 
-/** Audit actions from the maintenance feature, which Twinscape no longer has. */
-const RETIRED_ACTIONS: ReadonlySet<string> = new Set(['maintenance', 'serviced']);
+// ── Saved demo data from earlier versions ────────────────────────────────────────────────────────
+// Browsers may hold edits saved before UWB, barcode, battery, check-out, WMS and maintenance were
+// removed. They are brought onto the current model as they load, so nobody loses their changes.
 
-/** An asset saved while it was "in maintenance" comes back available (that status is gone). */
-function withoutMaintenance(asset: Asset): Asset {
-  return (asset.lifecycle as string) === 'maintenance' ? { ...asset, lifecycle: 'available' } : asset;
+/** Audit actions from features Twinscape no longer has (maintenance, check-out). */
+const RETIRED_ACTIONS: ReadonlySet<string> = new Set(['maintenance', 'serviced', 'checked-out', 'checked-in']);
+
+function currentTech(tech: string): TrackingTech {
+  return tech === 'rfid' || tech === 'barcode' ? 'rfid' : 'ble';
 }
 
-function isThresholds(value: unknown): value is Thresholds {
-  const keys: (keyof Thresholds)[] = ['uncertainAfterMin', 'missingAfterMin', 'batteryLowPct', 'warrantyDays'];
-  return typeof value === 'object' && value !== null && keys.every((key) => typeof (value as Record<string, unknown>)[key] === 'number');
+function currentAsset(asset: Asset): Asset {
+  const { custody, wms, battery, ...rest } = asset as Asset & { custody?: unknown; wms?: unknown; battery?: unknown };
+  const lifecycle = asset.lifecycle === 'pending_disposal' || asset.lifecycle === 'retired' ? asset.lifecycle : 'active';
+  return { ...rest, tech: currentTech(asset.tech), lifecycle };
 }
 
+function currentPerson(person: Person): Person {
+  const { battery, ...rest } = person as Person & { battery?: unknown };
+  return { ...rest, tech: currentTech(person.tech) };
+}
+
+function currentReader(reader: Reader): Reader {
+  const tech = currentTech(reader.tech);
+  return { ...reader, tech, name: reader.name.replace(/^(UWB anchor|Barcode station)/, TECH[tech].reader) };
+}
+
+function currentRule(rule: SafetyZone): SafetyZone {
+  const legacy = rule.rule as string;
+  const kind = legacy === 'keep-in' ? 'exit' : legacy === 'keep-out' ? 'enter' : rule.rule;
+  const notify = rule.notify && { ...rule.notify, channels: rule.notify.channels.filter((channel) => channel === 'app' || channel === 'email') };
+  return { ...rule, rule: kind, notify };
+}
+
+export const DEFAULT_THRESHOLDS: Thresholds = {
+  offlineAfterMin: 30,
+  rfidOfflineAfterHours: 72,
+  readerOfflineAfterMin: 5,
+  movingWindowMin: 3,
+  warrantyDays: 30,
+  alerts: { geofence: true, proximity: true, wander: true, offline: true, warranty: true, reader: true },
+};
+
+/** Settings saved by any version: known numbers are kept (the old "missing after" becomes "offline after"), the rest default. */
+function toThresholds(value: unknown): Thresholds {
+  if (typeof value !== 'object' || value === null) return DEFAULT_THRESHOLDS;
+  const saved = value as Record<string, unknown>;
+  const number = (key: string, fallback: number) => (typeof saved[key] === 'number' && (saved[key] as number) > 0 ? (saved[key] as number) : fallback);
+  const alerts = typeof saved['alerts'] === 'object' && saved['alerts'] !== null ? (saved['alerts'] as Record<string, unknown>) : {};
+  return {
+    offlineAfterMin: number('offlineAfterMin', number('missingAfterMin', DEFAULT_THRESHOLDS.offlineAfterMin)),
+    rfidOfflineAfterHours: number('rfidOfflineAfterHours', DEFAULT_THRESHOLDS.rfidOfflineAfterHours),
+    readerOfflineAfterMin: number('readerOfflineAfterMin', DEFAULT_THRESHOLDS.readerOfflineAfterMin),
+    movingWindowMin: number('movingWindowMin', DEFAULT_THRESHOLDS.movingWindowMin),
+    warrantyDays: number('warrantyDays', DEFAULT_THRESHOLDS.warrantyDays),
+    alerts: Object.fromEntries(ALERT_KINDS.map((kind) => [kind, typeof alerts[kind] === 'boolean' ? alerts[kind] : true])) as Record<AlertKind, boolean>,
+  };
+}
+
+/**
+ * Indoor Asset Tracker state for the demo: facilities, their zones, readers and tags, people, safety
+ * rules and the alerts evaluated over all of it. Tags move on their own every few seconds so the map
+ * and "last seen" stay live. Every change people make is kept in the browser (see `ChangeLog`) and
+ * written to the asset's audit trail with the acting user.
+ */
 @Injectable({ providedIn: 'root' })
 export class AssetStore {
   private readonly started = Date.now();
@@ -184,7 +222,7 @@ export class AssetStore {
   readonly role = signal<AtRole>('admin');
   readonly now = signal(this.started);
   /** Plan or 3D, shared by every map in the tracker and kept while moving between pages. */
-  readonly mapMode = signal<FloorMapMode>('2d');
+  readonly mapMode = signal<FloorMapMode>(loadValue<FloorMapMode>('at-map-mode', '2d', (value): value is FloorMapMode => value === '2d' || value === '3d'));
 
   // What people add, edit and remove is kept across reloads; the live simulation is not (see ChangeLog).
   private readonly logs = {
@@ -208,20 +246,20 @@ export class AssetStore {
     safety: new ChangeLog<SafetyZone>('at-safety-zones', { idOf: (zone) => zone.id }),
   };
 
-  // Saved demo edits may predate the removal of maintenance: those assets come back as available.
-  private readonly assetsState = signal(this.logs.assets.overlay(this.data.assets).map(withoutMaintenance).map(insideItsZone));
-  private readonly readersState = signal(this.logs.readers.overlay(this.data.readers).map(insideItsZone));
-  private readonly peopleState = signal(this.logs.people.overlay(this.data.people).map(insideItsZone));
+  // Saved demo edits may predate the current model: they are migrated as they load (see `currentAsset`).
+  private readonly assetsState = signal(this.logs.assets.overlay(this.data.assets).map(currentAsset).map(insideItsZone));
+  private readonly readersState = signal(this.logs.readers.overlay(this.data.readers).map(currentReader).map(insideItsZone));
+  private readonly peopleState = signal(this.logs.people.overlay(this.data.people).map(currentPerson).map(insideItsZone));
   private readonly visitsState = signal(this.data.personVisits);
   private readonly movementsState = signal(this.data.movements);
   private readonly auditState = signal(this.logs.audit.overlay(this.data.audit).filter((entry) => !RETIRED_ACTIONS.has(entry.action)));
   private readonly disposalsState = signal(this.logs.disposals.overlay(this.data.disposals));
-  private readonly safetyState = signal(this.logs.safety.overlay(this.data.safetyZones));
+  private readonly safetyState = signal(this.logs.safety.overlay(this.data.safetyZones).map(currentRule));
   private readonly decisions = signal<ReadonlyMap<string, AlertDecision>>(new Map(loadValue<[string, AlertDecision][]>('at-alert-decisions', [], Array.isArray)));
   private readonly assignments = signal<ReadonlyMap<string, AlertAssignment>>(new Map(loadValue<[string, AlertAssignment][]>('at-alert-assignments', [], Array.isArray)));
   private readonly floorByFacility = signal<Readonly<Record<string, string>>>({});
 
-  readonly thresholds = signal<Thresholds>(loadValue('at-thresholds', { uncertainAfterMin: 15, missingAfterMin: 120, batteryLowPct: 20, warrantyDays: 30 }, isThresholds));
+  readonly thresholds = signal<Thresholds>(toThresholds(loadValue<unknown>('at-thresholds', null, (value): value is unknown => true)));
 
   readonly userName = computed(() => USER[this.role()]);
   readonly canManage = computed(() => this.role() !== 'viewer');
@@ -259,7 +297,7 @@ export class AssetStore {
     const ids = this.assetById();
     return this.disposalsState().filter((item) => ids.has(item.assetId));
   });
-  /** The facility's audit trail, newest first: custody history, reports and the activity feed read it. */
+  /** The facility's audit trail, newest first: reports and the activity feed read it. */
   readonly auditLog = computed(() => {
     const ids = this.assetById();
     return this.auditState()
@@ -284,7 +322,7 @@ export class AssetStore {
   motion(asset: Asset): AssetMotion {
     if (asset.motion) return asset.motion;
     const moved = this.lastMoveAt().get(asset.id) ?? null;
-    return moved !== null && this.now() - moved < MOVING_WINDOW ? { state: 'moving', since: moved } : { state: 'stationary', since: moved };
+    return moved !== null && this.now() - moved < this.thresholds().movingWindowMin * MIN ? { state: 'moving', since: moved } : { state: 'stationary', since: moved };
   }
   readonly safetyZones = computed(() => this.safetyState().filter((item) => item.facilityId === this.facilityId()));
   /** Every tag in use across facilities: a physical tag can be on only one asset. */
@@ -300,29 +338,28 @@ export class AssetStore {
     saveValue('at-alert-decisions', this.decisions, (map) => [...map]);
     saveValue('at-alert-assignments', this.assignments, (map) => [...map]);
     saveValue('at-thresholds', this.thresholds);
+    saveValue('at-map-mode', this.mapMode);
     const clock = setInterval(() => this.tick(), TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(clock));
   }
 
   // ── Reads ──────────────────────────────────────────────────────────────────────────────────────
 
-  /** Live tags drop to uncertain, then missing, as their last read ages; passive tags are never "missing" between scans. */
-  connectivity(asset: Asset): Connectivity {
-    const age = (this.now() - asset.lastSeenAt) / MIN;
+  /** Offline once a tag's last read is older than the threshold for its technology (RFID is only read at gates). */
+  connectivity(item: Pick<Asset, 'tech' | 'lastSeenAt'>): Connectivity {
     const limits = this.thresholds();
-    if (!TECH[asset.tech].live && age < 7 * 24 * 60) return 'online';
-    if (age >= limits.missingAfterMin) return 'missing';
-    return age >= limits.uncertainAfterMin ? 'uncertain' : 'online';
+    const limit = TECH[item.tech].live ? limits.offlineAfterMin * MIN : limits.rfidOfflineAfterHours * HOUR;
+    return this.now() - item.lastSeenAt >= limit ? 'offline' : 'online';
   }
 
-  /** Safety rules this asset is breaking now, e.g. a forklift inside a keep-out zone. */
+  /** A reader is online while its heartbeats keep arriving within the threshold. */
+  readerStatus(reader: Reader): Connectivity {
+    return this.now() - reader.lastHeartbeatAt >= this.thresholds().readerOfflineAfterMin * MIN ? 'offline' : 'online';
+  }
+
+  /** Safety rules this asset is breaking now, e.g. a forklift inside a zone its "enter" rule watches. */
   breaches(asset: Asset): readonly SafetyZone[] {
     return breachedRules(asset, this.safetyZones());
-  }
-
-  /** WMS has the asset in another zone than the one it is read in. */
-  wmsConflict(asset: Asset): boolean {
-    return !!asset.wms && asset.wms.zoneId !== asset.zoneId;
   }
 
   zoneName(zoneId: string | null | undefined): string {
@@ -379,49 +416,44 @@ export class AssetStore {
     const lastMove = new Map<string, number>();
     for (const move of this.movementsState()) lastMove.set(move.assetId, Math.max(lastMove.get(move.assetId) ?? 0, move.at));
 
+    const on = limits.alerts;
+    const ruleZones = (rule: SafetyZone) => rule.zoneIds.map(zoneName).join(', ');
+
     for (const asset of scope.activeAssets) {
       const arrived = lastMove.get(asset.id) ?? asset.lastSeenAt;
-      const state = this.connectivity(asset);
-      if (state === 'missing') {
-        out.push({ id: `missing:${asset.id}`, kind: 'missing', severity: asset.critical ? 'critical' : 'high', title: `${asset.name} offline`, detail: `Last read in ${zoneName(asset.zoneId)}`, createdAt: asset.lastSeenAt + limits.missingAfterMin * MIN, assetId: asset.id, zoneId: asset.zoneId });
+      if (on.offline && this.connectivity(asset) === 'offline') {
+        const limit = TECH[asset.tech].live ? limits.offlineAfterMin * MIN : limits.rfidOfflineAfterHours * HOUR;
+        out.push({ id: `offline:${asset.id}`, kind: 'offline', severity: asset.critical ? 'critical' : 'high', title: `${asset.name} offline`, detail: `Last seen in ${zoneName(asset.zoneId)}`, createdAt: asset.lastSeenAt + limit, assetId: asset.id, zoneId: asset.zoneId });
       }
-      if (asset.battery !== null && asset.battery <= limits.batteryLowPct) {
-        out.push({ id: `battery:${asset.id}`, kind: 'battery', severity: asset.critical ? 'medium' : 'low', title: `${asset.name} tag battery ${asset.battery}%`, detail: `Replace tag ${asset.tagId} before it stops reporting`, createdAt: asset.lastSeenAt, assetId: asset.id, zoneId: asset.zoneId });
-      }
-      if (asset.custody && asset.custody.dueAt < now) {
-        out.push({ id: `overdue:${asset.id}`, kind: 'overdue', severity: asset.critical ? 'high' : 'medium', title: `${asset.name} not returned`, detail: `Checked out to ${asset.custody.holder} (${asset.custody.department})`, createdAt: asset.custody.dueAt, assetId: asset.id, zoneId: asset.zoneId });
-      }
-      if (asset.warrantyUntil > now && asset.warrantyUntil - now <= limits.warrantyDays * DAY) {
+      if (on.warranty && asset.warrantyUntil > now && asset.warrantyUntil - now <= limits.warrantyDays * DAY) {
         out.push({ id: `warranty:${asset.id}`, kind: 'warranty', severity: 'low', title: `${asset.name} warranty ends soon`, detail: `${asset.manufacturer} ${asset.model}`, createdAt: asset.warrantyUntil - limits.warrantyDays * DAY, assetId: asset.id });
       }
-      if (asset.wms && this.wmsConflict(asset)) {
-        out.push({ id: `wms:${asset.id}`, kind: 'wms', severity: 'medium', title: `${asset.name} not where WMS says`, detail: `WMS ${asset.wms.code} (${zoneName(asset.wms.zoneId)}) · seen in ${zoneName(asset.zoneId)}`, createdAt: Math.max(asset.wms.syncedAt, arrived), assetId: asset.id, zoneId: asset.zoneId });
-      }
+      if (!on.geofence) continue;
       for (const rule of breachedRules(asset, scope.safetyZones)) {
-        out.push({ id: `geofence:${rule.id}:${asset.id}`, kind: 'geofence', severity: asset.critical ? 'critical' : 'high', title: `${asset.name} ${rule.rule === 'keep-in' ? 'left its zone' : 'entered a restricted zone'}`, detail: `${rule.name} · now in ${zoneName(asset.zoneId)}`, createdAt: arrived, assetId: asset.id, zoneId: asset.zoneId, ruleId: rule.id });
+        const title = rule.rule === 'exit' ? `${asset.name} left ${ruleZones(rule)}` : `${asset.name} entered ${zoneName(asset.zoneId)}`;
+        out.push({ id: `geofence:${rule.id}:${asset.id}`, kind: 'geofence', severity: asset.critical ? 'critical' : 'high', title, detail: `${rule.name} · now in ${zoneName(asset.zoneId)}`, createdAt: arrived, assetId: asset.id, zoneId: asset.zoneId, ruleId: rule.id });
       }
     }
 
-    // A moving forklift sharing a work zone with people on foot (zone-level, as BLE locates).
-    out.push(...sharedZoneAlerts(scope.activeAssets.filter(isVehicle), scope.people, zones, (vehicle) => lastMove.get(vehicle.id) ?? 0));
+    // A moving vehicle sharing a work zone with people on foot (zone-level, as BLE locates).
+    if (on.proximity) out.push(...sharedZoneAlerts(scope.activeAssets.filter(isVehicle), scope.people, zones, (vehicle) => lastMove.get(vehicle.id) ?? 0));
 
     for (const person of scope.people) {
-      if (person.role === 'patient' && person.allowedZoneIds && !person.allowedZoneIds.includes(person.zoneId)) {
+      if (on.wander && person.role === 'patient' && person.allowedZoneIds && !person.allowedZoneIds.includes(person.zoneId)) {
         out.push({ id: `wander:${person.id}`, kind: 'wander', severity: 'critical', title: `${person.name} left the safe area`, detail: `${person.detail} · now in ${zoneName(person.zoneId)}`, createdAt: person.lastSeenAt - 4 * MIN, personId: person.id, zoneId: person.zoneId });
       }
+      if (!on.geofence) continue;
       for (const rule of scope.safetyZones) {
-        if (rule.active && rule.appliesTo === 'people' && rule.rule === 'keep-out' && rule.zoneIds.includes(person.zoneId)) {
-          out.push({ id: `geofence:${rule.id}:${person.id}`, kind: 'geofence', severity: 'high', title: `${person.name} in a restricted area`, detail: rule.name, createdAt: person.lastSeenAt, personId: person.id, zoneId: person.zoneId, ruleId: rule.id });
+        if (rule.active && rule.appliesTo === 'people' && breaks(rule, person.zoneId)) {
+          const title = rule.rule === 'exit' ? `${person.name} left ${ruleZones(rule)}` : `${person.name} entered ${zoneName(person.zoneId)}`;
+          out.push({ id: `geofence:${rule.id}:${person.id}`, kind: 'geofence', severity: 'high', title, detail: rule.name, createdAt: person.lastSeenAt, personId: person.id, zoneId: person.zoneId, ruleId: rule.id });
         }
-      }
-      if (person.battery !== null && person.battery <= limits.batteryLowPct) {
-        out.push({ id: `battery:${person.id}`, kind: 'battery', severity: 'medium', title: `${person.name} wristband battery ${person.battery}%`, detail: 'Swap the band at the nurse station', createdAt: person.lastSeenAt, personId: person.id, zoneId: person.zoneId });
       }
     }
 
     for (const reader of scope.readers) {
-      if (!reader.online) {
-        out.push({ id: `reader:${reader.id}`, kind: 'reader', severity: 'medium', title: `${reader.name} offline`, detail: `Tags in ${zoneName(reader.zoneId)} can't be located`, createdAt: reader.lastHeartbeatAt, zoneId: reader.zoneId });
+      if (on.reader && this.readerStatus(reader) === 'offline') {
+        out.push({ id: `reader:${reader.id}`, kind: 'reader', severity: 'medium', title: `${reader.name} offline`, detail: `Tags in ${zoneName(reader.zoneId)} can't be located`, createdAt: reader.lastHeartbeatAt + limits.readerOfflineAfterMin * MIN, zoneId: reader.zoneId });
       }
     }
     return out;
@@ -450,19 +482,19 @@ export class AssetStore {
 
   readonly summary = computed(() => {
     const assets = this.activeAssets();
-    const states = assets.map((asset) => this.connectivity(asset));
-    const now = this.now();
+    const offline = assets.filter((asset) => this.connectivity(asset) === 'offline').length;
+    const readersOffline = this.readers().filter((reader) => this.readerStatus(reader) === 'offline').length;
     return {
       total: assets.length,
-      inUse: assets.filter((asset) => asset.lifecycle === 'in_use').length,
-      available: assets.filter((asset) => asset.lifecycle === 'available').length,
-      missing: states.filter((state) => state === 'missing').length,
-      uncertain: states.filter((state) => state === 'uncertain').length,
-      checkedOut: assets.filter((asset) => asset.custody).length,
-      overdue: assets.filter((asset) => asset.custody && asset.custody.dueAt < now).length,
+      online: assets.length - offline,
+      offline,
+      moving: assets.filter((asset) => this.motion(asset).state === 'moving').length,
       alerts: this.openAlerts().length,
       critical: this.openAlerts().filter((alert) => alert.severity === 'critical').length,
-      readersOffline: this.readers().filter((reader) => !reader.online).length,
+      readers: this.readers().length,
+      readersOnline: this.readers().length - readersOffline,
+      readersOffline,
+      people: this.people().length,
     };
   });
 
@@ -471,21 +503,19 @@ export class AssetStore {
     this.facilities().map((facility) => {
       const scope = this.scopeOf(facility.id);
       const assets = scope.activeAssets;
-      const offline = assets.filter((asset) => this.connectivity(asset) === 'missing').length;
+      const offline = assets.filter((asset) => this.connectivity(asset) === 'offline').length;
       const open = this.decided(this.raise(scope)).filter((alert) => alert.status === 'open');
-      const now = this.now();
       return {
         facility,
         floors: scope.floors.size,
         zones: scope.zones.size,
         assets: assets.length,
         critical: assets.filter((asset) => asset.critical).length,
-        inUse: assets.filter((asset) => asset.lifecycle === 'in_use').length,
         moving: assets.filter((asset) => this.motion(asset).state === 'moving').length,
         offline,
         people: scope.people.length,
         readers: scope.readers.length,
-        readersOnline: scope.readers.filter((reader) => reader.online).length,
+        readersOnline: scope.readers.filter((reader) => this.readerStatus(reader) === 'online').length,
         alerts: open.length,
         urgent: open.filter((alert) => alert.severity === 'critical' || alert.severity === 'high').length,
       };
@@ -505,6 +535,8 @@ export class AssetStore {
       };
     }),
   );
+  /** Every recorded stay of a person in a zone (doorway reads), for replaying where people were. */
+  readonly allVisits = this.visitsState.asReadonly();
   /** Zone moves across every facility; `movements` is the open facility's. */
   readonly allMovements = this.movementsState.asReadonly();
 
@@ -561,8 +593,7 @@ export class AssetStore {
       x: zone.x + zone.w / 2,
       y: zone.y + zone.h / 2,
       lastSeenAt: Date.now(),
-      battery: TECH[draft.tech].live ? 100 : null,
-      lifecycle: 'available',
+      lifecycle: 'active',
     };
     this.assetsState.update((list) => [asset, ...list]);
     this.log(asset.id, 'created', `Registered with tag ${asset.tagId}`);
@@ -593,34 +624,12 @@ export class AssetStore {
     return { added, skipped };
   }
 
-  // ── Custody ────────────────────────────────────────────────────────────────────────────────────
-
-  checkOut(id: string, draft: CheckoutDraft): void {
-    const custody: Custody = { ...draft, issuedBy: this.userName(), issuedAt: Date.now() };
-    this.patch(id, { custody, lifecycle: 'in_use' });
-    this.log(id, 'checked-out', `Checked out to ${draft.holder} (${draft.department})`);
-  }
-
-  checkIn(id: string): void {
-    const asset = this.assetById().get(id);
-    if (!asset?.custody) return;
-    this.patch(id, { custody: undefined, lifecycle: 'available' });
-    this.log(id, 'checked-in', `Returned by ${asset.custody.holder}`);
-  }
-
-  extendDue(id: string, dueAt: number): void {
-    const asset = this.assetById().get(id);
-    if (!asset?.custody) return;
-    this.patch(id, { custody: { ...asset.custody, dueAt } });
-    this.log(id, 'checked-out', `Return date moved`);
-  }
-
   // ── Disposal ───────────────────────────────────────────────────────────────────────────────────
 
   requestDisposal(assetId: string, reason: string, method: DisposalMethod): void {
     const item: Disposal = { id: `dp-${Date.now().toString(36)}`, assetId, reason, method, requestedBy: this.userName(), requestedAt: Date.now(), status: 'requested' };
     this.disposalsState.update((list) => [item, ...list]);
-    this.patch(assetId, { lifecycle: 'pending_disposal', custody: undefined });
+    this.patch(assetId, { lifecycle: 'pending_disposal' });
     this.log(assetId, 'disposal', `Disposal requested: ${reason}`);
   }
 
@@ -633,7 +642,7 @@ export class AssetStore {
     const item = this.disposalsState().find((entry) => entry.id === id);
     if (!item || !this.canDecide(item)) return;
     this.disposalsState.update((list) => list.map((entry) => (entry.id === id ? { ...entry, status: approve ? 'approved' : 'rejected', decidedBy: this.userName(), decidedAt: Date.now() } : entry)));
-    if (!approve) this.patch(item.assetId, { lifecycle: 'available' });
+    if (!approve) this.patch(item.assetId, { lifecycle: 'active' });
     this.log(item.assetId, 'disposal', approve ? 'Disposal approved' : 'Disposal rejected · back in service');
   }
 
@@ -729,7 +738,6 @@ export class AssetStore {
       x: spot.x,
       y: spot.y,
       lastSeenAt: Date.now(),
-      battery: null,
     };
     this.peopleState.update((list) => [...list, person]);
     return person;
@@ -753,24 +761,6 @@ export class AssetStore {
     if (!asset || !home) return;
     this.relocate(asset, home);
     this.log(id, 'moved', `Returned to ${home.name}`);
-  }
-
-  /**
-   * Settle a WMS location conflict: either the WMS record follows where the tag actually is, or the
-   * stock is moved back to the WMS slot. Both are logged so the reconciliation can be audited.
-   */
-  reconcileWms(id: string, keep: 'tracked' | 'wms'): void {
-    const asset = this.assetById().get(id);
-    if (!asset?.wms) return;
-    if (keep === 'tracked') {
-      this.patch(id, { wms: { ...asset.wms, zoneId: asset.zoneId, syncedAt: Date.now() } });
-      this.log(id, 'edited', `WMS ${asset.wms.code} updated to ${this.zoneName(asset.zoneId)}`);
-      return;
-    }
-    const slot = this.zoneById().get(asset.wms.zoneId);
-    if (!slot) return;
-    this.relocate(asset, slot);
-    this.log(id, 'moved', `Moved back to WMS slot ${asset.wms.code} (${slot.name})`);
   }
 
   // ── Internals ──────────────────────────────────────────────────────────────────────────────────
@@ -798,14 +788,14 @@ export class AssetStore {
   private tick(): void {
     const now = Date.now();
     this.now.set(now);
-    const missing = this.thresholds().missingAfterMin * MIN;
+    const missing = this.thresholds().offlineAfterMin * MIN;
     const zones = new Map(ZONES.map((zone) => [zone.id, zone]));
     const homes = new Map<string, string[]>();
     for (const asset of this.assetsState()) homes.set(`${asset.facilityId}:${asset.category}`, [...new Set([...(homes.get(`${asset.facilityId}:${asset.category}`) ?? []), asset.homeZoneId])]);
 
     const roam = Math.random() < 0.25 ? Math.floor(Math.random() * this.assetsState().length) : -1;
     this.assetsState().forEach((asset, index) => {
-      if (asset.motion) this.patch(asset.id, { motion: nextMotion(asset.motion, asset.lifecycle === 'in_use' || asset.lifecycle === 'available', now) });
+      if (asset.motion) this.patch(asset.id, { motion: nextMotion(asset.motion, asset.lifecycle === 'active', now) });
       const live = TECH[asset.tech].live && asset.lifecycle !== 'retired' && now - asset.lastSeenAt < missing / 4;
       if (!live) return;
       // A parked vehicle stays where it is; its tag still checks in.
@@ -815,9 +805,9 @@ export class AssetStore {
       }
       const zone = zones.get(asset.zoneId);
       if (!zone) return;
-      // Demo: now and then a working forklift strays into a keep-out area, so its rule fires live.
+      // Demo: now and then a working forklift strays into a zone its "enter" rule watches, so the rule fires live.
       if (isVehicle(asset) && Math.random() < 0.015) {
-        const off = this.safetyState().find((rule) => rule.active && rule.rule === 'keep-out' && rule.facilityId === asset.facilityId && rule.categories.includes(asset.category));
+        const off = this.safetyState().find((rule) => rule.active && rule.rule === 'enter' && rule.facilityId === asset.facilityId && rule.categories.includes(asset.category));
         const target = off ? zones.get(off.zoneIds[0]) : undefined;
         if (target && target.id !== asset.zoneId) {
           this.relocate(asset, target);
@@ -826,7 +816,7 @@ export class AssetStore {
       }
       // …and its driver leaves again within a minute or so, which clears the breach.
       if (isVehicle(asset) && asset.zoneId !== asset.homeZoneId && Math.random() < 0.08) {
-        const keptOut = this.safetyState().some((rule) => rule.active && rule.rule === 'keep-out' && rule.zoneIds.includes(asset.zoneId) && rule.categories.includes(asset.category));
+        const keptOut = this.safetyState().some((rule) => rule.active && rule.rule === 'enter' && rule.zoneIds.includes(asset.zoneId) && rule.categories.includes(asset.category));
         const home = zones.get(asset.homeZoneId);
         if (keptOut && home) {
           this.relocate(asset, home);
@@ -842,15 +832,9 @@ export class AssetStore {
           return;
         }
       }
-      // Only UWB places a tag to the metre; a BLE tag keeps its spot until it is read in another zone,
-      // so a pin that moves on the map always means a real move.
-      if (asset.tech === 'uwb' && Math.random() < 0.35) {
-        const x = Math.min(zone.x + zone.w - 3, Math.max(zone.x + 3, asset.x + (Math.random() - 0.5) * 3));
-        const y = Math.min(zone.y + zone.h - 4, Math.max(zone.y + 4, asset.y + (Math.random() - 0.5) * 3));
-        this.patch(asset.id, { x, y, lastSeenAt: now });
-      } else if (Math.random() < 0.5) {
-        this.patch(asset.id, { lastSeenAt: now });
-      }
+      // A BLE tag keeps its spot until it is read in another zone, so a pin that moves on the map
+      // always means a real move.
+      if (Math.random() < 0.5) this.patch(asset.id, { lastSeenAt: now });
     });
 
     const visits: PersonVisit[] = [];
@@ -864,7 +848,7 @@ export class AssetStore {
           visits.push({ id: `pv-${person.id}-${now}`, personId: person.id, zoneId: moved.id, readerId: readerIn(moved.id), enteredAt: now });
           return { ...person, zoneId: moved.id, floorId: moved.floorId, readerId: readerIn(moved.id), ...readerSpot(moved.id), lastSeenAt: now };
         }
-        // People stand at a task, then walk over to the next one; they don't shuffle a step at a time.
+        // People on live wristbands stand at a task, then walk over to the next one; they don't shuffle a step at a time.
         if (Math.random() >= PERSON_STROLL) return { ...person, lastSeenAt: now };
         const way = Math.random() * Math.PI * 2;
         const far = 4 + Math.random() * 10;

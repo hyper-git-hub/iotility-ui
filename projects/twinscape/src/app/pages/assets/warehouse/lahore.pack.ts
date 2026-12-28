@@ -64,30 +64,24 @@ const SPECS: readonly CategorySpec[] = [
   },
   { category: 'scanner', label: 'Handheld Scanner', count: 9, zones: ['lhr-inbound', 'lhr-picking', 'lhr-packing', 'lhr-dispatch'], tech: 'ble', model: 'MC3300', maker: 'Zebra', cost: 240_000 },
   {
-    category: 'tool', label: 'Tool Kit', count: 4, zones: ['lhr-workshop', 'lhr-inbound', 'lhr-workshop', 'lhr-charging'], tech: 'barcode', model: 'GSR 18V kit', maker: 'Bosch', cost: 95_000,
+    category: 'tool', label: 'Tool Kit', count: 4, zones: ['lhr-workshop', 'lhr-inbound', 'lhr-workshop', 'lhr-charging'], tech: 'rfid', model: 'GSR 18V kit', maker: 'Bosch', cost: 95_000,
     names: ['Refrigeration Service Kit', 'Dock Leveller Kit', 'Electrical Test Kit', 'Battery Service Kit'],
   },
 ];
 
-/** A forklift on the pick face, a pallet out of the cold chain, WMS out of step, a scanner gone quiet. */
+/** A forklift on the pick face, a pallet out of the cold chain, scanners gone quiet. */
 function scenario(ctx: SeedContext): PackScenario {
-  const { now, patch, move, checkout, find } = ctx;
-  move('lh-forklift-02', 'lhr-picking'); // keep-out breach
+  const { now, patch, move } = ctx;
+  move('lh-forklift-02', 'lhr-picking'); // breaks the "enter" rule on the pick face
   move('lh-pallet-01', 'lhr-dispatch'); // cold-store pallet left on the dock
-  const conflict = find('lh-pallet-07');
-  if (conflict?.wms) patch('lh-pallet-07', { wms: { ...conflict.wms, zoneId: 'lhr-rack-a' }, zoneId: 'lhr-packing', floorId: 'lahore-dc-g', ...ctx.pointIn('lhr-packing') });
   patch('lh-scanner-03', { lastSeenAt: now - 3 * HOUR - 5 * MIN });
-  patch('lh-scanner-05', { battery: 4, lastSeenAt: now - 2 * DAY - 6 * HOUR }); // dead tag: a disposal candidate
-  patch('lh-container-02', { battery: 15 });
+  patch('lh-scanner-05', { lastSeenAt: now - 2 * DAY - 6 * HOUR }); // silent for days: a disposal candidate
   patch('lh-forklift-01', { motion: { state: 'moving', since: now - 21 * MIN } });
   patch('lh-forklift-02', { motion: { state: 'moving', since: now - 4 * MIN } });
   patch('lh-forklift-03', { motion: { state: 'stationary', since: now - 3 * HOUR } });
   patch('lh-forklift-04', { motion: { state: 'moving', since: now - 12 * MIN } });
   patch('lh-forklift-05', { motion: { state: 'stationary', since: now - 5 * HOUR } });
   patch('lh-forklift-06', { motion: { state: 'stationary', since: now - 34 * MIN } });
-  checkout('lh-scanner-01', 'Asad Butt', 'Picker', 'Picking', 6, 2);
-  checkout('lh-tool-01', 'Zubair Anwar', 'Technician', 'Engineering', 30, -4);
-
 
   patch('lh-cage-06', { lifecycle: 'pending_disposal' });
   ctx.dispose(
@@ -109,8 +103,8 @@ function scenario(ctx: SeedContext): PackScenario {
       staff('stf-209', 'Iqra Shah', 'Picker', ['lhr-picking', 'lhr-packing']),
     ],
     safetyZones: [
-      { id: 'sz-6', facilityId: 'lahore-dc', name: 'No forklifts on the pick face', rule: 'keep-out', zoneIds: ['lhr-picking'], categories: ['forklift'], appliesTo: 'assets', active: true, notify: { recipients: ['Shift supervisor', 'Safety officer'], channels: ['app', 'sms'] } },
-      { id: 'sz-7', facilityId: 'lahore-dc', name: 'Freezer: authorised staff only', rule: 'keep-out', zoneIds: ['lhr-freezer'], categories: [], appliesTo: 'people', active: true, notify: { recipients: ['Security desk', 'Warehouse Manager'], channels: ['app', 'email'] } },
+      { id: 'sz-6', facilityId: 'lahore-dc', name: 'No forklifts on the pick face', rule: 'enter', zoneIds: ['lhr-picking'], categories: ['forklift'], appliesTo: 'assets', active: true, notify: { recipients: ['Shift supervisor', 'Safety officer'], channels: ['app', 'email'] } },
+      { id: 'sz-7', facilityId: 'lahore-dc', name: 'Freezer: authorised staff only', rule: 'enter', zoneIds: ['lhr-freezer'], categories: [], appliesTo: 'people', active: true, notify: { recipients: ['Security desk', 'Warehouse Manager'], channels: ['app', 'email'] } },
     ],
   };
 }

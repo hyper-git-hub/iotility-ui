@@ -1,0 +1,72 @@
+<div #root class="mp">
+  @if (selected(); as pick) {
+    @if (!open()) {
+      <div class="mp-chosen">
+        <button type="button" class="mp-chosen-main" [attr.aria-label]="'Showing ' + pick.label + '. Change selection'" (click)="edit()">
+          <span class="mp-icon">@if (pick.icon) { <ts-icon [name]="pick.icon" /> }</span>
+          <span class="min-w-0 flex-1 text-left"><strong>{{ pick.label }}</strong><small>{{ pick.group }}@if (pick.detail) { · {{ pick.detail }} }</small></span>
+        </button>
+        <button type="button" class="mp-clear" aria-label="Clear selection and show the whole map" title="Show everything" (click)="clear($event)"><ts-icon name="x" /></button>
+      </div>
+    }
+  }
+  @if (!selected() || open()) {
+    <div class="mp-box">
+      <ts-icon name="search" class="mp-glyph" />
+      <input
+        #field
+        class="mp-input"
+        type="search"
+        role="combobox"
+        autocomplete="off"
+        aria-autocomplete="list"
+        [attr.aria-expanded]="open()"
+        [attr.aria-controls]="uid + '-list'"
+        [attr.aria-activedescendant]="activeId()"
+        [attr.aria-label]="placeholder()"
+        [placeholder]="selected() ? 'Change: ' + selected()!.label : placeholder()"
+        [value]="query()"
+        (focus)="show()"
+        (input)="type($any($event.target).value)"
+        (keydown)="key($event)"
+      />
+      @if (query()) {
+        <button type="button" class="mp-clear mp-clear-query" aria-label="Clear search" (click)="type(''); field.focus()"><ts-icon name="x" /></button>
+      }
+    </div>
+  }
+
+  @if (open()) {
+    <div class="mp-panel mp-in" [id]="uid + '-list'" role="listbox" [attr.aria-label]="placeholder()">
+      @for (group of groups(); track group.label) {
+        <div role="group" [attr.aria-labelledby]="uid + '-g-' + group.label">
+          <p class="mp-head" [id]="uid + '-g-' + group.label">{{ group.label }}</p>
+          @for (row of group.items; track row.item.id) {
+            <div
+              class="mp-row"
+              role="option"
+              [id]="uid + '-opt-' + row.index"
+              [attr.aria-selected]="active() === row.index"
+              [class.current]="row.item.id === value()"
+              (pointerenter)="active.set(row.index)"
+              (pointerdown)="$event.preventDefault()"
+              (click)="choose(row.item)"
+            >
+              <span class="mp-icon">
+                @if (row.item.icon) { <ts-icon [name]="row.item.icon" /> }
+                @if (row.item.tone) { <i class="mp-dot" [attr.data-tone]="row.item.tone"></i> }
+              </span>
+              <span class="min-w-0 flex-1"><strong>{{ row.item.label }}</strong>@if (row.item.detail) { <small>{{ row.item.detail }}</small> }</span>
+              @if (row.item.id === value()) { <ts-icon name="check" class="mp-tick" /> }
+            </div>
+          }
+          @if (group.more > 0) {
+            <p class="mp-more">{{ group.more }} more · type to search</p>
+          }
+        </div>
+      } @empty {
+        <p class="mp-none">Nothing matches “{{ query() }}”. {{ emptyHint() }}</p>
+      }
+    </div>
+  }
+</div>

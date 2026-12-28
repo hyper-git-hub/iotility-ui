@@ -19,8 +19,8 @@ import { handledAlerts } from '../workspace/at-handled';
 const PAGE = 30;
 
 /**
- * Alerts raised by the tracking rules: zone breaches, wandering patients, missing tags, overdue
- * returns, warranty, WMS conflicts, and readers. Each is handled per occurrence:
+ * Alerts raised by the tracking rules: zone breaches, vehicles near people, people leaving safe
+ * areas, offline tags and readers, and warranty reminders. Each is handled per occurrence:
  * acknowledged, snoozed or resolved, and it opens again if the condition returns.
  */
 @Component({
@@ -85,9 +85,9 @@ export class AtAlertsPage {
     };
   });
 
-  /** Kinds that can fire in this facility: clinical ones in hospitals, WMS ones in warehouses. */
+  /** Kinds that can fire in this facility: "left safe area" needs people with safe zones (patients). */
   private readonly kinds = computed(() =>
-    (Object.keys(ALERT_KIND) as AlertKind[]).filter((kind) => (this.store.kind() === 'hospital' ? kind !== 'wms' : kind !== 'wander')),
+    (Object.keys(ALERT_KIND) as AlertKind[]).filter((kind) => kind !== 'wander' || this.store.people().some((person) => person.allowedZoneIds?.length)),
   );
 
   protected readonly dropdowns = computed<FilterDropdown[]>(() => {

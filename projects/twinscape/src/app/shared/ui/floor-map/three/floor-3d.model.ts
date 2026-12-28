@@ -89,6 +89,14 @@ export interface Floor3dPin {
   readonly outdoor: boolean;
 }
 
+/** What the 3D view keeps in full colour while the rest of the scene greys out. */
+export interface Floor3dHighlight {
+  readonly rooms: readonly string[];
+  readonly pins: readonly string[];
+  /** The pins picked by name (an asset or a person): they get a ring, the rest of `pins` just stay lit. */
+  readonly marks: readonly string[];
+}
+
 /** Where a tracked pin is on screen, as a share of the view (0–100), like the 2D pop-ups use. */
 export interface Floor3dScreenPoint {
   readonly left: number;

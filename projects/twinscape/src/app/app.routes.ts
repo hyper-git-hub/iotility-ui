@@ -132,12 +132,8 @@ export const routes: Routes = [
           },
           // Merged into the Command Center; old links land there with their query (?asset=, ?zone=).
           { path: 'map', redirectTo: '' },
-          {
-            path: 'custody',
-            title: 'Twinscape | Custody',
-            loadComponent: () => import('./pages/assets/custody/at-custody-page').then((module) => module.AtCustodyPage),
-          },
-          // Maintenance was removed from Twinscape; old links land on the asset list.
+          // Check-out (custody) and maintenance were removed from Twinscape; old links land on the asset list.
+          { path: 'custody', redirectTo: 'registry' },
           { path: 'maintenance', redirectTo: 'registry' },
           {
             path: 'disposals',
