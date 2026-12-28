@@ -4,11 +4,12 @@ import { SmartBuildingStore } from '../workspace/sb-store';
 import { DeviceGroup } from '../workspace/sb.model';
 import { deviceTypeLabel } from '../workspace/sb.seed';
 import { Modal, Switch } from '@iotility/shared-ui';
+import { TsSelect } from '../../../shared/ui/select/select';
 
 /** Create or edit a named group of controllable devices; admins decide if automation may use it. */
 @Component({
   selector: 'app-group-editor',
-  imports: [Modal, Switch, TsIcon],
+  imports: [Modal, Switch, TsIcon, TsSelect],
   templateUrl: './group-editor.html',
   styleUrl: './group-editor.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -27,6 +28,7 @@ export class GroupEditor {
   protected readonly chosen = signal<ReadonlySet<string>>(new Set());
   protected readonly query = signal('');
   protected readonly floorFilter = signal<string>('');
+  protected readonly floorOptions = computed(() => [{ id: '', label: 'All floors' }, ...this.store.siteFloors().map((floor) => ({ id: floor.id, label: floor.label }))]);
   protected readonly tried = signal(false);
 
   constructor() {

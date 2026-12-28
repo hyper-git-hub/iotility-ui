@@ -27,9 +27,10 @@ import {
   WorkOrderKind,
   Zone,
 } from './at.model';
-import { FACILITIES, FLOORS, ZONES, readerIn, readerSpot, seed } from './at.seed';
+import { ACTIVE_KINDS, FACILITIES, FLOORS, ZONES, readerIn, readerSpot, seed } from './at.seed';
 import { CATEGORIES, DAY, TECH } from './at.format';
 import { zoneOffset } from '../../buildings/workspace/sb.seed';
+import { ChangeLog, loadValue, saveValue } from '../../../shared/state/demo-storage';
 
 const MIN = 60_000;
 const TICK_MS = 5000;
@@ -149,6 +150,19 @@ export interface ImportResult {
  * on their own every few seconds so the map and "last seen" stay live. Every change is written to the
  * asset's audit trail with the acting user.
  */
+function breachedRules(asset: Asset, rules: readonly SafetyZone[]): SafetyZone[] {
+  return rules.filter((rule) => {
+    if (!rule.active || rule.appliesTo !== 'assets' || (rule.categories.length && !rule.categories.includes(asset.category))) return false;
+    const inside = rule.zoneIds.includes(asset.zoneId);
+    return rule.rule === 'keep-in' ? !inside : inside;
+  });
+}
+
+function isThresholds(value: unknown): value is Thresholds {
+  const keys: (keyof Thresholds)[] = ['uncertainAfterMin', 'missingAfterMin', 'batteryLowPct', 'serviceDueDays', 'warrantyDays'];
+  return typeof value === 'object' && value !== null && keys.every((key) => typeof (value as Record<string, unknown>)[key] === 'number');
+}
+
 @Injectable({ providedIn: 'root' })
 export class AssetStore {
   private readonly started = Date.now();
@@ -156,7 +170,7 @@ export class AssetStore {
 
   /** Facilities the operator added: saved in the browser, each with empty floors ready for zones. */
   private readonly added = signal<AddedFacilities>(loadAddedFacilities());
-  readonly facilities = computed<readonly Facility[]>(() => [...FACILITIES, ...this.added().facilities]);
+  readonly facilities = computed<readonly Facility[]>(() => [...FACILITIES, ...this.added().facilities.filter((item) => ACTIVE_KINDS.has(item.kind))]);
   private readonly allFloors = computed<readonly AtFloor[]>(() => [...FLOORS, ...this.added().floors]);
   readonly facilityId = signal(FACILITIES[0].id);
   readonly role = signal<AtRole>('admin');
@@ -164,19 +178,42 @@ export class AssetStore {
   /** Plan or 3D, shared by every map in the tracker and kept while moving between pages. */
   readonly mapMode = signal<FloorMapMode>('2d');
 
-  private readonly assetsState = signal(this.data.assets);
-  private readonly readersState = signal(this.data.readers);
-  private readonly peopleState = signal(this.data.people);
+  // What people add, edit and remove is kept across reloads; the live simulation is not (see ChangeLog).
+  private readonly logs = {
+    assets: new ChangeLog<Asset>('at-assets', {
+      idOf: (asset) => asset.id,
+      editable: ({ x, y, zoneId, floorId, lastSeenAt, power, ...rest }) => rest,
+      refresh: (asset, elapsed) => ({ ...asset, lastSeenAt: asset.lastSeenAt + elapsed, power: asset.power && { ...asset.power, since: asset.power.since + elapsed } }),
+    }),
+    readers: new ChangeLog<Reader>('at-readers', {
+      idOf: (reader) => reader.id,
+      editable: ({ lastHeartbeatAt, ...rest }) => rest,
+      refresh: (reader, elapsed) => ({ ...reader, lastHeartbeatAt: reader.lastHeartbeatAt + elapsed }),
+    }),
+    people: new ChangeLog<Person>('at-people', {
+      idOf: (person) => person.id,
+      editable: ({ x, y, zoneId, floorId, readerId, lastSeenAt, ...rest }) => rest,
+      refresh: (person, elapsed) => ({ ...person, lastSeenAt: person.lastSeenAt + elapsed }),
+    }),
+    audit: new ChangeLog<AuditEntry>('at-audit', { idOf: (entry) => entry.id }),
+    orders: new ChangeLog<WorkOrder>('at-work-orders', { idOf: (order) => order.id }),
+    disposals: new ChangeLog<Disposal>('at-disposals', { idOf: (disposal) => disposal.id }),
+    safety: new ChangeLog<SafetyZone>('at-safety-zones', { idOf: (zone) => zone.id }),
+  };
+
+  private readonly assetsState = signal(this.logs.assets.overlay(this.data.assets));
+  private readonly readersState = signal(this.logs.readers.overlay(this.data.readers));
+  private readonly peopleState = signal(this.logs.people.overlay(this.data.people));
   private readonly visitsState = signal(this.data.personVisits);
   private readonly movementsState = signal(this.data.movements);
-  private readonly auditState = signal(this.data.audit);
-  private readonly ordersState = signal(this.data.workOrders);
-  private readonly disposalsState = signal(this.data.disposals);
-  private readonly safetyState = signal(this.data.safetyZones);
-  private readonly decisions = signal<ReadonlyMap<string, AlertDecision>>(new Map());
+  private readonly auditState = signal(this.logs.audit.overlay(this.data.audit));
+  private readonly ordersState = signal(this.logs.orders.overlay(this.data.workOrders));
+  private readonly disposalsState = signal(this.logs.disposals.overlay(this.data.disposals));
+  private readonly safetyState = signal(this.logs.safety.overlay(this.data.safetyZones));
+  private readonly decisions = signal<ReadonlyMap<string, AlertDecision>>(new Map(loadValue<[string, AlertDecision][]>('at-alert-decisions', [], Array.isArray)));
   private readonly floorByFacility = signal<Readonly<Record<string, string>>>({});
 
-  readonly thresholds = signal<Thresholds>({ uncertainAfterMin: 15, missingAfterMin: 120, batteryLowPct: 20, serviceDueDays: 14, warrantyDays: 30 });
+  readonly thresholds = signal<Thresholds>(loadValue('at-thresholds', { uncertainAfterMin: 15, missingAfterMin: 120, batteryLowPct: 20, serviceDueDays: 14, warrantyDays: 30 }, isThresholds));
 
   readonly userName = computed(() => USER[this.role()]);
   readonly canManage = computed(() => this.role() !== 'viewer');
@@ -239,6 +276,15 @@ export class AssetStore {
   readonly allTags = computed(() => this.assetsState().map((asset) => ({ id: asset.id, tag: asset.tagId.toLowerCase() })));
 
   constructor() {
+    this.logs.assets.watch(this.assetsState);
+    this.logs.readers.watch(this.readersState);
+    this.logs.people.watch(this.peopleState);
+    this.logs.audit.watch(this.auditState);
+    this.logs.orders.watch(this.ordersState);
+    this.logs.disposals.watch(this.disposalsState);
+    this.logs.safety.watch(this.safetyState);
+    saveValue('at-alert-decisions', this.decisions, (map) => [...map]);
+    saveValue('at-thresholds', this.thresholds);
     const clock = setInterval(() => this.tick(), TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(clock));
   }
@@ -252,6 +298,16 @@ export class AssetStore {
     if (!TECH[asset.tech].live && age < 7 * 24 * 60) return 'online';
     if (age >= limits.missingAfterMin) return 'missing';
     return age >= limits.uncertainAfterMin ? 'uncertain' : 'online';
+  }
+
+  /** Safety rules this asset is breaking now, e.g. a forklift inside a keep-out zone. */
+  breaches(asset: Asset): readonly SafetyZone[] {
+    return breachedRules(asset, this.safetyZones());
+  }
+
+  /** WMS has the asset in another zone than the one it is read in. */
+  wmsConflict(asset: Asset): boolean {
+    return !!asset.wms && asset.wms.zoneId !== asset.zoneId;
   }
 
   zoneName(zoneId: string | null | undefined): string {
@@ -337,15 +393,11 @@ export class AssetStore {
       if (asset.warrantyUntil > now && asset.warrantyUntil - now <= limits.warrantyDays * DAY) {
         out.push({ id: `warranty:${asset.id}`, kind: 'warranty', severity: 'low', title: `${asset.name} warranty ends soon`, detail: `${asset.manufacturer} ${asset.model}`, createdAt: asset.warrantyUntil - limits.warrantyDays * DAY, assetId: asset.id });
       }
-      if (asset.wms && asset.wms.zoneId !== asset.zoneId) {
+      if (asset.wms && this.wmsConflict(asset)) {
         out.push({ id: `wms:${asset.id}`, kind: 'wms', severity: 'medium', title: `${asset.name} not where WMS says`, detail: `WMS ${asset.wms.code} (${zoneName(asset.wms.zoneId)}) · seen in ${zoneName(asset.zoneId)}`, createdAt: Math.max(asset.wms.syncedAt, arrived), assetId: asset.id, zoneId: asset.zoneId });
       }
-      for (const rule of scope.safetyZones) {
-        if (!rule.active || rule.appliesTo !== 'assets' || (rule.categories.length && !rule.categories.includes(asset.category))) continue;
-        const inside = rule.zoneIds.includes(asset.zoneId);
-        if (rule.rule === 'keep-in' ? !inside : inside) {
-          out.push({ id: `geofence:${rule.id}:${asset.id}`, kind: 'geofence', severity: asset.critical ? 'critical' : 'high', title: `${asset.name} ${rule.rule === 'keep-in' ? 'left its zone' : 'entered a restricted zone'}`, detail: `${rule.name} · now in ${zoneName(asset.zoneId)}`, createdAt: arrived, assetId: asset.id, zoneId: asset.zoneId, ruleId: rule.id });
-        }
+      for (const rule of breachedRules(asset, scope.safetyZones)) {
+        out.push({ id: `geofence:${rule.id}:${asset.id}`, kind: 'geofence', severity: asset.critical ? 'critical' : 'high', title: `${asset.name} ${rule.rule === 'keep-in' ? 'left its zone' : 'entered a restricted zone'}`, detail: `${rule.name} · now in ${zoneName(asset.zoneId)}`, createdAt: arrived, assetId: asset.id, zoneId: asset.zoneId, ruleId: rule.id });
       }
     }
 

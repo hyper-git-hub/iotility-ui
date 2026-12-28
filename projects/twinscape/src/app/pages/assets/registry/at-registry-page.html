@@ -1,4 +1,4 @@
-<at-page-header title="Assets" subtitle="Every tagged asset: where it is, its status, who holds it and when it was last seen.">
+<at-page-header title="Assets" subtitle="Every tagged asset: where it is, its status, its WMS location and when it was last seen.">
   <button header-actions type="button" class="ui-btn ui-btn-secondary" (click)="exportCsv(rows())"><ts-icon name="download" />Export</button>
   <ng-container header-actions>
     @if (store.canManage()) {
@@ -9,6 +9,10 @@
 </at-page-header>
 
 <div class="ui-page">
+  <div class="quick-wrap">
+    <ui-segmented label="Quick filters" size="sm" [options]="quickOptions()" [value]="quick()" (valueChange)="setQuick($event)" />
+  </div>
+
   <shared-filter-bar
     class="at-filters"
     ariaLabel="Asset filters"
@@ -38,12 +42,14 @@
           <tr>
             <th class="w-10"><input type="checkbox" class="ui-checkbox" aria-label="Select all shown" [checked]="allVisibleSelected()" (change)="toggleVisible()" /></th>
             <th>Asset</th>
-            <th>Category</th>
-            <th>Location</th>
+            <th>Tag ID</th>
+            <th>Zone</th>
+            <th>Tech</th>
             <th>Status</th>
-            <th>Signal</th>
-            <th>Held by</th>
             <th class="text-right">Battery</th>
+            <th>WMS Location</th>
+            <th>Last Seen</th>
+            <th class="w-10"><span class="sr-only">View</span></th>
           </tr>
         </thead>
         <tbody>
@@ -55,31 +61,33 @@
                 <button type="button" class="row-btn asset-cell" (click)="open(asset.id)">
                   <span class="asset-icon" [class.critical]="asset.critical"><ts-icon [name]="iconFor(asset)" /></span>
                   <span class="min-w-0">
-                    <span class="asset-name block">{{ asset.name }}</span>
-                    <span class="asset-sub block">{{ asset.tagId }} · {{ tech[asset.tech].label }}</span>
+                    <span class="asset-name flex items-center gap-1">
+                      @if (flagged(asset)) { <ts-icon name="warning" class="flag" [attr.aria-label]="flagLabel(asset)" /> }
+                      {{ asset.name }}
+                    </span>
+                    <span class="asset-sub block">{{ categoryLabel(asset) }}</span>
                   </span>
                 </button>
               </td>
-              <td class="muted">{{ categoryLabel(asset) }}</td>
+              <td class="nowrap font-mono text-xs">{{ asset.tagId }}</td>
               <td class="nowrap">{{ store.locationLabel(asset) }}@if (asset.zoneId !== asset.homeZoneId) { <small class="block text-[11px] text-warning">Home: {{ store.zoneName(asset.homeZoneId) }}</small> }</td>
-              <td><span class="ui-chip" [attr.data-tone]="lifecycleMeta[asset.lifecycle].tone"><i></i>{{ lifecycleMeta[asset.lifecycle].label }}</span></td>
+              <td class="nowrap muted">{{ tech[asset.tech].label }}</td>
+              <td class="nowrap"><span class="ui-chip" [attr.data-tone]="connectivityMeta[state].tone"><i></i>{{ connectivityMeta[state].label }}</span></td>
+              <td class="num text-right" [class.text-danger]="asset.battery !== null && asset.battery < store.thresholds().batteryLowPct">{{ asset.battery === null ? '—' : asset.battery + '%' }}</td>
               <td class="nowrap">
-                <span class="ui-chip" [attr.data-tone]="connectivityMeta[state].tone"><i></i>{{ connectivityMeta[state].label }}</span>
-                <small class="block text-[11px] text-muted">{{ ago(asset.lastSeenAt, store.now()) }}</small>
-              </td>
-              <td class="nowrap">
-                @if (asset.custody; as custody) {
-                  {{ custody.holder }}
-                  <small class="block text-[11px]" [class.text-danger]="custody.dueAt < store.now()" [class.text-muted]="custody.dueAt >= store.now()">{{ dueLabel(custody.dueAt, store.now()) }}</small>
+                @if (asset.wms; as wms) {
+                  <span class="font-mono text-xs">{{ wms.code }}</span>
+                  @if (store.wmsConflict(asset)) { <small class="block text-[11px] text-danger">Conflict · WMS says {{ store.zoneName(wms.zoneId) }}</small> }
                 } @else {
                   <span class="muted">—</span>
                 }
               </td>
-              <td class="num text-right" [class.text-danger]="asset.battery !== null && asset.battery < store.thresholds().batteryLowPct">{{ asset.battery === null ? '—' : asset.battery + '%' }}</td>
+              <td class="nowrap muted">{{ ago(asset.lastSeenAt, store.now()) }}</td>
+              <td><button type="button" class="ui-icon-btn" [attr.aria-label]="'View ' + asset.name" (click)="open(asset.id)"><ts-icon name="eye" /></button></td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="8">
+              <td colspan="10">
                 <div class="ui-empty">
                   @if (store.assets().length) {
                     <strong>No assets match</strong>

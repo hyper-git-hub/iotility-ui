@@ -1,37 +1,47 @@
-<at-page-header title="Maintenance" subtitle="Work orders and planned service. Assets in work are out of service until the order is completed." />
+<at-page-header title="Maintenance" subtitle="What needs work first, then work orders. Assets in work are out of service until the order is completed." />
 
 <div class="ui-page">
   <section class="at-summary" aria-label="Maintenance summary">
-    <button type="button" (click)="setView('open')"><span class="ui-eyebrow">Open orders</span><strong>{{ grouped(open().length) }} <small>{{ figures().inProgress }} in progress</small></strong></button>
-    <button type="button" (click)="setView('open')"><span class="ui-eyebrow">Overdue</span><strong [class.text-danger]="figures().overdue">{{ grouped(figures().overdue) }}</strong></button>
-    <button type="button" (click)="setView('due')"><span class="ui-eyebrow">Service due, not booked</span><strong [class.text-warning]="figures().due">{{ grouped(figures().due) }}</strong></button>
-    <button type="button" (click)="setView('done')"><span class="ui-eyebrow">Done · 30 days</span><strong>{{ grouped(figures().done) }} <small>{{ figures().spend }}</small></strong></button>
+    <button type="button" (click)="setView('priority')"><span class="ui-eyebrow">Urgent Corrective</span><strong [class.text-danger]="figures().urgent">{{ grouped(figures().urgent) }}</strong></button>
+    <button type="button" (click)="setView('priority')"><span class="ui-eyebrow">Overdue / Due Service</span><strong [class.text-warning]="figures().service">{{ grouped(figures().service) }} <small>{{ figures().overdue }} overdue</small></strong></button>
+    <button type="button" (click)="setView('priority')"><span class="ui-eyebrow">Currently In Maintenance</span><strong>{{ grouped(figures().inMaintenance) }}</strong></button>
+    <button type="button" (click)="setView('open')"><span class="ui-eyebrow">Open work orders</span><strong>{{ grouped(open().length) }} <small>{{ figures().inProgress }} in progress</small></strong></button>
     <div class="at-summary-end"><ui-segmented label="Maintenance view" size="sm" [options]="viewOptions" [value]="view()" (valueChange)="setView($event)" /></div>
   </section>
 
   <section class="ui-card at-card view-in">
     <div class="at-table-wrap">
       @switch (view()) {
-        @case ('due') {
+        @case ('priority') {
           <table class="ts-table">
-            <thead><tr><th>Asset</th><th>Location</th><th>Interval</th><th>Last service</th><th>Due</th><th class="text-right">Actions</th></tr></thead>
+            <thead><tr><th>Priority</th><th>Asset</th><th>Zone</th><th>Reason</th><th>Date</th><th class="text-right">Actions</th></tr></thead>
             <tbody>
-              @for (item of due().slice(0, limit()); track item.asset.id) {
+              @for (row of priority().slice(0, limit()); track row.asset.id) {
                 <tr>
+                  <td><span class="ui-chip" [attr.data-tone]="priorityMeta[row.priority].tone"><i></i>{{ priorityMeta[row.priority].label }}</span></td>
                   <td>
-                    <button type="button" class="row-btn asset-cell" (click)="openId.set(item.asset.id)">
-                      <span class="asset-icon" [class.critical]="item.asset.critical"><ts-icon [name]="iconFor(item.asset)" /></span>
-                      <span class="min-w-0"><span class="asset-name block">{{ item.asset.name }}</span><span class="asset-sub block">{{ item.asset.tagId }} · {{ item.asset.manufacturer }}</span></span>
+                    <button type="button" class="row-btn asset-cell" (click)="openId.set(row.asset.id)">
+                      <span class="asset-icon" [class.critical]="row.asset.critical"><ts-icon [name]="iconFor(row.asset)" /></span>
+                      <span class="min-w-0"><span class="asset-name block">{{ row.asset.name }}</span><span class="asset-sub block">{{ row.asset.tagId }} · {{ row.asset.manufacturer }}</span></span>
                     </button>
                   </td>
-                  <td class="nowrap">{{ store.locationLabel(item.asset) }}</td>
-                  <td class="muted nowrap">Every {{ item.asset.serviceEveryDays }} days</td>
-                  <td class="muted nowrap">{{ item.asset.lastServiceAt ? date(item.asset.lastServiceAt) : '—' }}</td>
-                  <td><span class="ui-chip" [attr.data-tone]="item.next < store.now() ? 'danger' : 'warning'"><i></i>{{ dueLabel(item.next, store.now()) }}</span></td>
-                  <td><div class="at-actions">@if (store.canManage()) { <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="schedule(item.asset)">Schedule</button> }</div></td>
+                  <td class="nowrap">{{ store.locationLabel(row.asset) }}</td>
+                  <td>{{ row.reason }}</td>
+                  <td class="nowrap">
+                    @if (row.date) { <span [class.text-danger]="row.date < store.now()">{{ dueLabel(row.date, store.now()) }}</span> } @else { <span class="muted">—</span> }
+                  </td>
+                  <td>
+                    <div class="at-actions">
+                      @if (row.booked) {
+                        <span class="muted text-xs">Order open</span>
+                      } @else if (store.canManage()) {
+                        <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="logMaintenance(row)"><ts-icon name="wrench" />Log maintenance</button>
+                      }
+                    </div>
+                  </td>
                 </tr>
               } @empty {
-                <tr><td colspan="6"><div class="ui-empty"><strong>Nothing due</strong><p>Every planned service in the next {{ store.thresholds().serviceDueDays }} days is booked.</p></div></td></tr>
+                <tr><td colspan="6"><div class="ui-empty"><strong>Nothing needs work</strong><p>No asset is alarming in use, overdue or due service in the next {{ store.thresholds().serviceDueDays }} days.</p></div></td></tr>
               }
             </tbody>
           </table>
@@ -77,7 +87,7 @@
                   </td>
                 </tr>
               } @empty {
-                <tr><td colspan="6"><div class="ui-empty"><strong>{{ view() === 'open' ? 'No open work orders' : 'Nothing completed yet' }}</strong><p>Create an order from an asset's record, or schedule service due.</p></div></td></tr>
+                <tr><td colspan="6"><div class="ui-empty"><strong>{{ view() === 'open' ? 'No open work orders' : 'Nothing completed yet' }}</strong><p>Create an order from an asset's record, or log maintenance from the priority list.</p></div></td></tr>
               }
             </tbody>
           </table>

@@ -79,7 +79,8 @@ export const VERTICALS: readonly Vertical[] = [
     name: 'Indoor Asset Tracker',
     productLine: 'IoTility Twinscape — Assets',
     description: 'Track, manage and lifecycle every asset across your facilities',
-    tags: ['Hospitals', 'Banks', 'Schools & universities', 'Hotels & hospitality'],
+    // Warehouse-only for now; restore with the hospital module: 'Hospitals', 'Banks', 'Schools & universities', 'Hotels & hospitality'.
+    tags: ['Warehouses', 'Pallets', 'Forklifts', 'Zone-compliance tracking'],
     features: [
       'Asset registry linked to floor plan',
       'GPS, BLE beacon & barcode scan tracking',

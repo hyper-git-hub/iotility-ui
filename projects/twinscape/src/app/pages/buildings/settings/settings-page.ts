@@ -10,6 +10,7 @@ import { SiteConfig, SmartBuildingStore } from '../workspace/sb-store';
 import { AlertSeverity, AuditCategory, NotificationPrefs, PortalUser, Role } from '../workspace/sb.model';
 import { ROLE_LABEL, SEVERITY_LABEL, ago, stamp } from '../workspace/sb.format';
 import { InviteUser } from './invite-user';
+import { TsResetDemo } from '../../../shared/ui/reset-demo/reset-demo';
 
 type Tab = 'users' | 'notifications' | 'site' | 'audit';
 
@@ -29,7 +30,7 @@ const PERMISSIONS: { label: string; admin: boolean; operator: boolean; viewer: b
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [NgTemplateOutlet, Dropdown, DateTimePicker, TsPageHeader, Segmented, Switch, TsIcon, ListFoot, InviteUser],
+  imports: [NgTemplateOutlet, Dropdown, DateTimePicker, TsPageHeader, Segmented, Switch, TsIcon, ListFoot, InviteUser, TsResetDemo],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

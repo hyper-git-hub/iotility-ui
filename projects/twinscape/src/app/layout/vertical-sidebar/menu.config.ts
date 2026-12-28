@@ -111,6 +111,7 @@ export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
           { label: 'Custody', route: '/vertical/assets/{site}/custody', icon: 'user' },
           { label: 'Alerts & Events', route: '/vertical/assets/{site}/alerts', icon: 'bell', badge: 'asset-alerts' },
           { label: 'Safety Zones', route: '/vertical/assets/{site}/zones', icon: 'shield' },
+          { label: 'Zone Compliance', route: '/vertical/assets/{site}/compliance', icon: 'warning' },
           { label: 'People & Staff', route: '/vertical/assets/{site}/people', icon: 'occupancy' },
         ],
       },

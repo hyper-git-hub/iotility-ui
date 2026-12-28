@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { Modal, Toaster } from '@iotility/shared-ui';
+import { Modal, Toaster, DateTimePicker } from '@iotility/shared-ui';
 import { Asset, TrackingTech } from './at.model';
 import { AssetDraft, AssetStore } from './at-store';
 import { DAY, TECH } from './at.format';
+import { TsSelect } from '../../../shared/ui/select/select';
 
 const DATE = (at: number) => new Date(at).toISOString().slice(0, 10);
 
@@ -13,7 +14,7 @@ const DATE = (at: number) => new Date(at).toISOString().slice(0, 10);
  */
 @Component({
   selector: 'at-asset-editor',
-  imports: [Modal],
+  imports: [Modal, DateTimePicker, TsSelect],
   templateUrl: './asset-editor.html',
   styleUrl: './asset-dialog.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,8 +27,9 @@ export class AssetEditor {
 
   protected readonly store = inject(AssetStore);
   private readonly toast = inject(Toaster);
-  protected readonly techs = Object.entries(TECH) as [TrackingTech, (typeof TECH)[TrackingTech]][];
-  protected readonly categoryList = computed(() => Object.entries(this.store.categories()));
+  protected readonly techs = (Object.entries(TECH) as [TrackingTech, (typeof TECH)[TrackingTech]][]).map(([id, t]) => ({ id, label: `${t.label} · ${t.accuracy}` }));
+  protected readonly categoryList = computed(() => Object.entries(this.store.categories()).map(([id, c]) => ({ id, label: c.label })));
+  protected readonly zoneOptions = computed(() => this.store.zones().map((zone) => ({ id: zone.id, label: zone.name })));
 
   protected readonly editing = signal<Asset | null>(null);
   protected readonly submitted = signal(false);
@@ -35,6 +37,10 @@ export class AssetEditor {
   protected readonly category = signal('');
   protected readonly tagId = signal('');
   protected readonly tech = signal<TrackingTech>('ble');
+  protected setTech(id: string): void {
+    const pick = this.techs.find((option) => option.id === id);
+    if (pick) this.tech.set(pick.id);
+  }
   protected readonly serial = signal('');
   protected readonly model = signal('');
   protected readonly maker = signal('');

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown, Toaster } from '@iotility/shared-ui';
+import { DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown, SegmentOption, Segmented, Toaster } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { ListFoot } from '../../../shared/ui/list-foot/list-foot';
 import { AtPageHeader } from '../workspace/at-page-header';
@@ -10,11 +10,22 @@ import { AssetDrawer } from '../workspace/asset-drawer';
 import { AssetEditor } from '../workspace/asset-editor';
 import { ImportDialog } from '../workspace/import-dialog';
 import { Asset, Connectivity, Lifecycle } from '../workspace/at.model';
-import { CONNECTIVITY, LIFECYCLE, TECH, ago, categoryMeta, dueLabel, grouped } from '../workspace/at.format';
+import { CONNECTIVITY, LIFECYCLE, TECH, ago, categoryMeta } from '../workspace/at.format';
 import { exportRegister } from '../workspace/at-export';
 import { printLabels } from '../workspace/at-labels';
 
 const PAGE = 30;
+
+type QuickFilter = 'all' | 'violation' | 'wms' | 'battery' | 'maintenance' | 'offline';
+const QUICK: readonly { id: QuickFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'violation', label: 'Zone Violations' },
+  { id: 'wms', label: 'WMS Conflicts' },
+  { id: 'battery', label: 'Critical Battery' },
+  { id: 'maintenance', label: 'Needs Maintenance' },
+  { id: 'offline', label: 'Offline' },
+];
+const isQuick = (value: string | null): value is QuickFilter => QUICK.some((item) => item.id === value);
 
 /**
  * The asset register: every tag in the facility with where it is, what state it is in and who has
@@ -23,7 +34,7 @@ const PAGE = 30;
  */
 @Component({
   selector: 'app-at-registry-page',
-  imports: [FilterBar, TsIcon, ListFoot, AtPageHeader, AssetDrawer, AssetEditor, ImportDialog],
+  imports: [FilterBar, Segmented, TsIcon, ListFoot, AtPageHeader, AssetDrawer, AssetEditor, ImportDialog],
   templateUrl: './at-registry-page.html',
   styleUrls: ['../workspace/at-shared.css', './at-registry-page.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,14 +46,12 @@ export class AtRegistryPage {
   private readonly toast = inject(Toaster);
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
 
-  protected readonly lifecycleMeta = LIFECYCLE;
   protected readonly connectivityMeta = CONNECTIVITY;
   protected readonly tech = TECH;
   protected readonly ago = ago;
-  protected readonly grouped = grouped;
-  protected readonly dueLabel = dueLabel;
 
   protected readonly search = signal('');
+  protected readonly quick = signal<QuickFilter>('all');
   protected readonly category = signal('all');
   protected readonly lifecycle = signal('all');
   protected readonly connectivity = signal('all');
@@ -58,6 +67,8 @@ export class AtRegistryPage {
     effect(() => {
       const params = this.query();
       untracked(() => {
+        const show = params.get('show');
+        this.quick.set(isQuick(show) ? show : 'all');
         this.category.set(params.get('category') ?? 'all');
         this.lifecycle.set(params.get('lifecycle') ?? 'all');
         this.connectivity.set(params.get('connectivity') ?? 'all');
@@ -80,6 +91,7 @@ export class AtRegistryPage {
     });
     effect(() => {
       this.search();
+      this.quick();
       this.category();
       this.lifecycle();
       this.connectivity();
@@ -102,11 +114,36 @@ export class AtRegistryPage {
     ];
   });
 
+  /** Whether an asset belongs under a quick filter; the counts and the list share it. */
+  private matchesQuick(asset: Asset, quick: QuickFilter): boolean {
+    switch (quick) {
+      case 'violation':
+        return this.store.breaches(asset).length > 0;
+      case 'wms':
+        return this.store.wmsConflict(asset);
+      case 'battery':
+        return asset.battery !== null && asset.battery < this.store.thresholds().batteryLowPct;
+      case 'maintenance':
+        return asset.lifecycle === 'maintenance';
+      case 'offline':
+        return this.store.connectivity(asset) === 'missing';
+      default:
+        return true;
+    }
+  }
+
+  protected readonly quickOptions = computed<SegmentOption[]>(() => {
+    const assets = this.store.assets();
+    return QUICK.map((item) => ({ id: item.id, label: `${item.label} (${assets.filter((asset) => this.matchesQuick(asset, item.id)).length})` }));
+  });
+
   protected readonly rows = computed(() => {
     const search = this.search().trim().toLowerCase();
+    const quick = this.quick();
     return this.store
       .assets()
       .filter((asset) => {
+        if (!this.matchesQuick(asset, quick)) return false;
         if (this.category() !== 'all' && asset.category !== this.category()) return false;
         if (this.lifecycle() !== 'all' && asset.lifecycle !== this.lifecycle()) return false;
         if (this.connectivity() !== 'all' && this.store.connectivity(asset) !== this.connectivity()) return false;
@@ -125,6 +162,19 @@ export class AtRegistryPage {
     return categoryMeta(this.store.kind(), asset.category).icon;
   }
 
+  protected flagged(asset: Asset): boolean {
+    return this.store.wmsConflict(asset) || this.store.breaches(asset).length > 0;
+  }
+
+  protected flagLabel(asset: Asset): string {
+    return this.store.breaches(asset).length ? 'Zone violation' : 'WMS conflict';
+  }
+
+  protected setQuick(id: string): void {
+    this.quick.set(isQuick(id) ? id : 'all');
+    this.syncUrl();
+  }
+
   protected categoryLabel(asset: Asset): string {
     return categoryMeta(this.store.kind(), asset.category).label;
   }
@@ -137,6 +187,7 @@ export class AtRegistryPage {
 
   protected clear(): void {
     this.search.set('');
+    this.quick.set('all');
     this.category.set('all');
     this.lifecycle.set('all');
     this.connectivity.set('all');
@@ -189,7 +240,7 @@ export class AtRegistryPage {
     void this.router.navigate([], {
       relativeTo: this.route,
       replaceUrl: true,
-      queryParams: { category: value(this.category()), lifecycle: value(this.lifecycle()), connectivity: value(this.connectivity()), zone: value(this.zone()), asset: this.openId() },
+      queryParams: { show: value(this.quick()), category: value(this.category()), lifecycle: value(this.lifecycle()), connectivity: value(this.connectivity()), zone: value(this.zone()), asset: this.openId() },
     });
   }
 }

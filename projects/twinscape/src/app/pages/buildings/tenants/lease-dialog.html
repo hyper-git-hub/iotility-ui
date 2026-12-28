@@ -5,15 +5,11 @@
   </div>
 
   <form class="lw-form" novalidate (submit)="$event.preventDefault(); save()">
-    <label class="ui-field">
+    <div class="ui-field">
       <span>Unit <b>*</b></span>
-      <select class="ui-control" [class.invalid]="errors().unit" [value]="unit()" (change)="chooseUnit(textOf($event))">
-        @for (option of unitOptions(); track option.id) {
-          <option [value]="option.id" [selected]="option.id === unit()">{{ option.label }}</option>
-        }
-      </select>
+      <ts-select [options]="unitOptions()" [value]="unit()" [searchable]="true" [invalid]="!!errors().unit" placeholder="Choose a vacant unit" ariaLabel="Unit" (valueChange)="chooseUnit($event)" />
       @if (errors().unit) { <small class="ui-error" role="alert">{{ errors().unit }}</small> }
-    </label>
+    </div>
 
     <p class="lw-section">Tenant</p>
     <div class="lw-grid">
@@ -39,11 +35,11 @@
 
     <p class="lw-section">Terms</p>
     <div class="lw-grid">
-      <label class="ui-field">
+      <div class="ui-field">
         <span>Start date <b>*</b></span>
-        <input class="ui-control" type="date" [class.invalid]="errors().start" [value]="start()" (input)="start.set(textOf($event))" />
+        <shared-date-time-picker mode="date" [class.invalid]="!!errors().start" [value]="start()" ariaLabel="Start date" (valueChange)="start.set($event)" />
         @if (errors().start) { <small class="ui-error" role="alert">{{ errors().start }}</small> }
-      </label>
+      </div>
       <label class="ui-field">
         <span>Lease term (months) <b>*</b></span>
         <input class="ui-control" type="number" min="1" max="120" [class.invalid]="errors().term" [value]="months()" (input)="months.set(numberOf($event))" />

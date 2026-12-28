@@ -151,6 +151,11 @@ export const routes: Routes = [
             loadComponent: () => import('./pages/assets/zones/at-zones-page').then((module) => module.AtZonesPage),
           },
           {
+            path: 'compliance',
+            title: 'Twinscape | Zone Compliance',
+            loadComponent: () => import('./pages/assets/compliance/at-compliance-page').then((module) => module.AtCompliancePage),
+          },
+          {
             path: 'people',
             title: 'Twinscape | People & Staff',
             loadComponent: () => import('./pages/assets/people/at-people-page').then((module) => module.AtPeoplePage),

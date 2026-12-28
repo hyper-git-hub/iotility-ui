@@ -4,9 +4,9 @@ import { AssetStore } from './at-store';
 import { WorkspaceScope, followScopeInUrl, urlPrefix } from '../../../shared/workspace/workspace-scope';
 
 /** A page inside one facility; '' is the facility's summary, where the portfolio lands. */
-export type AssetPage = '' | 'overview' | 'map' | 'registry' | 'custody' | 'maintenance' | 'disposals' | 'alerts' | 'zones' | 'people' | 'reports' | 'infrastructure' | 'settings';
+export type AssetPage = '' | 'overview' | 'map' | 'registry' | 'custody' | 'maintenance' | 'disposals' | 'alerts' | 'zones' | 'compliance' | 'people' | 'reports' | 'infrastructure' | 'settings';
 
-const PAGES: ReadonlySet<string> = new Set<AssetPage>(['overview', 'map', 'registry', 'custody', 'maintenance', 'disposals', 'alerts', 'zones', 'people', 'reports', 'infrastructure', 'settings']);
+const PAGES: ReadonlySet<string> = new Set<AssetPage>(['overview', 'map', 'registry', 'custody', 'maintenance', 'disposals', 'alerts', 'zones', 'compliance', 'people', 'reports', 'infrastructure', 'settings']);
 
 /** Indoor Asset Tracker URLs: `vertical/assets/<facility>/<page>`, standalone or inside IoTility (`/twinscape/…`). */
 @Injectable({ providedIn: 'root' })

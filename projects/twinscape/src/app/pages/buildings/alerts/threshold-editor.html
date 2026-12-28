@@ -22,9 +22,7 @@
           } @else {
             <span class="te-fixed">From fire panel</span>
           }
-          <select class="ui-control te-sev" [value]="row.severity" [disabled]="!store.isAdmin() || row.id === 'fire'" (change)="setSeverity(row, $event)" [attr.aria-label]="row.label + ' severity'">
-            @for (severity of severities; track severity) { <option [value]="severity">{{ severityLabel[severity] }}</option> }
-          </select>
+          <ts-select class="te-sev" [options]="severityOptions" [value]="row.severity" [disabled]="!store.isAdmin() || row.id === 'fire'" [ariaLabel]="row.label + ' severity'" (valueChange)="setSeverity(row, $event)" />
           <button type="button" class="ui-icon-btn te-toggle" [attr.aria-expanded]="expanded() === row.id" [attr.aria-label]="'Routing for ' + row.label" (click)="expanded.set(expanded() === row.id ? null : row.id)"><ts-icon name="chevron" /></button>
         </div>
         @if (expanded() === row.id) {

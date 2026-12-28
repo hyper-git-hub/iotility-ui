@@ -1,0 +1,54 @@
+<at-page-header title="Zone Compliance" subtitle="Assets breaking a safety zone, and assets not where the WMS says they are." />
+
+<div class="ui-page">
+  <section class="at-summary" aria-label="Compliance summary">
+    <button type="button" (click)="setShow('violation')"><span class="ui-eyebrow">Zone Violations</span><strong [class.text-danger]="figures().violations">{{ grouped(figures().violations) }}</strong></button>
+    <button type="button" (click)="setShow('wms')"><span class="ui-eyebrow">WMS Conflicts</span><strong [class.text-warning]="figures().wms">{{ grouped(figures().wms) }}</strong></button>
+    <button type="button" (click)="setShow('all')"><span class="ui-eyebrow">Total Flagged</span><strong>{{ grouped(figures().total) }} <small>assets</small></strong></button>
+  </section>
+
+  <section class="zone-grid" aria-label="Zones">
+    @for (health of zones(); track health.zone.id) {
+      <article class="ui-card zone-card" [class.bad]="health.flagged">
+        <span class="zone-name">{{ health.zone.name }}</span>
+        @if (health.flagged) {
+          <strong class="text-danger"><ts-icon name="warning" />{{ health.flagged }} {{ health.flagged === 1 ? 'violation' : 'violations' }}</strong>
+        } @else {
+          <strong class="text-success"><ts-icon name="check" />{{ health.total }} / {{ health.total }} compliant</strong>
+        }
+      </article>
+    }
+  </section>
+
+  <div class="mb-3 overflow-x-auto">
+    <ui-segmented label="Show" size="sm" [options]="filterOptions()" [value]="show()" (valueChange)="setShow($event)" />
+  </div>
+
+  <section class="ui-card at-card">
+    <div class="at-table-wrap">
+      <table class="ts-table">
+        <thead><tr><th>Type</th><th>Asset</th><th>Home zone</th><th>Current Location</th><th>Detail</th></tr></thead>
+        <tbody>
+          @for (flag of rows(); track flag.type + flag.asset.id + flag.detail) {
+            <tr>
+              <td class="nowrap"><span class="ui-chip" [attr.data-tone]="flagMeta[flag.type].tone"><i></i>{{ flagMeta[flag.type].label }}</span></td>
+              <td>
+                <button type="button" class="row-btn asset-cell" (click)="openId.set(flag.asset.id)">
+                  <span class="asset-icon" [class.critical]="flag.asset.critical"><ts-icon [name]="iconFor(flag.asset)" /></span>
+                  <span class="min-w-0"><span class="asset-name block">{{ flag.asset.name }}</span><span class="asset-sub block">{{ flag.asset.tagId }}</span></span>
+                </button>
+              </td>
+              <td class="nowrap">{{ store.zoneName(flag.asset.homeZoneId) }}</td>
+              <td class="nowrap">{{ store.locationLabel(flag.asset) }}</td>
+              <td>{{ flag.detail }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5"><div class="ui-empty"><ts-icon name="shield" /><strong>All compliant</strong><p>No asset is breaking a safety zone or out of step with the WMS.</p></div></td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<at-asset-drawer [assetId]="openId()" (closed)="openId.set(null)" />

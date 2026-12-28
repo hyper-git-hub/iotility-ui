@@ -1,8 +1,19 @@
 @reference "../../../../styles.css";
 
 .reports { @apply grid gap-4 md:grid-cols-2 xl:grid-cols-3; }
-.report { @apply flex items-start gap-4 p-5; }
+.report { @apply flex w-full items-start gap-4 p-5 transition-colors hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-brand-500; }
 .report-icon { @apply grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-lg text-brand-600 dark:bg-brand-500/10 dark:text-brand-300; }
 .report-title { @apply text-sm font-semibold text-ink dark:text-white; }
 .report-sub { @apply mt-0.5 text-xs text-muted; }
 .report-rows { @apply mt-2 text-[11px] text-muted; font-variant-numeric: tabular-nums; }
+.report-go { @apply mt-3 shrink-0 text-muted; }
+
+.preview-head { @apply flex flex-wrap items-start gap-4 border-b border-line p-4 sm:p-5 dark:border-dark-line; }
+.preview-actions { @apply flex flex-wrap gap-2; }
+.preview-tools { @apply border-b border-line p-4 dark:border-dark-line; }
+.preview-meta { @apply mt-2 text-[11px] text-muted; font-variant-numeric: tabular-nums; }
+
+th[draggable='true'] { @apply cursor-grab; }
+th.dragging { @apply opacity-50; }
+.sort-btn { @apply inline-flex items-center gap-1 uppercase tracking-[inherit]; font: inherit; }
+.sort-mark { @apply text-[9px] opacity-60; }

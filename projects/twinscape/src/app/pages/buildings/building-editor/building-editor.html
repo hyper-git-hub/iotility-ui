@@ -48,32 +48,20 @@
         @if (locationError()) { <small class="ui-error" role="alert">{{ locationError() }}</small> }
       </label>
 
-      <label class="ui-field">
+      <div class="ui-field">
         <span>Time zone · {{ zoneOffset() }}</span>
-        <select class="ui-control" [value]="timeZone()" (change)="timeZone.set(value($event))">
-          @for (zone of timeZones; track zone.id) {
-            <option [value]="zone.id" [selected]="zone.id === timeZone()">{{ zone.label }}</option>
-          }
-        </select>
-      </label>
+        <ts-select [options]="timeZones" [value]="timeZone()" [searchable]="true" ariaLabel="Time zone" (valueChange)="timeZone.set($event)" />
+      </div>
 
-      <label class="ui-field">
+      <div class="ui-field">
         <span>Building type</span>
-        <select class="ui-control" [value]="type()" (change)="type.set(value($event))">
-          @for (option of types; track option.id) {
-            <option [value]="option.id">{{ option.label }}</option>
-          }
-        </select>
-      </label>
+        <ts-select [options]="types" [value]="type()" ariaLabel="Building type" (valueChange)="type.set($event)" />
+      </div>
 
-      <label class="ui-field">
+      <div class="ui-field">
         <span>Certification</span>
-        <select class="ui-control" [value]="certification()" (change)="certification.set(value($event))">
-          @for (option of certifications; track option) {
-            <option [value]="option">{{ option }}</option>
-          }
-        </select>
-      </label>
+        <ts-select [options]="certifications" [value]="certification()" ariaLabel="Certification" (valueChange)="certification.set($event)" />
+      </div>
 
       <label class="ui-field">
         <span>Number of floors</span>

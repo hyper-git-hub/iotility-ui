@@ -99,12 +99,12 @@
           }
           @case ('notice') {
             <form class="ld-form" novalidate (submit)="$event.preventDefault(); confirm()">
-              <label class="ui-field">
+              <div class="ui-field">
                 <span>Move-out date</span>
-                <input class="ui-control" type="date" [value]="exitDate()" (input)="exitDate.set(textOf($event))" />
+                <shared-date-time-picker mode="date" [class.invalid]="!!exitError()" [value]="exitDate()" ariaLabel="Move-out date" (valueChange)="exitDate.set($event)" />
                 @if (exitError()) { <small class="ui-error" role="alert">{{ exitError() }}</small> }
                 @else { <small class="ui-hint">Rent after this date is cancelled and auto-renewal switched off.</small> }
-              </label>
+              </div>
               <button type="submit" hidden></button>
             </form>
           }

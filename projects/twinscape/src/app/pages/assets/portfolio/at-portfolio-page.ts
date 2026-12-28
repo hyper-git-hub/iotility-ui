@@ -7,6 +7,7 @@ import { Toaster } from '@iotility/shared-ui';
 import { TsPortfolio } from '../../../shared/ui/portfolio/portfolio';
 import { FacilityEditor } from './facility-editor';
 import { Facility } from '../workspace/at.model';
+import { FACILITY_WORD } from '../workspace/at.seed';
 import { PortfolioActionEvent, PortfolioCard, PortfolioColumn, PortfolioFigure, PortfolioSort } from '../../../shared/ui/portfolio/portfolio.model';
 
 const SORTS: readonly PortfolioSort[] = [
@@ -33,7 +34,7 @@ const KIND_LABEL = { hospital: 'Hospital', warehouse: 'Warehouse' } as const;
   selector: 'at-portfolio-page',
   imports: [TsPortfolio, FacilityEditor],
   template: `
-    <ts-portfolio vertical="Facilities" noun="facility" [lede]="lede()" [figures]="figures()" [cards]="cards()" [sorts]="sorts" [columns]="columns" addLabel="Add facility" (add)="adding.set(true)" (action)="run($event)" />
+    <ts-portfolio [vertical]="title" [noun]="noun" [lede]="lede()" [figures]="figures()" [cards]="cards()" [sorts]="sorts" [columns]="columns" [addLabel]="'Add ' + noun" (add)="adding.set(true)" (action)="run($event)" />
     <at-facility-editor [open]="adding()" (closed)="adding.set(false)" (created)="onCreated($event)" />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -92,7 +93,7 @@ export class AtPortfolioPage {
             : { label: 'Zones', value: String(row.zones), unit: 'mapped' },
         ],
         actions: [
-          { id: 'open', label: 'Open facility', kind: 'primary' },
+          { id: 'open', label: `Open ${FACILITY_WORD.noun}`, kind: 'primary' },
           { id: 'map', label: 'Live map', icon: 'map', kind: 'ghost' },
         ],
         search: `${facility.short} ${facility.address} ${facility.kind}`,
@@ -109,9 +110,13 @@ export class AtPortfolioPage {
     });
   });
 
+  protected readonly noun = FACILITY_WORD.noun;
+  protected readonly title = FACILITY_WORD.plural;
   protected readonly lede = computed(() => {
     const rows = this.store.portfolio();
     const kinds = [...new Set(rows.map((row) => KIND_LABEL[row.facility.kind].toLowerCase()))];
+    // With one industry on, its own word already says the kind.
+    if (kinds.length === 1 && FACILITY_WORD.noun === kinds[0]) return `${count(rows.length, FACILITY_WORD.noun, `${FACILITY_WORD.noun}s`)}, tracked live.`;
     return `${count(rows.length, 'facility', 'facilities')} (${kinds.join(' and ')}), tracked live.`;
   });
 
@@ -122,7 +127,7 @@ export class AtPortfolioPage {
 
   protected onCreated(facility: Facility): void {
     this.adding.set(false);
-    this.toast.success('Facility added', facility.name);
+    this.toast.success(`${FACILITY_WORD.title} added`, facility.name);
     void this.router.navigateByUrl(this.links.at(facility.id, ''));
   }
 }

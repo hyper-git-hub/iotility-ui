@@ -4,6 +4,7 @@ import { SmartBuildingStore } from '../workspace/sb-store';
 import { AlertSeverity, AlertThreshold } from '../workspace/sb.model';
 import { SEVERITY_LABEL } from '../workspace/sb.format';
 import { Modal } from '@iotility/shared-ui';
+import { TsSelect } from '../../../shared/ui/select/select';
 
 type Channel = 'email' | 'sms' | 'push';
 const RECIPIENTS = ['Facility operators', 'Floor wardens', 'Building manager', 'Security desk', 'Fire warden team', 'Energy manager'];
@@ -11,7 +12,7 @@ const RECIPIENTS = ['Facility operators', 'Floor wardens', 'Building manager', '
 /** Alert thresholds, who receives each alert and over which channels. Administrators edit; others read. */
 @Component({
   selector: 'app-threshold-editor',
-  imports: [Modal, TsIcon],
+  imports: [Modal, TsIcon, TsSelect],
   templateUrl: './threshold-editor.html',
   styleUrl: './threshold-editor.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,6 +23,7 @@ export class ThresholdEditor {
   protected readonly store = inject(SmartBuildingStore);
   protected readonly severities: AlertSeverity[] = ['critical', 'high', 'medium', 'low'];
   protected readonly severityLabel = SEVERITY_LABEL;
+  protected readonly severityOptions = this.severities.map((id) => ({ id, label: SEVERITY_LABEL[id] }));
   protected readonly channels: Channel[] = ['push', 'email', 'sms'];
   protected readonly recipients = RECIPIENTS;
   protected readonly rows = signal<AlertThreshold[]>([]);
@@ -40,8 +42,9 @@ export class ThresholdEditor {
   protected setValue(row: AlertThreshold, event: Event): void {
     this.patch(row.id, { value: Number((event.target as HTMLInputElement).value) });
   }
-  protected setSeverity(row: AlertThreshold, event: Event): void {
-    this.patch(row.id, { severity: (event.target as HTMLSelectElement).value as AlertSeverity });
+  protected setSeverity(row: AlertThreshold, id: string): void {
+    const severity = this.severities.find((s) => s === id);
+    if (severity) this.patch(row.id, { severity });
   }
   protected toggleChannel(row: AlertThreshold, channel: Channel): void {
     const has = row.channels.includes(channel);
