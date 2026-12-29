@@ -13,8 +13,8 @@ import { solid } from './floor-map.icons';
         stroke-linecap="round"
         stroke-linejoin="round"
         [attr.d]="shape.d"
-        [style.fill]="shape.filled ? (shape.color ?? type().color) : 'none'"
-        [style.stroke]="shape.filled ? 'none' : (shape.color ?? type().color)"
+        [style.fill]="shape.filled ? paint(shape.color) : 'none'"
+        [style.stroke]="shape.filled ? 'none' : paint(shape.color)"
         [style.stroke-width]="icon().strokeWidth"
       />
     }
@@ -26,7 +26,12 @@ export class TsFloorDeviceIcon {
   readonly tsFloorDeviceIcon = input.required<string>();
   /** Draws this Phosphor icon instead of the type's, e.g. a wheelchair among assets; colour stays the type's. */
   readonly glyph = input<IconName | undefined>(undefined);
+  /** One colour, the text colour around it (`currentColor`), instead of the type's: a pin draws its own. */
+  readonly mono = input(false);
   protected readonly type = computed(() => floorDeviceType(this.tsFloorDeviceIcon()));
+  protected paint(color: string | undefined): string {
+    return this.mono() ? 'currentColor' : (color ?? this.type().color);
+  }
   protected readonly icon = computed(() => {
     const glyph = this.glyph();
     return glyph ? solid(glyph) : this.type().icon;

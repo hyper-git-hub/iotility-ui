@@ -1,42 +1,74 @@
 @reference "../../../styles.css";
 
-.home-page {
-  @apply flex min-h-full flex-col gap-5 bg-canvas p-5 dark:bg-dark-canvas sm:p-8;
-}
+:host { @apply block min-h-full bg-canvas dark:bg-dark-canvas; }
 
-/* Same look as the portfolio's "All verticals" link: the chooser's one way back out. */
-.host-back { @apply -mb-2 -ml-2 inline-flex h-8 items-center gap-1.5 self-start rounded-lg px-2 text-xs font-medium text-muted transition-colors; }
-.host-back ts-icon { transform: rotate(180deg); }
+.home-wrap { @apply mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8; }
+
+/*
+ * ── Header: a band over a rendered digital twin of a working site ─────────────────────────────
+ * The picture sits to the right; a gradient from the band's own ink keeps the words on the left
+ * readable at every width. It is decoration only (aria-hidden), in both themes.
+ */
+.home-head { @apply relative isolate overflow-hidden border-b border-line pb-8 pt-5 dark:border-dark-line; background: #121a27; }
+.home-hero { @apply pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover; object-position: 70% 55%; animation: hero-in 900ms var(--ease-out) both; }
+.home-head::before {
+  content: '';
+  /* Over the picture (which sits at -10), under the words. */
+  @apply pointer-events-none absolute inset-0 -z-5;
+  background:
+    linear-gradient(90deg, #121a27 0%, rgb(18 26 39 / 0.92) 32%, rgb(18 26 39 / 0.55) 58%, rgb(18 26 39 / 0.15) 100%),
+    linear-gradient(0deg, rgb(18 26 39 / 0.65) 0%, transparent 45%);
+}
+@media (max-width: 767px) {
+  .home-head::before { background: linear-gradient(0deg, #121a27 0%, rgb(18 26 39 / 0.85) 55%, rgb(18 26 39 / 0.55) 100%); }
+}
+@keyframes hero-in {
+  from { opacity: 0; transform: scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-hero { animation: none; }
+}
+.home-head-inner { @apply relative; }
+/* The chooser's one way back out. */
+.home-back { @apply -ml-2 mb-3 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-white/70 transition-colors; }
+.home-back ts-icon { transform: rotate(180deg); }
 @media (hover: hover) and (pointer: fine) {
-  .host-back:hover { @apply bg-white text-ink dark:bg-white/5 dark:text-white; }
+  .home-back:hover { @apply bg-white/10 text-white; }
 }
+.home-title { @apply max-w-xl py-4 sm:py-8; }
+.home-title h1 { @apply text-[32px] font-bold leading-none tracking-[-0.02em] text-white; }
+.home-title p { @apply mt-3 text-[13px] leading-5 text-white/75; }
+.home-facts { @apply mt-5 flex flex-wrap gap-2; }
+.home-facts li {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-white;
+  backdrop-filter: blur(6px);
+}
+.home-facts ts-icon { @apply text-sm text-brand-300; }
 
-.page-head {
-  @apply flex items-center gap-3;
-}
-.page-logo {
-  @apply grid size-11 shrink-0 place-items-center rounded-xl;
-  background: linear-gradient(135deg, #38bdf8, #0284c7);
-  color: #fff;
-}
-.page-logo ts-icon {
-  @apply size-6;
-}
-.page-identity h1 {
-  @apply text-xl font-bold text-ink dark:text-white;
-}
-.page-identity p {
-  @apply text-sm text-muted dark:text-brand-300;
-}
+/* ── Body: the live verticals side by side, then the roadmap ───────────────────────────────────── */
+.home-body { @apply flex flex-col gap-8 pb-12 pt-6 sm:pt-8; }
+.home-live { @apply grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2; }
 
-.page-desc {
-  @apply max-w-3xl -mt-2 text-sm leading-6 text-muted dark:text-brand-300;
-}
+.home-next { @apply flex flex-col gap-3; }
 
-.vertical-grid {
-  @apply grid grid-cols-1 gap-4 lg:grid-cols-3;
+/* Not open yet: a dashed outline on the canvas instead of a raised card. */
+.next {
+  @apply grid items-center gap-x-4 gap-y-3 rounded-2xl border border-dashed border-line px-5 py-4 dark:border-dark-line;
+  grid-template-columns: auto minmax(0, 1fr);
 }
+.next-icon {
+  @apply grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-white text-xl text-muted dark:border-dark-line dark:bg-dark-surface;
+}
+.next-title { @apply flex flex-wrap items-center gap-x-2.5 gap-y-1; }
+.next-title h3 { @apply text-sm font-semibold text-ink dark:text-white; }
+.next-copy p { @apply mt-0.5 text-xs leading-5 text-muted; }
 
-.page-foot {
-  @apply border-t border-line pt-4 text-center text-xs text-muted dark:border-dark-line dark:text-brand-300;
+/* Same marker list as the live cards, but grey: planned, not available. */
+.next-caps { @apply col-span-2 grid grid-cols-1 gap-x-5 gap-y-1.5 text-xs leading-5 text-muted sm:grid-cols-2; }
+.next-caps li { @apply flex min-w-0 items-baseline gap-2; }
+.next-caps li::before { content: ''; @apply size-1 shrink-0 translate-y-[-2px] rounded-full bg-muted/50; }
+
+@media (min-width: 64rem) {
+  .next { grid-template-columns: auto minmax(0, 24rem) minmax(0, 1fr); }
+  .next-caps { @apply col-span-1 grid-cols-3; }
 }

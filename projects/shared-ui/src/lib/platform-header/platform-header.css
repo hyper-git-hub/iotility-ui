@@ -7,6 +7,9 @@ header {
 .actions {
   @apply flex min-w-0 items-center gap-3;
 }
+:host(.compact) header {
+  @apply h-13 px-5;
+}
 @media (max-width: 520px) {
   header { @apply gap-2 px-3; }
   .actions { @apply shrink-0 gap-2; }

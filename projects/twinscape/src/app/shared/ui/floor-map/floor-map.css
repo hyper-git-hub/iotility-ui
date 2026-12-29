@@ -28,16 +28,28 @@
 .sheet {
   @apply relative mx-auto rounded-[26px];
   background: var(--paper);
-  border: 1px solid var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
   transition: background-color 420ms var(--ease-out);
 }
 .plan { @apply block size-full select-none; }
+
+/* While the 3D view's code loads (once): the sheet breathes, so the switch never looks stuck. */
+.f3d-wait {
+  @apply absolute inset-0 grid place-items-center text-xs font-medium;
+  border-radius: inherit;
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, #fff 55%, transparent) 50%, transparent 70%) var(--paper);
+  background-size: 220% 100%;
+  animation: f3d-wait 1.3s linear infinite;
+}
+@keyframes f3d-wait { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .f3d-wait { animation: none; } }
 .plan path { fill: none; stroke: none; }
 .passive { pointer-events: none; }
 
 .plan .dims { stroke: var(--ink); stroke-width: 0.8; opacity: 0.65; }
-.plan .walls { stroke: var(--ink); stroke-width: 8; stroke-linejoin: miter; }
-.plan .gaps { stroke: var(--paper); stroke-width: 9; transition: stroke 420ms var(--ease-out); }
+.plan .walls { stroke: var(--ink); stroke-width: 7; stroke-linejoin: miter; }
+.plan .gaps { stroke: var(--floor, var(--paper)); stroke-width: 9; transition: stroke 420ms var(--ease-out); }
 .plan .glazing { stroke: var(--ink); stroke-width: 5; opacity: 0.55; }
 .plan .leaves { stroke: var(--ink); stroke-width: 3; }
 .plan .swings { stroke: var(--ink); stroke-width: 1; }
@@ -48,7 +60,7 @@
 .plan .hatch { stroke: var(--ink); stroke-width: 1.5; opacity: 0.28; }
 
 .room { cursor: pointer; outline: none; }
-.plan .floor { fill: var(--paper); transition: fill 420ms var(--ease-out); }
+.plan .floor { fill: var(--floor, var(--paper)); transition: fill 420ms var(--ease-out); }
 .plan .tint { transition: fill 420ms var(--ease-out), fill-opacity 420ms var(--ease-out); }
 .plan .pick { fill: var(--use, var(--ink)); fill-opacity: 0; transition: fill-opacity 220ms ease; }
 .room[data-use='work'] { --use: #60a5fa; }
@@ -57,12 +69,22 @@
 .room[data-use='support'] { --use: #facc15; }
 .room[data-use='care'] { --use: #2dd4bf; }
 .room[data-use='rest'] { --use: #f472b6; }
-.room[data-use='circulate'] { --use: #ffffff; }
+.room[data-use='circulate'] { --use: #94a3b8; }
 @media (hover: hover) and (pointer: fine) {
   .room:hover .pick { fill-opacity: 0.42; }
 }
 .room:focus-visible .pick { fill-opacity: 0.2; }
 .plan .room.selected .pick { fill-opacity: 0.24; }
+/* Room-level tracking: the room the device in hand is in, "somewhere in here". */
+.plan .room.located .pick { fill-opacity: 0.16; }
+/* A room flown to flashes three times. */
+.plan .room.flash .pick { animation: room-flash 700ms ease 3; }
+@keyframes room-flash {
+  50% { fill-opacity: 0.4; }
+}
+/* How precisely a tag is located: a soft disc of its accuracy radius, drawn with the floor. */
+.halo { fill: var(--pin-mark, var(--ink)); fill-opacity: 0.12; stroke: var(--pin-mark, var(--ink)); stroke-opacity: 0.4; stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+:host(.glide) .halo { transition: translate var(--duration-glide) var(--ease-out); }
 
 .badge { fill: none; stroke: var(--ink); stroke-width: 1.5; }
 .code, .name, .reading { fill: var(--ink); font-family: var(--font-sans); }
@@ -70,17 +92,37 @@
 .name { font-size: 12px; font-weight: 650; }
 .reading { font-size: 11px; font-weight: 500; opacity: 0.82; font-variant-numeric: tabular-nums; }
 
+/*
+ * Highlight (FloorMapHighlight): the selected rooms and devices keep their colour; the rest of the plan
+ * greys out but stays readable, so the selection is placed in its surroundings. Same rule in 3D.
+ */
+.plan .room .floor, .plan .room .tint, .plan .passive, .pin-at > .device { transition: opacity 360ms var(--ease-out), filter 360ms var(--ease-out), fill 420ms var(--ease-out); }
+:host(.highlighting) .plan .room:not(.lit) .floor, :host(.highlighting) .plan .room:not(.lit) .tint { opacity: 0.38; filter: grayscale(1); }
+:host(.highlighting) .plan .passive { opacity: 0.5; filter: grayscale(1); }
+:host(.highlighting) .plan .room.lit .floor { fill: color-mix(in srgb, var(--color-brand-500) 12%, var(--floor, var(--paper))); stroke: var(--color-brand-500); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+:host(.highlighting) .plan .room.lit .pick { fill: var(--color-brand-500); fill-opacity: 0.08; }
+:host(.highlighting) .pin-at:not(.lit) > .device { opacity: 0.2; filter: grayscale(1); }
+:host(.highlighting) .pin-at.picked > .device:not(.cluster) { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-brand-500) 70%, transparent)); }
+:host(.highlighting) .pin-at.picked > .device:not(.cluster) .pin-select { stroke: var(--color-brand-500); stroke-width: 2.5; fill: none; opacity: 1; animation: lit-breathe 1.8s ease-in-out infinite; }
+@keyframes lit-breathe {
+  50% { stroke-opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :host(.highlighting) .pin-at.picked > .device .pin-select { animation: none; }
+}
+
 /* Devices */
+/* A pin's place on the sheet. Gliding, a moved device slides there; zoom (scale) always applies at once. */
+.pin-at { transform-origin: 0 0; }
+:host(.glide) .pin-at { transition: translate var(--duration-glide) var(--ease-out); }
+/* On its way (floor-map.trip.ts) a pin is moved along its path; a transition would only drag behind. */
+:host(.glide) .pin-at.carried, :host(.glide) .halo.carried { transition: none; }
 .device { cursor: pointer; outline: none; transition: scale 180ms var(--ease-out); }
 .chip { fill: #fff; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35)); transition: fill 200ms ease; }
 /* A device is a round pin in its own colour with a white icon, like a live viewer's markers. */
 .device:not(.cluster) .chip { fill: var(--pin); stroke: #fff; stroke-width: 2; }
 .device:not(.cluster) .glyph { filter: brightness(0) invert(1); }
 .pin-reading { font-size: 9px; font-weight: 600; fill: #fff; font-family: var(--font-sans); paint-order: stroke; stroke: rgb(11 8 32 / 0.8); stroke-width: 2.5px; stroke-linejoin: round; pointer-events: none; font-variant-numeric: tabular-nums; }
-.power-tag { pointer-events: none; }
-.power-tag rect { fill: #16a34a; stroke: #fff; stroke-width: 1.5; }
-.power-tag.off rect { fill: #6b7280; }
-.power-tag text { font-size: 8px; font-weight: 700; letter-spacing: 0.04em; fill: #fff; font-family: var(--font-sans); }
 .state { fill: #6f6880; stroke: #fff; stroke-width: 1.5; }
 .state.alarm { fill: var(--color-danger); }
 @media (hover: hover) and (pointer: fine) {
@@ -88,6 +130,18 @@
 }
 .device.open { scale: 1.14; }
 .device.open .chip, .device:focus-visible .chip { stroke: #fbbf24; stroke-width: 2.5; }
+
+/* Status palette: the map draws the selection ring (the pin's own styles can't be reached from here). */
+.pin-select { fill: none; stroke: var(--pin-focus, var(--color-brand-500)); stroke-width: 2.5; opacity: 0; transition: opacity 150ms ease; }
+.device.open .pin-select, .device:focus-visible .pin-select { opacity: 1; }
+/* An alert ripples out twice when it starts; a found device pulses three times. Then only the steady ring stays. */
+.ring { fill: none; stroke: var(--pin-alarm, var(--color-danger)); stroke-width: 3; pointer-events: none; transform-box: fill-box; transform-origin: center; animation: pin-ripple 1.6s cubic-bezier(0, 0, 0.2, 1) 2 both; }
+.ring.focus { stroke: var(--pin-focus, var(--color-brand-500)); animation-iteration-count: 3; animation-duration: 1.1s; }
+@keyframes pin-ripple {
+  from { opacity: 0.9; scale: 1; }
+  to { opacity: 0; scale: 2.4; }
+}
+.pop-seen { @apply mb-2 text-[11px] text-muted; }
 
 .glow { opacity: var(--glow); transition: opacity 400ms ease; mix-blend-mode: screen; }
 .ping-dot { fill: var(--color-danger); stroke: #fff; stroke-width: 1.5; }
@@ -114,6 +168,8 @@
   transform: translate(var(--dx), var(--dy));
 }
 .pop.below { --dy: 1.25rem; }
+/* The map keeps its own light ink in dark mode; the pop-up is dark, so its secondary button can't use it. */
+:host-context(.dark) .pop .ui-btn-secondary { color: #fff; }
 /* The hover preview: no controls, so it never catches the pointer. */
 .pop.peek { @apply pointer-events-none w-56; }
 .peek-reading { @apply mt-2 block text-xs; }
@@ -186,7 +242,11 @@
   .plan-out { animation: fade-out 120ms ease both; }
   .device-out, .device-merge { animation: fade-out 120ms ease both; }
   .ping { animation: none; opacity: 0; }
-  .sheet, .device, .plan .floor, .plan .tint, .plan .gaps { transition: none; }
+  .ring { animation: none; opacity: 0; }
+  /* Reduced motion: a found device gets a steady ring instead of pulses. */
+  .ring.focus { animation: none; opacity: 1; }
+  .sheet, .device, .plan .floor, .plan .tint, .plan .gaps, :host(.glide) .pin-at, :host(.glide) .halo { transition: none; }
+  .plan .room.flash .pick { animation: none; fill-opacity: 0.3; }
 }
 
 /* Zoom & pan */

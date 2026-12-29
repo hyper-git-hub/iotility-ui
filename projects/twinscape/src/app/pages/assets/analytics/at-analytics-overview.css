@@ -1,0 +1,24 @@
+@reference "../../../../styles.css";
+
+:host { @apply block; }
+
+.dash { @apply flex flex-col gap-4; }
+
+/* The window every chart and figure below reads, with the custom dates beside it when chosen. */
+.dash-window { @apply flex flex-wrap items-center gap-3; }
+.dash-dates { @apply flex flex-wrap items-center gap-2; }
+.dash-date { @apply flex items-center gap-2 text-xs font-medium text-muted; }
+.dash-date input { @apply h-8 w-auto py-0 text-[13px]; }
+.dash-window-label { @apply text-xs text-muted; }
+
+/* Five headline figures: two across on phones (the fifth spans the row), then all five in a row. */
+.dash-kpis { @apply grid grid-cols-2 gap-3 lg:grid-cols-5; }
+.dash-kpis > :last-child:nth-child(odd) { @apply col-span-2 lg:col-span-1; }
+
+.dash-row { @apply grid grid-cols-1 gap-4 xl:grid-cols-2; }
+/* Zones need the width for their names; the technology split needs little. */
+.dash-row-split { @apply xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]; }
+
+@media (pointer: coarse) {
+  .dash-date input { @apply h-11; }
+}

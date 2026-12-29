@@ -1,30 +1,72 @@
-<main class="home-page">
-  @if (hosted) {
-    <button type="button" class="host-back" (click)="backToHost()"><ts-icon name="arrow" />Back to IoTility</button>
-  }
-  <header class="page-head">
-    <span class="page-logo" aria-hidden="true">
-      <ts-icon name="cube" />
-    </span>
-    <div class="page-identity">
+<header class="home-head">
+  <!-- A digital twin of a working site, rendered from the same 3D models the maps use. -->
+  <img class="home-hero" src="assets/twinscape/hero/warehouse.webp" alt="" aria-hidden="true" decoding="async" fetchpriority="high" />
+  <div class="home-wrap home-head-inner">
+    @if (hosted) {
+      <button type="button" class="home-back" (click)="backToHost()">
+        <ts-icon name="arrow" />Back to IoTility
+      </button>
+    }
+    <div class="home-title">
       <h1>Twinscape</h1>
-      <p>IoTility Digital Twin Platform</p>
+      <p>
+        Live digital twins of your buildings and the assets and people moving through them, in
+        warehouses, hospitals, plants and offices alike. Each workspace runs on your IoTility
+        sign-in and data platform.
+      </p>
+      <ul class="home-facts" aria-label="Highlights">
+        <li><ts-icon name="cube" />Live 3D floor maps</li>
+        <li><ts-icon name="sensor" />BLE and RFID tracking</li>
+        <li><ts-icon name="shield" />Safety rules and alerts</li>
+      </ul>
     </div>
-  </header>
+  </div>
+</header>
 
-  <p class="page-desc">
-    Choose your digital twin vertical. Start with one, expand to all three as your needs grow.
-    All share the same login and platform.
-  </p>
-
-  <section class="vertical-grid" aria-label="Twinscape verticals">
-    @for (vertical of verticals; track vertical.id) {
-      <app-vertical-card [vertical]="vertical" (open)="openVertical($event)" />
+<main class="home-wrap home-body">
+  <section class="home-live ui-stagger" aria-label="Workspaces">
+    @for (vertical of live; track vertical.id; let i = $index) {
+      <app-vertical-card [style.--i]="i" [vertical]="vertical" (open)="openVertical($event)">
+        @defer (on idle) {
+          @switch (vertical.id) {
+            @case ('buildings') {
+              <app-buildings-pulse />
+            }
+            @case ('assets') {
+              <app-assets-pulse />
+            }
+          }
+        } @placeholder {
+          <app-pulse-figures />
+        }
+      </app-vertical-card>
     }
   </section>
 
-  <p class="page-foot">
-    All three verticals share the same login, sidebar and data platform — unique to IoTility
-    Twinscape.
-  </p>
+  @if (upcoming.length) {
+    <section class="home-next ui-stagger" aria-labelledby="home-next-title">
+      <h2 id="home-next-title" class="ui-eyebrow" [style.--i]="live.length">On the roadmap</h2>
+      @for (vertical of upcoming; track vertical.id; let i = $index) {
+        <article
+          class="next"
+          [style.--i]="live.length + 1 + i"
+          [attr.aria-labelledby]="'next-' + vertical.id"
+        >
+          <span class="next-icon" aria-hidden="true"><ts-icon [name]="icon(vertical)" /></span>
+          <div class="next-copy">
+            <div class="next-title">
+              <h3 [id]="'next-' + vertical.id">{{ vertical.name }}</h3>
+              <shared-status-badge variant="pill" [online]="false" label="Phase 2" />
+            </div>
+            <p>{{ vertical.description }}</p>
+          </div>
+          <ul class="next-caps" aria-label="Planned capabilities">
+            @for (capability of vertical.capabilities; track capability) {
+              <li>{{ capability }}</li>
+            }
+          </ul>
+        </article>
+      }
+    </section>
+  }
 </main>

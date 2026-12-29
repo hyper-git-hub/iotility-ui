@@ -15,6 +15,7 @@
     "build:twinscape": "ng build twinscape",
     "build:map-styles": "node scripts/map-styles/build.mjs",
     "icons:twinscape": "node projects/twinscape/scripts/build-icons.mjs",
+    "models:twinscape": "node projects/twinscape/scripts/build-models.mjs",
     "watch": "ng build --watch --configuration development",
     "lint:boundaries": "node scripts/check-boundaries.mjs",
     "test": "ng test"
@@ -53,6 +54,7 @@
     "pdfjs-dist": "~5.6.205",
     "qrcode": "^1.5.4",
     "rxjs": "~7.8.0",
+    "three": "^0.188.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.0"
   },
@@ -67,6 +69,7 @@
     "@tailwindcss/postcss": "^4.3.2",
     "@types/jasmine": "~5.1.0",
     "@types/qrcode": "^1.5.6",
+    "@types/three": "^0.188.0",
     "concurrently": "^9.2.1",
     "jasmine-core": "~5.9.0",
     "karma": "~6.4.0",

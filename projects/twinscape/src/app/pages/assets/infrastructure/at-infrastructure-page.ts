@@ -7,18 +7,18 @@ import { ReaderEditor } from './reader-editor';
 import { AtPageHeader } from '../workspace/at-page-header';
 import { AssetStore } from '../workspace/at-store';
 import { AssetLinks } from '../workspace/at-links';
-import { AssetAction, AssetDialog } from '../workspace/asset-dialog';
 import { AssetDrawer } from '../workspace/asset-drawer';
 import { Asset, Reader } from '../workspace/at.model';
-import { TECH, ago, grouped } from '../workspace/at.format';
+import { CONNECTIVITY, TECH, TECHS, ago, grouped, stamp } from '../workspace/at.format';
 
 /**
- * Infrastructure: the readers that locate tags and the tags themselves. Offline readers and zones
- * with no coverage explain "missing" assets; low tag batteries are booked for a swap from here.
+ * Infrastructure: the BLE gateways and RFID gates that locate tags, and the tags themselves. Offline
+ * readers and zones with no coverage explain offline assets; tags not reporting are listed beside the
+ * state of the reader in their zone, so it is clear whether the tag or the reader needs a look.
  */
 @Component({
   selector: 'app-at-infrastructure-page',
-  imports: [Modal, TsIcon, AtPageHeader, AssetDialog, AssetDrawer, ReaderEditor],
+  imports: [Modal, TsIcon, AtPageHeader, AssetDrawer, ReaderEditor],
   templateUrl: './at-infrastructure-page.html',
   styleUrls: ['../workspace/at-shared.css', '../workspace/asset-dialog.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,11 +29,11 @@ export class AtInfrastructurePage {
   private readonly route = inject(ActivatedRoute);
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
   protected readonly tech = TECH;
+  protected readonly connectivity = CONNECTIVITY;
   protected readonly ago = ago;
   protected readonly grouped = grouped;
 
   protected readonly highlight = signal<string | null>(null);
-  protected readonly action = signal<AssetAction | null>(null);
   protected readonly openId = signal<string | null>(null);
   private readonly toast = inject(Toaster);
   /** undefined = form closed, null = adding a new reader. */
@@ -51,42 +51,31 @@ export class AtInfrastructurePage {
     this.store
       .readers()
       .slice()
-      .sort((a, b) => Number(a.online) - Number(b.online) || a.name.localeCompare(b.name)),
+      .sort((a, b) => Number(this.store.readerStatus(b) === 'offline') - Number(this.store.readerStatus(a) === 'offline') || a.name.localeCompare(b.name)),
   );
 
-  protected readonly gaps = computed(() => {
-    const covered = new Set(this.store.readers().filter((reader) => reader.online).map((reader) => reader.zoneId));
-    return this.store.zones().filter((zone) => zone.kind !== 'corridor' && !covered.has(zone.id));
-  });
+  private readonly coveredZones = computed(() => new Set(this.store.readers().filter((reader) => this.store.readerStatus(reader) === 'online').map((reader) => reader.zoneId)));
 
-  protected readonly lowTags = computed(() => {
-    const limit = this.store.thresholds().batteryLowPct;
-    const booked = new Set(this.store.workOrders().filter((order) => order.status !== 'done' && order.status !== 'cancelled' && /battery/i.test(order.title)).map((order) => order.assetId));
-    return this.store
+  protected readonly gaps = computed(() => this.store.zones().filter((zone) => zone.kind !== 'corridor' && !this.coveredZones().has(zone.id)));
+
+  /** Tags that stopped reporting, longest silent first, with whether their zone still has a working reader. */
+  protected readonly silentTags = computed(() =>
+    this.store
       .activeAssets()
-      .filter((asset) => asset.battery !== null && asset.battery <= limit * 1.5)
-      .sort((a, b) => (a.battery ?? 0) - (b.battery ?? 0))
-      .map((asset) => ({ asset, booked: booked.has(asset.id), low: (asset.battery ?? 0) <= limit }));
-  });
+      .filter((asset) => this.store.connectivity(asset) === 'offline')
+      .sort((a, b) => a.lastSeenAt - b.lastSeenAt)
+      .map((asset) => ({ asset, covered: this.coveredZones().has(asset.zoneId) })),
+  );
 
   protected readonly figures = computed(() => {
-    const readers = this.store.readers();
-    const live = this.store.activeAssets().filter((asset) => TECH[asset.tech].live);
-    return {
-      readers: readers.length,
-      offline: readers.filter((reader) => !reader.online).length,
-      tags: this.store.activeAssets().length,
-      live: live.length,
-      avgBattery: live.length ? Math.round(live.reduce((sum, asset) => sum + (asset.battery ?? 0), 0) / live.length) : 0,
-    };
+    const summary = this.store.summary();
+    return { readers: summary.readers, readersOffline: summary.readersOffline, tags: summary.total, tagsOffline: summary.offline };
   });
 
-  protected readonly techMix = computed(() =>
-    (Object.keys(TECH) as (keyof typeof TECH)[]).map((key) => ({ key, ...TECH[key], count: this.store.activeAssets().filter((asset) => asset.tech === key).length })),
-  );
+  protected readonly techMix = computed(() => TECHS.map((key) => ({ key, ...TECH[key], count: this.store.activeAssets().filter((asset) => asset.tech === key).length, readers: this.store.readers().filter((reader) => reader.tech === key).length })));
 
-  protected swap(asset: Asset): void {
-    this.action.set({ kind: 'work', asset, title: `Replace tag battery (${asset.tagId})`, workKind: 'corrective' });
+  protected stampOf(at: number): string {
+    return stamp(at, this.store.facility().timeZone);
   }
 
   protected onReaderSaved(reader: Reader): void {

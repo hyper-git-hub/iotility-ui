@@ -29,6 +29,25 @@
 .ph-role em {
   @apply mr-1 font-normal not-italic text-muted;
 }
+/*
+ * Wide screens: the live clock and demo role ride on the breadcrumb line, top right, where the
+ * header had empty space, instead of taking a row of their own under it. A page with pickers keeps
+ * them in the context row; a page without loses that row entirely.
+ */
+@media (min-width: 1024px) {
+  :host { @apply relative; }
+  .ph-meta {
+    @apply absolute top-2.5;
+    right: calc(max(0px, (100% - 1920px) / 2) + var(--page-pad-x, 1rem));
+  }
+  :host ::ng-deep .ph-context:has(> .ph-meta:only-child) { @apply p-0; }
+  :host ::ng-deep .ph-top:has(+ .ph-context > .ph-meta:only-child) { padding-bottom: 0.875rem; }
+  /* Keep the breadcrumb clear of the meta: it may run up to the meta's width from the right edge of
+     the header (the header row is the size container), and only then yields its middle crumbs. */
+  :host ::ng-deep .ph-top { container-type: inline-size; }
+  :host ::ng-deep .ph-crumbs { max-width: calc(100cqw - 23rem); }
+}
+
 @media (max-width: 639px) {
   .ph-building { @apply w-full; }
   .ph-meta { @apply ml-0 w-full justify-between; }
@@ -37,3 +56,14 @@
 
 /* Breadcrumb links are small text: pad them to a 24px target without moving the line. */
 :host ::ng-deep .ph-crumbs a { @apply -my-1 py-1; }
+
+/*
+ * Denser page headers in Twinscape: the title band keeps its breadcrumb, title and one-line summary,
+ * but with less padding, so the page's own content starts higher on every page.
+ */
+:host ::ng-deep .ph-top { padding-top: 0.875rem; }
+:host ::ng-deep .ph-top:last-child, :host ::ng-deep .ph-top:has(+ .ph-context:empty) { padding-bottom: 0.875rem; }
+:host ::ng-deep .ph-context { padding-top: 0.25rem; padding-bottom: 0.75rem; }
+:host ::ng-deep h1 { font-size: 20px; }
+:host ::ng-deep .ph-crumbs { margin-bottom: 0.25rem; }
+:host ::ng-deep .ph-sub { margin-top: 0.125rem; }

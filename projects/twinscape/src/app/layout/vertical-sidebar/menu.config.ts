@@ -40,6 +40,15 @@ export interface VerticalNav {
   readonly backIcon: IconName;
 }
 
+/**
+ * Asset Tracker modules kept out of the menu by the revamp (Dec 2026); a full asset page will absorb
+ * them. Their routes and pages still work and other pages may still link to them; move an item back
+ * into a section below to restore it.
+ */
+export const PARKED_ASSET_NAV: readonly VerticalNavItem[] = [
+  { label: 'Disposals', route: '/vertical/assets/{site}/disposals', icon: 'trash' },
+];
+
 export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
   buildings: {
     subtitle: 'Smart Buildings',
@@ -99,32 +108,22 @@ export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
       {
         title: 'Monitor',
         items: [
-          { label: 'Facility Summary', route: '/vertical/assets/{site}', icon: 'home', exact: true },
-          { label: 'Live Overview', route: '/vertical/assets/{site}/overview', icon: 'grid' },
-          { label: 'Live Map', route: '/vertical/assets/{site}/map', icon: 'floorPlan' },
-          { label: 'Assets', route: '/vertical/assets/{site}/registry', icon: 'cube' },
+          { label: 'Command Center', route: '/vertical/assets/{site}', icon: 'home', exact: true },
+          { label: 'Playback', route: '/vertical/assets/{site}/playback', icon: 'history' },
         ],
       },
       {
         title: 'Operate',
         items: [
-          { label: 'Custody', route: '/vertical/assets/{site}/custody', icon: 'user' },
+          { label: 'Assets', route: '/vertical/assets/{site}/registry', icon: 'cube' },
           { label: 'Alerts & Events', route: '/vertical/assets/{site}/alerts', icon: 'bell', badge: 'asset-alerts' },
           { label: 'Safety Zones', route: '/vertical/assets/{site}/zones', icon: 'shield' },
-          { label: 'Zone Compliance', route: '/vertical/assets/{site}/compliance', icon: 'warning' },
-          { label: 'People & Staff', route: '/vertical/assets/{site}/people', icon: 'occupancy' },
-        ],
-      },
-      {
-        title: 'Lifecycle',
-        items: [
-          { label: 'Maintenance', route: '/vertical/assets/{site}/maintenance', icon: 'wrench' },
-          { label: 'Disposals', route: '/vertical/assets/{site}/disposals', icon: 'trash' },
+          { label: 'People', route: '/vertical/assets/{site}/people', icon: 'occupancy' },
         ],
       },
       {
         title: 'Insights',
-        items: [{ label: 'Reports', route: '/vertical/assets/{site}/reports', icon: 'trendUp' }],
+        items: [{ label: 'Analytics', route: '/vertical/assets/{site}/analytics', icon: 'trendUp' }],
       },
       {
         title: 'Admin',

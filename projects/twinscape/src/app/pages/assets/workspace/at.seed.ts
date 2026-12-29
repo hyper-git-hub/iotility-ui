@@ -10,7 +10,6 @@ import {
   PersonVisit,
   Reader,
   SafetyZone,
-  WorkOrder,
   Zone,
   ZoneKind,
 } from './at.model';
@@ -45,9 +44,9 @@ export const PACKS: readonly FacilityPack[] = [
 /** Facility kinds offered while their pack is on. */
 export const ACTIVE_KINDS: ReadonlySet<Facility['kind']> = new Set(PACKS.map((pack) => pack.facility.kind));
 
-const NOUN: string = ACTIVE_KINDS.size === 1 ? [...ACTIVE_KINDS][0] : 'facility';
+const NOUN: string = 'site';
 const TITLE = NOUN.charAt(0).toUpperCase() + NOUN.slice(1);
-/** What the tracker calls a site: the industry's own word while only one is on, e.g. "warehouse". */
+/** What the tracker calls a place it tracks: a site, whatever the industry (warehouse, hospital, plant, campus). */
 export const FACILITY_WORD = { noun: NOUN, title: TITLE, plural: `${TITLE}s` } as const;
 
 export const FACILITIES: readonly Facility[] = PACKS.map((pack) => pack.facility);
@@ -78,7 +77,7 @@ function seedReaders(now: number): Reader[] {
         id: `rdr-${item.id}`,
         floorId: item.floorId,
         zoneId: item.id,
-        name: `${tech === 'rfid' ? 'RFID gate' : tech === 'uwb' ? 'UWB anchor' : 'BLE gateway'} · ${item.name}`,
+        name: `${tech === 'rfid' ? 'RFID gate' : 'BLE gateway'} · ${item.name}`,
         tech,
         x: item.x + item.w - 3,
         y: item.y + 3,
@@ -97,12 +96,18 @@ function pointIn(zoneId: string, rand: () => number): { x: number; y: number } {
   return { x: area.x + 3 + rand() * Math.max(1, area.w - 6), y: area.y + 4 + rand() * Math.max(1, area.h - 8) };
 }
 
+/** Something saved before its warehouse was redrawn keeps its zone, but its old spot may be outside it now. */
+export function insideItsZone<T extends { readonly zoneId: string; readonly x: number; readonly y: number }>(item: T): T {
+  const zone = zoneById.get(item.zoneId);
+  if (!zone || (item.x >= zone.x && item.x <= zone.x + zone.w && item.y >= zone.y && item.y <= zone.y + zone.h)) return item;
+  return { ...item, ...pointIn(zone.id, Math.random) };
+}
+
 export interface AtSeed {
   readonly readers: Reader[];
   readonly assets: Asset[];
   readonly movements: Movement[];
   readonly audit: AuditEntry[];
-  readonly workOrders: WorkOrder[];
   readonly disposals: Disposal[];
   readonly people: Person[];
   readonly personVisits: PersonVisit[];
@@ -114,7 +119,6 @@ export function seed(now: number): AtSeed {
   const assets: Asset[] = [];
   const movements: Movement[] = [];
   const audit: AuditEntry[] = [];
-  const workOrders: WorkOrder[] = [];
   const disposals: Disposal[] = [];
   const personVisits: PersonVisit[] = [];
   const people: Person[] = [];
@@ -136,11 +140,10 @@ export function seed(now: number): AtSeed {
     const point = pointIn(zoneId, rand);
     const purchasedAt = now - (200 + Math.floor(rand() * 1800)) * DAY;
     const id = `${pack.prefix}-${spec.category}-${String(i).padStart(2, '0')}`;
-    const lastService = spec.serviceEveryDays ? now - Math.floor(rand() * spec.serviceEveryDays) * DAY : null;
     assets.push({
       id,
       facilityId: pack.facility.id,
-      name: spec.category === 'pallet' ? `Pallet P-${pack.numberBase + i}` : `${spec.label} ${String(i).padStart(2, '0')}`,
+      name: spec.category === 'pallet' ? `Pallet P-${pack.numberBase + i}` : (spec.names?.[i - 1] ?? `${spec.label} ${String(i).padStart(2, '0')}`),
       category: spec.category,
       tagId: `${spec.tech.toUpperCase()}-${(4096 + n * 37).toString(16).toUpperCase()}`,
       tech: spec.tech,
@@ -154,18 +157,11 @@ export function seed(now: number): AtSeed {
       x: point.x,
       y: point.y,
       lastSeenAt: now - Math.floor(rand() * 4) * MIN - 10_000,
-      battery: spec.tech === 'rfid' || spec.tech === 'barcode' ? null : 35 + Math.floor(rand() * 64),
-      lifecycle: rand() < 0.55 ? 'in_use' : 'available',
+      lifecycle: 'active',
       critical: !!spec.critical,
       purchasedAt,
       cost: spec.cost,
       warrantyUntil: purchasedAt + (2 + Math.floor(rand() * 4)) * 365 * DAY,
-      serviceEveryDays: spec.serviceEveryDays,
-      lastServiceAt: lastService,
-      wms:
-        spec.category === 'pallet'
-          ? { code: `WH-${String.fromCharCode(65 + (i % 4))}${(i % 6) + 1}-${String(i).padStart(2, '0')}`, zoneId, syncedAt: now - 2 * HOUR }
-          : undefined,
     });
     audit.push({ id: `au-${id}-0`, assetId: id, at: purchasedAt, actor: 'System', action: 'created', detail: `Registered with tag ${spec.tech.toUpperCase()}` });
     // A few hops over the last day, ending in the zone it is in now.
@@ -193,22 +189,15 @@ export function seed(now: number): AtSeed {
       patch(id, { zoneId, floorId: area.floorId, ...pointIn(zoneId, rand) });
     },
     pointIn: (zoneId) => pointIn(zoneId, rand),
-    checkout: (id, holder, role, department, hoursAgo, dueInHours, note) => {
-      patch(id, { lifecycle: 'in_use', custody: { holder, holderRole: role, department, issuedBy: 'Sana Riaz', issuedAt: now - hoursAgo * HOUR, dueAt: now + dueInHours * HOUR, note } });
-      audit.push({ id: `au-${id}-co`, assetId: id, at: now - hoursAgo * HOUR, actor: 'Sana Riaz', action: 'checked-out', detail: `Checked out to ${holder} (${department})` });
-    },
-    order: (assetId, kind, title, status, dueInDays, assignee, extra = {}) => {
-      workOrders.push({ id: `wo-${workOrders.length + 1}`, assetId, kind, title, status, dueAt: now + dueInDays * DAY, assignee, createdAt: now - 6 * DAY, ...extra });
-    },
     dispose: (disposal, entry) => {
       disposals.push(disposal);
       audit.push({ id: `au-${disposal.id}`, assetId: disposal.assetId, ...entry });
     },
-    person: (id, name, role, detail, zoneId, allowed, contact, battery = 80) => {
+    person: (id, name, role, detail, zoneId, allowed, contact) => {
       const area = zoneById.get(zoneId)!;
-      return { id, facilityId: facilityOf(zoneId), name, role, detail, tagId: `UWB-P${id.slice(-3)}`, tech: 'uwb', floorId: area.floorId, zoneId, ...pointIn(zoneId, rand), lastSeenAt: now - 30_000, battery, allowedZoneIds: allowed, contact };
+      return { id, facilityId: facilityOf(zoneId), name, role, detail, tagId: `BLE-P${id.slice(-3)}`, tech: 'ble', floorId: area.floorId, zoneId, ...pointIn(zoneId, rand), lastSeenAt: now - 30_000, allowedZoneIds: allowed, contact };
     },
-    // Staff badges are passive RFID: they sit where a doorway reader last read them, with no battery.
+    // Staff badges are passive RFID: they sit where a doorway reader last read them.
     staff: (id, name, detail, rounds) => {
       const area = zoneById.get(rounds[0])!;
       // Earlier stays, walked back from now: in their first zone for the last few minutes, before that
@@ -222,7 +211,7 @@ export function seed(now: number): AtSeed {
         personVisits.push({ id: `pv-${id}-${step}`, personId: id, zoneId, readerId: readerIn(zoneId), enteredAt: start, leftAt: left });
         left = start;
       }
-      return { id, facilityId: facilityOf(rounds[0]), name, role: 'staff', detail, tagId: `RFID-S${id.slice(-3)}`, tech: 'rfid', readerId: readerIn(rounds[0]), rounds, floorId: area.floorId, zoneId: rounds[0], ...readerSpot(rounds[0], rand), lastSeenAt: entered, battery: null };
+      return { id, facilityId: facilityOf(rounds[0]), name, role: 'staff', detail, tagId: `RFID-S${id.slice(-3)}`, tech: 'rfid', readerId: readerIn(rounds[0]), rounds, floorId: area.floorId, zoneId: rounds[0], ...readerSpot(rounds[0], rand), lastSeenAt: entered };
     },
   };
 
@@ -233,7 +222,7 @@ export function seed(now: number): AtSeed {
     safetyZones.push(...added.safetyZones);
   }
 
-  return { readers: seedReaders(now), assets, movements, audit, workOrders, disposals, people, personVisits, safetyZones };
+  return { readers: seedReaders(now), assets, movements, audit, disposals, people, personVisits, safetyZones };
 }
 
-export const LIFECYCLES: readonly Lifecycle[] = ['available', 'in_use', 'maintenance', 'pending_disposal', 'retired'];
+export const LIFECYCLES: readonly Lifecycle[] = ['active', 'pending_disposal', 'retired'];

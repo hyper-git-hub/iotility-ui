@@ -1,67 +1,27 @@
-<article
-  class="card"
-  [style.--va-accent]="vertical().accent"
-  [attr.aria-labelledby]="'vertical-' + vertical().id"
-  sharedSpotlightBorder
->
-  <header class="card-head">
-    <span class="card-icon" aria-hidden="true">
-      @switch (vertical().icon) {
-        @case ('building') {
-          <ts-icon name="building" />
-        }
-        @case ('city') {
-          <ts-icon name="globe" />
-        }
-        @case ('asset') {
-          <ts-icon name="cube" />
-        }
-      }
-    </span>
-
-    <div class="card-identity">
-      <h2 [id]="'vertical-' + vertical().id">{{ vertical().name }}</h2>
-      <p>{{ vertical().productLine }}</p>
+<article class="vc" [attr.aria-labelledby]="headingId()" sharedSpotlightBorder>
+  <header class="vc-head">
+    <span class="vc-icon" aria-hidden="true"><ts-icon [name]="icon()" /></span>
+    <div class="vc-identity">
+      <h2 [id]="headingId()">{{ vertical().name }}</h2>
+      <p>For {{ vertical().audience }}</p>
     </div>
-
-    <shared-status-badge variant="pill" [online]="openable()" [label]="statusLabel()" />
+    <shared-status-badge variant="pill" [online]="true" label="Live" />
   </header>
 
-  <p class="card-desc">{{ vertical().description }}</p>
+  <p class="vc-desc">{{ vertical().description }}</p>
 
-  <ul class="card-tags">
-    @for (tag of vertical().tags; track tag) {
-      <li>{{ tag }}</li>
+  <ng-content />
+
+  <ul class="vc-caps" aria-label="Capabilities">
+    @for (capability of vertical().capabilities; track capability) {
+      <li>{{ capability }}</li>
     }
   </ul>
 
-  <ul class="card-features">
-    @for (feature of vertical().features; track feature) {
-      <li>
-        <ts-icon name="checkCircle" />
-        <span>{{ feature }}</span>
-      </li>
-    }
-  </ul>
-
-  <div class="card-stats">
-    @for (stat of vertical().stats; track stat.label) {
-      <div class="stat">
-        <span class="stat-value">{{ stat.value }}</span>
-        <span class="stat-label">{{ stat.label }}</span>
-      </div>
-    }
-  </div>
-
-  <button
-    type="button"
-    class="card-cta"
-    [disabled]="!openable()"
-    (click)="open.emit(vertical())"
-  >
-    {{ vertical().cta }}
-    @if (openable()) {
+  <div class="vc-foot">
+    <button type="button" class="ui-btn ui-btn-primary vc-open" (click)="open.emit(vertical())">
+      Open {{ vertical().name }}
       <ts-icon name="arrow" />
-    }
-  </button>
+    </button>
+  </div>
 </article>

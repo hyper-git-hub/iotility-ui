@@ -1,5 +1,5 @@
 import { IconName } from '../../../shared/ui/icons';
-import { Asset, AtFloor, Disposal, Facility, Person, SafetyZone, TrackingTech, WorkOrder, Zone } from './at.model';
+import { Asset, AtFloor, Disposal, Facility, Person, SafetyZone, TrackingTech, Zone } from './at.model';
 
 export interface CategoryMeta {
   readonly label: string;
@@ -11,13 +11,14 @@ export interface CategorySpec {
   readonly category: string;
   readonly label: string;
   readonly count: number;
+  /** Names for the first ones, e.g. fleet numbers; the rest are the label and a number. */
+  readonly names?: readonly string[];
   readonly zones: readonly string[];
   readonly tech: TrackingTech;
   readonly critical?: boolean;
   readonly model: string;
   readonly maker: string;
   readonly cost: number;
-  readonly serviceEveryDays: number | null;
 }
 
 /** Helpers the shared seed hands a pack, so its scenario can shape the generated assets. */
@@ -28,11 +29,9 @@ export interface SeedContext {
   patch(id: string, changes: Partial<Asset>): void;
   move(id: string, zoneId: string): void;
   pointIn(zoneId: string): { x: number; y: number };
-  checkout(id: string, holder: string, role: string, department: string, hoursAgo: number, dueInHours: number, note?: string): void;
-  order(assetId: string, kind: WorkOrder['kind'], title: string, status: WorkOrder['status'], dueInDays: number, assignee: string, extra?: Partial<WorkOrder>): void;
   dispose(disposal: Disposal, audit: { actor: string; action: 'disposal' | 'retired'; detail: string; at: number }): void;
-  /** A person on a live UWB tag (patients); `allowed` are the zones they must stay in. */
-  person(id: string, name: string, role: Person['role'], detail: string, zoneId: string, allowed?: string[], contact?: string, battery?: number): Person;
+  /** A person on a live BLE wristband (patients, visitors); `allowed` are the zones they must stay in. */
+  person(id: string, name: string, role: Person['role'], detail: string, zoneId: string, allowed?: string[], contact?: string): Person;
   /** Staff on a passive RFID badge, walking between `rounds`. */
   staff(id: string, name: string, detail: string, rounds: string[]): Person;
 }

@@ -9,11 +9,10 @@ import {
   FacilityKind,
   Lifecycle,
   NotifyChannel,
-  PowerState,
+  MotionState,
   SafetyNotify,
+  SafetyRule,
   TrackingTech,
-  WorkOrderKind,
-  WorkOrderStatus,
 } from './at.model';
 import { HOSPITAL_CATEGORIES, HOSPITAL_RECIPIENTS } from '../hospital/hospital.pack';
 import { WAREHOUSE_CATEGORIES, WAREHOUSE_RECIPIENTS } from '../warehouse/warehouse.pack';
@@ -37,22 +36,22 @@ export function categoryMeta(kind: FacilityKind, category: string): CategoryMeta
   return CATEGORIES[kind][category] ?? OTHER_CATEGORY;
 }
 
+/** Only assets on their way out carry a lifecycle chip; an active asset shows its connectivity instead. */
 export const LIFECYCLE: Readonly<Record<Lifecycle, { label: string; tone: ChipTone }>> = {
-  available: { label: 'Available', tone: 'success' },
-  'in_use': { label: 'In use', tone: 'info' },
-  maintenance: { label: 'Maintenance', tone: 'warning' },
-  'pending_disposal': { label: 'Pending disposal', tone: 'neutral' },
+  active: { label: 'Active', tone: 'success' },
+  'pending_disposal': { label: 'Pending disposal', tone: 'warning' },
   retired: { label: 'Retired', tone: 'neutral' },
 };
 
-/** Categories that report ignition, so they show on/off; the rest are unpowered or untracked. */
-export const POWERED_CATEGORIES: ReadonlySet<string> = new Set(['forklift']);
+/** Categories drawn and filtered as vehicles (the map's Vehicles layer); their tags report motion. */
+export const VEHICLE_CATEGORIES: ReadonlySet<string> = new Set(['forklift']);
 
-/** `label` stands alone (chips, map); `short` sits under an "Ignition" heading. */
-export const POWER: Readonly<Record<PowerState, { label: string; short: string; tone: ChipTone }>> = {
-  moving: { label: 'Ignition on · moving', short: 'On · moving', tone: 'success' },
-  idle: { label: 'Ignition on · idle', short: 'On · idle', tone: 'warning' },
-  off: { label: 'Ignition off', short: 'Off', tone: 'neutral' },
+export const isVehicle = (asset: { readonly category: string }) => VEHICLE_CATEGORIES.has(asset.category);
+
+/** Whether an asset is on the move, the only state indoor tracking reports besides where it is. */
+export const MOTION: Readonly<Record<MotionState, { label: string; tone: ChipTone }>> = {
+  moving: { label: 'Moving', tone: 'success' },
+  stationary: { label: 'Stationary', tone: 'neutral' },
 };
 
 /** "3 h 20 min" from a duration. */
@@ -61,7 +60,13 @@ export function hoursLabel(ms: number): string {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
-export const NOTIFY_CHANNEL: Readonly<Record<NotifyChannel, string>> = { app: 'In-app pop-up', email: 'Email', sms: 'SMS' };
+export const NOTIFY_CHANNEL: Readonly<Record<NotifyChannel, string>> = { app: 'In-app pop-up', email: 'Email' };
+
+/** What each kind of safety rule watches for. */
+export const RULE: Readonly<Record<SafetyRule, { label: string; hint: string; icon: IconName }>> = {
+  enter: { label: 'Enter', hint: 'Alert when something enters these zones', icon: 'shield' },
+  exit: { label: 'Exit', hint: 'Alert when something leaves these zones', icon: 'door' },
+};
 
 /** Roles a safety rule can notify, per facility kind. */
 export const NOTIFY_RECIPIENTS: Readonly<Record<FacilityKind, readonly string[]>> = {
@@ -69,46 +74,37 @@ export const NOTIFY_RECIPIENTS: Readonly<Record<FacilityKind, readonly string[]>
   warehouse: WAREHOUSE_RECIPIENTS,
 };
 
-/** "Security desk, Shift supervisor · In-app pop-up, SMS" */
+/** "Security desk, Shift supervisor · In-app pop-up, Email" */
 export function notifyLabel(notify: SafetyNotify): string {
   return `${notify.recipients.join(', ')} · ${notify.channels.map((channel) => NOTIFY_CHANNEL[channel]).join(', ')}`;
 }
 
-export const CONNECTIVITY: Readonly<Record<Connectivity, { label: string; tone: ChipTone }>> = {
-  online: { label: 'Seen', tone: 'success' },
-  uncertain: { label: 'Uncertain', tone: 'warning' },
-  missing: { label: 'Offline', tone: 'danger' },
+/** One vocabulary for assets, people and readers: online while reporting, offline after the threshold. */
+export const CONNECTIVITY: Readonly<Record<Connectivity, { label: string; tone: ChipTone; hint: string }>> = {
+  online: { label: 'Online', tone: 'success', hint: 'Reporting within the threshold set in Settings' },
+  offline: { label: 'Offline', tone: 'danger', hint: 'No report within the threshold set in Settings' },
 };
 
-export const TECH: Readonly<Record<TrackingTech, { label: string; accuracy: string; live: boolean }>> = {
-  uwb: { label: 'UWB', accuracy: '10–30 cm', live: true },
-  ble: { label: 'BLE', accuracy: 'Room level', live: true },
-  rfid: { label: 'RFID', accuracy: 'Read at gates', live: false },
-  barcode: { label: 'Barcode / QR', accuracy: 'Last scan', live: false },
+/** How each tracking technology locates a tag; `radius` (metres) is drawn as its accuracy halo on the map. */
+export const TECH: Readonly<Record<TrackingTech, { label: string; accuracy: string; live: boolean; radius: number | null; reader: string }>> = {
+  ble: { label: 'BLE', accuracy: 'Zone level', live: true, radius: 4, reader: 'BLE gateway' },
+  rfid: { label: 'RFID', accuracy: 'Read at gates', live: false, radius: null, reader: 'RFID gate' },
 };
 
-export const ALERT_KIND: Readonly<Record<AlertKind, { label: string; icon: IconName }>> = {
-  geofence: { label: 'Zone breach', icon: 'shield' },
-  wander: { label: 'Patient left safe zone', icon: 'user' },
-  missing: { label: 'Offline asset', icon: 'search' },
-  battery: { label: 'Low battery', icon: 'power' },
-  overdue: { label: 'Overdue return', icon: 'clock' },
-  service: { label: 'Service due', icon: 'sliders' },
-  warranty: { label: 'Warranty ending', icon: 'calendar' },
-  wms: { label: 'WMS location conflict', icon: 'copy' },
-  reader: { label: 'Reader offline', icon: 'wifiOff' },
+export const TECHS: readonly TrackingTech[] = ['ble', 'rfid'];
+
+export const ALERT_KIND: Readonly<Record<AlertKind, { label: string; icon: IconName; hint: string }>> = {
+  geofence: { label: 'Zone breach', icon: 'shield', hint: 'An asset or person entered or left the zones of a safety rule' },
+  proximity: { label: 'Vehicle near people', icon: 'forklift', hint: 'A moving vehicle shares a work zone with people on foot' },
+  wander: { label: 'Left safe area', icon: 'user', hint: 'A tagged person left the zones they must stay in' },
+  offline: { label: 'Asset offline', icon: 'wifiOff', hint: 'An asset stopped reporting for longer than the offline threshold' },
+  warranty: { label: 'Warranty ending', icon: 'calendar', hint: 'An asset\'s warranty ends within the reminder window' },
+  reader: { label: 'Reader offline', icon: 'sensor', hint: 'A reader stopped sending heartbeats, so tags near it can\'t be located' },
 };
+
+export const ALERT_KINDS = Object.keys(ALERT_KIND) as readonly AlertKind[];
 
 export const SEVERITY: Readonly<Record<AlertSeverity, string>> = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' };
-
-export const WORK_KIND: Readonly<Record<WorkOrderKind, string>> = { preventive: 'Preventive', corrective: 'Repair', calibration: 'Calibration' };
-
-export const WORK_STATUS: Readonly<Record<WorkOrderStatus, { label: string; tone: ChipTone }>> = {
-  scheduled: { label: 'Scheduled', tone: 'info' },
-  'in-progress': { label: 'In progress', tone: 'warning' },
-  done: { label: 'Done', tone: 'success' },
-  cancelled: { label: 'Cancelled', tone: 'neutral' },
-};
 
 export const DISPOSAL_METHOD: Readonly<Record<DisposalMethod, string>> = {
   recycle: 'Recycle',
@@ -127,7 +123,7 @@ export const DISPOSAL_STATUS: Readonly<Record<DisposalStatus, { label: string; t
 
 export const ROLE: Readonly<Record<AtRole, { label: string; description: string }>> = {
   admin: { label: 'Administrator', description: 'Everything, including disposals and settings' },
-  manager: { label: 'Asset manager', description: 'Register, check out, maintain and request disposal' },
+  manager: { label: 'Asset manager', description: 'Register and edit assets, manage rules and request disposal' },
   viewer: { label: 'Viewer', description: 'Find assets and read history' },
 };
 

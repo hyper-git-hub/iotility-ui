@@ -7,15 +7,16 @@
   <form class="ad-form" novalidate (submit)="$event.preventDefault(); save()">
     <label class="ui-field">
       <span>Rule name <b>*</b></span>
-      <input class="ui-control" maxlength="60" placeholder="e.g. Infusion pumps stay in ICU" [value]="name()" (input)="name.set($any($event.target).value)" />
+      <input class="ui-control" maxlength="60" placeholder="e.g. Forklifts off the packing floor" [class.invalid]="!!error('name')" [attr.aria-invalid]="!!error('name')" [value]="name()" (input)="name.set($any($event.target).value)" />
       @if (error('name')) { <small class="ui-error" role="alert">{{ error('name') }}</small> }
     </label>
 
     <div class="ui-field">
       <span>Rule type</span>
-      <div class="ad-choices" role="radiogroup" aria-label="Rule">
-        <button type="button" role="radio" [attr.aria-checked]="kind() === 'keep-in'" (click)="kind.set('keep-in')"><strong>Keep in</strong><small>Alert when a tag leaves these zones</small></button>
-        <button type="button" role="radio" [attr.aria-checked]="kind() === 'keep-out'" (click)="kind.set('keep-out')"><strong>Keep out</strong><small>Alert when a tag enters these zones</small></button>
+      <div class="ad-choices" role="radiogroup" aria-label="Rule type">
+        @for (type of ruleKinds; track type) {
+          <button type="button" role="radio" [attr.aria-checked]="kind() === type" (click)="kind.set(type)"><strong>{{ ruleMeta[type].label }}</strong><small>{{ ruleMeta[type].hint }}</small></button>
+        }
       </div>
     </div>
 
@@ -23,15 +24,21 @@
       <span>Applies to</span>
       <div class="ad-choices" role="radiogroup" aria-label="Applies to">
         <button type="button" role="radio" [attr.aria-checked]="appliesTo() === 'assets'" (click)="appliesTo.set('assets')"><strong>Assets</strong><small>Equipment tags, optionally by category</small></button>
-        <button type="button" role="radio" [attr.aria-checked]="appliesTo() === 'people'" (click)="appliesTo.set('people'); kind.set('keep-out')"><strong>People</strong><small>Wristbands and staff badges (keep-out only)</small></button>
+        <button type="button" role="radio" [attr.aria-checked]="appliesTo() === 'people'" (click)="appliesTo.set('people')"><strong>People</strong><small>Wristbands and staff badges</small></button>
       </div>
     </div>
 
     <fieldset class="ui-field">
-      <legend>Zones <b>*</b></legend>
-      <div class="sz-grid">
-        @for (zone of store.zones(); track zone.id) {
+      <legend>Zones <b>*</b> <small class="text-muted">· {{ zoneIds().size }} picked</small></legend>
+      <div class="sz-tools">
+        <input class="ui-control sz-search" type="search" placeholder="Filter zones" aria-label="Filter zones" [value]="zoneQuery()" (input)="zoneQuery.set($any($event.target).value)" />
+        <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" [disabled]="!visibleZones().length" (click)="toggleAllZones()">{{ allZonesPicked() ? 'Clear' : 'Select all' }}</button>
+      </div>
+      <div class="sz-grid" [class.invalid]="!!error('zones')">
+        @for (zone of visibleZones(); track zone.id) {
           <label class="sz-option"><input type="checkbox" class="ui-checkbox" [checked]="zoneIds().has(zone.id)" (change)="toggle('zones', zone.id)" />{{ zone.name }}</label>
+        } @empty {
+          <p class="sz-none">No zone matches “{{ zoneQuery() }}”.</p>
         }
       </div>
       @if (error('zones')) { <small class="ui-error" role="alert">{{ error('zones') }}</small> }
@@ -61,13 +68,13 @@
         }
       </div>
       @if (error('notify')) { <small class="ui-error" role="alert">{{ error('notify') }}</small> }
-      <small class="ui-hint">Email and SMS are simulated in this demo; the in-app pop-up shows to everyone signed in.</small>
+      <small class="ui-hint">Email is simulated in this demo; the in-app pop-up shows to everyone signed in.</small>
     </fieldset>
 
-    <label class="ad-check self-start">
-      <input type="checkbox" class="ui-checkbox" [checked]="active()" (change)="active.set(!active())" />
-      <span><strong>Active</strong><small>Inactive rules are kept but raise no alerts.</small></span>
-    </label>
+    <div class="sz-active">
+      <span><strong>Active</strong><small>{{ active() ? 'Raises alerts as soon as it is saved.' : 'Kept, but raises no alerts until you turn it on.' }}</small></span>
+      <ui-switch label="Rule active" [checked]="active()" (checkedChange)="active.set($event)" />
+    </div>
   </form>
 
   <div modal-footer class="ad-foot">

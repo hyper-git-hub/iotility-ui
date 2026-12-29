@@ -8,8 +8,11 @@ import { UserMenu } from '../user-menu/user-menu';
   templateUrl: './platform-header.html',
   styleUrl: './platform-header.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.compact]': 'compact()' },
 })
 export class PlatformHeader {
+  /** A 52px bar instead of 64px, for workspaces that need the height for their content (opt-in). */
+  readonly compact = input(false);
   readonly showLive = input(false);
   readonly liveVehicleCount = input(0);
   readonly liveOffline = input(false);

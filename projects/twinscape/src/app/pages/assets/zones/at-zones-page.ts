@@ -1,22 +1,26 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Modal, Switch, Toaster } from '@iotility/shared-ui';
+import { AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Modal, Switch, Toaster, collapseLeave } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
+import { TsCheck } from '../../../shared/ui/check/ts-check';
+import { StackPerson, TsAvatarStack } from '../../../shared/ui/avatar-stack/ts-avatar-stack';
 import { AtPageHeader } from '../workspace/at-page-header';
+import { AssetDrawer } from '../workspace/asset-drawer';
 import { AssetStore } from '../workspace/at-store';
 import { AssetLinks } from '../workspace/at-links';
-import { SafetyZone } from '../workspace/at.model';
-import { grouped, notifyLabel } from '../workspace/at.format';
+import { Asset, SafetyZone } from '../workspace/at.model';
+import { NOTIFY_CHANNEL, RULE, categoryMeta, grouped } from '../workspace/at.format';
+import { FLAG, complianceFlags } from '../workspace/at-insights';
 import { SafetyZoneEditor } from './safety-zone-editor';
 
 /**
- * Safety zones: the keep-in and keep-out rules over the facility's zones, with how many tags break
- * each one right now, and every physical zone with its reader coverage and occupancy.
+ * Safety zones: the enter and exit rules over the facility's zones, every asset breaking one right
+ * now, and each zone with its reader coverage. The rules and what breaks them belong on one page.
  */
 @Component({
   selector: 'app-at-zones-page',
-  imports: [Modal, Switch, TsIcon, AtPageHeader, SafetyZoneEditor],
+  imports: [Modal, Switch, TsIcon, TsCheck, TsAvatarStack, AtPageHeader, AssetDrawer, SafetyZoneEditor],
   templateUrl: './at-zones-page.html',
-  styleUrls: ['../workspace/at-shared.css', '../workspace/asset-dialog.css'],
+  styleUrls: ['../workspace/at-shared.css', '../workspace/asset-dialog.css', './at-zones-page.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AtZonesPage {
@@ -24,11 +28,33 @@ export class AtZonesPage {
   protected readonly links = inject(AssetLinks);
   private readonly toast = inject(Toaster);
   protected readonly grouped = grouped;
-  protected readonly notified = notifyLabel;
 
   /** undefined: editor closed; null: new rule. */
   protected readonly editing = signal<SafetyZone | null | undefined>(undefined);
   protected readonly removing = signal<SafetyZone | null>(null);
+
+  protected readonly flagMeta = FLAG;
+  protected readonly ruleMeta = RULE;
+  /** The asset whose drawer is open, from the out-of-place list. */
+  protected readonly openId = signal<string | null>(null);
+
+  // ── Out of place now (was Zone Compliance) ───────────────────────────────────────────────────
+
+  protected readonly flags = computed(() => complianceFlags(this.store));
+  /** Out-of-place assets per zone they are in now. */
+  private readonly flaggedByZone = computed(() => {
+    const counts = new Map<string, Set<string>>();
+    for (const flag of this.flags()) {
+      const ids = counts.get(flag.asset.zoneId) ?? new Set<string>();
+      ids.add(flag.asset.id);
+      counts.set(flag.asset.zoneId, ids);
+    }
+    return counts;
+  });
+
+  protected iconFor(asset: Asset) {
+    return categoryMeta(this.store.kind(), asset.category).icon;
+  }
 
   /** Open breaches per rule, read from the alert ids the rule engine gives them. */
   protected readonly breaches = computed(() => {
@@ -50,14 +76,32 @@ export class AtZonesPage {
         floor: floors.get(zone.floorId) ?? '',
         assets: this.store.activeAssets().filter((asset) => asset.zoneId === zone.id).length,
         readers: readers.length,
-        offline: readers.filter((reader) => !reader.online).length,
+        offline: readers.filter((reader) => this.store.readerStatus(reader) === 'offline').length,
         rules: this.store.safetyZones().filter((rule) => rule.zoneIds.includes(zone.id)).length,
+        flagged: this.flaggedByZone().get(zone.id)?.size ?? 0,
       };
     });
   });
 
   protected zoneNames(rule: SafetyZone): string {
     return rule.zoneIds.map((id) => this.store.zoneName(id)).join(', ');
+  }
+
+  /** Who a rule tells, as faces (roles, so initials: "SS" for Shift supervisor). */
+  protected recipients(rule: SafetyZone): StackPerson[] {
+    return (rule.notify?.recipients ?? []).map((name) => ({ id: name, label: name }));
+  }
+
+  protected channels(rule: SafetyZone): string {
+    return (rule.notify?.channels ?? []).map((channel) => NOTIFY_CHANNEL[channel]).join(', ');
+  }
+
+  /** The rule being deleted: its row folds away; other rows that leave (a facility switch) just go. */
+  private removedId: string | null = null;
+
+  protected leaveRule(event: AnimationCallbackEvent, id: string): void {
+    if (id === this.removedId) collapseLeave(event);
+    else event.animationComplete();
   }
 
   protected scope(rule: SafetyZone): string {
@@ -75,6 +119,7 @@ export class AtZonesPage {
   protected remove(): void {
     const rule = this.removing();
     if (!rule) return;
+    this.removedId = rule.id;
     this.store.removeSafetyZone(rule.id);
     this.toast.info('Rule deleted', rule.name);
     this.removing.set(null);

@@ -42,3 +42,8 @@
 @keyframes ad-in { from { opacity: 0; transform: translateY(-4px); } }
 .ad-foot { @apply flex w-full flex-col gap-3; }
 .ad-readonly { @apply flex items-center gap-2 text-xs text-muted; }
+
+/* Reduced motion: entrances only fade, exits only fade out (as shared-ui does for .ui-stagger). */
+@media (prefers-reduced-motion: reduce) {
+  .ad-in { animation: ui-reduced-fade 200ms ease both; }
+}

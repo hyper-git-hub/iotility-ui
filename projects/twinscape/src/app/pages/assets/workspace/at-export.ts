@@ -3,7 +3,7 @@ import { AssetStore } from './at-store';
 import { CONNECTIVITY, LIFECYCLE, TECH, categoryMeta, downloadText, shortDate, toCsv } from './at.format';
 
 /** Columns of the asset register export; the import template uses the same names so a round trip works. */
-export const REGISTER_COLUMNS = ['name', 'category', 'tag', 'tech', 'serial', 'model', 'manufacturer', 'owner', 'zone', 'purchased', 'warranty', 'service_days', 'critical'] as const;
+export const REGISTER_COLUMNS = ['name', 'category', 'tag', 'tech', 'serial', 'model', 'manufacturer', 'owner', 'zone', 'purchased', 'warranty', 'critical'] as const;
 
 /** One CSV of the register as it is now, with location and status. Shared by Assets and Reports. */
 export function exportRegister(store: AssetStore, assets: readonly Asset[], name: string): void {
@@ -21,7 +21,6 @@ export function exportRegister(store: AssetStore, assets: readonly Asset[], name
     store.zoneName(asset.homeZoneId),
     iso(asset.purchasedAt),
     iso(asset.warrantyUntil),
-    asset.serviceEveryDays ?? '',
     asset.critical ? 'yes' : 'no',
     categoryMeta(store.kind(), asset.category).label,
     store.locationLabel(asset),
@@ -29,8 +28,7 @@ export function exportRegister(store: AssetStore, assets: readonly Asset[], name
     CONNECTIVITY[store.connectivity(asset)].label,
     TECH[asset.tech].label,
     shortDate(asset.lastSeenAt, timeZone),
-    asset.custody?.holder ?? '',
   ]);
-  const head = [...REGISTER_COLUMNS, 'category_label', 'location', 'status', 'signal', 'tracking', 'last_seen', 'held_by'];
+  const head = [...REGISTER_COLUMNS, 'category_label', 'location', 'lifecycle', 'status', 'tracking', 'last_seen'];
   downloadText(name, toCsv([head, ...rows]));
 }

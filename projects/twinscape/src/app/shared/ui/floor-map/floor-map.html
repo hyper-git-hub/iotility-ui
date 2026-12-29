@@ -25,7 +25,39 @@
 }
 
   <div class="sheet" [style.aspect-ratio]="frame().w + ' / ' + frame().h" [style.--ratio]="frame().w / frame().h" (pointerleave)="hoverRoom.set(null); hoverDeviceId.set(null)" (wheel)="wheel($event)" (click)="clickGround($event)">
+    @if (use3d()) {
+      @if (model3d(); as world) {
+        @defer (on immediate) {
+          <ts-floor-3d
+            [model]="world"
+            [pins]="pins3d()"
+            [selectedRoomId]="selectedRoomId()"
+            [activeId]="active3d()"
+            [halos]="halos()"
+            [glide]="glide()"
+            [tripMs]="tripMs()"
+            [focus]="focus()"
+            [highlight]="highlight3d()"
+            [tracked]="tracked3d()"
+            (ready)="three = $event"
+            (failed)="webglFailed.set(true)"
+            (zoomChange)="zoom3d.set($event)"
+            (screen)="screen3d.set($event)"
+            (pinPicked)="openDeviceId.set($event)"
+            (pinHovered)="hoverDeviceId.set($event)"
+            (roomPicked)="pickRoom3d($event)"
+            (buildingPicked)="pickBuilding3d($event)"
+            (groundPicked)="pickGround3d()"
+          />
+        } @placeholder {
+          <div class="f3d-wait" aria-hidden="true"></div>
+        } @loading (after 150ms; minimum 300ms) {
+          <div class="f3d-wait" role="status"><span>Building the 3D view…</span></div>
+        }
+      }
+    }
     @for (key of keys(); track key) {
+      @if (!use3d()) {
       <svg
         class="plan"
         animate.enter="plan-in"
@@ -147,6 +179,9 @@
             data-no-press
             [attr.data-use]="roomUse(room.kind)"
             [class.selected]="selectedRoomId() === room.id"
+            [class.located]="locatedRoomId() === room.id"
+            [class.flash]="flashRoomId() === room.id"
+            [class.lit]="litRooms().has(room.id)"
             [attr.tabindex]="0"
             role="button"
             [attr.aria-label]="room.name + (overlays()[room.id]?.value ? ', ' + overlays()[room.id].value : '')"
@@ -174,6 +209,9 @@
         <g class="passive">
           @for (piece of scene().furniture; track $index) {
             <path class="fitting" [class.dashed]="piece.dashed" [attr.d]="piece.path" [attr.transform]="'translate(' + piece.x + ' ' + piece.y + ')'" />
+          }
+          @for (halo of haloMarks(); track halo.id) {
+            <circle class="halo" [class.carried]="halo.carried" animate.enter="glow-in" animate.leave="glow-out" [style.translate]="halo.x + 'px ' + halo.y + 'px'" [attr.r]="halo.r" />
           }
           @for (item of lit(); track item.device.id) {
             <circle class="glow" animate.enter="glow-in" animate.leave="glow-out" [attr.cx]="item.place.x" [attr.cy]="item.place.y" [attr.r]="item.place.glow" fill="url(#ts-map-glow)" [style.--glow]="0.35 + (item.device.level ?? 100) / 155" />
@@ -235,16 +273,20 @@
           }
         }
 
-        @for (cluster of clusters(); track cluster.id; let index = $index) {
+        @for (ring of ringMarks(); track ring.key) {
+          <g class="pin-at" [class.carried]="ring.carried" [style.translate]="ring.x + 'px ' + ring.y + 'px'" [style.scale]="pinScale()">
+            <circle class="ring" [class.focus]="ring.kind === 'focus'" [attr.r]="chip / 2 + 4" />
+          </g>
+        }
+
+        @for (cluster of clusters(); track pinKey(cluster); let index = $index) {
           @if (cluster.items.length === 1) {
             @let item = cluster.items[0];
-            <!-- Enter and leave run on the element the loop adds and removes; the pin inside it animates. -->
-            <g [attr.transform]="'translate(' + item.screen.x + ' ' + item.screen.y + ') scale(' + pinScale() + ')'" (animate.enter)="pinEnter($event, item.device.id)" (animate.leave)="pinLeave($event, item.device.id)">
+            <!-- Enter and leave run on the element the loop adds and removes (it only places the pin); the pin inside it animates. -->
+            <g class="pin-at" [class.carried]="travelling().has(item.device.id)" [class.lit]="litDevices().has(item.device.id)" [class.picked]="pickedDevices().has(item.device.id)" [attr.data-pin]="item.device.id" [style.translate]="item.screen.x + 'px ' + item.screen.y + 'px'" [style.scale]="pinScale()" (animate.enter)="pinEnter($event, item.device.id)" (animate.leave)="pinLeave($event, item.device.id)">
               <g
                 class="device"
                 [style.--i]="index"
-                [class.offline]="!item.device.online"
-                [class.idle]="item.device.on === false"
                 [class.open]="openDeviceId() === item.device.id"
                 tabindex="0"
                 role="button"
@@ -256,13 +298,12 @@
                 (pointerenter)="hoverDevice(item.device.id, $event)"
                 (pointerleave)="hoverDevice(null, $event)"
               >
-                <circle class="chip" [attr.r]="chip / 2" [style.--pin]="pinColor(item.device)" />
-                <svg class="glyph" x="-7.5" y="-7.5" width="15" height="15" [tsFloorDeviceIcon]="item.device.type" [glyph]="item.device.icon" />
-                @if (item.device.powerLabel && item.device.on !== undefined) {
-                  <g class="power-tag" [class.off]="!item.device.on" [attr.transform]="'translate(0 ' + (-chip / 2 - 9) + ')'">
-                    <rect x="-12" y="-6.5" width="24" height="13" rx="6.5" />
-                    <text text-anchor="middle" y="3.2">{{ item.device.on ? 'ON' : 'OFF' }}</text>
-                  </g>
+                @if (palette() === 'status') {
+                  <circle class="pin-select" [attr.r]="chip / 2 + 4" />
+                  <g tsFloorPin [state]="stateOf(item.device)" [type]="item.device.type" [icon]="item.device.icon" [ghost]="item.device.live === false" />
+                } @else {
+                  <circle class="chip" [attr.r]="chip / 2" [style.--pin]="pinColor(item.device)" />
+                  <svg class="glyph" x="-7.5" y="-7.5" width="15" height="15" [tsFloorDeviceIcon]="item.device.type" [glyph]="item.device.icon" />
                 }
                 @if (item.device.reading && cluster.reading) {
                   <text class="pin-reading" text-anchor="middle" [attr.y]="chip / 2 + 11">{{ item.device.reading }}</text>
@@ -270,7 +311,7 @@
               </g>
             </g>
           } @else {
-            <g [attr.transform]="'translate(' + cluster.x + ' ' + cluster.y + ') scale(' + pinScale() + ')'" (animate.leave)="countLeave($event)">
+            <g class="pin-at" [class.lit]="litCluster(cluster.items)" [style.translate]="cluster.x + 'px ' + cluster.y + 'px'" [style.scale]="pinScale()" (animate.leave)="countLeave($event)">
               <g
                 class="device cluster"
                 animate.enter="device-in"
@@ -283,24 +324,30 @@
                 (keydown.space)="openCluster(cluster.items, $event)"
               >
                 <title>{{ cluster.label }}</title>
-                <circle class="cluster-halo" [style.--pin]="cluster.color" [attr.r]="chip / 2 + 7" />
-                <circle class="cluster-chip" [style.--pin]="cluster.color" [attr.r]="chip / 2 + 1" />
-                <text class="cluster-count" text-anchor="middle" y="4.5">{{ cluster.items.length }}</text>
-                @if (cluster.offline && !cluster.alarm) {
-                  <circle class="state" cx="11" cy="-11" r="4.5" />
+                @if (palette() === 'status') {
+                  <circle class="pin-select" [attr.r]="chip / 2 + 9" />
+                  <g tsFloorPin [state]="cluster.state" [count]="cluster.items.length" />
+                } @else {
+                  <circle class="cluster-halo" [style.--pin]="cluster.color" [attr.r]="chip / 2 + 7" />
+                  <circle class="cluster-chip" [style.--pin]="cluster.color" [attr.r]="chip / 2 + 1" />
+                  <text class="cluster-count" text-anchor="middle" y="4.5">{{ cluster.items.length }}</text>
+                  @if (cluster.offline && !cluster.alarm) {
+                    <circle class="state" cx="11" cy="-11" r="4.5" />
+                  }
                 }
               </g>
             </g>
           }
         }
       </svg>
+      }
     }
 
     <div class="ts-map-zoom" role="group" aria-label="Zoom">
       <button type="button" class="ts-map-zoom-btn zoom-mode" [attr.aria-pressed]="mode() === '3d'" [attr.aria-label]="mode() === '3d' ? 'Show plan from above' : 'Show in 3D'" [title]="mode() === '3d' ? 'Plan view' : '3D view'" (click)="toggleMode()">{{ mode() === '3d' ? '2D' : '3D' }}</button>
-      <button type="button" class="ts-map-zoom-btn" aria-label="Zoom in" title="Zoom in (or scroll over the map)" [disabled]="zoom() >= maxZoom" (click)="zoomIn()"><ts-icon name="zoomIn" /></button>
-      <button type="button" class="ts-map-zoom-btn ts-map-zoom-level zoom-level" [attr.aria-label]="'Zoom ' + zoomLabel() + ', show whole ' + (site()?.name ?? 'floor')" [title]="'Show whole ' + (site()?.name ?? 'floor')" [disabled]="whole()" (click)="resetZoom()">{{ zoomLabel() }}</button>
-      <button type="button" class="ts-map-zoom-btn" aria-label="Zoom out" title="Zoom out" [disabled]="zoom() <= minZoom + 0.001" (click)="zoomOut()"><ts-icon name="zoomOut" /></button>
+      <button type="button" class="ts-map-zoom-btn" aria-label="Zoom in" title="Zoom in (or scroll over the map)" [disabled]="zoomNow() >= maxZoom" (click)="zoomIn()"><ts-icon name="zoomIn" /></button>
+      <button type="button" class="ts-map-zoom-btn ts-map-zoom-level zoom-level" [attr.aria-label]="'Zoom ' + zoomText() + ', show whole ' + (site()?.name ?? 'floor')" [title]="'Show whole ' + (site()?.name ?? 'floor')" [disabled]="use3d() ? false : whole()" (click)="resetZoom()">{{ zoomText() }}</button>
+      <button type="button" class="ts-map-zoom-btn" aria-label="Zoom out" title="Zoom out" [disabled]="zoomNow() <= minZoom + 0.001" (click)="zoomOut()"><ts-icon name="zoomOut" /></button>
       @if (activeBuilding(); as building) {
         <button type="button" class="ts-map-zoom-btn" [attr.aria-label]="'Go to ' + building.name" [title]="'Go to ' + building.name" (click)="focusBuilding()"><ts-icon name="building" /></button>
       }
@@ -326,12 +373,11 @@
           </div>
         </header>
         <div class="pop-row">
-          <span class="ui-chip" [attr.data-tone]="peek.device.alarm || !peek.device.online ? 'danger' : 'success'"><i></i>{{ peek.device.alarm ? 'Alarm' : peek.device.online ? 'Online' : 'Offline' }}</span>
-          @if (peek.device.powerLabel && peek.device.on !== undefined) {
-            <span class="ui-chip" [attr.data-tone]="peek.device.on ? 'success' : 'neutral'"><i></i>Ignition {{ peek.device.on ? 'ON' : 'OFF' }}</span>
-          }
+          @let peekChip = stateChip(peek.device);
+          <span class="ui-chip" [attr.data-tone]="peekChip.tone"><i></i>{{ peekChip.label }}</span>
         </div>
         @if (peek.device.reading) { <p class="pop-reading peek-reading">{{ peek.device.reading }}</p> }
+        @if (peek.device.seen) { <p class="pop-seen">{{ peek.device.seen }}</p> }
         <p class="peek-hint">Click for details</p>
       </div>
     }
@@ -347,15 +393,14 @@
           <button type="button" class="pop-close" aria-label="Close" (click)="closeDevice()"><ts-icon name="x" /></button>
         </header>
         <div class="pop-row">
-          <span class="ui-chip" [attr.data-tone]="open.device.alarm || !open.device.online ? 'danger' : 'success'"><i></i>{{ open.device.alarm ? 'Alarm' : open.device.online ? 'Online' : 'Offline' }}</span>
-          @if (open.device.powerLabel && open.device.on !== undefined) {
-            <span class="ui-chip" [attr.data-tone]="open.device.on ? 'success' : 'neutral'"><i></i>Ignition {{ open.device.on ? 'ON' : 'OFF' }}</span>
-          }
+          @let openChip = stateChip(open.device);
+          <span class="ui-chip" [attr.data-tone]="openChip.tone"><i></i>{{ openChip.label }}</span>
           @if (open.device.reading) { <span class="pop-reading">{{ open.device.reading }}</span> }
           @if (open.device.switchable) {
             <ui-switch size="sm" [checked]="!!open.device.on" [disabled]="!canControl() || !open.device.online" [label]="open.device.name" (checkedChange)="deviceToggled.emit({ id: open.device.id, on: $event })" />
           }
         </div>
+        @if (open.device.seen) { <p class="pop-seen">{{ open.device.seen }}</p> }
         @if (open.device.dimmable && open.device.on) {
           <label class="pop-control">
             <span>Brightness <output>{{ open.device.level ?? 0 }}%</output></span>

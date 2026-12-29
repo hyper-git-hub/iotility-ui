@@ -3,7 +3,8 @@
 .ad-title { @apply text-lg font-semibold text-ink dark:text-white; }
 .ad-form { @apply flex flex-col gap-4; }
 .ad-text { @apply text-sm text-ink dark:text-white; }
-.ad-foot { @apply flex justify-end gap-2; }
+/* Footer actions sit right, primary last, in every asset-workspace dialog. */
+.ad-foot { @apply flex w-full flex-wrap items-center justify-end gap-2; }
 .ad-choices { @apply grid gap-2 sm:grid-cols-2; }
 .ad-choices button {
   @apply flex flex-col gap-0.5 rounded-xl border border-line p-3 text-left dark:border-dark-line;

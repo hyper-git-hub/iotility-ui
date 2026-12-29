@@ -1,0 +1,118 @@
+<div class="pb">
+  <section class="ui-card pb-controls" aria-label="Playback controls">
+    <div class="pb-transport">
+      <button type="button" class="ui-icon-btn" (click)="step(-1)" aria-label="Previous event">
+        <ts-icon name="chevronLeft" />
+      </button>
+      <button
+        type="button"
+        class="pb-play"
+        [class.playing]="playing()"
+        (click)="toggle()"
+        [attr.aria-label]="playing() ? 'Pause' : 'Play'"
+        [attr.aria-pressed]="playing()"
+      >
+        @if (playing()) {
+          <span class="pb-pause-glyph" aria-hidden="true"><i></i><i></i></span>
+        } @else {
+          <ts-icon name="play" weight="fill" />
+        }
+      </button>
+      <button type="button" class="ui-icon-btn" (click)="step(1)" aria-label="Next event">
+        <ts-icon name="chevron" />
+      </button>
+
+      <div class="pb-time" aria-live="off">
+        <strong>{{ time() }}</strong>
+        <small>{{ ago() }}</small>
+      </div>
+
+      <div class="pb-scrub">
+        <div class="pb-track" aria-hidden="true">
+          <div class="pb-fill" [style.width.%]="progress()"></div>
+          @for (tick of ticks(); track tick.id) {
+            <i class="pb-tick" [class.audit]="!tick.move" [style.left.%]="tick.left"></i>
+          }
+        </div>
+        <input
+          type="range"
+          class="pb-range"
+          [min]="start()"
+          [max]="end()"
+          [step]="60000"
+          [value]="cursor()"
+          (input)="pause(); seek(+$any($event.target).value)"
+          aria-label="Replay time"
+          [attr.aria-valuetext]="time() + ', ' + ago()"
+        />
+      </div>
+    </div>
+
+    <div class="pb-options">
+      <ui-segmented label="Window" size="sm" [options]="spanOptions" [value]="span()" (valueChange)="span.set($any($event))" />
+      <ui-segmented label="Speed" size="sm" [options]="speedOptions" [value]="speed()" (valueChange)="speed.set($any($event))" />
+      <ts-map-picker class="pb-asset" [items]="pickItems()" [value]="selection.key()" [groupOrder]="pickOrder" [emptyHint]="namesShown() ? 'Try a name, tag or zone.' : 'Try a tag, badge or zone. People are searchable by name once names are shown.'" (picked)="pickItem($event)" />
+    </div>
+  </section>
+
+  <div class="pb-body">
+    <article class="ui-card pb-map">
+      <ts-floor-map
+        [data]="plan()"
+        [devices]="devices()"
+        [overlays]="overlays()"
+        [glide]="playing()"
+        [tripMs]="tripMs()"
+        [(mode)]="store.mapMode"
+        palette="status"
+        [focus]="selection.focus()"
+        [highlight]="selection.highlight()"
+        [toolbar]="false"
+        [canControl]="false"
+        deviceAction="Follow"
+        (deviceOpened)="follow($event)"
+      />
+    </article>
+
+    <aside class="ui-card pb-trail-card" aria-labelledby="pb-trail-title">
+      <header class="ui-card-head">
+        <div>
+          <h2 id="pb-trail-title" class="ui-card-title">Audit trail</h2>
+          <p class="ui-card-sub">{{ trail().length }} events · {{ moveCount() }} zone moves</p>
+        </div>
+        @if (selection.pick()) {
+          <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="selection.select(null)">Show everything</button>
+        }
+      </header>
+      @if (trail().length) {
+        <ol class="pb-trail">
+          @for (event of trail(); track event.id; let i = $index) {
+            <li>
+              <button
+                type="button"
+                class="pb-event"
+                [class.past]="i < reached()"
+                [attr.data-current]="i === reached() - 1 ? '' : null"
+                [attr.aria-current]="i === reached() - 1 ? 'step' : null"
+                (click)="jumpTo(event)"
+              >
+                <time>{{ eventTime(event.at) }}</time>
+                <span class="pb-event-icon" [class.move]="event.move" aria-hidden="true"><ts-icon [name]="event.icon" /></span>
+                <span class="min-w-0 flex-1">
+                  <strong>{{ event.asset }}</strong>
+                  <small>{{ event.text }}</small>
+                </span>
+              </button>
+            </li>
+          }
+        </ol>
+      } @else {
+        <div class="ui-empty">
+          <ts-icon name="history" />
+          <strong>Nothing to replay</strong>
+          <p>No moves or audit events in this window{{ selection.pick() ? ' for this selection' : '' }}. Try a longer window.</p>
+        </div>
+      }
+    </aside>
+  </div>
+</div>

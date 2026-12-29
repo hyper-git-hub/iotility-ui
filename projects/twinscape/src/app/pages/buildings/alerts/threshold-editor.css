@@ -30,3 +30,9 @@ li.open .te-toggle ts-icon { transform: rotate(180deg); }
 .te-pills button:active:not(:disabled) { transform: scale(0.96); }
 .te-pills button.on { @apply border-brand-300 bg-brand-50 font-medium text-brand-800 dark:border-brand-500/40 dark:bg-brand-500/15 dark:text-brand-100; }
 .te-pills button:disabled { @apply cursor-not-allowed; }
+
+/* Reduced motion: entrances only fade, exits only fade out (as shared-ui does for .ui-stagger). */
+@media (prefers-reduced-motion: reduce) {
+  .te-open { animation: ui-reduced-fade 200ms ease both; }
+  .te-close { animation: ui-fade-out 160ms ease both; }
+}

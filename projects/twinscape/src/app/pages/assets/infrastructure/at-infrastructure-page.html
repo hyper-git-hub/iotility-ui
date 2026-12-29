@@ -1,4 +1,4 @@
-<at-page-header title="Infrastructure" subtitle="Readers that locate tags, coverage gaps and tag batteries.">
+<at-page-header title="Infrastructure" subtitle="BLE gateways and RFID gates that locate tags, zones without coverage, and tags that stopped reporting.">
   @if (store.canManage()) {
     <button header-actions type="button" class="ui-btn ui-btn-primary" (click)="editingReader.set(null)"><ts-icon name="plus" />Add reader</button>
   }
@@ -6,15 +6,15 @@
 
 <div class="ui-page">
   <section class="at-summary" aria-label="Infrastructure summary">
-    <div><span class="ui-eyebrow">Readers</span><strong>{{ grouped(figures().readers) }} <small>{{ figures().offline }} offline</small></strong></div>
+    <div><span class="ui-eyebrow">Readers online</span><strong>{{ grouped(figures().readers - figures().readersOffline) }} <small>of {{ grouped(figures().readers) }}@if (figures().readersOffline) { · <span class="text-danger">{{ figures().readersOffline }} offline</span> }</small></strong></div>
     <div><span class="ui-eyebrow">Zones without coverage</span><strong [class.text-warning]="gaps().length">{{ gaps().length }}</strong></div>
-    <div><span class="ui-eyebrow">Tags</span><strong>{{ grouped(figures().tags) }} <small>{{ figures().live }} live</small></strong></div>
-    <div><span class="ui-eyebrow">Avg. live tag battery</span><strong>{{ figures().avgBattery }}%</strong></div>
+    <div><span class="ui-eyebrow">Tags online</span><strong>{{ grouped(figures().tags - figures().tagsOffline) }} <small>of {{ grouped(figures().tags) }}</small></strong></div>
+    <div><span class="ui-eyebrow">Tags offline</span><strong [class.text-danger]="figures().tagsOffline">{{ grouped(figures().tagsOffline) }}</strong></div>
   </section>
 
   <section class="at-grid">
     <article class="ui-card at-card">
-      <header class="ui-card-head"><div><h2 class="ui-card-title">Readers</h2><p class="ui-card-sub">Gateways and anchors, offline first</p></div></header>
+      <header class="ui-card-head"><div><h2 class="ui-card-title">Readers</h2><p class="ui-card-sub">BLE gateways and RFID gates, offline first</p></div></header>
       <div class="at-table-wrap">
         <table class="ts-table">
           <thead><tr><th>Label</th><th>Zone</th><th>Technology</th><th>Heartbeat</th><th>Status</th>@if (store.canManage()) { <th><span class="sr-only">Actions</span></th> }</tr></thead>
@@ -22,10 +22,11 @@
             @for (reader of readers(); track reader.id) {
               <tr [class.selected]="highlight() === reader.id">
                 <td class="font-medium text-ink dark:text-white">{{ reader.name }}<small class="block font-mono text-[11px] font-normal text-muted">{{ reader.id }}</small></td>
-                <td><button type="button" class="row-btn" (click)="links.go('map', { zone: reader.zoneId })">{{ store.zoneName(reader.zoneId) }}</button></td>
+                <td><button type="button" class="row-btn" (click)="links.go('', { zone: reader.zoneId })">{{ store.zoneName(reader.zoneId) }}</button></td>
                 <td class="muted">{{ tech[reader.tech].label }}</td>
-                <td class="nowrap muted">{{ ago(reader.lastHeartbeatAt, store.now()) }}</td>
-                <td><span class="ui-chip" [attr.data-tone]="reader.online ? 'success' : 'danger'"><i></i>{{ reader.online ? 'Online' : 'Offline' }}</span></td>
+                @let status = store.readerStatus(reader);
+                <td class="nowrap" [class.muted]="status === 'online'" [class.text-danger]="status === 'offline'" [title]="stampOf(reader.lastHeartbeatAt)">{{ status === 'offline' ? 'Last seen ' + ago(reader.lastHeartbeatAt, store.now()) : ago(reader.lastHeartbeatAt, store.now()) }}</td>
+                <td><span class="ui-chip" [attr.data-tone]="connectivity[status].tone"><i></i>{{ connectivity[status].label }}</span></td>
                 @if (store.canManage()) {
                   <td class="nowrap text-right">
                     <button type="button" class="ui-icon-btn" [attr.aria-label]="'Edit ' + reader.name" (click)="editingReader.set(reader)"><ts-icon name="edit" /></button>
@@ -41,10 +42,10 @@
 
     <div class="flex flex-col gap-5">
       <article class="ui-card at-card">
-        <header class="ui-card-head"><div><h2 class="ui-card-title">Coverage gaps</h2><p class="ui-card-sub">Zones with no online reader: tags there go uncertain</p></div></header>
+        <header class="ui-card-head"><div><h2 class="ui-card-title">Coverage gaps</h2><p class="ui-card-sub">Zones with no online reader: tags there can't be located</p></div></header>
         <ul class="at-list">
           @for (zone of gaps(); track zone.id) {
-            <li><ts-icon name="wifiOff" class="text-warning" /><span class="min-w-0 flex-1"><strong>{{ zone.name }}</strong><small class="capitalize">{{ zone.kind }}</small></span><button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="links.go('map', { zone: zone.id })">Map</button></li>
+            <li><ts-icon name="wifiOff" class="text-warning" /><span class="min-w-0 flex-1"><strong>{{ zone.name }}</strong><small class="capitalize">{{ zone.kind }}</small></span><button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="links.go('', { zone: zone.id })">Map</button></li>
           } @empty {
             <li class="ui-empty"><strong>Fully covered</strong><p>Every zone has an online reader.</p></li>
           }
@@ -52,10 +53,10 @@
       </article>
 
       <article class="ui-card at-card">
-        <header class="ui-card-head"><div><h2 class="ui-card-title">Tracking technology</h2><p class="ui-card-sub">Tags by type and how precisely they locate</p></div></header>
+        <header class="ui-card-head"><div><h2 class="ui-card-title">Tracking technology</h2><p class="ui-card-sub">BLE and RFID are the supported technologies</p></div></header>
         <ul class="at-list">
           @for (item of techMix(); track item.key) {
-            <li><span class="min-w-0 flex-1"><strong>{{ item.label }}</strong><small>{{ item.accuracy }} · {{ item.live ? 'live position' : 'last read only' }}</small></span><span class="num text-sm font-semibold text-ink dark:text-white">{{ grouped(item.count) }}</span></li>
+            <li><span class="min-w-0 flex-1"><strong>{{ item.label }}</strong><small>{{ item.accuracy }} · {{ item.live ? 'reports continuously' : 'read at gates' }} · {{ item.readers }} {{ item.readers === 1 ? 'reader' : 'readers' }}</small></span><span class="num text-sm font-semibold text-ink dark:text-white">{{ grouped(item.count) }} <small class="font-normal text-muted">tags</small></span></li>
           }
         </ul>
       </article>
@@ -63,29 +64,27 @@
   </section>
 
   <section class="ui-card at-card mt-5">
-    <header class="ui-card-head"><div><h2 class="ui-card-title">Tag batteries</h2><p class="ui-card-sub">Below {{ store.thresholds().batteryLowPct }}% raises an alert; nearly-low tags are listed too</p></div></header>
+    <header class="ui-card-head"><div><h2 class="ui-card-title">Tags not reporting</h2><p class="ui-card-sub">Offline tags, longest silent first. If the zone's reader is online too, check the tag itself.</p></div></header>
     <div class="at-table-wrap">
       <table class="ts-table">
-        <thead><tr><th>Asset</th><th>Tag</th><th>Location</th><th class="text-right">Battery</th><th class="text-right">Action</th></tr></thead>
+        <thead><tr><th>Asset</th><th>Tag</th><th>Last seen in</th><th>Last seen</th><th>Zone reader</th></tr></thead>
         <tbody>
-          @for (row of lowTags(); track row.asset.id) {
+          @for (row of silentTags(); track row.asset.id) {
             <tr>
               <td><button type="button" class="row-btn" (click)="openId.set(row.asset.id)"><span class="asset-name block">{{ row.asset.name }}</span></button></td>
-              <td class="nowrap font-mono text-xs">{{ row.asset.tagId }}</td>
+              <td class="nowrap font-mono text-xs">{{ row.asset.tagId }} <small class="block font-sans text-[11px] text-muted">{{ tech[row.asset.tech].label }}</small></td>
               <td class="nowrap">{{ store.locationLabel(row.asset) }}</td>
-              <td class="num text-right" [class.text-danger]="row.low" [class.text-warning]="!row.low">{{ row.asset.battery }}%</td>
-              <td>
-                <div class="at-actions">
-                  @if (row.booked) {
-                    <span class="ui-chip" data-tone="info">Swap booked</span>
-                  } @else if (store.canManage()) {
-                    <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="swap(row.asset)">Book swap</button>
-                  }
-                </div>
+              <td class="nowrap text-danger">{{ stampOf(row.asset.lastSeenAt) }}<small class="block text-[11px] text-muted">{{ ago(row.asset.lastSeenAt, store.now()) }}</small></td>
+              <td class="nowrap">
+                @if (row.covered) {
+                  <span class="ui-chip" data-tone="success"><i></i>Online · check the tag</span>
+                } @else {
+                  <span class="ui-chip" data-tone="danger"><i></i>No online reader</span>
+                }
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="5"><div class="ui-empty"><strong>Batteries healthy</strong><p>No tag is close to the low-battery threshold.</p></div></td></tr>
+            <tr><td colspan="5"><div class="ui-empty"><strong>Every tag is reporting</strong><p>No active asset is offline.</p></div></td></tr>
           }
         </tbody>
       </table>
@@ -93,7 +92,6 @@
   </section>
 </div>
 
-<at-asset-dialog [action]="action()" (closed)="action.set(null)" />
 <at-asset-drawer [assetId]="openId()" (closed)="openId.set(null)" />
 
 <at-reader-editor [reader]="editingReader()" (closed)="editingReader.set(undefined)" (saved)="onReaderSaved($event)" />

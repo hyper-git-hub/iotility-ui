@@ -1,24 +1,32 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { StatusBadge } from '@iotility/shared-ui';
 import { confirmReturnToHost } from '../../shared/host/return-to-host';
 import { TsIcon } from '../../shared/ui/icon';
-import { VerticalCard } from '../../shared/vertical-card/vertical-card';
-import { VERTICALS, Vertical } from '../../shared/verticals/vertical.model';
+import { VerticalCard, verticalIcon } from '../../shared/vertical-card/vertical-card';
+import { VERTICALS, Vertical, canOpenVertical } from '../../shared/verticals/vertical.model';
 import { urlPrefix } from '../../shared/workspace/workspace-scope';
+import { AssetsPulse } from './assets-pulse';
+import { BuildingsPulse } from './buildings-pulse';
+import { PulseFigures } from './pulse-figures';
 
 /**
- * Twinscape's chooser: the three digital-twin verticals with their availability, capability list
- * and headline numbers. Opening a vertical is the container's job; the card only reports intent.
+ * Twinscape's chooser. The live verticals are cards with their live figures and one way in; the
+ * rest sit below as the roadmap. Each card's figures load after first paint (@defer), because
+ * they bring the vertical's store with them.
  */
 @Component({
   selector: 'app-home-page',
-  imports: [VerticalCard, TsIcon],
+  imports: [VerticalCard, TsIcon, StatusBadge, PulseFigures, BuildingsPulse, AssetsPulse],
   templateUrl: './home-page.html',
   styleUrl: './home-page.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HomePage {
-  protected readonly verticals = VERTICALS;
+  protected readonly live = VERTICALS.filter(canOpenVertical);
+  protected readonly upcoming = VERTICALS.filter((vertical) => !canOpenVertical(vertical));
+  protected readonly icon = verticalIcon;
 
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

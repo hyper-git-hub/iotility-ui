@@ -40,6 +40,8 @@ export default withNativeFederation({
     '@deck.gl/mapbox',
     '@deck.gl/mesh-layers',
     'qrcode',
+    // Twinscape's 3D floor map bundles three.js itself; nothing else uses it.
+    (pkg) => pkg === 'three' || pkg.startsWith('three/'),
     // Add further packages you don't need at runtime
   ],
 

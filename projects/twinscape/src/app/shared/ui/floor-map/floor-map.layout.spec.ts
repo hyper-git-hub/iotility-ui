@@ -1,4 +1,4 @@
-import { buildFloorScene } from './floor-map.layout';
+import { buildFloorScene, placeDevices } from './floor-map.layout';
 import { FloorMapData } from './floor-map.model';
 
 /** An apartment in metres with an L-shaped living room and no corridor. */
@@ -67,5 +67,31 @@ describe('buildFloorScene', () => {
 
   it('copes with a floor that has no rooms', () => {
     expect(buildFloorScene({ id: 'x', label: 'Empty', rooms: [] }).rooms).toEqual([]);
+  });
+});
+
+describe('placeDevices', () => {
+  const full = buildFloorScene(APARTMENT);
+  const loose = APARTMENT.devices!.filter((device) => !device.position);
+  const plan = buildFloorScene({ ...APARTMENT, devices: loose });
+
+  it('places every device exactly where the full scene does', () => {
+    const placed = placeDevices(plan, APARTMENT.devices!);
+    expect(placed.size).toBe(full.devices.size);
+    for (const [id, spot] of full.devices) expect(placed.get(id)).toEqual(spot);
+  });
+
+  it('moves a positioned device without changing the walls, rooms or furniture', () => {
+    const moved = APARTMENT.devices!.map((device) => (device.id === 'placed' ? { ...device, position: { x: 12, y: 3 } } : device));
+    const again = buildFloorScene({ ...APARTMENT, devices: moved });
+    expect(again.walls).toBe(full.walls);
+    expect(again.rooms).toEqual(full.rooms);
+    expect(again.furniture).toEqual(full.furniture);
+    expect(placeDevices(plan, moved).get('placed')!.x).toBeCloseTo(12 * (1000 / 14.1), 0);
+  });
+
+  it('places nothing on a floor without rooms', () => {
+    const empty = buildFloorScene({ id: 'none', label: 'None', rooms: [] });
+    expect(placeDevices(empty, APARTMENT.devices!).size).toBe(0);
   });
 });

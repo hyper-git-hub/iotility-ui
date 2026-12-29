@@ -2,7 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Inject, input, output } from '@angular/core';
 import { Dropdown, DropdownOption } from '../dropdown/dropdown';
 import { Tooltip } from '../tooltip/tooltip';
-import { applyTheme, prefersDarkTheme } from '../theme/theme';
+import { prefersDarkTheme, switchTheme } from '../theme/theme';
 
 @Component({
   selector: 'shared-user-menu',
@@ -21,23 +21,16 @@ export class UserMenu {
     { id: 'logout', label: 'Logout', description: 'Return to login', icon: 'logout' },
   ];
   protected isDark = false;
-  private themeTransitionTimer: number | undefined;
   constructor(@Inject(DOCUMENT) private readonly document: Document) {
     // index.html already applied the theme before first paint; this only reads it back.
     this.isDark = prefersDarkTheme();
   }
-  protected toggleTheme(): void {
-    const root = this.document.documentElement;
-    root.classList.add('theme-transition');
+  /** The new theme wipes out from the toggle itself. */
+  protected toggleTheme(event?: MouseEvent): void {
     this.isDark = !this.isDark;
-    applyTheme(this.isDark, true, root);
-    if (this.themeTransitionTimer) {
-      window.clearTimeout(this.themeTransitionTimer);
-    }
-    this.themeTransitionTimer = window.setTimeout(() => {
-      root.classList.remove('theme-transition');
-      this.themeTransitionTimer = undefined;
-    }, 400);
+    const button = event?.currentTarget as HTMLElement | null;
+    const box = button?.getBoundingClientRect();
+    switchTheme(this.isDark, box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : undefined, this.document.documentElement);
   }
   protected selectProfileOption(option: DropdownOption): void {
     this.profileAction.emit(option);

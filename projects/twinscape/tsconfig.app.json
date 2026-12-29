@@ -6,7 +6,8 @@
   },
   "include": [
     "src/**/*.ts",
-    "../shared-ui/src/public-api.ts"
+    "../shared-ui/src/public-api.ts",
+    "..\\shared-ui\\src\\public-api.ts"
   ],
   "exclude": [
     "src/**/*.spec.ts"

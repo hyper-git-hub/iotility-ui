@@ -1,0 +1,181 @@
+<at-page-header title="Command Center" subtitle="The floor right now. Pick a room, area, asset or person to isolate it on the map." [showFloor]="true" />
+
+<div class="cc">
+  <section class="cc-kpis ui-stagger" tsDepthCarousel aria-label="Live figures">
+    <ui-stat-card style="--i: 0" label="Assets online" [value]="kpis().online" suffix="%" [sub]="kpis().onlineNote" tone="success" [live]="true" [link]="links.to('registry')" [query]="{ show: 'online' }">
+      <ts-icon stat-card-icon name="target" />
+    </ui-stat-card>
+    <ui-stat-card style="--i: 1" label="Assets offline" [value]="kpis().offline" [sub]="kpis().offlineNote" tone="danger" [link]="links.to('registry')" [query]="{ show: 'offline' }">
+      <ts-icon stat-card-icon name="wifiOff" />
+    </ui-stat-card>
+    <ui-stat-card style="--i: 2" label="Safety breaches" [value]="kpis().breaches" [sub]="kpis().breachesNote" tone="danger" [link]="links.to('alerts')" [query]="{ kind: 'geofence' }">
+      <ts-icon stat-card-icon name="shield" />
+    </ui-stat-card>
+    <ui-stat-card style="--i: 3" label="People on site" [value]="kpis().people" [sub]="kpis().peopleNote" tone="info" [link]="links.to('people')">
+      <ts-icon stat-card-icon name="people" />
+    </ui-stat-card>
+    <ui-stat-card style="--i: 4" label="Readers online" [value]="kpis().readers" [sub]="kpis().readersNote" tone="neutral" [link]="links.to('infrastructure')">
+      <ts-icon stat-card-icon name="sensor" />
+    </ui-stat-card>
+  </section>
+
+  <article #mapCard class="ui-card cc-map" aria-label="Live floor map" (fullscreenchange)="fullscreen.set(isFullscreen(mapCard))">
+    <header class="cc-tools">
+      <ts-map-picker class="cc-picker" [items]="pickItems()" [value]="selection.key()" [groupOrder]="pickOrder" [emptyHint]="showNames() ? 'Try a name, tag or zone.' : 'Try a tag, badge or zone. Turn on Show names to search people by name.'" (picked)="pickItem($event)" />
+      <div class="cc-layers" role="group" aria-label="Map layers">
+        @for (option of layerOptions; track option.id) {
+          <button type="button" class="cc-layer" [attr.aria-pressed]="layers().has(option.id)" (click)="toggleLayer(option.id)">
+            <ts-icon [name]="option.icon" />{{ option.label }}
+          </button>
+        }
+      </div>
+      <div class="cc-tools-end">
+        @if (layers().has('people')) {
+          <label class="cc-names" title="Names are hidden by default; people show as role and badge">
+            <span>Show names</span>
+            <ui-switch size="sm" [checked]="showNames()" label="Show people's names" (checkedChange)="setShowNames($event)" />
+          </label>
+        }
+        @if (canFullscreen) {
+          <button type="button" class="ui-icon-btn" [attr.aria-label]="fullscreen() ? 'Exit full screen' : 'Show the map full screen'" [title]="fullscreen() ? 'Exit full screen' : 'Full screen (wall display)'" (click)="toggleFullscreen(mapCard)">
+            <ts-icon [name]="fullscreen() ? 'x' : 'expand'" />
+          </button>
+        }
+      </div>
+    </header>
+
+    <div class="cc-map-wrap">
+      <ts-floor-map
+        [data]="plan()"
+        [devices]="devices()"
+        [overlays]="overlays()"
+        [(mode)]="store.mapMode"
+        palette="status"
+        [glide]="true"
+        [focus]="selection.focus()"
+        [highlight]="selection.highlight()"
+        [canControl]="false"
+        [toolbar]="false"
+        deviceAction="Details"
+        (deviceOpened)="openDevice($event)"
+        (roomSelected)="clickRoom($event)"
+      />
+
+      @if (picked(); as p) {
+        <aside class="cc-detail" animate.enter="dock-in" aria-live="polite" [attr.aria-label]="'Selected on the map'">
+          @switch (p.kind) {
+            @case ('asset') {
+              @let state = store.connectivity(p.asset);
+              <header class="cc-detail-head">
+                <span class="asset-icon" [class.critical]="p.asset.critical"><ts-icon [name]="iconFor(p.asset)" /></span>
+                <div class="min-w-0 flex-1">
+                  <p class="ui-eyebrow">{{ categoryLabel(p.asset) }} · <span class="font-mono">{{ p.asset.tagId }}</span></p>
+                  <h2 class="cc-detail-title">{{ p.asset.name }}</h2>
+                </div>
+                <button type="button" class="ui-icon-btn" aria-label="Clear selection" title="Show everything" (click)="select(null)"><ts-icon name="x" /></button>
+              </header>
+              <dl class="cc-facts">
+                <div><dt>Status</dt><dd><span class="ui-chip" [attr.data-tone]="connectivityMeta[state].tone"><i></i>{{ connectivityMeta[state].label }}</span></dd></div>
+                <div><dt>Now in</dt><dd>{{ store.locationLabel(p.asset) }}</dd></div>
+                <div><dt>{{ state === 'offline' ? 'Last seen' : 'Seen' }}</dt><dd [class.text-danger]="state === 'offline'">{{ state === 'offline' ? stampOf(p.asset.lastSeenAt) : ago(p.asset.lastSeenAt, store.now()) }}</dd></div>
+                <div><dt>Movement</dt><dd>{{ motionOf(p.asset) }}</dd></div>
+                <div><dt>Tracking</dt><dd>{{ tech[p.asset.tech].label }} · {{ tech[p.asset.tech].accuracy }}</dd></div>
+              </dl>
+              <footer class="cc-detail-foot">
+                <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="openId.set(p.asset.id)"><ts-icon name="eye" />Details</button>
+                <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="selection.refocus()"><ts-icon name="target" />Re-centre</button>
+              </footer>
+            }
+            @case ('person') {
+              @let pState = store.connectivity(p.person);
+              <header class="cc-detail-head">
+                <span class="asset-icon"><ts-icon name="user" /></span>
+                <div class="min-w-0 flex-1">
+                  <p class="ui-eyebrow">{{ p.person.role === 'patient' ? 'Patient' : 'Staff' }} · {{ p.person.detail }}</p>
+                  <h2 class="cc-detail-title">{{ personLabel(p.person) }}</h2>
+                </div>
+                <button type="button" class="ui-icon-btn" aria-label="Clear selection" title="Show everything" (click)="select(null)"><ts-icon name="x" /></button>
+              </header>
+              <dl class="cc-facts">
+                <div><dt>Status</dt><dd><span class="ui-chip" [attr.data-tone]="connectivityMeta[pState].tone"><i></i>{{ connectivityMeta[pState].label }}</span></dd></div>
+                <div><dt>Now in</dt><dd>{{ store.zoneName(p.person.zoneId) }}</dd></div>
+                <div><dt>{{ pState === 'offline' ? 'Last seen' : 'Last read' }}</dt><dd [class.text-danger]="pState === 'offline'">{{ pState === 'offline' ? stampOf(p.person.lastSeenAt) : ago(p.person.lastSeenAt, store.now()) }}</dd></div>
+                <div><dt>Tag</dt><dd>{{ p.person.tech === 'rfid' ? 'RFID badge' : 'BLE wristband' }}</dd></div>
+              </dl>
+              <footer class="cc-detail-foot">
+                <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="links.go('people', { person: p.person.id })"><ts-icon name="user" />Open in People</button>
+                <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="selection.refocus()"><ts-icon name="target" />Re-centre</button>
+              </footer>
+            }
+            @case ('place') {
+              <header class="cc-detail-head">
+                <span class="asset-icon"><ts-icon [name]="p.place === 'Room' ? 'door' : 'floorPlan'" /></span>
+                <div class="min-w-0 flex-1">
+                  <p class="ui-eyebrow">{{ p.place }} · {{ store.floor().label }}</p>
+                  <h2 class="cc-detail-title">{{ p.zone.name }}</h2>
+                </div>
+                <button type="button" class="ui-icon-btn" aria-label="Clear selection" title="Show everything" (click)="select(null)"><ts-icon name="x" /></button>
+              </header>
+              <div class="cc-detail-body">
+                <p class="cc-detail-figures">
+                  <span><strong>{{ p.assets.length }}</strong> assets</span>
+                  <span [class.text-danger]="p.offline"><strong>{{ p.offline }}</strong> offline</span>
+                  <span><strong>{{ p.people.length }}</strong> people</span>
+                </p>
+                @for (alert of p.alerts; track alert.id) {
+                  <button type="button" class="cc-zone-alert ts-sev" [attr.data-severity]="alert.severity" (click)="links.go('alerts', { alert: alert.id })">
+                    <ts-icon [name]="alertKind[alert.kind].icon" />
+                    <span class="min-w-0 flex-1"><strong>{{ alert.title }}</strong><small>{{ severity[alert.severity] }} · {{ ago(alert.createdAt, store.now()) }}</small></span>
+                  </button>
+                }
+                @if (p.assets.length) {
+                  <ul class="cc-zone-list">
+                    @for (asset of p.assets.slice(0, 6); track asset.id) {
+                      @let aState = store.connectivity(asset);
+                      <li>
+                        <button type="button" class="row-btn asset-cell min-w-0 flex-1" (click)="select({ kind: 'asset', id: asset.id })">
+                          <span class="asset-icon" [class.critical]="asset.critical"><ts-icon [name]="iconFor(asset)" /></span>
+                          <span class="min-w-0"><span class="asset-name block">{{ asset.name }}</span><span class="asset-sub block">{{ aState === 'offline' ? 'Offline · last seen ' + ago(asset.lastSeenAt, store.now()) : 'Online' }}</span></span>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                  @if (p.assets.length > 6) {
+                    <button type="button" class="cc-more" (click)="links.go('registry', { zone: p.zone.id })">All {{ p.assets.length }} assets here<ts-icon name="chevron" /></button>
+                  }
+                }
+                @if (p.people.length) {
+                  <div class="cc-people">
+                    <h3 class="ui-eyebrow">People here</h3>
+                    <ts-avatar-stack [people]="peopleStack(p.people)" [max]="6" [label]="'People in ' + p.zone.name" (picked)="select({ kind: 'person', id: $event.id })" />
+                  </div>
+                }
+                <ul class="cc-zone-list cc-coverage">
+                  @for (reader of p.readers; track reader.id) {
+                    @let rState = store.readerStatus(reader);
+                    <li>
+                      <ts-icon name="sensor" class="text-muted" />
+                      <span class="min-w-0 flex-1 text-[12px]">{{ reader.name }}</span>
+                      <span class="ui-chip" [attr.data-tone]="connectivityMeta[rState].tone"><i></i>{{ connectivityMeta[rState].label }}</span>
+                    </li>
+                  } @empty {
+                    <li class="text-xs text-warning">No reader covers this {{ p.place.toLowerCase() }}.</li>
+                  }
+                  @for (rule of p.rules; track rule.id) {
+                    <li><ts-icon name="shield" class="text-muted" /><span class="min-w-0 flex-1 text-[12px]">{{ rule.name }}</span><span class="ui-chip" data-tone="neutral">{{ ruleMeta[rule.rule].label }}</span></li>
+                  }
+                </ul>
+              </div>
+            }
+          }
+        </aside>
+      }
+    </div>
+
+    <footer class="cc-legend">
+      <ts-floor-legend [entries]="legend()" />
+    </footer>
+  </article>
+</div>
+
+<at-asset-drawer [assetId]="openId()" [mapLink]="false" (closed)="openId.set(null)" />

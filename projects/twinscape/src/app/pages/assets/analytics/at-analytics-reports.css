@@ -1,0 +1,45 @@
+@reference "../../../../styles.css";
+
+:host { @apply block; }
+
+.reports-intro { @apply mb-4 text-sm text-muted; }
+.reports { @apply grid gap-4 md:grid-cols-2 xl:grid-cols-3; }
+.report { @apply flex w-full items-start gap-4 p-5 transition-colors hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-brand-500; }
+.report-icon { @apply grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-lg text-brand-600 dark:bg-brand-500/10 dark:text-brand-300; }
+.report-title { @apply text-sm font-semibold text-ink dark:text-white; }
+.report-sub { @apply mt-0.5 text-xs text-muted; }
+.report-rows { @apply mt-2 text-[11px] text-muted; font-variant-numeric: tabular-nums; }
+.report-go { @apply mt-3 shrink-0 text-muted; }
+
+.preview-head { @apply flex flex-wrap items-start gap-4 border-b border-line p-4 sm:p-5 dark:border-dark-line; }
+.preview-actions { @apply flex flex-wrap gap-2; }
+.preview-tools { @apply border-b border-line p-4 dark:border-dark-line; }
+.preview-meta { @apply mt-2 text-[11px] text-muted; font-variant-numeric: tabular-nums; }
+
+/* Drag lift: a header rises as it's pressed, leaves a dashed slot while dragged, a bar marks where it
+   will land, and it flashes once it has. */
+th[draggable='true'] {
+  @apply cursor-grab;
+  transition: translate 200ms var(--ease-out), box-shadow 200ms var(--ease-out), background-color 150ms ease;
+}
+th[draggable='true']:active {
+  @apply cursor-grabbing bg-white dark:bg-dark-surface;
+  translate: 0 -2px;
+  box-shadow: 0 10px 20px -12px rgb(76 29 149 / 0.45);
+}
+th.dragging {
+  @apply opacity-40;
+  outline: 1.5px dashed var(--color-brand-400);
+  outline-offset: -5px;
+}
+th.drop-before { box-shadow: inset 3px 0 0 var(--color-brand-500); }
+th.landed { animation: column-land 800ms var(--ease-out); }
+@keyframes column-land {
+  from { background-color: color-mix(in srgb, var(--color-brand-500) 16%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  th[draggable='true']:active { translate: none; }
+  th.landed { animation: none; }
+}
+.sort-btn { @apply inline-flex items-center gap-1 uppercase tracking-[inherit]; font: inherit; }
+.sort-mark { @apply text-[9px] opacity-60; }

@@ -1,0 +1,57 @@
+<div class="dash">
+  <div class="dash-window" role="group" aria-label="Time window">
+    <ui-segmented label="Time window" size="sm" [options]="rangeOptions" [value]="range()" (valueChange)="setRange($event)" />
+    @if (range() === 'custom') {
+      <div class="dash-dates">
+        <label class="dash-date"><span>From</span><input type="date" class="ui-control" [min]="earliest()" [max]="today()" [value]="from()" [class.invalid]="!!rangeError()" (change)="from.set($any($event.target).value)" /></label>
+        <label class="dash-date"><span>To</span><input type="date" class="ui-control" [min]="earliest()" [max]="today()" [value]="to()" [class.invalid]="!!rangeError()" (change)="to.set($any($event.target).value)" /></label>
+      </div>
+    }
+    <span class="dash-window-label" aria-live="polite">{{ rangeError() || windowLabel() }}</span>
+  </div>
+
+  <section class="dash-kpis ui-stagger" tsDepthCarousel aria-label="Headline figures">
+    <ui-stat-card style="--i: 0" label="Tracked assets" [value]="kpis().total" [sub]="kpis().totalNote" tone="brand" [link]="links.to('registry')">
+      <ts-icon stat-card-icon name="cube" />
+    </ui-stat-card>
+    <ui-stat-card style="--i: 1" label="Online now" [value]="kpis().online" suffix="%" [sub]="kpis().onlineNote" tone="success" [live]="true" [link]="links.to('registry')" [query]="{ show: 'offline' }">
+      <ts-icon stat-card-icon name="sensor" />
+    </ui-stat-card>
+    <ui-stat-card style="--i: 2" label="Reader availability" [value]="kpis().uptime" suffix="%" [sub]="kpis().uptimeNote" tone="info" [link]="links.to('infrastructure')">
+      <ts-icon stat-card-icon name="chip" />
+    </ui-stat-card>
+    <ui-stat-card style="--i: 3" label="Safety events" [value]="kpis().events" [sub]="kpis().eventsNote" tone="danger" [link]="links.to('alerts')" [query]="{ kind: 'geofence', status: 'all' }">
+      <ts-icon stat-card-icon name="shield" />
+    </ui-stat-card>
+    <ui-stat-card style="--i: 4" label="Zone moves" [value]="kpis().moves" [sub]="kpis().movesNote" tone="neutral" [link]="links.to('playback')">
+      <ts-icon stat-card-icon name="history" />
+    </ui-stat-card>
+  </section>
+
+  <section class="dash-row">
+    <ui-chart-card title="Asset connectivity" [subtitle]="'Online and offline assets · ' + windowLabel()" [height]="260" skeleton="line">
+      <ui-line-chart [categories]="categories()" [series]="connectivity()" [stacked]="true" [overrides]="wholeNumbers" />
+    </ui-chart-card>
+    <ui-chart-card title="Reader availability" subtitle="Share of reader time online. Dips explain assets going offline." [height]="260" skeleton="line">
+      <ui-line-chart [categories]="categories()" [series]="uptime()" [legend]="false" [valueFormatter]="uptimeFormat" [overrides]="{ yAxis: { min: 75, max: 100 } }" />
+    </ui-chart-card>
+  </section>
+
+  <section class="dash-row">
+    <ui-chart-card title="Safety events" subtitle="Rule breaches and near misses, by type" [height]="260" skeleton="bar" [empty]="noSafety()" emptyMessage="No safety events in this window">
+      <ui-bar-chart [categories]="categories()" [series]="safety()" [stacked]="true" [maxVisible]="31" [overrides]="wholeNumbers" />
+    </ui-chart-card>
+    <ui-chart-card title="Tracking activity" subtitle="Assets changing zone, and people read at doorways" [height]="260" skeleton="bar">
+      <ui-bar-chart [categories]="categories()" [series]="activity()" [maxVisible]="31" [overrides]="wholeNumbers" />
+    </ui-chart-card>
+  </section>
+
+  <section class="dash-row dash-row-split">
+    <ui-chart-card title="Assets by zone" subtitle="Where assets are now, busiest first. Offline clusters point to coverage gaps." [height]="300" skeleton="bar-horizontal" [empty]="!zones().categories.length" emptyMessage="No active assets">
+      <ui-bar-chart [categories]="zones().categories" [series]="zones().series" [horizontal]="true" [stacked]="true" />
+    </ui-chart-card>
+    <ui-chart-card title="Tracking technology" subtitle="BLE reports continuously; RFID is read at gates" [height]="300" skeleton="donut" [empty]="!techSlices().length" emptyMessage="No active assets">
+      <ui-donut-chart [slices]="techSlices()" centerLabel="Assets" />
+    </ui-chart-card>
+  </section>
+</div>

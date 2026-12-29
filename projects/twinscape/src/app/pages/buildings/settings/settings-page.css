@@ -42,7 +42,10 @@
 .remove { @apply text-muted; }
 
 .perm { @apply w-full text-xs; }
-.perm th, .perm td { @apply border-b border-line/70 px-3 py-2.5 dark:border-dark-line/60; }
+.perm th, .perm td { @apply border-b px-3 py-2.5; }
+/* One selector per rule: on a plain selector list Angular would scope `.dark` and the border never darkens. */
+.perm th { @apply border-line/70 dark:border-dark-line/60; }
+.perm td { @apply border-line/70 dark:border-dark-line/60; }
 .perm thead th { @apply text-center text-[11px] font-semibold uppercase tracking-[0.06em] text-muted; }
 .perm tbody th { @apply pl-5 text-left font-normal text-ink dark:text-white; }
 .perm td { @apply text-center; }
@@ -80,3 +83,8 @@
 .cat-dot[data-cat='alert'] { @apply bg-danger; }
 .cat-dot[data-cat='permission'] { @apply bg-warning; }
 .cat-dot[data-cat='settings'] { @apply bg-success; }
+
+/* Reduced motion: entrances only fade, exits only fade out (as shared-ui does for .ui-stagger). */
+@media (prefers-reduced-motion: reduce) {
+  .view-in, .row-in { animation: ui-reduced-fade 200ms ease both; }
+}

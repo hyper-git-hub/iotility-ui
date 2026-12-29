@@ -131,6 +131,11 @@
 								"glob": "{cmaps,standard_fonts,wasm}/**/*",
 								"input": "node_modules/pdfjs-dist",
 								"output": "assets/twinscape/pdf"
+							},
+							{
+								"glob": "**/*",
+								"input": "projects/twinscape/public/assets/twinscape",
+								"output": "assets/twinscape"
 							}
 						],
 						"styles": [

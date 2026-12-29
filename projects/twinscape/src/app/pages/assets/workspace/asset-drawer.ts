@@ -1,25 +1,26 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Drawer, Segmented, Toaster } from '@iotility/shared-ui';
+import { Decode, Drawer, Segmented, Toaster } from '@iotility/shared-ui';
 import { TsIcon } from '../../../shared/ui/icon';
 import { Asset } from './at.model';
 import { AssetStore } from './at-store';
+import { motionLabel } from './at-floor-map';
 import { AssetLinks } from './at-links';
 import { AssetAction, AssetDialog } from './asset-dialog';
 import { AssetEditor } from './asset-editor';
 import { printLabels } from './at-labels';
-import { CONNECTIVITY, LIFECYCLE, POWER, TECH, WORK_KIND, WORK_STATUS, ago, categoryMeta, dueLabel, hoursLabel, shortDate, stamp } from './at.format';
+import { CONNECTIVITY, LIFECYCLE, MOTION, TECH, ago, categoryMeta, shortDate, stamp } from './at.format';
 
-type Tab = 'movement' | 'maintenance' | 'audit';
+type Tab = 'movement' | 'audit';
 
 /**
- * Everything about one asset in a side drawer: where it is and how sure we are, who holds it, its
- * value, warranty and service, its movement and audit trail, and the lifecycle actions the current
- * role is allowed to take. Any page can open it.
+ * Everything about one asset in a side drawer: where it is, whether it is online and when it was last
+ * seen, its make and warranty, its movement and audit trail, and the actions the current role is
+ * allowed to take. Any page can open it.
  */
 @Component({
   selector: 'at-asset-drawer',
-  imports: [RouterLink, Drawer, Segmented, TsIcon, AssetDialog, AssetEditor],
+  imports: [RouterLink, Decode, Drawer, Segmented, TsIcon, AssetDialog, AssetEditor],
   templateUrl: './asset-drawer.html',
   styleUrl: './asset-drawer.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,17 +36,17 @@ export class AssetDrawer {
   private readonly toast = inject(Toaster);
   protected readonly lifecycle = LIFECYCLE;
   protected readonly connectivityMeta = CONNECTIVITY;
-  protected readonly powerMeta = POWER;
-  protected readonly hours = hoursLabel;
-  protected readonly workKind = WORK_KIND;
-  protected readonly workStatus = WORK_STATUS;
+  /** Moving, or stationary and for how long: with where it is, all indoor tracking reports. */
+  protected readonly motionChip = computed(() => {
+    const asset = this.asset();
+    if (!asset || asset.lifecycle === 'retired') return null;
+    return { tone: MOTION[this.store.motion(asset).state].tone, text: motionLabel(this.store, asset, this.store.now()) };
+  });
   protected readonly ago = ago;
-  protected readonly dueLabel = dueLabel;
 
   protected readonly tab = signal<Tab>('movement');
   protected readonly tabs = [
     { id: 'movement', label: 'Movement' },
-    { id: 'maintenance', label: 'Maintenance' },
     { id: 'audit', label: 'Audit trail' },
   ];
   protected readonly action = signal<AssetAction | null>(null);
@@ -65,9 +66,7 @@ export class AssetDrawer {
   });
   protected readonly tech = computed(() => TECH[this.asset()?.tech ?? 'ble']);
   protected readonly movements = computed(() => (this.asset() ? this.store.movementsFor(this.asset()!.id).slice(0, 20) : []));
-  protected readonly orders = computed(() => (this.asset() ? this.store.ordersFor(this.asset()!.id) : []));
   protected readonly audit = computed(() => (this.asset() ? this.store.auditFor(this.asset()!.id) : []));
-  protected readonly openOrder = computed(() => this.orders().find((order) => order.status === 'scheduled' || order.status === 'in-progress'));
   protected readonly alerts = computed(() => this.store.openAlerts().filter((alert) => alert.assetId === this.asset()?.id));
   protected readonly awayFromHome = computed(() => {
     const asset = this.asset();
@@ -78,13 +77,10 @@ export class AssetDrawer {
     if (!asset) return null;
     const now = this.store.now();
     const facility = this.store.facility();
-    const next = this.store.nextServiceAt(asset);
     return {
       purchased: shortDate(asset.purchasedAt, facility.timeZone),
       warranty: asset.warrantyUntil < now ? `Ended ${shortDate(asset.warrantyUntil, facility.timeZone)}` : `Until ${shortDate(asset.warrantyUntil, facility.timeZone)}`,
       warrantyEnded: asset.warrantyUntil < now,
-      service: next === null ? 'No planned service' : `${dueLabel(next, now)} · every ${asset.serviceEveryDays} days`,
-      serviceOverdue: next !== null && next < now,
     };
   });
 
@@ -92,21 +88,9 @@ export class AssetDrawer {
     return stamp(at, this.store.facility().timeZone);
   }
 
-  protected run(kind: 'checkout' | 'checkin' | 'extend' | 'work' | 'dispose'): void {
+  protected dispose(): void {
     const asset = this.asset();
-    if (asset) this.action.set({ kind, asset } as AssetAction);
-  }
-
-  protected complete(): void {
-    const asset = this.asset();
-    const order = this.openOrder();
-    if (!asset || !order) return;
-    if (order.status === 'scheduled') {
-      this.store.startWorkOrder(order.id);
-      this.toast.info('Work started', `${asset.name} is out of service`);
-      return;
-    }
-    this.action.set({ kind: 'complete', asset, order });
+    if (asset) this.action.set({ kind: 'dispose', asset });
   }
 
   protected returnHome(): void {

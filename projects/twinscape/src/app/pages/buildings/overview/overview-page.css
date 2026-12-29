@@ -50,3 +50,8 @@
 .runs small { @apply mt-0.5 block text-xs text-muted; }
 .runs time { @apply mt-0.5 block text-[11px] text-muted/80; }
 .run-enter { animation: ui-rise 380ms var(--ease-out) both; }
+
+/* Reduced motion: entrances only fade, exits only fade out (as shared-ui does for .ui-stagger). */
+@media (prefers-reduced-motion: reduce) {
+  .run-enter { animation: ui-reduced-fade 200ms ease both; }
+}

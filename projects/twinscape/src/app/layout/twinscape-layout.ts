@@ -4,7 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { TwinscapeHeader } from './header/twinscape-header';
 import { VerticalSidebar } from './vertical-sidebar/vertical-sidebar';
-import { ToasterOutlet } from '@iotility/shared-ui';
+import { STAT_CARD_ODOMETER, ToasterOutlet } from '@iotility/shared-ui';
 
 /** Must match the sidebar's own width transition (--sidebar-motion in sidebar.css). */
 const SIDEBAR_MOTION_MS = 260;
@@ -13,6 +13,8 @@ const SIDEBAR_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)';
 @Component({
   selector: 'app-twinscape-layout',
   imports: [RouterOutlet, TwinscapeHeader, VerticalSidebar, ToasterOutlet],
+  // Every Twinscape figure rolls into place like an odometer (routed pages inherit this provider).
+  providers: [{ provide: STAT_CARD_ODOMETER, useValue: true }],
   templateUrl: './twinscape-layout.html',
   styleUrl: './twinscape-layout.css',
 })

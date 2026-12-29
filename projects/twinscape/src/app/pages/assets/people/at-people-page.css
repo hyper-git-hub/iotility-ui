@@ -6,3 +6,12 @@
 .pv-list strong { @apply block font-medium; }
 .pv-list small { @apply block text-[11px] text-muted; }
 .pv-time { @apply w-24 shrink-0 text-xs text-muted; font-variant-numeric: tabular-nums; }
+
+/* The privacy switch, labelled where it sits; a full touch target on tablets. */
+.people-names { @apply inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-muted; }
+@media (pointer: coarse) {
+  .people-names { @apply min-h-11; }
+}
+
+/* The staff count with their faces beside it. */
+.people-count { @apply flex items-center gap-3; }

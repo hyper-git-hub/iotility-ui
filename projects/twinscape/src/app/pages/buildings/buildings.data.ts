@@ -51,6 +51,8 @@ export interface BuildingAlarm {
   readonly title: string;
   readonly sub: string;
   readonly tone: 'orange' | 'red';
+  /** The alert's own severity, when it came from a live alert; otherwise read from `tone`. */
+  readonly severity?: 'critical' | 'high' | 'medium' | 'low';
 }
 
 export interface BuildingGlanceRow {

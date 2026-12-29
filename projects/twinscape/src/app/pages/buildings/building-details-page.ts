@@ -58,7 +58,7 @@ export class BuildingDetailsPage {
     this.store
       .openAlerts()
       .slice(0, SHOWN_ALARMS)
-      .map((alert) => ({ title: alert.title, sub: `${alert.detail} · ${ago(alert.createdAt, this.store.now())}`, tone: alert.severity === 'critical' || alert.severity === 'high' ? 'red' : 'orange' })),
+      .map((alert) => ({ title: alert.title, sub: `${alert.detail} · ${ago(alert.createdAt, this.store.now())}`, tone: alert.severity === 'critical' || alert.severity === 'high' ? 'red' : 'orange', severity: alert.severity })),
   );
 
   protected readonly occupancyCategories = computed(() => [...(this.building()?.occupancyChart.categories ?? [])]);

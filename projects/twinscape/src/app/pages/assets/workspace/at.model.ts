@@ -1,20 +1,25 @@
 import { LocationParent } from '../../../shared/locations/site-groups';
+import { FloorMapOpening } from '../../../shared/ui/floor-map/floor-map.model';
 /**
  * Indoor Asset Tracker domain. One tracking engine serves every facility; the facility's kind
- * (hospital, warehouse) only switches on the modules that industry needs (patients, WMS).
+ * (hospital, warehouse…) only switches on what that industry needs, such as patients with safe areas.
  * Coordinates are metres on the floor sheet, y pointing down.
  */
 
 export type FacilityKind = 'hospital' | 'warehouse';
 export type AtRole = 'admin' | 'manager' | 'viewer';
 
-/** How a tag is read: decides accuracy and whether it reports a live position or only chokepoints. */
-export type TrackingTech = 'uwb' | 'ble' | 'rfid' | 'barcode';
+/**
+ * How a tag is read. BLE beacons report continuously and are located to the zone; passive RFID tags
+ * are read when they pass a gate. These are the only two technologies the tracker supports.
+ */
+export type TrackingTech = 'ble' | 'rfid';
 
-/** Derived from the last read against the facility's thresholds. */
-export type Connectivity = 'online' | 'uncertain' | 'missing';
+/** Online while the tag keeps reporting within the facility's threshold, offline after it. */
+export type Connectivity = 'online' | 'offline';
 
-export type Lifecycle = 'available' | 'in_use' | 'maintenance' | 'pending_disposal' | 'retired';
+/** Active assets are tracked; the disposal workflow takes them out of service. */
+export type Lifecycle = 'active' | 'pending_disposal' | 'retired';
 
 export interface Facility {
   readonly id: string;
@@ -36,6 +41,8 @@ export interface AtFloor {
   readonly level: number;
   readonly width: number;
   readonly height: number;
+  /** Surveyed doors, dock bays and windows, in metres; left out, the map works them out from the zones. */
+  readonly openings?: readonly FloorMapOpening[];
 }
 
 export type ZoneKind =
@@ -54,7 +61,11 @@ export type ZoneKind =
   | 'picking'
   | 'packing'
   | 'shipping'
-  | 'yard';
+  | 'yard'
+  | 'quality'
+  | 'office'
+  | 'breakroom'
+  | 'server';
 
 export interface Zone {
   readonly id: string;
@@ -79,24 +90,6 @@ export interface Reader {
   readonly lastHeartbeatAt: number;
 }
 
-/** Who holds an asset that has been checked out, and until when. */
-export interface Custody {
-  readonly holder: string;
-  readonly holderRole: string;
-  readonly department: string;
-  readonly issuedBy: string;
-  readonly issuedAt: number;
-  readonly dueAt: number;
-  readonly note?: string;
-}
-
-/** The location a warehouse management system has on record, compared with where the tag is seen. */
-export interface WmsRecord {
-  readonly code: string;
-  readonly zoneId: string;
-  readonly syncedAt: number;
-}
-
 export interface Asset {
   readonly id: string;
   readonly facilityId: string;
@@ -115,29 +108,26 @@ export interface Asset {
   readonly x: number;
   readonly y: number;
   readonly lastSeenAt: number;
-  /** Null for passive tags (RFID, barcode). */
-  readonly battery: number | null;
   readonly lifecycle: Lifecycle;
   readonly critical: boolean;
   readonly purchasedAt: number;
   readonly cost: number;
   readonly warrantyUntil: number;
-  readonly serviceEveryDays: number | null;
-  readonly lastServiceAt: number | null;
-  readonly custody?: Custody;
-  readonly wms?: WmsRecord;
-  /** Powered vehicles only (forklifts): ignition state from the vehicle's telematics. */
-  readonly power?: AssetPower;
+  /**
+   * Moving or stationary, from the tag's motion sensor: reported continuously by tags on vehicles
+   * (forklifts and other vehicles). Left out, the store derives it from zone moves (see `AssetStore.motion`). Indoor
+   * tracking shows where things are and whether they move; ignition and other telematics belong to
+   * FleetPoint.
+   */
+  readonly motion?: AssetMotion;
 }
 
-export type PowerState = 'moving' | 'idle' | 'off';
+export type MotionState = 'moving' | 'stationary';
 
-export interface AssetPower {
-  readonly state: PowerState;
-  /** When it entered the current state. */
-  readonly since: number;
-  /** Time switched on since midnight. */
-  readonly onMsToday: number;
+export interface AssetMotion {
+  readonly state: MotionState;
+  /** When it started moving or came to rest; null when that isn't known. */
+  readonly since: number | null;
 }
 
 export interface Movement {
@@ -148,7 +138,7 @@ export interface Movement {
   readonly toZoneId: string;
 }
 
-export type AuditAction = 'created' | 'edited' | 'checked-out' | 'checked-in' | 'maintenance' | 'serviced' | 'disposal' | 'retired' | 'moved';
+export type AuditAction = 'created' | 'edited' | 'disposal' | 'retired' | 'moved';
 
 export interface AuditEntry {
   readonly id: string;
@@ -157,23 +147,6 @@ export interface AuditEntry {
   readonly actor: string;
   readonly action: AuditAction;
   readonly detail: string;
-}
-
-export type WorkOrderKind = 'preventive' | 'corrective' | 'calibration';
-export type WorkOrderStatus = 'scheduled' | 'in-progress' | 'done' | 'cancelled';
-
-export interface WorkOrder {
-  readonly id: string;
-  readonly assetId: string;
-  readonly kind: WorkOrderKind;
-  readonly title: string;
-  readonly status: WorkOrderStatus;
-  readonly dueAt: number;
-  readonly assignee: string;
-  readonly createdAt: number;
-  readonly completedAt?: number;
-  readonly cost?: number;
-  readonly note?: string;
 }
 
 export type DisposalMethod = 'recycle' | 'sell' | 'donate' | 'scrap' | 'return';
@@ -195,7 +168,7 @@ export interface Disposal {
 
 export type PersonRole = 'patient' | 'staff';
 
-/** A tagged person: hospital patients on UWB wristbands, and staff on passive RFID badges at every facility. */
+/** A tagged person: patients or visitors on BLE wristbands, and staff on passive RFID badges. */
 export interface Person {
   readonly id: string;
   readonly facilityId: string;
@@ -203,8 +176,8 @@ export interface Person {
   readonly role: PersonRole;
   readonly detail: string;
   readonly tagId: string;
-  /** Wristbands are live (UWB); staff badges are passive RFID, read only when they pass a doorway reader. */
-  readonly tech: 'uwb' | 'rfid';
+  /** Wristbands are live BLE beacons; staff badges are passive RFID, read only when they pass a doorway reader. */
+  readonly tech: TrackingTech;
   /** The reader that last read a badge; live wristbands have none. */
   readonly readerId?: string;
   /** Staff only: the zones their work takes them between. */
@@ -214,8 +187,6 @@ export interface Person {
   readonly x: number;
   readonly y: number;
   readonly lastSeenAt: number;
-  /** Null for passive RFID badges, which have no battery. */
-  readonly battery: number | null;
   /** Patients only: the zones they must stay in. */
   readonly allowedZoneIds?: readonly string[];
   readonly contact?: string;
@@ -231,9 +202,10 @@ export interface PersonVisit {
   readonly leftAt?: number;
 }
 
-export type SafetyRule = 'keep-in' | 'keep-out';
+/** When a rule fires: as something enters its zones, or as it leaves them. */
+export type SafetyRule = 'enter' | 'exit';
 
-/** A geofence: assets or people that cross it raise an alert. */
+/** A geofence: assets or people that enter (or leave) its zones raise an alert. */
 export interface SafetyZone {
   readonly id: string;
   readonly facilityId: string;
@@ -248,23 +220,14 @@ export interface SafetyZone {
   readonly notify?: SafetyNotify;
 }
 
-export type NotifyChannel = 'app' | 'email' | 'sms';
+export type NotifyChannel = 'app' | 'email';
 
 export interface SafetyNotify {
   readonly recipients: readonly string[];
   readonly channels: readonly NotifyChannel[];
 }
 
-export type AlertKind =
-  | 'geofence'
-  | 'wander'
-  | 'missing'
-  | 'battery'
-  | 'overdue'
-  | 'service'
-  | 'warranty'
-  | 'wms'
-  | 'reader';
+export type AlertKind = 'geofence' | 'proximity' | 'wander' | 'offline' | 'warranty' | 'reader';
 export type AlertSeverity = 'critical' | 'high' | 'medium' | 'low';
 export type AlertStatus = 'open' | 'acknowledged' | 'resolved';
 
@@ -285,6 +248,15 @@ export interface AtAlert {
   readonly status: AlertStatus;
   readonly handledBy?: string;
   readonly note?: string;
+  /** Who is dealing with it; kept for this occurrence only, like a decision. */
+  readonly assignee?: string;
+}
+
+/** An alert handed to someone to deal with. */
+export interface AlertAssignment {
+  readonly to: string;
+  readonly by: string;
+  readonly at: number;
 }
 
 export interface AlertDecision {
@@ -296,11 +268,17 @@ export interface AlertDecision {
   readonly until?: number;
 }
 
-/** Facility rules behind the alerts; edited in Settings. */
+/** Facility rules behind statuses and alerts; edited in Settings. */
 export interface Thresholds {
-  readonly uncertainAfterMin: number;
-  readonly missingAfterMin: number;
-  readonly batteryLowPct: number;
-  readonly serviceDueDays: number;
+  /** A BLE tag that hasn't reported for this long is offline. */
+  readonly offlineAfterMin: number;
+  /** A passive RFID tag is read only at gates, so it counts as offline after this many hours without a read. */
+  readonly rfidOfflineAfterHours: number;
+  /** A reader without a heartbeat for this long is offline. */
+  readonly readerOfflineAfterMin: number;
+  /** A tag with no motion sensor counts as moving for this long after it changes zone. */
+  readonly movingWindowMin: number;
   readonly warrantyDays: number;
+  /** Alert kinds the facility raises; a kind left out stays silent. */
+  readonly alerts: Readonly<Record<AlertKind, boolean>>;
 }

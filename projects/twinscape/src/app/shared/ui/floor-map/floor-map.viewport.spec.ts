@@ -1,4 +1,4 @@
-import { MAX_ZOOM, MIN_ZOOM, clusterPoints, focusView, splitView, zoomView } from './floor-map.viewport';
+import { MAX_ZOOM, MIN_ZOOM, clusterPoints, focusPointView, focusView, splitView, zoomView } from './floor-map.viewport';
 
 const FRAME = { x: 0, y: 0, w: 1000, h: 500 };
 
@@ -85,5 +85,37 @@ describe('splitView', () => {
   it('never zooms past the closest zoom, even for pins on the same spot', () => {
     const out = splitView(FRAME, view, [{ x: 500, y: 250 }, { x: 500.001, y: 250 }], 20, 1.15, 1);
     expect(out.w).toBeCloseTo(FRAME.w / MAX_ZOOM);
+  });
+});
+
+describe('clusterPoints ids', () => {
+  it('do not depend on the order the devices joined in', () => {
+    const at = (id: string, x: number) => ({ item: id, x, y: 0 });
+    const one = clusterPoints([at('b', 0), at('a', 1)], 10, (id) => id);
+    const two = clusterPoints([at('a', 1), at('b', 0)], 10, (id) => id);
+    expect(one[0].id).toBe('a|b');
+    expect(two[0].id).toBe(one[0].id);
+  });
+});
+
+describe('focusPointView', () => {
+  const frame = { x: 0, y: 0, w: 1000, h: 500 };
+
+  it('centres on the point and fits its room', () => {
+    const view = focusPointView(frame, { x: 500, y: 250 }, { x: 450, y: 200, w: 100, h: 100 });
+    expect(view.x + view.w / 2).toBeCloseTo(500, 5);
+    expect(view.y + view.h / 2).toBeCloseTo(250, 5);
+    expect(view.w).toBeGreaterThanOrEqual(260);
+  });
+
+  it('never zooms closer than the deepest zoom, nor wider than two-thirds of the frame', () => {
+    expect(focusPointView(frame, { x: 500, y: 250 }, { x: 499, y: 249, w: 1, h: 1 }).w).toBeCloseTo(frame.w / MAX_ZOOM, 5);
+    expect(focusPointView(frame, { x: 500, y: 250 }, { x: 0, y: 0, w: 2000, h: 900 }).w).toBeCloseTo((frame.w * 2) / 3, 5);
+  });
+
+  it('stays inside the frame at its edges', () => {
+    const view = focusPointView(frame, { x: 5, y: 5 }, null);
+    expect(view.x).toBeGreaterThanOrEqual(frame.x - 1e-6);
+    expect(view.y).toBeGreaterThanOrEqual(frame.y - 1e-6);
   });
 });

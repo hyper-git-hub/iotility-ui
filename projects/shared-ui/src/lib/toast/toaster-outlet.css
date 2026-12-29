@@ -1,8 +1,19 @@
 @reference "../../styles/theme.css";
 @reference "tailwindcss";
 
+/*
+ * The stack: toasts sit on the same baseline, newest in front. Collapsed, the ones behind peek out
+ * above it, smaller, at the front toast's height; open (hover, focus or a tap), they fan up into a
+ * list. Transforms carry the place in the pile; the separate translate/scale properties carry
+ * enter, swipe and leave, so the two never fight.
+ */
 .toaster {
-  @apply pointer-events-none fixed bottom-5 right-5 z-(--z-popover) flex w-[min(24rem,calc(100vw-2rem))] flex-col-reverse gap-2;
+  @apply pointer-events-none fixed bottom-5 right-5 z-(--z-popover) w-[min(24rem,calc(100vw-2rem))];
+  transition: height 420ms var(--ease-out);
+}
+.toaster.open {
+  /* Open, the whole column is the hover area, so the pointer can cross the gaps between toasts. */
+  pointer-events: auto;
 }
 @media (max-width: 639px) {
   .toaster {
@@ -11,12 +22,50 @@
 }
 .toast {
   --tone: var(--color-info);
-  @apply pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-2xl border border-line bg-white py-3 pl-3 pr-2 dark:border-dark-line dark:bg-dark-surface;
+  @apply pointer-events-auto absolute inset-x-0 bottom-0 overflow-hidden rounded-2xl border border-line bg-white dark:border-dark-line dark:bg-dark-surface;
   box-shadow: var(--shadow-popover);
+  transform-origin: 50% 100%;
+  transform: translateY(calc(var(--index) * -1 * 14px)) scale(calc(1 - var(--index) * 0.05));
+  transition:
+    transform 460ms var(--ease-out),
+    opacity 300ms var(--ease-out),
+    background-color 300ms var(--ease-out),
+    border-color 300ms var(--ease-out),
+    height 420ms var(--ease-out),
+    translate 300ms var(--ease-spring);
+  touch-action: pan-y;
+  user-select: none;
+}
+/* Behind the front toast: the front's height, content hidden, so the pile has even edges. */
+.toaster:not(.open) .toast:not([data-front]) {
+  height: var(--front);
+}
+.toaster:not(.open) .toast:not([data-front]) .toast-inner {
+  opacity: 0;
+}
+/* The cards behind read as cards: a shade darker than the front one, with their own edge. */
+.toaster:not(.open) .toast:not([data-front]) {
+  @apply border-slate-300/80 bg-slate-50 dark:border-white/15 dark:bg-[#1d1828];
+}
+.toaster:not(.open) .toast[data-hidden] {
+  opacity: 0;
+  pointer-events: none;
+}
+.toaster.open .toast {
+  transform: translateY(calc(var(--offset) * -1));
+}
+.toast.dragging {
+  transition: none;
+  cursor: grabbing;
 }
 .toast[data-tone='success'] { --tone: var(--color-success); }
 .toast[data-tone='warning'] { --tone: var(--color-warning); }
 .toast[data-tone='danger'] { --tone: var(--color-danger); }
+
+.toast-inner {
+  @apply flex items-start gap-3 py-3 pl-3 pr-2;
+  transition: opacity 200ms var(--ease-out);
+}
 
 .toast-icon {
   @apply grid size-8 shrink-0 place-items-center rounded-xl;
@@ -62,7 +111,8 @@
   opacity: 0.55;
   animation: toast-countdown linear both;
 }
-.toaster:hover .toast-progress {
+.toaster:hover .toast-progress,
+.toaster.open .toast-progress {
   animation-play-state: paused;
 }
 @keyframes toast-countdown {
@@ -70,27 +120,61 @@
   to { transform: scaleX(0); }
 }
 
+/* Arrives from below; the swipe-out already played for a swiped toast. */
 .toast-enter {
-  animation: toast-in 420ms var(--ease-spring) both;
+  animation: toast-in 480ms var(--ease-spring) both;
 }
 .toast-leave {
-  animation: toast-out 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: toast-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+.toast-leave[data-swiped] {
+  animation: none;
 }
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(16px) scale(0.96);
+    translate: 0 110%;
+    scale: 0.96;
   }
 }
 @keyframes toast-out {
   to {
     opacity: 0;
-    transform: translateX(24px);
+    scale: 0.94;
   }
 }
+
+/* Success draws its tick once the toast has landed; the icon chip pops in under it. */
+.toast-enter .toast-icon {
+  animation: toast-icon-pop 420ms 120ms var(--ease-overshoot) both;
+}
+.toast-check {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.toast-enter .toast-check {
+  animation: toast-check-draw 460ms 220ms var(--ease-out) both;
+}
+@keyframes toast-icon-pop {
+  from {
+    scale: 0.6;
+    opacity: 0;
+  }
+}
+@keyframes toast-check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: opacity 200ms ease;
+  }
   .toast-enter { animation: toast-fade 200ms ease both; }
   .toast-leave { animation: toast-fade 160ms ease reverse both; }
+  .toast-enter .toast-icon,
+  .toast-enter .toast-check { animation: none; }
 }
 @keyframes toast-fade {
   from { opacity: 0; }

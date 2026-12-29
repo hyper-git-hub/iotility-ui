@@ -52,6 +52,8 @@ export interface FloorMapDevice {
   readonly type: string;
   /** Draws this icon instead of the type's, e.g. a wheelchair among assets; colour and filter still follow the type. */
   readonly icon?: IconName;
+  /** Stands on the 3D floor as this model instead of a floating chip; its chip shows when something needs attention. */
+  readonly model?: FloorMapModel;
   /** Null for floor-level devices such as meters. */
   readonly roomId: string | null;
   /** Where it is installed. Left out, the map finds it a place in its room. */
@@ -59,8 +61,6 @@ export interface FloorMapDevice {
   readonly online: boolean;
   /** On/off for switchable devices; undefined when it doesn't apply. */
   readonly on?: boolean;
-  /** Show the on/off state as a small ON/OFF label above the pin, e.g. a forklift's ignition. */
-  readonly powerLabel?: boolean;
   /** 0–100 brightness, drives the glow. */
   readonly level?: number;
   readonly alarm?: boolean;
@@ -75,11 +75,45 @@ export interface FloorMapDevice {
   readonly action?: string;
   /** Where an outdoor device stands, e.g. "Main Gate"; shown where an indoor one shows its room. */
   readonly zone?: string;
+  /** Its state in the status palette; when left out it follows `alarm` and `online`. */
+  readonly state?: FloorDeviceState;
+  /** How precisely it is located: a radius in the plan's own units (metres for tracked tags), drawn as a halo. */
+  readonly accuracy?: number;
+  /** False for tags read only at gates or scans (passive RFID): drawn as a ghost at its last read. */
+  readonly live?: boolean;
+  /** When and where a tag that isn't live was last read, e.g. "Last read 3 h ago at Gate B". */
+  readonly seen?: string;
+}
+
+/** Tracked things the 3D view has a model for. */
+export type FloorMapModel = 'forklift' | 'pallet' | 'container' | 'worker';
+
+/** How pins are coloured: by device type (each type its own colour), or by state (calm unless something's wrong). */
+export type FloorMapPalette = 'type' | 'status';
+
+/** A pin's state in the status palette, quietest first. */
+export type FloorDeviceState = 'normal' | 'idle' | 'stale' | 'offline' | 'alarm';
+
+/**
+ * Isolate part of the map: these rooms (zones) and devices stay in full colour, everything else greys
+ * out, in 2D and in the three.js view alike. With no devices listed, the devices inside the rooms stay
+ * lit. Positions keep updating underneath, so a highlighted asset or person is followed as it moves.
+ */
+export interface FloorMapHighlight {
+  readonly rooms: readonly string[];
+  readonly devices: readonly string[];
+}
+
+/** Ask the map to fly to a device or a room and pulse it; a new `seq` repeats the request for the same id. */
+export interface FloorMapFocus {
+  readonly kind: 'device' | 'room';
+  readonly id: string;
+  readonly seq: number;
 }
 
 export interface FloorMapOpening {
-  /** A passage is an open gap, e.g. where two corridors meet. */
-  readonly kind: 'door' | 'double-door' | 'window' | 'passage';
+  /** A passage is an open gap, e.g. where two corridors meet; a dock is a loading bay's shutter in an outside wall. */
+  readonly kind: 'door' | 'double-door' | 'window' | 'passage' | 'dock';
   readonly from: FloorPoint;
   readonly to: FloorPoint;
   /** Room a door swings into. */
@@ -105,6 +139,10 @@ export type FittingKind =
   | 'bath'
   | 'bed'
   | 'rack'
+  /** A closed equipment cabinet, e.g. in a server room; a rack is open shelving. */
+  | 'cabinet'
+  | 'plants'
+  | 'printer'
   | 'washer'
   | 'car'
   | 'stairs'
@@ -113,6 +151,7 @@ export type FittingKind =
 /** Sheet colour of the blueprint. */
 /** Live data drawn over a room; kept apart from the plan so a layer change never redraws walls. */
 export interface FloorMapOverlay {
+  /** Any CSS colour, `var(--token)` included. */
   readonly fill: string;
   /** 0–1. */
   readonly strength: number;

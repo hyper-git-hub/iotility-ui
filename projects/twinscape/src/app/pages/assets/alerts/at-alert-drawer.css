@@ -1,0 +1,5 @@
+@reference "../../../../styles.css";
+
+/* Where the alert is, live: a small map flown to the asset, person or zone. */
+.ad-where { @apply flex flex-col gap-2; }
+.ad-map { @apply overflow-hidden rounded-2xl; }

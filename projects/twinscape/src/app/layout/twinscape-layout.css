@@ -27,10 +27,10 @@
   bottom: 0;
   left: 100%;
   width: var(--slide-gap, 0);
-  background: linear-gradient(#fff 0 4rem, var(--color-canvas) 4rem);
+  background: linear-gradient(#fff 0 3.25rem, var(--color-canvas) 3.25rem);
   pointer-events: none;
 }
 :host-context(.dark) .layout-content.sliding::after {
-  background: linear-gradient(var(--color-dark-surface) 0 4rem, var(--color-dark-canvas) 4rem);
+  background: linear-gradient(var(--color-dark-surface) 0 3.25rem, var(--color-dark-canvas) 3.25rem);
 }
 
