@@ -11,6 +11,7 @@ import { AlertSeverity, AuditCategory, NotificationPrefs, PortalUser, Role } fro
 import { ROLE_LABEL, SEVERITY_LABEL, ago, stamp } from '../workspace/sb.format';
 import { InviteUser } from './invite-user';
 import { TsResetDemo } from '../../../shared/ui/reset-demo/reset-demo';
+import { pdfPending } from '../../../shared/export/pdf-pending';
 
 type Tab = 'users' | 'notifications' | 'site' | 'audit';
 
@@ -202,5 +203,10 @@ export class SettingsPage {
     link.download = `${this.store.site().slug}-audit-log.csv`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  /** PDF export waits on the backend. */
+  protected exportPdf(): void {
+    pdfPending(this.toast);
   }
 }

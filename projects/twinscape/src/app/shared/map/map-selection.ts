@@ -45,6 +45,11 @@ export class MapSelection {
   /** Camera requests: one per pick, never on a live update, so the view isn't yanked while you look. */
   readonly focus = signal<FloorMapFocus | null>(null);
   readonly key: Signal<string | null> = computed(() => (this.pick() ? pickKey(this.pick()!) : null));
+  /** The picked room or area, for the 3D view to turn round; null when nothing or a thing is picked. */
+  readonly placeId: Signal<string | null> = computed(() => {
+    const pick = this.pick();
+    return pick && isPlacePick(pick) ? pick.id : null;
+  });
   private seq = 0;
 
   constructor(private readonly roomOf: (pick: MapPick) => string | null) {}

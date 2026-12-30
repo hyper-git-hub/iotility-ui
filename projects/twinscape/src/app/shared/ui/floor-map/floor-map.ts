@@ -108,6 +108,8 @@ export class TsFloorMap {
   /** Live readings to tint each room with, by room id. */
   readonly overlays = input<Readonly<Record<string, FloorMapOverlay>>>({});
   readonly selectedRoomId = input<string | null>(null);
+  /** The room the 3D view turns round, when it isn't the selected room (a map that only highlights its pick). */
+  readonly pivotRoomId = input<string | null>(null);
   readonly canControl = input(true);
   readonly toolbar = input(true);
   /** Open zoomed in on the active building rather than the whole site, for small previews. */

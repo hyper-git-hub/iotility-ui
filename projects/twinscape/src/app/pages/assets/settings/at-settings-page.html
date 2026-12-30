@@ -116,6 +116,7 @@
         <header class="ui-card-head"><div><h2 id="st-data" class="ui-card-title">Asset data</h2><p class="ui-card-sub">Take the register out, or bring assets in</p></div></header>
         <div class="flex flex-wrap gap-2 px-5 pb-5">
           <button type="button" class="ui-btn ui-btn-secondary" (click)="exportAssets()"><ts-icon name="download" />Export assets (CSV)</button>
+          <button type="button" class="ui-btn ui-btn-secondary" (click)="exportPdf()"><ts-icon name="download" />Export assets (PDF)</button>
           @if (store.canManage()) {
             <button type="button" class="ui-btn ui-btn-secondary" (click)="links.go('registry')"><ts-icon name="upload" />Import from the Assets page</button>
           }

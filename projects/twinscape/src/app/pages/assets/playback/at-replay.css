@@ -67,9 +67,12 @@
 
 .pb-trail-card { @apply flex min-w-0 flex-col; }
 @media (min-width: 80rem) {
-  .pb-trail-card { @apply sticky top-4 max-h-[calc(100vh-2rem)]; }
+  /* Beside the map, the trail ends where the map ends: size containment keeps its events out of
+     the row's height, so the map sets it, and the card stretches to fill it. */
+  .pb-body { @apply items-stretch; }
+  .pb-trail-card { contain: size; }
 }
-.pb-trail { @apply relative max-h-[28rem] flex-1 overflow-y-auto px-2 pb-3 xl:max-h-none; }
+.pb-trail { @apply relative max-h-[28rem] min-h-0 flex-1 overflow-y-auto px-2 pb-3 xl:max-h-none; }
 
 .pb-event {
   @apply flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left opacity-55;

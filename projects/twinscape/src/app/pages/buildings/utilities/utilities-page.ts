@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { BarChart, ChartCard, ChartSeries, LineChart, Segmented, Tooltip } from '@iotility/shared-ui';
+import { BarChart, ChartCard, ChartSeries, LineChart, Segmented, Toaster, Tooltip } from '@iotility/shared-ui';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
 import { TsIcon, segmentIcon } from '../../../shared/ui/icon';
 import { ListFoot } from '../../../shared/ui/list-foot/list-foot';
@@ -12,6 +12,7 @@ import { PERIODS, UTILITY_META, gapCount, meteredBands, sumSeries, usageSeries }
 import { ago, grouped } from '../workspace/sb.format';
 import { buildingBySlug } from '../buildings.data';
 import { EsgCard } from '../components/esg-card/esg-card';
+import { pdfPending } from '../../../shared/export/pdf-pending';
 
 const UTILITIES: Utility[] = ['electricity', 'water', 'gas'];
 const BAND_COLORS = ['#7c3aed', '#0ea5e9', '#f59e0b', '#21a179'];
@@ -35,6 +36,7 @@ export class UtilitiesPage {
   protected readonly links = inject(WorkspaceLinks);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly toast = inject(Toaster);
   protected readonly ago = ago;
 
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
@@ -130,5 +132,10 @@ export class UtilitiesPage {
     link.download = `${this.store.site().slug}-${this.utility()}-${this.store.period()}.csv`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  /** PDF export waits on the backend. */
+  protected exportPdf(): void {
+    pdfPending(this.toast);
   }
 }

@@ -299,3 +299,21 @@
   inherits: false;
   initial-value: 0px;
 }
+
+/*
+ * A drawer open: its footer and close button sit at the right edge, where toasts stack, and toasts
+ * float above drawers. Move the stack clear of it: bottom-left on wide screens, the top on phones
+ * (where the drawer is full width). Outside the layer so it beats the toaster's own styles.
+ */
+:root:has(.drawer-root) .toaster {
+  right: auto;
+  left: 1.25rem;
+}
+@media (max-width: 639px) {
+  :root:has(.drawer-root) .toaster {
+    left: auto;
+    right: 50%;
+    bottom: auto;
+    top: 0.75rem;
+  }
+}

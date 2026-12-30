@@ -24,6 +24,8 @@ export interface ReportDef {
   readonly title: string;
   readonly description: string;
   readonly icon: IconName;
+  /** Column keys offered as filters in the preview; each lists the values found in that column. */
+  readonly filters: readonly string[];
   /** Built on demand; read inside a computed so it follows the store. */
   readonly build: (store: AssetStore) => ReportTable;
 }
@@ -71,6 +73,7 @@ export const REPORTS: readonly ReportDef[] = [
     title: 'Asset Inventory',
     description: 'Full fleet snapshot — every asset, every field',
     icon: 'list',
+    filters: ['category', 'tech', 'zone', 'status', 'lifecycle'],
     build: (store) => ({
       columns: [
         { key: 'name', label: 'Asset' },
@@ -103,6 +106,7 @@ export const REPORTS: readonly ReportDef[] = [
     title: 'Rule Breaches',
     description: 'Assets breaking a safety rule right now',
     icon: 'warning',
+    filters: ['type', 'location'],
     build: (store) => ({
       columns: [
         { key: 'type', label: 'Type' },
@@ -125,6 +129,7 @@ export const REPORTS: readonly ReportDef[] = [
     title: 'Connectivity by Zone',
     description: 'Online and offline assets per zone, with reader coverage',
     icon: 'sensor',
+    filters: ['zone'],
     build: (store) => ({
       columns: [
         { key: 'zone', label: 'Zone' },
@@ -158,6 +163,7 @@ export const REPORTS: readonly ReportDef[] = [
     title: 'Offline Assets',
     description: 'Assets not reporting, with where and when they were last seen',
     icon: 'wifiOff',
+    filters: ['tech', 'zone'],
     build: (store) => ({
       columns: [
         { key: 'name', label: 'Asset' },
@@ -186,6 +192,7 @@ export const REPORTS: readonly ReportDef[] = [
     title: 'Reader Status',
     description: 'Every BLE gateway and RFID gate, online or offline',
     icon: 'chip',
+    filters: ['tech', 'zone', 'status'],
     build: (store) => ({
       columns: [
         { key: 'name', label: 'Reader' },
@@ -208,6 +215,7 @@ export const REPORTS: readonly ReportDef[] = [
     title: 'Disposal & Write-off',
     description: 'Retired assets, method and decision',
     icon: 'trash',
+    filters: ['status', 'method', 'reason'],
     build: (store) => ({
       columns: [
         { key: 'status', label: 'Status' },
@@ -234,6 +242,7 @@ export const REPORTS: readonly ReportDef[] = [
     title: 'Asset Movement History',
     description: 'Location trail for a chosen asset',
     icon: 'arrow',
+    filters: ['asset', 'from', 'to'],
     build: (store) => ({
       columns: [
         { key: 'at', label: 'Date' },
@@ -253,6 +262,7 @@ export const REPORTS: readonly ReportDef[] = [
     title: 'Alert Log',
     description: 'Every alert raised, its severity and who handled it',
     icon: 'bell',
+    filters: ['type', 'severity', 'status', 'zone'],
     build: (store) => ({
       columns: [
         { key: 'at', label: 'Raised' },
@@ -279,6 +289,7 @@ export const REPORTS: readonly ReportDef[] = [
     title: 'Audit Trail',
     description: 'Every change made to any asset, with the user who made it',
     icon: 'history',
+    filters: ['action', 'by'],
     build: (store) => auditTable(store, store.auditLog()),
   },
 ];

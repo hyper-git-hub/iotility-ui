@@ -7,6 +7,7 @@ import { TsIcon } from '../../../shared/ui/icon';
 import { AssetStore } from '../workspace/at-store';
 import { downloadText, toCsv } from '../workspace/at.format';
 import { REPORTS, ReportColumn, ReportDef, ReportRow, cellSort, cellText } from './at-report-builders';
+import { pdfPending } from '../../../shared/export/pdf-pending';
 
 interface SortState {
   readonly key: string;
@@ -45,7 +46,8 @@ export class AtAnalyticsReports {
   protected readonly table = computed(() => this.open()?.build(this.store) ?? null);
 
   protected readonly search = signal('');
-  protected readonly assetFilter = signal('all');
+  /** The value picked per filter column; a column left out shows every row. */
+  protected readonly picked = signal<Readonly<Record<string, string>>>({});
   protected readonly sort = signal<SortState | null>(null);
   /** Column keys in the order the user dragged them into; empty means the report's own order. */
   private readonly order = signal<readonly string[]>([]);
@@ -63,24 +65,27 @@ export class AtAnalyticsReports {
     return order.map((key) => byKey.get(key)).filter((column): column is ReportColumn => !!column);
   });
 
-  /** Movement history is read one asset at a time, as the demo does. */
+  /** One dropdown per filter column of the open report, listing the values that column holds. */
   protected readonly dropdowns = computed<FilterDropdown[]>(() => {
-    if (this.open()?.id !== 'movements') return [];
-    const moved = new Set(this.store.movements().map((move) => move.assetId));
-    const options = this.store
-      .assets()
-      .filter((asset) => moved.has(asset.id))
-      .map((asset) => ({ id: asset.name, label: asset.name }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-    return [{ id: 'asset', label: 'Asset', options: [{ id: 'all', label: 'All assets' }, ...options], selected: this.assetFilter(), mode: 'single', width: '14rem', searchable: true }];
+    const report = this.open();
+    const table = this.table();
+    if (!report || !table) return [];
+    const picked = this.picked();
+    return report.filters.flatMap((key) => {
+      const column = table.columns.find((item) => item.key === key);
+      if (!column) return [];
+      const values = [...new Set(table.rows.map((row) => cellText(row[key])).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const options = [{ id: 'all', label: `Any ${column.label.toLowerCase()}` }, ...values.map((value) => ({ id: value, label: value }))];
+      return [{ id: key, label: column.label, options, selected: picked[key] ?? 'all', mode: 'single' as const, width: '13rem', searchable: values.length > 8 }];
+    });
   });
 
   protected readonly rows = computed<readonly ReportRow[]>(() => {
     const table = this.table();
     if (!table) return [];
     const query = this.search().trim().toLowerCase();
-    const asset = this.assetFilter();
-    let rows = table.rows.filter((row) => (asset === 'all' || row['asset'] === asset) && (!query || Object.values(row).some((cell) => cellText(cell).toLowerCase().includes(query))));
+    const picked = Object.entries(this.picked()).filter(([, value]) => value !== 'all');
+    let rows = table.rows.filter((row) => picked.every(([key, value]) => cellText(row[key]) === value) && (!query || Object.values(row).some((cell) => cellText(cell).toLowerCase().includes(query))));
     const sort = this.sort();
     if (sort) {
       rows = rows.slice().sort((a, b) => {
@@ -99,19 +104,19 @@ export class AtAnalyticsReports {
 
   protected openReport(report: ReportDef | null): void {
     this.search.set('');
-    this.assetFilter.set('all');
+    this.picked.set({});
     this.sort.set(null);
     this.order.set([]);
     void this.router.navigate([], { relativeTo: this.route, queryParams: { report: report?.id ?? null }, queryParamsHandling: 'merge' });
   }
 
   protected filter(event: FilterChangeEvent): void {
-    if (event.id === 'asset') this.assetFilter.set(event.option.id);
+    this.picked.update((picked) => ({ ...picked, [event.id]: event.option.id }));
   }
 
   protected clearFilters(): void {
     this.search.set('');
-    this.assetFilter.set('all');
+    this.picked.set({});
   }
 
   /** First click sorts up, second down, third back to the report's order. */
@@ -213,6 +218,11 @@ export class AtAnalyticsReports {
 
   private fileName(report: ReportDef): string {
     return `${this.store.facility().id}-${report.id}-${new Date(this.store.now()).toISOString().slice(0, 10)}.csv`;
+  }
+
+  /** PDF export waits on the backend. */
+  protected exportPdf(): void {
+    pdfPending(this.toast);
   }
 }
 

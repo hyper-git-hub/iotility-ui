@@ -10,6 +10,7 @@ import { AlertKind, AtRole, Thresholds } from '../workspace/at.model';
 import { ALERT_KIND, ALERT_KINDS, ROLE, TECH, count } from '../workspace/at.format';
 import { exportRegister } from '../workspace/at-export';
 import { TsResetDemo } from '../../../shared/ui/reset-demo/reset-demo';
+import { pdfPending } from '../../../shared/export/pdf-pending';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -180,5 +181,10 @@ export class AtSettingsPage {
       numbers: Object.fromEntries(NUMBER_FIELDS.map((field) => [field.key, String(values[field.key])])) as Record<NumberKey, string>,
       alerts: { ...values.alerts },
     };
+  }
+
+  /** PDF export waits on the backend. */
+  protected exportPdf(): void {
+    pdfPending(this.toast);
   }
 }

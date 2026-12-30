@@ -1,5 +1,6 @@
 <at-page-header title="Assets" subtitle="Every tagged asset: where it is, whether it is online and when it was last seen.">
-  <button header-actions type="button" class="ui-btn ui-btn-secondary" (click)="exportCsv(rows())"><ts-icon name="download" />Export</button>
+  <button header-actions type="button" class="ui-btn ui-btn-secondary" (click)="exportCsv(rows())"><ts-icon name="download" />Export CSV</button>
+  <button header-actions type="button" class="ui-btn ui-btn-secondary" (click)="exportPdf()"><ts-icon name="download" />Export PDF</button>
   <ng-container header-actions>
     @if (store.canManage()) {
       <button type="button" class="ui-btn ui-btn-secondary" (click)="importing.set(true)"><ts-icon name="upload" />Import CSV</button>
@@ -30,7 +31,8 @@
     <div class="bulk view-in" role="region" aria-label="Selected assets">
       <strong>{{ selected().size }} selected</strong>
       <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="print(selectedAssets())"><ts-icon name="list" />Print labels</button>
-      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="exportCsv(selectedAssets())"><ts-icon name="download" />Export selected</button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="exportCsv(selectedAssets())"><ts-icon name="download" />Export CSV</button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="exportPdf()"><ts-icon name="download" />Export PDF</button>
       <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="clearSelection()">Clear selection</button>
     </div>
   }

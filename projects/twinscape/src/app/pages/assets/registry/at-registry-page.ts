@@ -13,6 +13,7 @@ import { Asset, Lifecycle } from '../workspace/at.model';
 import { CONNECTIVITY, LIFECYCLE, TECH, TECHS, ago, categoryMeta, stamp } from '../workspace/at.format';
 import { exportRegister } from '../workspace/at-export';
 import { printLabels } from '../workspace/at-labels';
+import { pdfPending } from '../../../shared/export/pdf-pending';
 
 const PAGE = 30;
 
@@ -241,5 +242,10 @@ export class AtRegistryPage {
       replaceUrl: true,
       queryParams: { show: value(this.quick()), category: value(this.category()), lifecycle: value(this.lifecycle()), tech: value(this.techFilter()), zone: value(this.zone()), asset: this.openId() },
     });
+  }
+
+  /** PDF export waits on the backend. */
+  protected exportPdf(): void {
+    pdfPending(this.toast);
   }
 }

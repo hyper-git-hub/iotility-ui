@@ -159,7 +159,7 @@ function cssColor(value: string, fallback: string): string {
       }
     </div>
     <p class="f3d-hint" [class.gone]="touched()">
-      <span>Drag to orbit</span><span class="wide">Right-drag or two fingers to pan</span><span class="wide">Scroll or pinch to zoom</span><span class="narrow">Pinch to zoom</span>
+      <span>Drag to move</span><span class="wide">Right-drag or Ctrl+drag to turn</span><span class="narrow">Two fingers to turn</span><span class="wide">Scroll to zoom</span>
     </p>
   `,
   styles: `
@@ -209,6 +209,8 @@ export class TsFloor3d {
   readonly model = input.required<Floor3dModel>();
   readonly pins = input<readonly Floor3dPin[]>([]);
   readonly selectedRoomId = input<string | null>(null);
+  /** Turned round instead of the selected room, when given. */
+  readonly pivotRoomId = input<string | null>(null);
   /** The device in hand (open, hovered or focused): its halo shows. */
   readonly activeId = input<string | null>(null);
   readonly halos = input<'focus' | 'all'>('focus');
@@ -299,6 +301,8 @@ export class TsFloor3d {
   private pendingFocus: { kind: 'device' | 'room'; id: string; seq: number } | null = null;
   private lastFocusSeq = -1;
   private builtKey = '';
+  /** What was last glided to the middle ('' while nothing is picked). */
+  private pivotKey = '';
 
   constructor() {
     afterNextRender(() => this.zone.runOutsideAngular(() => this.start()));
@@ -318,6 +322,13 @@ export class TsFloor3d {
       this.activeId();
       this.halos();
       untracked(() => this.restyle());
+    });
+    // A selected room, or a building open on a site, becomes what the camera turns round.
+    effect(() => {
+      this.model();
+      this.selectedRoomId();
+      this.pivotRoomId();
+      untracked(() => this.applyPivot());
     });
     effect(() => {
       const focus = this.focus();
@@ -392,8 +403,9 @@ export class TsFloor3d {
     controls.screenSpacePanning = false;
     controls.zoomToCursor = true;
     controls.maxPolarAngle = 1.28;
-    controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
-    controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+    // Like a web map: drag moves, right-drag (or Ctrl/⌘/Shift + drag) and a two-finger twist turn and tilt.
+    controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+    controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
     controls.addEventListener('change', () => (this.dirty = true));
     controls.addEventListener('start', () => {
       this.tween = null;
@@ -441,6 +453,7 @@ export class TsFloor3d {
       canvas.removeEventListener('contextmenu', this.onContext);
     };
 
+    this.applyPivot();
     this.playIntro();
     this.loop();
     loadFloor3dKit().then(
@@ -449,7 +462,7 @@ export class TsFloor3d {
     );
     const api: Floor3dApi = {
       zoomBy: (factor) => this.zoomBy(factor),
-      reset: () => this.flyTo(this.restView(), FLY_MS),
+      reset: () => this.flyTo(this.restAround(), FLY_MS),
       leave: () => this.leave(),
     };
     this.zone.run(() => this.ready.emit(api));
@@ -550,7 +563,7 @@ export class TsFloor3d {
     this.restyle();
     this.fitDistance = this.fit(model).distance;
     // A different floor or site: frame it afresh (the first build is framed by the intro).
-    if (changedPlace && !this.intro) this.flyTo(this.restView(), FLY_MS);
+    if (changedPlace && !this.intro) this.flyTo(this.restAround(), FLY_MS);
     this.applyFocus();
     this.dirty = true;
   }
@@ -1137,6 +1150,41 @@ export class TsFloor3d {
     return { polar: REST_POLAR, azimuth: REST_AZIMUTH, distance, target };
   }
 
+  /** The point the camera turns round while something is picked: the selected room, else the building open on a site. */
+  private pivot(): { key: string; at: THREE.Vector3 } | null {
+    const model = this.model();
+    const id = this.pivotRoomId() ?? this.selectedRoomId();
+    const room = id ? model.floor?.rooms.find((item) => item.id === id) : undefined;
+    if (room) return { key: `room:${room.id}`, at: new THREE.Vector3(room.centre.x, 0, room.centre.y) };
+    const building = model.site?.buildings.find((item) => item.active);
+    if (!building) return null;
+    const { x, y, w, h } = building.outline;
+    return { key: `building:${building.id}`, at: new THREE.Vector3(x + w / 2, 0, y + h / 2) };
+  }
+
+  /** The whole place framed as at rest, but centred on the pivot when there is one. */
+  private restAround(): Spherical {
+    const rest = this.restView();
+    const pivot = this.pivot();
+    return pivot ? { ...rest, target: pivot.at } : rest;
+  }
+
+  /**
+   * Picking something glides the view to put it in the middle, so turning goes round it until the map
+   * is moved away (turning always goes round the middle of the screen, as on a web map).
+   */
+  private applyPivot(): void {
+    if (!this.controls) return;
+    const pivot = this.pivot();
+    const key = pivot?.key ?? '';
+    if (key === this.pivotKey) return;
+    this.pivotKey = key;
+    if (!pivot || this.intro) return;
+    // Keep where a running flight is heading (a fly-to-room sets its own distance); only re-aim it.
+    const base = this.tween?.to ?? this.current();
+    void this.flyTo({ ...base, target: pivot.at }, FLY_MS);
+  }
+
   /** Straight down at the whole plan, framed like the 2D map: where the intro starts and the exit ends. */
   private planView(): Spherical {
     const { distance, target } = this.fit(this.model(), 0.0001, 0);
@@ -1181,7 +1229,7 @@ export class TsFloor3d {
     this.controls?.update();
     // Pins appear with the camera's arrival rather than popping in one by one.
     setTimeout(() => (this.intro = false), INTRO_MS);
-    void this.flyTo(this.restView(), INTRO_MS, easeInOut).then(() => {
+    void this.flyTo(this.restAround(), INTRO_MS, easeInOut).then(() => {
       this.intro = false;
       this.applyFocus();
     });

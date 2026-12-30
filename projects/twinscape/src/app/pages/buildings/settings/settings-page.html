@@ -3,7 +3,10 @@
     <button header-actions type="button" class="ui-btn ui-btn-primary" (click)="inviteOpen.set(true)"><ts-icon name="plus" />Invite user</button>
   }
   @if (tab() === 'audit') {
-    <button header-actions type="button" class="ui-btn ui-btn-secondary" (click)="exportAudit()"><ts-icon name="download" />Export CSV</button>
+    <ng-container header-actions>
+      <button type="button" class="ui-btn ui-btn-secondary" (click)="exportAudit()"><ts-icon name="download" />Export CSV</button>
+      <button type="button" class="ui-btn ui-btn-secondary" (click)="exportPdf()"><ts-icon name="download" />Export PDF</button>
+    </ng-container>
   }
 </ts-page-header>
 
