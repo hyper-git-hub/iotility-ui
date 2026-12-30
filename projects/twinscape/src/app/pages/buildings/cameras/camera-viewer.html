@@ -138,9 +138,9 @@
         <div class="vw-links">
           @if (mapLink()) {
             @if (cam.roomId) {
-              <a class="ui-btn ui-btn-secondary ui-btn-sm" [routerLink]="links.to('map')" [queryParams]="{ room: cam.roomId }"><ts-icon name="map" />Show on map</a>
+              <a class="ui-btn ui-btn-secondary ui-btn-sm" [routerLink]="links.to('')" [queryParams]="{ room: cam.roomId }"><ts-icon name="map" />Show on map</a>
             } @else if (onGrounds(cam.floorId)) {
-              <a class="ui-btn ui-btn-secondary ui-btn-sm" [routerLink]="links.to('map')" [queryParams]="{ floor: cam.floorId }"><ts-icon name="map" />Show on map</a>
+              <a class="ui-btn ui-btn-secondary ui-btn-sm" [routerLink]="links.to('')" [queryParams]="{ floor: cam.floorId }"><ts-icon name="map" />Show on map</a>
             }
           }
           @if (cam.deviceId) {

@@ -94,7 +94,7 @@
             <tbody>
               @for (room of rooms(); track room.id) {
                 <tr>
-                  <th scope="row"><a class="row-btn" [routerLink]="links.to('map')" [queryParams]="{ room: room.id }">{{ room.name }}</a></th>
+                  <th scope="row"><a class="row-btn" [routerLink]="links.to('')" [queryParams]="{ room: room.id }">{{ room.name }}</a></th>
                   <td>
                     @if (room.countStatus === 'unavailable') {
                       <span class="ui-chip" data-tone="warning"><i></i>Unavailable</span>

@@ -24,6 +24,15 @@
         </div>
       }
 
+      @if (wherePlan(); as plan) {
+        <section class="ad-where" aria-label="Where it is">
+          <p class="ui-eyebrow">Where · {{ store.locationLabel(a.floorId, a.roomId) }}</p>
+          <div class="ad-map">
+            <ts-floor-map [data]="plan" palette="status" [toolbar]="false" [canControl]="false" [focus]="mapFocus()" [highlight]="whereHighlight()" [selectedRoomId]="a.roomId" />
+          </div>
+        </section>
+      }
+
       <!-- Trace: from the alert to the room and the device that raised it. -->
       <dl class="ad-facts">
         <div>
@@ -31,7 +40,7 @@
           <dd>
             {{ store.locationLabel(a.floorId, a.roomId) }}
             @if (a.roomId) {
-              <a class="ad-link" [routerLink]="links.to('map')" [queryParams]="{ room: a.roomId }"><ts-icon name="map" />Open on map</a>
+              <a class="ad-link" [routerLink]="links.to('')" [queryParams]="{ room: a.roomId }"><ts-icon name="map" />Open on map</a>
             }
           </dd>
         </div>

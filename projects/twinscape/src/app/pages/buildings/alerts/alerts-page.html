@@ -26,6 +26,11 @@
     <ul class="alerts" role="list">
       @for (alert of visible(); track alert.id) {
         <li animate.leave="ui-leave-collapse">
+          <ts-swipe-row
+            [start]="store.canControl() && alert.status === 'active' ? ackAction : null"
+            [end]="store.canControl() && alert.status !== 'resolved' ? resolveAction : null"
+            (swiped)="swipe(alert, $event)"
+          >
           <button type="button" class="alert ts-sev" [attr.data-severity]="alert.severity" [class.resolved]="alert.status === 'resolved'" [class.selected]="selectedId() === alert.id" (click)="open(alert.id)">
             <span class="cat"><ts-icon [name]="categories[alert.category].icon" /></span>
             <span class="main">
@@ -39,10 +44,15 @@
               <i></i>{{ alert.status === 'active' ? 'Open' : alert.status === 'acknowledged' ? 'Acknowledged' : 'Resolved' }}
             </span>
           </button>
+          </ts-swipe-row>
         </li>
       } @empty {
         <li class="ui-empty">
-          <ts-icon name="check" />
+          @if (store.alerts().length) {
+            <ts-icon name="check" />
+          } @else {
+            <ts-check />
+          }
           @if (store.alerts().length) {
             <strong>Nothing here</strong>
             <p>No alerts match these filters.</p>

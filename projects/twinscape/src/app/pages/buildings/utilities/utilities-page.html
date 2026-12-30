@@ -116,7 +116,7 @@
                 <p class="meter-name">{{ row.device.name }}</p>
                 <p class="meter-sub">
                   @if (row.device.roomId) {
-                    <a [routerLink]="links.to('map')" [queryParams]="{ room: row.device.roomId }">{{ row.location }}</a>
+                    <a [routerLink]="links.to('')" [queryParams]="{ room: row.device.roomId }">{{ row.location }}</a>
                   } @else { {{ row.location }} }
                   · {{ row.device.id }}
                 </p>
@@ -140,4 +140,8 @@
       }
     </article>
   </section>
+
+  @if (esg(); as esg) {
+    <app-esg-card class="mt-5" [esg]="esg" />
+  }
 </div>

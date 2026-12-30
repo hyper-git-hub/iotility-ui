@@ -9,7 +9,8 @@ import { FindItem } from '../../../shared/find/find';
 import { AssetStore } from '../workspace/at-store';
 import { AtPrivacy } from '../workspace/at-privacy';
 import { assetModel, atFloorPlan } from '../workspace/at-floor-map';
-import { AtMapSelection, MapPick, PICK_ORDER, mapPickItems, parsePick } from '../workspace/at-map-selection';
+import { mapPickItems } from '../workspace/at-map-selection';
+import { MapPick, MapSelection, PICK_ORDER, parsePick } from '../../../shared/map/map-selection';
 import { AuditAction, PersonVisit } from '../workspace/at.model';
 import { categoryMeta, isVehicle } from '../workspace/at.format';
 import { clock } from '../../buildings/workspace/sb.format';
@@ -116,7 +117,7 @@ export class AtReplay {
   // ── Selection: the same engine as the live map, fed with replayed positions ──────────────────
 
   /** Which room a picked asset or person was in at the cursor, so the highlight follows the replay. */
-  protected readonly selection = new AtMapSelection((pick) => this.zoneAtCursor(pick));
+  protected readonly selection = new MapSelection((pick) => this.zoneAtCursor(pick));
   protected readonly pickItems = computed(() => {
     const floor = this.store.floorId();
     return mapPickItems(this.store, this.privacy, this.store.zones().filter((zone) => zone.floorId === floor), this.assets(), this.people());

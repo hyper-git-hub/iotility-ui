@@ -19,7 +19,8 @@ import { AtFocus } from '../workspace/at-focus';
 import { AtPrivacy } from '../workspace/at-privacy';
 import { AssetDrawer } from '../workspace/asset-drawer';
 import { atFloorDevices, atFloorPlan, atZoneOverlays, motionLabel } from '../workspace/at-floor-map';
-import { AtMapSelection, MapPick, PICK_ORDER, mapPickItems, parsePick, zonePickKind } from '../workspace/at-map-selection';
+import { mapPickItems, zonePickKind } from '../workspace/at-map-selection';
+import { MapPick, MapSelection, PICK_ORDER, parsePick } from '../../../shared/map/map-selection';
 import { Asset } from '../workspace/at.model';
 import { ALERT_KIND, CONNECTIVITY, RULE, SEVERITY, TECH, ago, categoryMeta, count, grouped, isVehicle, stamp } from '../workspace/at.format';
 
@@ -112,7 +113,7 @@ export class AtCommandCenterPage {
   // ── Selection (shared engine with Playback) ────────────────────────────────────────────────────
 
   /** Where a picked asset or person is right now: the highlight follows them as they move. */
-  protected readonly selection = new AtMapSelection((pick) =>
+  protected readonly selection = new MapSelection((pick) =>
     pick.kind === 'asset' ? (this.store.assetById().get(pick.id)?.zoneId ?? null) : pick.kind === 'person' ? (this.store.people().find((person) => person.id === pick.id)?.zoneId ?? null) : null,
   );
   protected readonly pickItems = computed(() => {

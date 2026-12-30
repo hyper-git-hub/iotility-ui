@@ -10,6 +10,8 @@ import { WorkspaceLinks } from '../workspace/sb-links';
 import { UsagePoint, Utility } from '../workspace/sb.model';
 import { PERIODS, UTILITY_META, gapCount, meteredBands, sumSeries, usageSeries } from '../workspace/sb.utilities';
 import { ago, grouped } from '../workspace/sb.format';
+import { buildingBySlug } from '../buildings.data';
+import { EsgCard } from '../components/esg-card/esg-card';
 
 const UTILITIES: Utility[] = ['electricity', 'water', 'gas'];
 const BAND_COLORS = ['#7c3aed', '#0ea5e9', '#f59e0b', '#21a179'];
@@ -21,13 +23,15 @@ const BAND_COLORS = ['#7c3aed', '#0ea5e9', '#f59e0b', '#21a179'];
  */
 @Component({
   selector: 'app-utilities-page',
-  imports: [RouterLink, Tooltip, ChartCard, LineChart, BarChart, TsPageHeader, Segmented, TsIcon, ListFoot],
+  imports: [RouterLink, Tooltip, ChartCard, LineChart, BarChart, TsPageHeader, Segmented, TsIcon, ListFoot, EsgCard],
   templateUrl: './utilities-page.html',
   styleUrl: './utilities-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UtilitiesPage {
   protected readonly store = inject(SmartBuildingStore);
+  /** The building's ESG figures (from its portfolio record); grounds and campus sites have none. */
+  protected readonly esg = computed(() => buildingBySlug(this.store.buildingSlug())?.esg ?? null);
   protected readonly links = inject(WorkspaceLinks);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

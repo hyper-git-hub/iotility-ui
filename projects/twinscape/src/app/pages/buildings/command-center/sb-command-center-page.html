@@ -1,6 +1,31 @@
-<ts-page-header title="Building Map" subtitle="Pick a floor, read it through a layer, and select a room to see and control what is in it." [showFloor]="true" wholeSiteOption="campus" />
+<ts-page-header title="Command Center" subtitle="The building right now. Pick a floor, read it through a layer, and select a room to see and control what is in it." [showFloor]="true" wholeSiteOption="campus" />
 
-<div class="ui-page map-page" [class.has-dock]="!!docked()">
+<div class="ui-page cc">
+<section class="cc-kpis ui-stagger" tsDepthCarousel aria-label="Live figures">
+  <ui-stat-card style="--i: 0" label="People inside" [value]="summary().people" [live]="true" tone="brand"
+    [sub]="summary().unavailableRooms ? count(summary().unavailableRooms, 'room') + ' without a count' : 'of ' + grouped(summary().capacity) + ' capacity'"
+    [link]="links.to('occupancy')"><ts-icon stat-card-icon name="people" /></ui-stat-card>
+  <ui-stat-card style="--i: 1" label="Electricity today" [value]="today().electricity" suffix="kWh" accent="var(--ts-electricity)" [live]="true"
+    sub="Main meters, since midnight" [link]="links.to('utilities')" [query]="{ utility: 'electricity' }"><ts-icon stat-card-icon name="bolt" /></ui-stat-card>
+  <ui-stat-card style="--i: 2" label="Water today" [value]="today().water" suffix="m³" accent="var(--ts-water)" [live]="true"
+    sub="Building meter" [link]="links.to('utilities')" [query]="{ utility: 'water' }"><ts-icon stat-card-icon name="drop" /></ui-stat-card>
+  <ui-stat-card style="--i: 3" label="Gas today" [value]="today().gas" suffix="m³" accent="var(--ts-gas)" [live]="true"
+    sub="Kitchen and plant room" [link]="links.to('utilities')" [query]="{ utility: 'gas' }"><ts-icon stat-card-icon name="flame" /></ui-stat-card>
+  <ui-stat-card style="--i: 4" label="Devices online" [value]="summary().online" [suffix]="'/ ' + grouped(summary().total)" tone="success"
+    [sub]="summary().offline ? grouped(summary().offline) + ' offline' : 'All online'" [link]="links.to('devices')" [query]="{ connectivity: 'offline' }"><ts-icon stat-card-icon name="chip" /></ui-stat-card>
+  <ui-stat-card style="--i: 5" label="Active alerts" [value]="summary().alerts" tone="danger"
+    [sub]="summary().critical ? grouped(summary().critical) + ' critical' : 'None critical'" [link]="links.to('alerts')" [query]="{ status: 'open' }"><ts-icon stat-card-icon name="bell" /></ui-stat-card>
+</section>
+
+@if (facts().length) {
+  <dl class="cc-facts" aria-label="Building facts">
+    @for (fact of facts(); track fact.label) {
+      <div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+    }
+  </dl>
+}
+
+<div class="map-page" [class.has-dock]="!!docked()">
   <!-- Elevation rail: floors stacked as the building stands, each showing its live load. -->
   @if (whole()) {
   <nav class="ui-card rail" aria-label="Buildings">
@@ -79,6 +104,7 @@
       </div>
       @if (store.floorRooms().length && !whole()) {
         <div class="stage-tools">
+          <ts-map-picker class="stage-picker" [items]="pickItems()" [value]="selection.key()" [groupOrder]="pickOrder" placeholder="Search rooms or devices" emptyHint="Try a room, device or vendor." (picked)="pickItem($event)" />
           @if (store.isAdmin()) {
             <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="links.go('floor-plan')"><ts-icon name="edit" />Edit plan</button>
           }
@@ -99,6 +125,9 @@
           [canControl]="store.canControl()"
           [site]="site()"
           [(mode)]="store.mapMode"
+          palette="status"
+          [focus]="selection.focus()"
+          [highlight]="whole() ? null : selection.highlight()"
           (buildingSelected)="store.setBuilding($event)"
           (siteCleared)="showWholeSite()"
           (roomSelected)="select($event)"
@@ -177,6 +206,7 @@
             <span><i class="sw" style="background: var(--color-danger)"></i>Poor · over 1,100</span>
           }
         }
+        <ts-floor-legend [entries]="legend" />
         <span class="legend-hint">Click a room or a device to open it</span>
       </footer>
     }
@@ -187,6 +217,37 @@
       <app-room-panel [room]="room" (closed)="select(null)" (openCamera)="cameraId.set($event)" (openAlert)="alertId.set($event)" (automate)="automate(room)" />
     </aside>
   }
+</div>
+
+<article class="ui-card runs-card">
+  <header class="ui-card-head">
+    <div>
+      <h2 class="ui-card-title">Automation activity</h2>
+      <p class="ui-card-sub">Latest rule runs</p>
+    </div>
+    <a class="ui-btn ui-btn-ghost ui-btn-sm" [routerLink]="links.to('automations')">Rules<ts-icon name="chevron" /></a>
+  </header>
+  @if (recentRuns().length) {
+    <ol class="runs">
+      @for (run of recentRuns(); track run.id) {
+        <li animate.enter="run-enter">
+          <span class="run-dot" [attr.data-outcome]="run.outcome" aria-hidden="true"></span>
+          <div class="min-w-0">
+            <p><strong>{{ run.rule }}</strong> <span class="ui-chip" [attr.data-tone]="run.outcome === 'success' ? 'success' : run.outcome === 'partial' ? 'warning' : run.outcome === 'failed' ? 'danger' : ''">{{ runLabel[run.outcome] }}</span></p>
+            <small>{{ run.summary }}</small>
+            <time>{{ ago(run.at, store.now()) }}</time>
+          </div>
+        </li>
+      }
+    </ol>
+  } @else {
+    <div class="ui-empty">
+      <ts-icon name="automation" />
+      <strong>No rule runs yet</strong>
+      <p>Schedules and occupancy rules report here each time they act.</p>
+    </div>
+  }
+</article>
 </div>
 
 @if (!wide()) {

@@ -155,7 +155,7 @@ export class SmartBuildingStore {
   // ── Context ────────────────────────────────────────────────────────────────────────────────────
   readonly buildingSlug = signal(SITES[0].slug);
   readonly floorId = signal<string>(`${SITES[0].slug}:L12`);
-  /** The whole campus around the building is shown, no building open (the Building Map only). */
+  /** The whole campus around the building is shown, no building open (the Command Center map only). */
   readonly wholeSite = signal(false);
   /** Kept here so the map stays in 3D when the user leaves and comes back. */
   readonly mapMode = signal<FloorMapMode>('2d');
@@ -286,7 +286,7 @@ export class SmartBuildingStore {
   readonly deviceById = computed(() => new Map(this.devicesState().map((device) => [device.id, device])));
   readonly floorById = computed(() => new Map(Object.values(this.floors()).flat().map((floor) => [floor.id, floor])));
 
-  /** Live building summary: the Overview cards and the sidebar badge read this. */
+  /** Live building summary: the Command Center figures and the sidebar badge read this. */
   readonly summary = computed(() => {
     const rooms = this.rooms();
     const counted = rooms.filter((room) => room.countStatus !== 'unavailable' && room.people !== null);

@@ -3,10 +3,10 @@ import { Router } from '@angular/router';
 import { SmartBuildingStore } from './sb-store';
 import { WorkspaceScope, followScopeInUrl, urlPrefix } from '../../../shared/workspace/workspace-scope';
 
-/** A page inside one building; '' is the building's summary, where the portfolio lands. */
-export type WorkspacePage = '' | 'overview' | 'map' | 'floor-plan' | 'devices' | 'utilities' | 'occupancy' | 'cameras' | 'automations' | 'alerts' | 'tenants' | 'settings';
+/** A page inside one building; '' is the Command Center, where the portfolio lands. */
+export type WorkspacePage = '' | 'floor-plan' | 'devices' | 'utilities' | 'occupancy' | 'cameras' | 'automations' | 'alerts' | 'tenants' | 'settings';
 
-const PAGES: ReadonlySet<string> = new Set<WorkspacePage>(['overview', 'map', 'floor-plan', 'devices', 'utilities', 'occupancy', 'cameras', 'automations', 'alerts', 'tenants', 'settings']);
+const PAGES: ReadonlySet<string> = new Set<WorkspacePage>(['floor-plan', 'devices', 'utilities', 'occupancy', 'cameras', 'automations', 'alerts', 'tenants', 'settings']);
 
 /**
  * Workspace URLs: `vertical/buildings/<building>/<page>`, standalone or inside IoTility

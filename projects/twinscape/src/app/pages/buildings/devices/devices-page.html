@@ -79,7 +79,7 @@
                 </td>
                 <td class="hidden @4xl:table-cell">
                   @if (device.roomId) {
-                    <a class="loc" [routerLink]="links.to('map')" [queryParams]="{ room: device.roomId }">{{ store.locationLabel(device.floorId, device.roomId) }}</a>
+                    <a class="loc" [routerLink]="links.to('')" [queryParams]="{ room: device.roomId }">{{ store.locationLabel(device.floorId, device.roomId) }}</a>
                   } @else {
                     <span class="text-muted">{{ store.locationLabel(device.floorId, null) }}</span>
                   }

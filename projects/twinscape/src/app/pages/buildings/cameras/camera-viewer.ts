@@ -26,7 +26,7 @@ const ZOOMS = [1, 1.5, 2, 3, 4];
 export class CameraViewer {
   readonly camera = input<Camera | null>(null);
   readonly cameras = input<readonly Camera[]>([]);
-  /** Off when the viewer opens over the Building Map, which already shows the room. */
+  /** Off when the viewer opens over the Command Center map, which already shows the room. */
   readonly mapLink = input(true);
   readonly select = output<string>();
   readonly closed = output<void>();

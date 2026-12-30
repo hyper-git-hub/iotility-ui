@@ -456,12 +456,12 @@ export class FloorPlanBuilderPage {
 
   protected publish(): void {
     const { label } = this.editor.floor();
-    if (this.editor.publish()) this.toast.success(`${label} published`, 'It now shows on the Building Map, Overview and Devices.');
+    if (this.editor.publish()) this.toast.success(`${label} published`, 'It now shows on the Command Center and Devices.');
   }
 
   protected publishAll(): void {
     const { published, held } = this.editor.publishAll();
-    if (published) this.toast.success(`${count(published, 'floor')} published`, 'They now show on the Building Map, Overview and Devices.');
+    if (published) this.toast.success(`${count(published, 'floor')} published`, 'They now show on the Command Center and Devices.');
     if (held.length) this.toast.warning(`${count(held.length, 'floor')} not published`, `Fix the plan first: ${held.map((floor) => floor.short).join(', ')}.`);
   }
 

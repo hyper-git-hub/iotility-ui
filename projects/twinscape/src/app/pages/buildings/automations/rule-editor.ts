@@ -8,7 +8,7 @@ import { duration } from '../workspace/sb.format';
 
 export interface RuleDraft {
   readonly rule: Rule | null;
-  /** Room to target when creating from the Building Map. */
+  /** Room to target when creating from the Command Center map. */
   readonly roomId?: string;
 }
 

@@ -18,6 +18,9 @@
 }
 :host-context(.dark) .ad-fire { color: white; }
 .ad-fire ts-icon { @apply mt-0.5 shrink-0 text-base text-danger; }
+/* Where the alert is: a small map flown to its device or room. */
+.ad-where { @apply flex flex-col gap-2; }
+.ad-map { @apply overflow-hidden rounded-2xl; }
 .ad-facts { @apply flex flex-col divide-y divide-line rounded-xl border border-line dark:divide-dark-line dark:border-dark-line; }
 .ad-facts > div { @apply grid gap-1 px-4 py-3; grid-template-columns: 6rem minmax(0, 1fr); }
 .ad-facts dt { @apply text-xs text-muted; }

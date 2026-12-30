@@ -1,4 +1,5 @@
-import { Component, computed, effect, inject, input, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, untracked } from '@angular/core';
+import { Router } from '@angular/router';
 import { Breadcrumb, DropdownOption } from '@iotility/shared-ui';
 import { SmartBuildingStore } from '../../../pages/buildings/workspace/sb-store';
 import { WorkspaceLinks } from '../../../pages/buildings/workspace/sb-links';
@@ -7,6 +8,11 @@ import { PeriodId, Role } from '../../../pages/buildings/workspace/sb.model';
 import { PERIODS } from '../../../pages/buildings/workspace/sb.utilities';
 import { ROLE_LABEL, clock, count } from '../../../pages/buildings/workspace/sb.format';
 import { HeaderPicker, TsWorkspaceHeader } from './workspace-header';
+import { FindItem, FindService } from '../../find/find';
+import { parsePick } from '../../map/map-selection';
+import { SbFocus } from '../../../pages/buildings/workspace/sb-focus';
+import { TenancyStore } from '../../../pages/buildings/workspace/sb-tenancy-store';
+import { buildingFindItems } from '../../../pages/buildings/workspace/sb-map-selection';
 
 /** The building picker's entry for the whole campus. */
 const WHOLE_SITE = 'whole-site';
@@ -112,11 +118,41 @@ export class TsPageHeader {
   ]);
   protected readonly localTime = computed(() => clock(this.store.now(), this.store.site().timeZone));
 
+  private readonly router = inject(Router);
+  private readonly focus = inject(SbFocus);
+  private readonly tenancy = inject(TenancyStore);
+
+  /** Everything Find can jump to in this building. */
+  private readonly findItems = computed(() => buildingFindItems(this.store, this.tenancy.leases(), (unitId) => this.tenancy.unitById(unitId)?.number ?? '—'));
+
   constructor() {
+    // Every Buildings page has this header, so Find in the app header can look up this building.
+    const unregister = inject(FindService).register({
+      placeholder: 'Find a room, device or tenant',
+      recentKey: 'sb-find-recent',
+      items: () => this.findItems(),
+      choose: (item) => this.found(item),
+    });
+    inject(DestroyRef).onDestroy(unregister);
     // A page that shows one building at a time never keeps the campus another page left open.
     effect(() => {
       if (!this.wholeSiteOption() && this.store.wholeSite()) untracked(() => this.store.wholeSite.set(false));
     });
+  }
+
+  /** A room or device flies the Command Center's map to it; a tenant opens on Tenants & Leases. */
+  private found(item: FindItem): void {
+    if (item.id.startsWith('lease:')) {
+      void this.router.navigate([this.links.to('tenants')], { queryParams: { lease: item.id.slice('lease:'.length) } });
+      return;
+    }
+    const pick = parsePick(item.id);
+    if (!pick) return;
+    const kind = pick.kind === 'device' ? 'device' : 'room';
+    const home = this.links.to('');
+    // Already on the Command Center: ask it directly, so choosing the same thing again still flies to it.
+    if (this.router.url.split('?')[0] === home) this.focus.show(kind, pick.id);
+    else void this.router.navigate([home], { queryParams: { [kind]: pick.id } });
   }
 
   protected selectBuilding(id: string): void {

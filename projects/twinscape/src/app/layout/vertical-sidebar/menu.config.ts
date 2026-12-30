@@ -61,9 +61,7 @@ export const VERTICAL_NAV: Record<VerticalId, VerticalNav> = {
       {
         title: 'Monitor',
         items: [
-          { label: 'Building Summary', route: '/vertical/buildings/{site}', icon: 'home', exact: true },
-          { label: 'Live Overview', route: '/vertical/buildings/{site}/overview', icon: 'grid' },
-          { label: 'Building Map', route: '/vertical/buildings/{site}/map', icon: 'floorPlan' },
+          { label: 'Command Center', route: '/vertical/buildings/{site}', icon: 'home', exact: true },
           { label: 'Floor Plan Editor', route: '/vertical/buildings/{site}/floor-plan', icon: 'planEdit' },
           { label: 'Occupancy', route: '/vertical/buildings/{site}/occupancy', icon: 'occupancy' },
           { label: 'Live Cameras', route: '/vertical/buildings/{site}/cameras', icon: 'camera' },

@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown, StatCard } from '@iotility/shared-ui';
+import { DropdownOption, FilterBar, FilterChangeEvent, FilterDropdown, StatCard, Toaster } from '@iotility/shared-ui';
 import { TsPageHeader } from '../../../shared/ui/page-header/page-header';
 import { TsIcon } from '../../../shared/ui/icon';
 import { ListFoot } from '../../../shared/ui/list-foot/list-foot';
 import { SmartBuildingStore } from '../workspace/sb-store';
-import { AlertCategory, AlertSeverity } from '../workspace/sb.model';
+import { Alert, AlertCategory, AlertSeverity } from '../workspace/sb.model';
+import { SwipeAction, SwipeSide, TsSwipeRow } from '../../../shared/ui/swipe/ts-swipe-row';
+import { TsCheck } from '../../../shared/ui/check/ts-check';
 import { SEVERITY_LABEL, ago } from '../workspace/sb.format';
 import { CATEGORY_META } from './alert-meta';
 import { AlertDrawer } from './alert-drawer';
@@ -21,12 +23,13 @@ const SEVERITY_RANK: Record<AlertSeverity, number> = { critical: 0, high: 1, med
  */
 @Component({
   selector: 'app-alerts-page',
-  imports: [FilterBar, TsPageHeader, StatCard, TsIcon, ListFoot, AlertDrawer, ThresholdEditor],
+  imports: [FilterBar, TsPageHeader, StatCard, TsIcon, TsCheck, TsSwipeRow, ListFoot, AlertDrawer, ThresholdEditor],
   templateUrl: './alerts-page.html',
   styleUrl: './alerts-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AlertsPage {
+  private readonly toast = inject(Toaster);
   protected readonly store = inject(SmartBuildingStore);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -123,6 +126,20 @@ export class AlertsPage {
     this.severity.set('all');
     this.category.set('all');
     this.syncUrl();
+  }
+
+  /** Touch: swipe a row right to acknowledge it, left to resolve it (operators only). */
+  protected readonly ackAction: SwipeAction = { label: 'Acknowledge', icon: 'eye', tone: 'var(--color-info)' };
+  protected readonly resolveAction: SwipeAction = { label: 'Resolve', icon: 'check', tone: 'var(--color-success)', check: true };
+
+  protected swipe(alert: Alert, side: SwipeSide): void {
+    if (side === 'start') {
+      this.store.acknowledge(alert.id);
+      this.toast.info('Acknowledged', alert.title);
+    } else {
+      this.store.resolve(alert.id);
+      this.toast.success('Resolved', alert.title);
+    }
   }
 
   protected open(id: string | null): void {

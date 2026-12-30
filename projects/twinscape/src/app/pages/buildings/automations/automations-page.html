@@ -86,7 +86,7 @@
             <h2 class="ui-card-title">Manual overrides</h2>
             <p class="ui-card-sub">An override holds a room's lights in a state until it expires; rules wait for it.</p>
           </div>
-          <a class="ui-btn ui-btn-ghost ui-btn-sm" [routerLink]="links.to('map')"><ts-icon name="map" />Set one on the map</a>
+          <a class="ui-btn ui-btn-ghost ui-btn-sm" [routerLink]="links.to('')"><ts-icon name="map" />Set one on the map</a>
         </header>
         <ul class="overrides">
           @for (item of store.overrides().slice(0, overrideLimit()); track item.id) {

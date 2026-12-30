@@ -11,7 +11,7 @@
       }
     }
     @if (editor.status() === 'live') {
-      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="links.go('map')"><ts-icon name="map" />View on map</button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="links.go('')"><ts-icon name="map" />View on map</button>
     }
     @if (editor.canEdit()) {
       <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="editor.status() !== 'draft' || editor.blocked()" (click)="publish()"><ts-icon name="check" />Publish {{ editor.floor().short }}</button>

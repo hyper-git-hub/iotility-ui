@@ -31,22 +31,12 @@ export const routes: Routes = [
           {
             path: '',
             pathMatch: 'full',
-            title: 'Twinscape | Building Summary',
-            loadComponent: () =>
-              import('./pages/buildings/building-details-page').then(
-                (module) => module.BuildingDetailsPage,
-              ),
+            title: 'Twinscape | Command Center',
+            loadComponent: () => import('./pages/buildings/command-center/sb-command-center-page').then((module) => module.SbCommandCenterPage),
           },
-          {
-            path: 'overview',
-            title: 'Twinscape | Overview',
-            loadComponent: () => import('./pages/buildings/overview/overview-page').then((module) => module.OverviewPage),
-          },
-          {
-            path: 'map',
-            title: 'Twinscape | Building Map',
-            loadComponent: () => import('./pages/buildings/map/building-map-page').then((module) => module.BuildingMapPage),
-          },
+          // The Summary, Live Overview and Building Map became the Command Center; old links land there.
+          { path: 'overview', redirectTo: '' },
+          { path: 'map', redirectTo: '' },
           {
             path: 'cameras',
             title: 'Twinscape | Live Cameras',
